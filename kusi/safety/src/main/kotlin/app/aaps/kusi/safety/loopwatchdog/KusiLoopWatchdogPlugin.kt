@@ -44,8 +44,9 @@ import dev.zacsweers.metro.IntKey as MetroIntKey
  *
  * Two triggers, both only read:
  * - every change of the glucose values. This is the case the alarm is for: BG arrives, the phone
- *   is awake for it, and the check sees at once how old the last loop decision is. On a 1-minute
- *   CGM that is one check per minute.
+ *   is awake for it, and the check sees at once since when the loop has had BG without deciding on
+ *   it. The check runs before the loop has decided on this BG; [LoopWatchdog] allows for that. On a
+ *   1-minute CGM that is one check per minute.
  * - a ticker every [TICK], for the time between readings. A delay does not advance while the phone
  *   sleeps, so the ticker alone would be late; the first trigger does not depend on it.
  */
@@ -72,12 +73,15 @@ class KusiLoopWatchdogPlugin @Inject constructor(
 
     private var scope: CoroutineScope? = null
 
+    /** Makes the scope the triggers run in. Tests replace it to drive the ticker in virtual time. */
+    internal var scopeFactory: () -> CoroutineScope = { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+
     override suspend fun onStart() {
         super.onStart()
         if (!config.APS) return
         loopWatchdog.onStart()
         // Own scope, cancelled in onStop, so a stop (settings import) leaves nothing running
-        val newScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val newScope = scopeFactory()
         scope?.cancel()
         scope = newScope
         persistenceLayer.observeChanges(GV::class)
