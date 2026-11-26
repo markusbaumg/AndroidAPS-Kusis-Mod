@@ -29,7 +29,7 @@ called directly. No production code is changed by this branch (see KUSI_PATCHES.
 | activity monitor | equal for phone steps; the port also takes watch steps (new) |
 | activity in the sensitivity ratio | differs when autosens and activity disagree (`activitySensitivityRatio`): inactivity 1.3 with autosens 0.7 gives ISF 59.5 (port) against 32.1 (3.2.1) |
 | exercise and resistance mode | equal |
-| loop cadence, loop interval 1 | the port never loses a run that could deliver an SMB; it leaves out runs that could not deliver one and would delay the next one (up to 6 of 13 runs fewer) |
+| loop cadence, loop interval 1 | the port loses runs that could deliver an SMB when a bolus is recorded 1 to 6 s after the gate of a run: the gate (`isLoopRunDue`) has no 6 s tolerance, `SmbIntervalGate` has one. With SMB on every possible run and a 1 to 5 s delay: 7 against 13 SMB-capable runs (SMB interval 1), 5 against 7 (interval 2), 4 against 5 (interval 3) in 13 readings. With a delay of 0 s or 7 s and more it leaves out only runs that could not deliver an SMB (up to 6 of 13 runs fewer). See section 4 and the finding there |
 | loop cadence, loop interval 5 | the port runs on every 5th 1 minute reading; 3.4.2.6 ran on every reading |
 | determine_basal, mg/dL profile | on 2898 grid inputs only the inverted smbLowTempReq changes a decision (277 decisions, largest -0.47 U over 30 min) |
 | determine_basal, special cases | TT of exactly 100 mg/dL with "SMB with high TT" off: no SMB in the port (-0.5 U here); last bolus exactly SMB interval - 6 s ago: SMB in the port only |
@@ -51,7 +51,8 @@ called directly. No production code is changed by this branch (see KUSI_PATCHES.
   path and the dura and gap rows below do not apply. Not checked on the device.
 - determine_basal: synthetic IOB array (exponential decay, 70 min), no carbs, AutoISF weights 0 so
   variable_sens equals the profile ISF; the AutoISF factors are compared separately.
-- Loop cadence: readings exactly on the minute, fixed pump delay, no chain cancellation, no reading jitter.
+- Loop cadence: readings exactly on the minute, a fixed delay from the gate of a run to the record of its
+  bolus, the same calculation delay in every run, no chain cancellation, no reading jitter.
 
 ## 1. Glucose status and AutoISF factors, reading by reading
 
@@ -152,6 +153,10 @@ on the 3.2.1 copy and on the port. Tests: `LibreGoldenTest`, `ActivityAndExercis
 | activityMonitor | all 5 cases | 1.0 | 1.0 |
 | withinISFLimitsTest, incl. the "Activity mode" line | 6 cases, Activity mode 0.35 | upstream values | the same values |
 
+The upstream "Activity mode" line keeps exercise mode on, so it takes the exercise branch again and does not
+test the activity branch. The new test `withinISFlimits activity, inactivity and resistance branches` (not
+upstream, section 3) reaches those branches one at a time.
+
 The upstream Libre fixture's raw readings (113..124 mg/dL) are not the series its buckets were made from
 (214..228 mg/dL), so the size of the dura difference there only shows which data each version measures on.
 Section 1 measures it on consistent series.
@@ -200,40 +205,143 @@ on activity the smaller of the two, on inactivity autosens when it is below 1, e
 but at most autosens max. 3.2.1 uses the activity ratio alone. The 0.1 for the 5.5 mmol/L temp target is the
 target value itself (99.0857 against 99.0 mg/dL).
 
+**withinISFlimits per branch, autoISF_min 0.7, autoISF_max 1.2 (not upstream)**
+
+Each flag on its own, all other flags off. The last column is what the no-flag branch would give (the larger
+of limited lift and sensitivity ratio when the limited lift is at least 1, else the smaller), so a case that
+took the wrong branch would fail. The first row is the control.
+
+| case | port | 3.2.1 | no-flag branch would give |
+| --- | --- | --- | --- |
+| no flag: lift 0.5 limited to 0.7, sens 0.5 | 0.500 | 0.500 | 0.500 |
+| activity: lift 0.5 limited to 0.7, sens 0.5 | 0.350 | 0.350 | 0.500 |
+| activity: lift 1.0, sens 0.85 | 0.850 | 0.850 | 1.000 |
+| inactivity: lift 1.7 limited to 1.2, sens 1.3 | 1.560 | 1.560 | 1.300 |
+| inactivity: lift 1.1, sens 1.15 | 1.265 | 1.265 | 1.150 |
+| resistance: lift 1.7 limited to 1.2, sens 1.5 | 1.800 | 1.800 | 1.500 |
+
+The branches themselves are equal on both sides; the activity difference above comes from the sensitivity
+ratio that goes into them.
+
 ## 4. Loop cadence on 1 minute readings
 
 The real `PostCalculationRunner` gate of the port against the 3.4.2.6 rule (`InvokeLoopWorker`: every new
-reading runs the loop). R = loop run, S = loop run in which an SMB is possible (last bolus older than the SMB
-interval - 6 s), - = no run. Minutes 0 to 12. Test: `LoopCadenceTableTest`.
+reading runs the loop). Minutes 0 to 12. Marks: R = loop run, S = loop run in which an SMB is possible,
+x = no run although an SMB would have been allowed at that reading, - = no run. "SMB possible" is each
+version's own rule: port `SmbIntervalGate` (last bolus at least SMB interval - 6 s ago), 3.4 the 3.2.1
+determine_basal rule (more than SMB interval - 6 s ago). "run + n s" = the SMB is recorded n seconds after
+the gate of the run that decided it. Test: `LoopCadenceTableTest`.
 
-| loop interval | SMB interval | event | bolus | port | 3.4.2.6 | runs port / 3.4 | S port / 3.4 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 1 | one SMB, by the run at minute 0 | run + 0 s | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 13 / 13 |
-| 1 | 2 | one SMB, by the run at minute 0 | run + 0 s | `S R S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 13 / 13 | 12 / 12 |
-| 1 | 3 | one SMB, by the run at minute 0 | run + 0 s | `S R R S S S S S S S S S S` | `S R R S S S S S S S S S S` | 13 / 13 | 11 / 11 |
-| 1 | 1 | one SMB, by the run at minute 0 | run + 10 s | `S - S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 12 / 13 | 12 / 12 |
-| 1 | 2 | one SMB, by the run at minute 0 | run + 10 s | `S R - S S S S S S S S S S` | `S R R S S S S S S S S S S` | 12 / 13 | 11 / 11 |
-| 1 | 3 | one SMB, by the run at minute 0 | run + 10 s | `S R R - S S S S S S S S S` | `S R R R S S S S S S S S S` | 12 / 13 | 10 / 10 |
-| 1 | 1 | SMB on every possible run | run + 0 s | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 13 / 13 |
-| 1 | 1 | SMB on every possible run | run + 10 s | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 13 | 7 / 7 |
-| 1 | 2 | SMB on every possible run | run + 10 s | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 9 / 13 | 5 / 5 |
-| 1 | 3 | SMB on every possible run | run + 10 s | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 10 / 13 | 4 / 4 |
-| 1 | 1 | one manual bolus in minute 0, no SMB | at 0:30 | `S - S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 12 / 13 | 12 / 12 |
-| 1 | 2 | one manual bolus in minute 0, no SMB | at 0:30 | `S R - S S S S S S S S S S` | `S R R S S S S S S S S S S` | 12 / 13 | 11 / 11 |
-| 1 | 3 | one manual bolus in minute 0, no SMB | at 0:30 | `S R R - S S S S S S S S S` | `S R R R S S S S S S S S S` | 12 / 13 | 10 / 10 |
-| 1 | 1 | one manual bolus in minute 0, no SMB | at 0:55 | `S R S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 13 / 13 | 12 / 12 |
-| 1 | 3 | one manual bolus in minute 0, no SMB | at 0:55 | `S R R R S S S S S S S S S` | `S R R R S S S S S S S S S` | 13 / 13 | 10 / 10 |
-| 5 | 1 | one SMB, by the run at minute 0 | run + 0 s | `S - - - - S - - - - S - -` | `S S S S S S S S S S S S S` | 3 / 13 | 3 / 13 |
-| 5 | 3 | one SMB, by the run at minute 0 | run + 0 s | `S - - - - S - - - - S - -` | `S R R S S S S S S S S S S` | 3 / 13 | 3 / 11 |
-| 5 | 3 | SMB on every possible run | run + 10 s | `S - - - - S - - - - S - -` | `S R R R S R R R S R R R S` | 3 / 13 | 3 / 4 |
-| 5 | 1 | one manual bolus in minute 0, no SMB | at 0:30 | `S - - - - S - - - - S - -` | `S R S S S S S S S S S S S` | 3 / 13 | 3 / 12 |
-| 5 | 3 | one manual bolus in minute 0, no SMB | at 0:30 | `S - - - - S - - - - S - -` | `S R R R S S S S S S S S S` | 3 / 13 | 3 / 10 |
+| loop interval | SMB interval | event | bolus | port | 3.4.2.6 | runs port / 3.4 | S port / 3.4 | x port |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1 | one SMB, by the run at minute 0 | run + 0 s | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 13 / 13 | 0 |
+| 1 | 2 | one SMB, by the run at minute 0 | run + 0 s | `S R S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 13 / 13 | 12 / 12 | 0 |
+| 1 | 3 | one SMB, by the run at minute 0 | run + 0 s | `S R R S S S S S S S S S S` | `S R R S S S S S S S S S S` | 13 / 13 | 11 / 11 | 0 |
+| 1 | 1 | one SMB, by the run at minute 0 | run + 3 s | `S x S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 12 / 13 | 12 / 13 | 1 |
+| 1 | 2 | one SMB, by the run at minute 0 | run + 3 s | `S R x S S S S S S S S S S` | `S R S S S S S S S S S S S` | 12 / 13 | 11 / 12 | 1 |
+| 1 | 3 | one SMB, by the run at minute 0 | run + 3 s | `S R R x S S S S S S S S S` | `S R R S S S S S S S S S S` | 12 / 13 | 10 / 11 | 1 |
+| 1 | 1 | one SMB, by the run at minute 0 | run + 10 s | `S - S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 12 / 13 | 12 / 12 | 0 |
+| 1 | 2 | one SMB, by the run at minute 0 | run + 10 s | `S R - S S S S S S S S S S` | `S R R S S S S S S S S S S` | 12 / 13 | 11 / 11 | 0 |
+| 1 | 3 | one SMB, by the run at minute 0 | run + 10 s | `S R R - S S S S S S S S S` | `S R R R S S S S S S S S S` | 12 / 13 | 10 / 10 | 0 |
+| 1 | 1 | SMB on every possible run | run + 0 s | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 13 / 13 | 0 |
+| 1 | 1 | SMB on every possible run | run + 3 s | `S x S x S x S x S x S x S` | `S S S S S S S S S S S S S` | 7 / 13 | 7 / 13 | 6 |
+| 1 | 2 | SMB on every possible run | run + 3 s | `S R x S R x S R x S R x S` | `S R S R S R S R S R S R S` | 9 / 13 | 5 / 7 | 4 |
+| 1 | 3 | SMB on every possible run | run + 3 s | `S R R x S R R x S R R x S` | `S R R S R R S R R S R R S` | 10 / 13 | 4 / 5 | 3 |
+| 1 | 1 | SMB on every possible run | run + 10 s | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 13 | 7 / 7 | 0 |
+| 1 | 2 | SMB on every possible run | run + 10 s | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 9 / 13 | 5 / 5 | 0 |
+| 1 | 3 | SMB on every possible run | run + 10 s | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 10 / 13 | 4 / 4 | 0 |
+| 1 | 1 | one manual bolus in minute 0, no SMB | at 0:23 | `S x S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 12 / 13 | 12 / 13 | 1 |
+| 1 | 3 | one manual bolus in minute 0, no SMB | at 0:23 | `S R R x S S S S S S S S S` | `S R R S S S S S S S S S S` | 12 / 13 | 10 / 11 | 1 |
+| 1 | 1 | one manual bolus in minute 0, no SMB | at 0:30 | `S - S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 12 / 13 | 12 / 12 | 0 |
+| 1 | 2 | one manual bolus in minute 0, no SMB | at 0:30 | `S R - S S S S S S S S S S` | `S R R S S S S S S S S S S` | 12 / 13 | 11 / 11 | 0 |
+| 1 | 3 | one manual bolus in minute 0, no SMB | at 0:30 | `S R R - S S S S S S S S S` | `S R R R S S S S S S S S S` | 12 / 13 | 10 / 10 | 0 |
+| 1 | 1 | one manual bolus in minute 0, no SMB | at 0:55 | `S R S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 13 / 13 | 12 / 12 | 0 |
+| 1 | 3 | one manual bolus in minute 0, no SMB | at 0:55 | `S R R R S S S S S S S S S` | `S R R R S S S S S S S S S` | 13 / 13 | 10 / 10 | 0 |
+| 5 | 1 | one SMB, by the run at minute 0 | run + 0 s | `S x x x x S x x x x S x x` | `S S S S S S S S S S S S S` | 3 / 13 | 3 / 13 | 10 |
+| 5 | 3 | one SMB, by the run at minute 0 | run + 0 s | `S - - x x S x x x x S x x` | `S R R S S S S S S S S S S` | 3 / 13 | 3 / 11 | 8 |
+| 5 | 3 | SMB on every possible run | run + 10 s | `S - - - x S - - - x S - -` | `S R R R S R R R S R R R S` | 3 / 13 | 3 / 4 | 2 |
+| 5 | 1 | one manual bolus in minute 0, no SMB | at 0:30 | `S - x x x S x x x x S x x` | `S R S S S S S S S S S S S` | 3 / 13 | 3 / 12 | 9 |
+| 5 | 3 | one manual bolus in minute 0, no SMB | at 0:30 | `S - - - x S x x x x S x x` | `S R R R S S S S S S S S S` | 3 / 13 | 3 / 10 | 7 |
 
-With loop interval 1 the "S" count is the same on both sides in every case: the port leaves out only runs
-in which no SMB could be given and whose SMB interval ends before the next reading. Such a left-out run
-also sets no temp basal. From the gate (loop 20 s after the reading, 30 s reading jitter), a bolus that lands
-between 20 and 50 s after a reading causes one skip; tested at 30 s ("run + 10 s", "at 0:30", skip) and at
-55 s ("at 0:55", no skip).
+**Loop interval 1, SMB on every possible run, by the delay from the gate of a run to the record of its SMB**
+
+| SMB interval | SMB recorded after the run (s) | port | 3.4.2.6 | S port / 3.4 | x port |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0 | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 0 |
+| 1 | 1 | `S x S x S x S x S x S x S` | `S S S S S S S S S S S S S` | 7 / 13 | 6 |
+| 1 | 2 | `S x S x S x S x S x S x S` | `S S S S S S S S S S S S S` | 7 / 13 | 6 |
+| 1 | 3 | `S x S x S x S x S x S x S` | `S S S S S S S S S S S S S` | 7 / 13 | 6 |
+| 1 | 4 | `S x S x S x S x S x S x S` | `S S S S S S S S S S S S S` | 7 / 13 | 6 |
+| 1 | 5 | `S x S x S x S x S x S x S` | `S S S S S S S S S S S S S` | 7 / 13 | 6 |
+| 1 | 6 | `S x S x S x S x S x S x S` | `S R S R S R S R S R S R S` | 7 / 7 | 6 |
+| 1 | 7 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 8 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 10 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 20 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 29 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 30 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 2 | 0 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 2 | 1 | `S R x S R x S R x S R x S` | `S R S R S R S R S R S R S` | 5 / 7 | 4 |
+| 2 | 2 | `S R x S R x S R x S R x S` | `S R S R S R S R S R S R S` | 5 / 7 | 4 |
+| 2 | 3 | `S R x S R x S R x S R x S` | `S R S R S R S R S R S R S` | 5 / 7 | 4 |
+| 2 | 4 | `S R x S R x S R x S R x S` | `S R S R S R S R S R S R S` | 5 / 7 | 4 |
+| 2 | 5 | `S R x S R x S R x S R x S` | `S R S R S R S R S R S R S` | 5 / 7 | 4 |
+| 2 | 6 | `S R x S R x S R x S R x S` | `S R R S R R S R R S R R S` | 5 / 5 | 4 |
+| 2 | 7 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 8 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 10 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 20 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 29 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 30 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 3 | 0 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 3 | 1 | `S R R x S R R x S R R x S` | `S R R S R R S R R S R R S` | 4 / 5 | 3 |
+| 3 | 2 | `S R R x S R R x S R R x S` | `S R R S R R S R R S R R S` | 4 / 5 | 3 |
+| 3 | 3 | `S R R x S R R x S R R x S` | `S R R S R R S R R S R R S` | 4 / 5 | 3 |
+| 3 | 4 | `S R R x S R R x S R R x S` | `S R R S R R S R R S R R S` | 4 / 5 | 3 |
+| 3 | 5 | `S R R x S R R x S R R x S` | `S R R S R R S R R S R R S` | 4 / 5 | 3 |
+| 3 | 6 | `S R R x S R R x S R R x S` | `S R R R S R R R S R R R S` | 4 / 4 | 3 |
+| 3 | 7 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 8 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 10 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 20 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 29 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 30 | `S R R R S R R R S R R R S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+
+What the two tables show, loop interval 1:
+
+- A bolus recorded 1 to 6 s after the gate of a run makes the port drop the next run that could deliver an
+  SMB (x). With 1 to 5 s, 3.4 gives an SMB in that run, so the port has fewer SMB-capable runs: with SMB on
+  every possible run 7 against 13 (SMB interval 1), 5 against 7 (2), 4 against 5 (3); after a single SMB
+  12 against 13, 11 against 12, 10 against 11. A manual bolus at 0:23 (3 s after the run at 0:20) has the
+  same effect. At exactly 6 s the counts are equal (3.2.1 needs more than interval - 6 s), but the port
+  still drops runs its own `SmbIntervalGate` would allow.
+- A bolus recorded 0 s, or 7 to 29 s, after the gate: the port leaves out only runs in which no SMB could be
+  given; the number of SMB-capable runs is the same as in 3.4. At 30 s (sweep) and 35 s (manual bolus at
+  0:55) it does not skip.
+- A left-out run also sets no temp basal.
+
+With loop interval 5 the port runs on every 5th reading; the x there come from the loop interval itself, by
+design of that setting.
+
+### Finding for a production track (loop timing, not changed here)
+
+`isLoopRunDue` (`workflow/src/commonMain/kotlin/app/aaps/workflow/PostCalculationRunner.kt`, lines 157-169)
+leaves a run out when `smbFreeAt = lastBolusTime + smbInterval` is after `now` and less than
+`loopInterval - 30 s` after it. Its KDoc says such a run "could not deliver an SMB (`LoopPlugin` and
+`CommandSMBBolus` ask the same question)". They do not ask the same question: `SmbIntervalGate.tooSoon`
+allows an SMB from `lastBolusTime + smbInterval - TOLERANCE_MS` (6 s) on. The gate is from the community
+port (`blaqone/aaps4-autoisf`); the 4.0.0 tag and `nightscout/dev` have no loop interval gate.
+
+How often a real run falls into the window depends on the time from the gate to the bolus record (for
+Omnipod DASH the driver's history entry, created after determine_basal and the temp basal command of the
+same run) minus the change in calculation delay between the two runs. That time was not measured here.
+
+A possible fix is to subtract `SmbIntervalGate.TOLERANCE_MS` in `smbFreeAt`. Derived from the code, not
+run: it would also move the upper edge of the skip window from 30 to 36 s, so the tables above would change
+at 1 to 6 s (x becomes S) and at 30 to 35 s (R becomes -). It changes loop timing, so it needs its own
+reviewed "DOSING:" commit on a production track; this test-only branch does not change it.
+`LoopCadenceTableTest` fails on such a change until its expected patterns are updated, which is the intended
+guard.
 
 ## 5. determine_basal end to end
 
@@ -289,4 +397,7 @@ factor differs. The differences above 0.2 U are threshold flips (reasons in `mmo
 - Smoothing (`ApsAutoIsfSmoothedBg`, UKF) and the Libre calibration path.
 - AutoISF factors and determine_basal in one chain (each is compared on its own), iobTH, SMB delivery ratio
   by BG range, and the plugin code that builds `OapsProfileAutoIsf`.
-- Readings that come early, late or with timestamp jitter at the loop gate.
+- Readings that come early, late or with timestamp jitter at the loop gate, and a calculation delay that
+  changes from run to run (it shifts the 1 to 6 s window of section 4).
+- The real delay from the loop gate to the bolus record on the owner's pump (decides how often section 4's
+  window is hit).
