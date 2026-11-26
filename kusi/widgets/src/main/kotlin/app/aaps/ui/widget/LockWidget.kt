@@ -217,8 +217,10 @@ class LockWidget : AppWidgetProvider() {
         val cob = iobCobCalculator.getCobInfo("LockWidget COB").displayCob
         val profile = profileFunction.getProfile()
         val aps = config.APS
-        // The record itself, read once: Loop.runningMode / minutesToEndOfSuspend() run runningModePreCheck(), which can
-        // insert running-mode records (a loop input). This widget must only read.
+        // The record itself, read once for the mode and the suspend end. In 4.x Loop.runningMode() and
+        // minutesToEndOfSuspend() are pure reads too (LoopPlugin.runningModeRecord, guarded by LoopPluginTest "reading
+        // the running mode never writes"; the home widget calls them). In 3.4 they ran runningModePreCheck(), which
+        // could insert running-mode records; that was why 3.4 read the record directly here.
         val rm = if (aps) persistenceLayer.getRunningModeActiveAt(now) else null
         val pumpSuspended = aps && activePlugin.activePump.isSuspended()
         val basal = if (rm != null && profile != null) basalState(profile, rm, pumpSuspended, now) else BasalState.None
