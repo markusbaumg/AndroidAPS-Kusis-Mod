@@ -492,7 +492,8 @@ class DataHandlerWear(
             // Note: WallpaperComplication is abstract, subclasses will auto-update
         )
 
-        for (complicationClass in modernComplications) {
+        // KUSI: active complications. Only data sources with a complication on a face are asked to update.
+        for (complicationClass in app.aaps.wear.complications.ActiveComplications.boundOnly(modernComplications, app.aaps.wear.complications.ActiveComplications.keys(context))) {
             try {
                 val componentName = ComponentName(context, complicationClass)
 
