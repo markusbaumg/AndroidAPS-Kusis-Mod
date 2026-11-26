@@ -32,6 +32,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.objects.extensions.convertedToAbsolute
 import app.aaps.core.objects.extensions.round
+import app.aaps.kusi.widget.KusiWidgets
 import app.aaps.kusi.widget.LockWidgetLogic
 import app.aaps.kusi.widget.LockWidgetLogic.PaletteKind
 import app.aaps.kusi.widget.LockWidgetRenderer
@@ -112,9 +113,7 @@ class LockWidget : AppWidgetProvider() {
             if (intent?.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE) {
                 // Only our own ids: an update broadcast meant for the home widget must never render lock views into it
                 val manager = AppWidgetManager.getInstance(context) ?: return
-                val own = manager.getAppWidgetIds(ComponentName(context, LockWidget::class.java)) ?: return
-                val requested = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
-                val ids = if (requested == null) own else own.filter { it in requested }.toIntArray()
+                val ids = KusiWidgets.ownIds(ownIds(manager), intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS))
                 if (ids.isEmpty()) return
                 // a system update (boot, host restart, app update) always redraws; our own refreshes skip unchanged states
                 render(manager, ids, force = intent.getStringExtra(EXTRA_FROM) == null)
@@ -127,19 +126,25 @@ class LockWidget : AppWidgetProvider() {
         }
     }
 
+    /** The placed lock widgets: only these ever get lock views, see [KusiWidgets.ownIds] */
+    private fun ownIds(manager: AppWidgetManager): IntArray? = manager.getAppWidgetIds(ComponentName(appContext, LockWidget::class.java))
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        render(appWidgetManager, appWidgetIds, force = true)
+        // not reached for updates (onReceive handles them), guarded like them anyway
+        render(appWidgetManager, KusiWidgets.ownIds(ownIds(appWidgetManager), appWidgetIds), force = true)
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle?) {
-        render(appWidgetManager, intArrayOf(appWidgetId), force = true)
+        render(appWidgetManager, KusiWidgets.ownIds(ownIds(appWidgetManager), intArrayOf(appWidgetId)), force = true)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        // Not filtered: a deleted widget is no longer listed as own. This only drops the cached render key.
         appWidgetIds.forEach { lastKeys.remove(it) }
     }
 
     private fun render(manager: AppWidgetManager, ids: IntArray, force: Boolean) {
+        if (ids.isEmpty()) return
         val ctx = appContext
         renders.launch {
             try {

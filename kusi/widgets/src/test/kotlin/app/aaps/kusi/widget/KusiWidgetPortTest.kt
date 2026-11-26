@@ -122,6 +122,20 @@ class KusiWidgetPortTest {
     }
 
     @Test
+    fun `a widget renders only into its own placed ids`() {
+        val own = intArrayOf(11, 12)
+        // an update that carries a stock widget id (7) or the other kusi widget's id (20) never reaches it
+        assertThat(KusiWidgets.ownIds(own, intArrayOf(7, 11, 20)).toList()).containsExactly(11)
+        assertThat(KusiWidgets.ownIds(own, intArrayOf(7, 20)).toList()).isEmpty()
+        assertThat(KusiWidgets.ownIds(own, intArrayOf(12, 11)).toList()).containsExactly(11, 12)
+        // no ids in the update: all own ones; nothing placed / no widget manager: none
+        assertThat(KusiWidgets.ownIds(own, null).toList()).containsExactly(11, 12)
+        assertThat(KusiWidgets.ownIds(intArrayOf(), intArrayOf(11)).toList()).isEmpty()
+        assertThat(KusiWidgets.ownIds(null, intArrayOf(11)).toList()).isEmpty()
+        assertThat(KusiWidgets.ownIds(null, null).toList()).isEmpty()
+    }
+
+    @Test
     fun `the lock widget keeps its 3_4 component name`() {
         // a placed lock widget is stored by the launcher / LockStar under this class name
         assertThat(LockWidget::class.java.name).isEqualTo("app.aaps.ui.widget.LockWidget")

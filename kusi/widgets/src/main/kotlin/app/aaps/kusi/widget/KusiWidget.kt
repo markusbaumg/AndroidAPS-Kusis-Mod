@@ -161,19 +161,24 @@ class KusiWidget : AppWidgetProvider() {
         }
     }
 
+    /** The placed kusi home widgets: only these ever get kusi views, see [KusiWidgets.ownIds] */
+    private fun ownIds(context: Context, appWidgetManager: AppWidgetManager): IntArray? =
+        appWidgetManager.getAppWidgetIds(ComponentName(context, KusiWidget::class.java))
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        // There may be multiple widgets active, so update all of them
-        for (appWidgetId in appWidgetIds) {
+        // There may be multiple widgets active, so update all of them (the lock widget guards its ids the same way)
+        for (appWidgetId in KusiWidgets.ownIds(ownIds(context, appWidgetManager), appWidgetIds)) {
             updateAppWidget(context, appWidgetManager, appWidgetId)
         }
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle?) {
         // resized: BG size and carbs pill follow the new size
-        updateAppWidget(context, appWidgetManager, appWidgetId)
+        for (id in KusiWidgets.ownIds(ownIds(context, appWidgetManager), intArrayOf(appWidgetId))) updateAppWidget(context, appWidgetManager, id)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        // Not filtered: a deleted widget is no longer listed as own. This only drops that id's tint / amount settings.
         for (appWidgetId in appWidgetIds) prefs.remove(appWidgetId)
     }
 

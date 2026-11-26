@@ -20,6 +20,17 @@ object KusiWidgets {
      */
     const val QUICK_BOLUS_ENABLED = false
 
+    /**
+     * The widget ids of an update a provider may render into: only its own placed ones ([own], from getAppWidgetIds of
+     * that provider). An update broadcast to the exported receiver can carry any widget id of this package (the stock
+     * AAPS widgets, the other kusi widget), and AppWidgetManager accepts all of them, so a foreign id would get the
+     * wrong layout. No requested ids (null) = all own ones.
+     */
+    fun ownIds(own: IntArray?, requested: IntArray?): IntArray {
+        if (own == null) return IntArray(0)
+        return if (requested == null) own else own.filter { it in requested }.toIntArray()
+    }
+
     /** Renders every placed kusi widget again (new BG, loop run, 60 s tick, settings). Cheap when none is placed. */
     fun update(context: Context, from: String) {
         LockWidget.updateWidget(context, from)
