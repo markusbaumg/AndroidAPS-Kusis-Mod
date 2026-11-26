@@ -60,6 +60,7 @@ import app.aaps.wear.watchfaces.common.Contract4x
 import app.aaps.wear.watchfaces.common.lastLoopRunAt
 import app.aaps.wear.watchfaces.common.FaceState
 import app.aaps.wear.watchfaces.common.LoopRunTime
+import app.aaps.wear.watchfaces.common.LoopTimeMemory
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.Reason
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.TapResult
 import app.aaps.wear.watchfaces.common.BolusRequestPrefs
@@ -128,6 +129,11 @@ class GlassWatchface : KusiWatchFace() {
     private val handler = Handler(Looper.getMainLooper())
 
     private var data: ComplicationData = ComplicationData()
+    /**
+     * Last valid loop time, persisted and shared with Halo and Orbit: the 4.x phone sends openApsStatus = -1 after every
+     * loop run that changes nothing, which must neither read as "never looped" nor stop a stalled loop from ageing to red.
+     */
+    private var loopMemory = LoopTimeMemory({ 0L }, {})
 
     // ---------------------------------------------------------------- bolus request (shared rule set)
 
@@ -313,6 +319,7 @@ class GlassWatchface : KusiWatchFace() {
         super.onCreate()
         BolusRequestPrefs.migrate(sp) // per-face settings of earlier iterations -> the shared pair
         KusiFaces.markSelected(sp, KusiFaces.Face.GLASS)
+        loopMemory = LoopTimeMemory.inPrefs(sp)
         rxBus.send(EventUpdateSelectedWatchface())
         simpleUi.onCreate { dirty = true; invalidate() }
 
@@ -330,6 +337,7 @@ class GlassWatchface : KusiWatchFace() {
 
     private fun onData(d: ComplicationData) {
         data = d
+        loopMemory.onReceived(LoopRunTime.of(d.statusData))
         dirty = true
         invalidate()
     }
@@ -340,8 +348,19 @@ class GlassWatchface : KusiWatchFace() {
      */
     @VisibleForTesting
     internal fun prepareOffline(d: ComplicationData): BolusRequestGuard {
+        loopMemory = LoopTimeMemory.inPrefs(sp)
         onData(d)
         return guard
+    }
+
+    /**
+     * Offline tests only: the loop state this face shows at [now] (health, the loop row's text, the status slot owner),
+     * computed by the same [updateState] a frame runs.
+     */
+    @VisibleForTesting
+    internal fun loopOffline(now: Long): Triple<LoopHealth, String, FaceState.Warning?> {
+        updateState(now)
+        return Triple(loopHealth, loopText, owner)
     }
 
     override fun onDestroy() {
@@ -497,7 +516,8 @@ class GlassWatchface : KusiWatchFace() {
         }
 
         // signals
-        firstStart = GlassFaceLogic.firstStart(bg.timeStamp, LoopRunTime.of(st), st.iobSum)
+        val loopTime = loopMemory.time // the last valid loop time (the phone's -1 keeps it)
+        firstStart = GlassFaceLogic.firstStart(bg.timeStamp, loopTime, st.iobSum)
         link = GlassFaceLogic.phoneLink(guard.phoneReach, data.lastUpdateTimestamp, now)
         val age = GlassFaceLogic.ageMinutes(bg.timeStamp, now)
         bgAge = GlassFaceLogic.bgAge(age)
@@ -550,7 +570,7 @@ class GlassWatchface : KusiWatchFace() {
         if (stale) trend = Trend.NONE
 
         // loop / IOB
-        val loopAge = GlassFaceLogic.loopAgeMinutes(LoopRunTime.of(st), now)
+        val loopAge = GlassFaceLogic.loopAgeMinutes(loopTime, now)
         val run = GlassFaceLogic.loopRun(st.externalStatus, st.iobSum)
         val noProfile = GlassFaceLogic.noProfile(run, st.iobSum, firstStart)
         // 4.x: the phone sends the loop mode with every status (no LoopStatesList to derive it from)

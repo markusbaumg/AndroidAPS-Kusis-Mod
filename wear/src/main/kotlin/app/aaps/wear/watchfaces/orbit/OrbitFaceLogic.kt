@@ -583,6 +583,16 @@ object OrbitFaceLogic {
         }
 
     /**
+     * [loopHealth] with the family rule for open loop ([FaceState.loopHealth]: OPEN beats the age): in open loop the
+     * phone enacts nothing by itself, so the age is no alarm there (never WARN / BAD: no "Loop 23′" in the status slot,
+     * the LOOP disc says "Offen"). With the 4.x phone the age is the last enact's, which grows during open loop.
+     */
+    fun loopHealth(ageMinutes: Long?, realRun: Boolean, mode: LoopMode): LoopHealth {
+        val health = loopHealth(ageMinutes, realRun)
+        return if (mode == LoopMode.OPEN && health != LoopHealth.NEVER) LoopHealth.OK else health
+    }
+
+    /**
      * LOOP ball. Loop off: amber ring, pause glyph, "AUS". Never looped: dashed grey "--" over "LOOP" (UX round 3: also
      * with pump data but no loop run; "Pumpe" read like a pump alarm). Otherwise the age coloured by health.
      */

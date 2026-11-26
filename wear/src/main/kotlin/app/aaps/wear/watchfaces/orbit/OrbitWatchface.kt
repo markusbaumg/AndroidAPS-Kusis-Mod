@@ -48,6 +48,7 @@ import app.aaps.wear.watchfaces.common.Contract4x
 import app.aaps.wear.watchfaces.common.lastLoopRunAt
 import app.aaps.wear.watchfaces.common.FaceState
 import app.aaps.wear.watchfaces.common.LoopRunTime
+import app.aaps.wear.watchfaces.common.LoopTimeMemory
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.Reason
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.State
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.TapResult
@@ -115,6 +116,11 @@ class OrbitWatchface : KusiWatchFace() {
     private val handler = Handler(Looper.getMainLooper())
 
     @Volatile private var data: ComplicationData = ComplicationData()
+    /**
+     * Last valid loop time, persisted and shared with Halo and Glass: the 4.x phone sends openApsStatus = -1 after every
+     * loop run that changes nothing, which must neither read as "never looped" nor stop a stalled loop from ageing to red.
+     */
+    private var loopMemory = LoopTimeMemory({ 0L }, {})
 
     // ---------------------------------------------------------------- bolus (shared rule set)
 
@@ -322,6 +328,7 @@ class OrbitWatchface : KusiWatchFace() {
         injectMetroMembers(this)
         super.onCreate()
         initDrawing()
+        loopMemory = LoopTimeMemory.inPrefs(sp)
         simpleUi.onCreate(::invalidate)
 
         watchfaceScope.launch {
@@ -363,6 +370,7 @@ class OrbitWatchface : KusiWatchFace() {
 
     private fun onData(d: ComplicationData) {
         data = d
+        loopMemory.onReceived(LoopRunTime.of(d.statusData))
         invalidate()
     }
 
@@ -374,8 +382,19 @@ class OrbitWatchface : KusiWatchFace() {
     @VisibleForTesting
     internal fun prepareOffline(d: ComplicationData): BolusRequestGuard {
         initDrawing()
+        loopMemory = LoopTimeMemory.inPrefs(sp)
         onData(d)
         return guard
+    }
+
+    /**
+     * Offline tests only: what this face shows of the loop at [now] (the LOOP disc, the status slot), computed by the
+     * same [rebuild] a frame runs.
+     */
+    @VisibleForTesting
+    internal fun loopOffline(now: Long): Pair<OrbitFaceLogic.Ball?, OrbitFaceLogic.Slot?> {
+        rebuild(data, now, minuteKey())
+        return balls[OrbitFaceLogic.IDX_LOOP] to slot
     }
 
     /** sys.preview: the headless (picker / editor) instance renders the fixed sample and starts no services. */
@@ -576,11 +595,17 @@ class OrbitWatchface : KusiWatchFace() {
         deltaRow = OrbitFaceLogic.deltaRow(delta, ageMin, labels, showAgo)
 
         // status
-        firstStart = OrbitFaceLogic.firstStart(bg.timeStamp, LoopRunTime.of(st), st.iobSum)
+        // the last valid loop time (the phone's -1 keeps it); the headless preview draws its fixed sample
+        val loopTime = if (isHeadless) LoopRunTime.of(st) else loopMemory.time
+        firstStart = OrbitFaceLogic.firstStart(bg.timeStamp, loopTime, st.iobSum)
         val noProfile = OrbitFaceLogic.noProfile(st.externalStatus, st.iobSum)
         val loopOff = OrbitFaceLogic.loopOff(st.externalStatus, st.iobSum)
-        val loopAge = OrbitFaceLogic.loopAgeMinutes(LoopRunTime.of(st), now)
+        val loopAge = OrbitFaceLogic.loopAgeMinutes(loopTime, now)
         val realRun = st.lastLoopRunAt > 0L
+        val mode = if (isHeadless) FaceState.LoopMode.UNKNOWN
+        else Contract4x.loopMode(st.loopMode) // 4.x: sent with every status (no LoopStatesList to derive it from)
+        // open loop: the age is no alarm (family rule); with the 4.x enact time it grows there while nothing is wrong
+        val loopHealth = OrbitFaceLogic.loopHealth(loopAge, realRun, mode)
         val dataAgeMs = if (d.lastUpdateTimestamp > 0L) now - d.lastUpdateTimestamp else Long.MAX_VALUE
         // the display treats an unknown link as reachable (no "Telefon getrennt" before the first answer);
         // the bolus guard does not (DISABLED until then)
@@ -590,7 +615,7 @@ class OrbitWatchface : KusiWatchFace() {
             OrbitFaceLogic.SlotInput(
                 firstStart = firstStart, link = link, dataAgeMinutes = dataAgeMin, bgAgeMinutes = ageMin, bgAge = bgAge,
                 range = range, noProfile = noProfile, loopOff = loopOff,
-                loopBad = OrbitFaceLogic.loopHealth(loopAge, realRun) == OrbitFaceLogic.LoopHealth.BAD,
+                loopBad = loopHealth == OrbitFaceLogic.LoopHealth.BAD,
                 loopAgeMinutes = loopAge, reservoirLevel = st.reservoirLevel, reservoirString = st.reservoirString,
                 batteryLevel = st.batteryLevel, battery = st.battery
             ),
@@ -616,11 +641,9 @@ class OrbitWatchface : KusiWatchFace() {
             balls[OrbitFaceLogic.IDX_COB] = OrbitFaceLogic.placeholderBall(labels.cob)
             balls[OrbitFaceLogic.IDX_TT] = null
         } else {
-            val mode = if (isHeadless) FaceState.LoopMode.UNKNOWN
-            else Contract4x.loopMode(st.loopMode) // 4.x: sent with every status (no LoopStatesList to derive it from)
             balls[OrbitFaceLogic.IDX_LOOP] =
-                if (OrbitFaceLogic.loopBallShown(showLoop, OrbitFaceLogic.loopHealth(loopAge, realRun)))
-                    OrbitFaceLogic.loopBall(LoopRunTime.of(st), st.externalStatus, st.iobSum, now, labels, mode, realRun)
+                if (OrbitFaceLogic.loopBallShown(showLoop, loopHealth))
+                    OrbitFaceLogic.loopBall(loopTime, st.externalStatus, st.iobSum, now, labels, mode, realRun)
                 else null
             balls[OrbitFaceLogic.IDX_IOB] = if (showIob) OrbitFaceLogic.iobBall(st.iobSum) else null
             balls[OrbitFaceLogic.IDX_BASAL] = if (showBasal) OrbitFaceLogic.basalBall(st.currentBasal, OrbitFaceLogic.tbrRunning(starts, ends, now)) else null

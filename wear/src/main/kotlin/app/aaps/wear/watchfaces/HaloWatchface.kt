@@ -51,6 +51,7 @@ import app.aaps.wear.watchfaces.common.BolusRequestGuard.Reason
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.State
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.TapResult
 import app.aaps.wear.watchfaces.common.LoopRunTime
+import app.aaps.wear.watchfaces.common.LoopTimeMemory
 import app.aaps.wear.watchfaces.common.BolusRequestPrefs
 import app.aaps.wear.watchfaces.common.BolusTapGesture
 import app.aaps.wear.watchfaces.common.FaceState
@@ -188,8 +189,8 @@ class HaloWatchface : KusiWatchFace() {
     private var amountKey = Double.NaN
     private var amountStr = ""
     private var drawnAmount = Double.NaN
-    /** Last valid loop time (LoopRunTime.of(status) > 0), persisted; an older phone sends -1 on runs without a new temp basal. */
-    private var loopMemory = HaloFaceLogic.LoopTimeMemory({ 0L }, {})
+    /** Last valid loop time (LoopRunTime.of(status) > 0), persisted; the 4.x phone sends -1 after every run that changes nothing. */
+    private var loopMemory = LoopTimeMemory({ 0L }, {})
     private val loopTime get() = loopMemory.time
     private val fm = Paint.FontMetrics()
     private var backdropColour = 0
@@ -203,7 +204,7 @@ class HaloWatchface : KusiWatchFace() {
         super.onCreate()
         // No preference writes or resend requests here: the service is also created for the picker preview.
         // Only a valid time received from the phone is stored (the same in every instance).
-        loopMemory = HaloFaceLogic.LoopTimeMemory({ sp.getLong(KEY_LAST_LOOP_TIME, 0L) }, { sp.putLong(KEY_LAST_LOOP_TIME, it) })
+        loopMemory = LoopTimeMemory.inPrefs(sp)
         watchfaceScope.launch {
             complicationDataRepository.complicationData.collect { onData(it) }
         }
@@ -232,10 +233,18 @@ class HaloWatchface : KusiWatchFace() {
     @VisibleForTesting
     internal fun prepareOffline(d: ComplicationData): BolusRequestGuard {
         headless = false
-        loopMemory = HaloFaceLogic.LoopTimeMemory({ sp.getLong(KEY_LAST_LOOP_TIME, 0L) }, { sp.putLong(KEY_LAST_LOOP_TIME, it) })
+        loopMemory = LoopTimeMemory.inPrefs(sp)
         onData(d)
         return guard
     }
+
+    /**
+     * Offline tests only: the loop state this face shows at [now] (health, the age it comes from, the status slot
+     * owner), from the same [state] a frame draws.
+     */
+    @VisibleForTesting
+    internal fun loopOffline(now: Long): Triple<FaceState.LoopHealth, Long?, FaceState.Warning?> =
+        state(now, ambient = false).let { Triple(it.loop, it.loopAge, it.owner) }
 
     override suspend fun createWatchFace(
         surfaceHolder: SurfaceHolder,
@@ -898,8 +907,8 @@ class HaloWatchface : KusiWatchFace() {
     }
 
     /**
-     * Loop pill from the family loop health: the real loop run time (Status.lastLoopRunAt) or, on an older phone, the
-     * remembered last temp basal enact ([loopTime], see [LoopRunTime]). Shapes, not only colours: loop off = pause bars
+     * Loop pill from the family loop health of the remembered last valid loop time ([loopTime], see [LoopTimeMemory]):
+     * with the stock 4.x phone that is the last enact (Status.openApsStatus). Shapes, not only colours: loop off = pause bars
      * + "aus", open loop = hollow glyph + "Offen", never / no profile = hollow grey "--".
      */
     private fun drawLoopPill(canvas: Canvas, s: S, pill: HaloLayout.Pill) {
@@ -1358,7 +1367,6 @@ class HaloWatchface : KusiWatchFace() {
         private const val TAP_UP = 2
         private const val TAIL_WINDOW_MS = 30 * 60 * 1000L
         private const val WAKE_IGNORE_MS = 1000L
-        private const val KEY_LAST_LOOP_TIME = "halo_last_loop_enact"
         private const val SEP = " · "
         private const val FRAME_MS = 33L
 

@@ -4,6 +4,7 @@ import app.aaps.wear.watchfaces.common.FaceState
 import app.aaps.wear.watchfaces.common.FaceState.BgAge
 import app.aaps.wear.watchfaces.common.FaceState.LoopHealth
 import app.aaps.wear.watchfaces.common.FaceState.Warning
+import app.aaps.wear.watchfaces.common.LoopTimeMemory
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
@@ -54,7 +55,7 @@ class HaloFaceLogicTest {
         val now = 10_000_000L
         val valid = now - 3 * 60_000L
         val prefs = mutableMapOf<String, Long>()
-        fun memory() = HaloFaceLogic.LoopTimeMemory({ prefs["loop"] ?: 0L }, { prefs["loop"] = it })
+        fun memory() = LoopTimeMemory({ prefs["loop"] ?: 0L }, { prefs["loop"] = it })
         // First face instance receives a valid time and persists it.
         assertThat(memory().onReceived(valid)).isTrue()
         assertThat(prefs["loop"]).isEqualTo(valid)
@@ -67,7 +68,7 @@ class HaloFaceLogicTest {
         assertThat(health(HaloFaceLogic.loopAgeMinutes(recreated.time, now))).isEqualTo(LoopHealth.OK)
         assertThat(prefs["loop"]).isEqualTo(valid)
         // Nothing ever received: grey UNKNOWN, and -1 is never stored.
-        val empty = HaloFaceLogic.LoopTimeMemory({ -1L }, { error("must not store") })
+        val empty = LoopTimeMemory({ -1L }, { error("must not store") })
         assertThat(empty.onReceived(-1L)).isFalse()
         assertThat(health(HaloFaceLogic.loopAgeMinutes(empty.time, now))).isEqualTo(LoopHealth.NEVER)
     }

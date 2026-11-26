@@ -1,7 +1,7 @@
 package app.aaps.wear.watchfaces.halo
 
 import app.aaps.wear.watchfaces.common.FaceState
-import kotlin.math.max
+import app.aaps.wear.watchfaces.common.LoopTimeMemory
 
 /**
  * Pure helpers of the "AAPS Halo" watch face (ring mapping, loop time memory, which line carries which state, text
@@ -37,36 +37,14 @@ object HaloFaceLogic {
     // ------------------------------------------------------------------ loop time
 
     /**
-     * Loop time to show: the received time when it is valid (> 0), otherwise the remembered one.
-     *
-     * An older phone app sends openApsStatus = -1 whenever loop.lastRun.lastTBREnact is 0, which happens on every loop
-     * run that enacts no new temp basal and after a phone app restart until the first enact. The stock faces skip -1 and
-     * keep the last value; this does the same, and the caller persists the result.
+     * Loop time to show: the received time when it is valid (> 0), otherwise the remembered one. The 4.x phone sends
+     * openApsStatus = -1 after every loop run that changes nothing (see [LoopTimeMemory], which Halo, Glass and Orbit
+     * share since the 4.x port).
      */
-    fun rememberedLoopTime(received: Long, remembered: Long): Long = if (received > 0L) received else max(remembered, 0L)
+    fun rememberedLoopTime(received: Long, remembered: Long): Long = LoopTimeMemory.remembered(received, remembered)
 
     /** Loop age in whole minutes, or null when there is no loop time. */
     fun loopAgeMinutes(loopTime: Long, now: Long): Long? = FaceState.loopAgeMinutes(loopTime, now)
-
-    /**
-     * The face's loop time across updates and face recreation: starts from the persisted value ([load], e.g. after a
-     * watch reboot or when the system recreates the face service), keeps it when the phone sends -1, and persists
-     * ([store]) only a valid time received from the phone.
-     */
-    class LoopTimeMemory(load: () -> Long, private val store: (Long) -> Unit) {
-
-        var time: Long = max(load(), 0L)
-            private set
-
-        /** Applies a received loop time; true when the remembered time changed. */
-        fun onReceived(loopTime: Long): Boolean {
-            val kept = rememberedLoopTime(loopTime, time)
-            if (kept == time) return false
-            time = kept
-            store(kept)
-            return true
-        }
-    }
 
     // ------------------------------------------------------------------ which line carries what
 
