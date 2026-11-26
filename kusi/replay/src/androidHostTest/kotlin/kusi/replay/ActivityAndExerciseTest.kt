@@ -187,6 +187,45 @@ class ActivityAndExerciseTest : ReplayBase() {
         both(0.5, 0.35) // Activity mode
     }
 
+    /**
+     * Not upstream. The upstream "Activity mode" line above keeps exercise mode on, so it takes the exercise
+     * branch again and never reaches the activity branch. Here each of the activity, inactivity and resistance
+     * branches is reached on its own (all other flags off), on both sides. Each flagged case is chosen so
+     * that the branch's product (limited lift * sensitivity ratio) differs from what the no-flag branch would
+     * give (the larger of the two when the limited lift is at least 1, else the smaller), so a case that took
+     * the wrong branch fails. The first case, without a flag, is the control. autoISF_min 0.7, autoISF_max 1.2
+     * as upstream.
+     */
+    @Test
+    fun `withinISFlimits activity, inactivity and resistance branches`() {
+        class LimitCase(
+            val name: String, val lift: Double, val sens: Double, val resistance: Boolean = false, val activity: Boolean = false, val inactivity: Boolean = false,
+            val expected: Double, val noFlagBranch: Double
+        )
+
+        val cases = listOf(
+            LimitCase("no flag: lift 0.5 limited to 0.7, sens 0.5", 0.5, 0.5, expected = 0.5, noFlagBranch = 0.5),
+            LimitCase("activity: lift 0.5 limited to 0.7, sens 0.5", 0.5, 0.5, activity = true, expected = 0.35, noFlagBranch = 0.5),
+            LimitCase("activity: lift 1.0, sens 0.85", 1.0, 0.85, activity = true, expected = 0.85, noFlagBranch = 1.0),
+            LimitCase("inactivity: lift 1.7 limited to 1.2, sens 1.3", 1.7, 1.3, inactivity = true, expected = 1.56, noFlagBranch = 1.3),
+            LimitCase("inactivity: lift 1.1, sens 1.15", 1.1, 1.15, inactivity = true, expected = 1.265, noFlagBranch = 1.15),
+            LimitCase("resistance: lift 1.7 limited to 1.2, sens 1.5", 1.7, 1.5, resistance = true, expected = 1.8, noFlagBranch = 1.5),
+        )
+        val rows = ArrayList<List<String>>()
+        val problems = ArrayList<String>()
+        for (c in cases) {
+            val p = portPlugin.withinISFlimits(c.lift, 0.7, 1.2, c.sens, false, c.resistance, c.activity, c.inactivity)
+            val r = refAutoIsf.withinISFlimits(c.lift, 0.7, 1.2, c.sens, false, c.resistance, c.activity, c.inactivity)
+            rows += listOf(c.name, ReplayReport.num(p, 3), ReplayReport.num(r, 3), ReplayReport.num(c.noFlagBranch, 3))
+            if (abs(c.expected - p) > 1e-12 || abs(c.expected - r) > 1e-12) problems += "${c.name}: expected ${c.expected}, measured $p / $r"
+        }
+        ReplayReport.write(
+            "within-isf-limits", "withinISFlimits per branch, autoISF_min 0.7, autoISF_max 1.2 (not upstream)",
+            listOf("case", "port", "3.2.1", "no-flag branch would give"), rows
+        )
+        if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
+    }
+
     /** A case of the sensitivity ratio table: what goes into autoISF besides the glucose status. */
     class RatioCase(
         val name: String, val tempTarget: Double? = null, val autosens: Double = 1.0, val activityRatio: Double = 1.0,
