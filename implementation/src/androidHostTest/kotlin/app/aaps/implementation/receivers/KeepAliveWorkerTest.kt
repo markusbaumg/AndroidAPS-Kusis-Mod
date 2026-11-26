@@ -151,7 +151,7 @@ class KeepAliveWorkerTest : TestBaseWithProfile() {
         verify(dstHelper).dstCheck()
         verify(localAlertUtils).shortenSnoozeInterval()
         verify(localAlertUtils).checkStaleBGAlert()
-        verify(maintenance).deleteLogs(30)
+        verify(maintenance).deleteLogs(app.aaps.implementation.maintenance.PeriodicMaintenance.KEEP_LOG_FILES) // KUSI: log-retention (was 30)
     }
 
     @Test
