@@ -79,7 +79,7 @@ migrated stays a valid whole mg/dL number for the stock port, so the revert need
 
 Commit subject: `DOSING: guard watch steps like phone steps and make the phone the default step source`
 
-**What.** Three changes to the activity monitor of the AutoISF plugin, all in `KusiWatchSteps` (new file
+**What.** Four changes to the activity monitor of the AutoISF plugin, all in `KusiWatchSteps` (new file
 `plugins/aps/.../kusi/KusiWatchSteps.kt`) with three thin hooks in `OpenAPSAutoISFPlugin`:
 1. Not worn: steps of a watch with no step in the last 15 minutes (`last5 + before5 + before10 == 0`) switch the
    activity monitor off for the run, like a phone that did not move for 15 minutes. Log line "Activity monitor
@@ -123,6 +123,11 @@ lies on the charger and is then put on again, and a restart of the watch app wit
 a start: a few steps after that can still read as inactivity (the phone guard of 3.4 has the same gap: a phone
 picked up after an hour on the table). Garmin stores no record when all windows are 0, so a Garmin that is not
 worn gives "no steps" (watch only) or the phone (automatic), as before.
+
+**Loop timing.** The start-up guard reads the stored step records of the last 75 minutes once per loop run, and
+only for watch steps with at most 200 steps in the hour: one more database query next to the 61-minute one that
+`monitorSteps` already makes for watch and automatic. Phone steps cause no query. No other input or timing of
+the loop changes.
 
 **How to revert.** `git revert` this commit (removes the three hooks, the new file and its test, puts the default
 and the two texts back). Without a revert, the owner can choose watch or automatic in the settings; the guards
