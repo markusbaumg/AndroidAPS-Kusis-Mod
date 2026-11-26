@@ -1,0 +1,292 @@
+# Replay results: port (AAPS 4.0.0 + AutoISF 3.2.1) against AutoISF 3.2.1
+
+Measured by the test-only module `kusi/replay` on branch `kusi/4.0.0-replay-harness` (base `a381cd9108`).
+The tables below are written by the test run. The tests assert the numbers that describe each difference
+(count of differing readings, maximum, last values, doses, run patterns), so a change of those fails the
+run. Reported but not asserted: the "at the max" columns of section 1, the mean and the example rows of
+the two sweeps in section 5. Rerun from the worktree:
+
+```
+/Users/markus/dev/autoisf4-wt/gradle-locked.sh :kusi:replay:testAndroidHostTest
+```
+
+The raw tables land in `kusi/replay/build/replay-results/` (per-reading CSVs in `steps/`).
+
+"3.2.1" is the AutoISF 3.2.1 code of `upstream/3.4.2.6+aisf3.2.1` (91e9e71a94), copied into the test package
+`kusi.reference321` with only the adapters named in each file header (package, class names, DI, the 3.4
+constants with the mmol factor 18.0, and preference shims). "port" is the production code of this worktree,
+called directly. No production code is changed by this branch (see KUSI_PATCHES.md).
+
+## Summary for dosing
+
+| area | result |
+| --- | --- |
+| glucose, delta, short and long avg delta | equal in every scenario and every reading |
+| 5 minute series | all 17 compared values equal in all 6 scenarios |
+| parabola (a0..a2, bgAcceleration, corrSqu, parabolaMinutes), acce_ISF | equal, except the 2 readings right after a 6 minute gap (acce_ISF differs by at most 0.0041) |
+| bg_ISF, pp_ISF | equal everywhere |
+| duraISFminutes, duraISFaverage, dura_ISF | differ on every 1 minute series: the port measures dura on the raw 1 minute readings, 3.2.1 on the 5 minute buckets. Effect on variable_sens: up to 0.2 mg/dL/U on smooth data, up to 8.4 on noisy data, and 17 after a 12 minute gap on a high plateau (port 25, 3.2.1 42 mg/dL/U) |
+| activity monitor | equal for phone steps; the port also takes watch steps (new) |
+| activity in the sensitivity ratio | differs when autosens and activity disagree (`activitySensitivityRatio`): inactivity 1.3 with autosens 0.7 gives ISF 59.5 (port) against 32.1 (3.2.1) |
+| exercise and resistance mode | equal |
+| loop cadence, loop interval 1 | the port never loses a run that could deliver an SMB; it leaves out runs that could not deliver one and would delay the next one (up to 6 of 13 runs fewer) |
+| loop cadence, loop interval 5 | the port runs on every 5th 1 minute reading; 3.4.2.6 ran on every reading |
+| determine_basal, mg/dL profile | on 2898 grid inputs only the inverted smbLowTempReq changes a decision (277 decisions, largest -0.47 U over 30 min) |
+| determine_basal, special cases | TT of exactly 100 mg/dL with "SMB with high TT" off: no SMB in the port (-0.5 U here); last bolus exactly SMB interval - 6 s ago: SMB in the port only |
+| mmol factor 18.01559 against 18.0 | 132 of 2898 decisions differ, 6 by more than 0.2 U (threshold flips, largest -1.015 U over 30 min). Only for mmol/L profiles |
+
+## Setup and limits
+
+- Readings: deterministic synthetic series (`Series.kt`), Libre 3 source tag, 4 h of history, the last
+  30 minutes replayed reading by reading, one loop run 20 s after each reading. No real owner data.
+- No smoothing on either side (`ApsAutoIsfSmoothedBg` off) and no Libre calibration (the port removed it).
+- AutoISF settings are example values, not the owner's: weights on, autoISF min 0.5 / max 2.0, bgAccel 0.1,
+  bgBrake 0.1, pp 0.02, lower/higher range 0.3, dura 0.5, autosens max 1.2, half basal exercise target 160,
+  parabola min minutes 10. Profile in mg/dL: ISF 50, target 100, basal 1 U/h, IC 10.
+- 3.4.2.6 re-anchors the 5 minute bucket grid on the newest reading on every run; the harness models that
+  with a fresh 3.2.1 bucketing per reading. The port keeps its grid and builds the status data from the
+  newest reading.
+- The port takes the raw 1 minute path only for trusted sources (Libre 2/3, Dexcom, SYAI, random BG,
+  or raw estimators). If the owner's Juggluco readings carry another source tag, the port takes the 5 minute
+  path and the dura and gap rows below do not apply. Not checked on the device.
+- determine_basal: synthetic IOB array (exponential decay, 70 min), no carbs, AutoISF weights 0 so
+  variable_sens equals the profile ISF; the AutoISF factors are compared separately.
+- Loop cadence: readings exactly on the minute, fixed pump delay, no chain cancellation, no reading jitter.
+
+## 1. Glucose status and AutoISF factors, reading by reading
+
+17 values compared per reading: glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2,
+bgAcceleration, corrSqu, duraISFminutes, duraISFaverage, acce_ISF, bg_ISF, pp_ISF, dura_ISF, variable_sens.
+Every value not listed here is equal on both sides within 1e-9. Test: `GlucoseStatusReplayTest`.
+
+| scenario | value | differing readings | max abs diff | port / 3.2.1 at the max | port / 3.2.1 at the last reading | cause |
+| --- | --- | --- | --- | --- | --- | --- |
+| flat-1min | duraISFminutes | 30 / 31 | 5.0000 | 210.0000 / 205.0000 | 240.0000 / 235.0000 | A |
+| flat-1min | dura_ISF | 30 / 31 | 0.0042 | 1.1750 / 1.1708 | 1.2000 / 1.1958 | B |
+| flat-1min | variable_sens | 26 / 31 | 0.2000 | 42.4000 / 42.6000 | 41.7000 / 41.8000 | B |
+| steady-rise-1min | duraISFminutes | 31 / 31 | 8.0000 | 13.0000 / 5.0000 | 15.0000 / 10.0000 | C |
+| steady-rise-1min | duraISFaverage | 31 / 31 | 4.0000 | 140.5000 / 144.5000 | 162.5000 / 165.0000 | C |
+| steady-rise-1min | dura_ISF | 31 / 31 | 0.0493 | 1.0493 / 1.0000 | 1.0781 / 1.0542 | B |
+| steady-fall-1min | duraISFminutes | 31 / 31 | 9.0000 | 14.0000 / 5.0000 | 13.0000 / 5.0000 | C |
+| steady-fall-1min | duraISFaverage | 31 / 31 | 4.5000 | 154.0000 / 149.5000 | 146.5000 / 142.5000 | C |
+| steady-fall-1min | dura_ISF | 31 / 31 | 0.0630 | 1.0630 / 1.0000 | 1.0504 / 1.0000 | B |
+| meal-rise-1min | duraISFminutes | 31 / 31 | 212.0000 | 212.0000 / 0.0000 | 4.0000 / 0.0000 | C |
+| meal-rise-1min | duraISFaverage | 31 / 31 | 11.6620 | 100.3380 / 112.0000 | 174.0000 / 181.0000 | C |
+| meal-rise-1min | dura_ISF | 3 / 31 | 0.0063 | 1.0063 / 1.0000 | 1.0000 / 1.0000 | B |
+| plateau-high-1min | duraISFminutes | 24 / 31 | 4.0000 | 214.0000 / 210.0000 | 240.0000 / 240.0000 | A |
+| plateau-high-1min | duraISFaverage | 31 / 31 | 0.0845 | 179.8224 / 179.9070 | 180.0332 / 179.9796 | A |
+| plateau-high-1min | dura_ISF | 31 / 31 | 0.0257 | 2.5940 / 2.5683 | 2.6007 / 2.5996 | B |
+| noisy-1min | duraISFminutes | 31 / 31 | 90.0000 | 0.0000 / 90.0000 | 40.0000 / 80.0000 | D |
+| noisy-1min | duraISFaverage | 31 / 31 | 8.2857 | 167.0000 / 158.7143 | 162.1220 / 160.0000 | D |
+| noisy-1min | dura_ISF | 31 / 31 | 0.4441 | 1.0000 / 1.4441 | 1.2071 / 1.4000 | B |
+| noisy-1min | variable_sens | 31 / 31 | 8.4000 | 43.0000 / 34.6000 | 41.4000 / 35.7000 | B |
+| steady-rise-exact-1min | duraISFminutes | 31 / 31 | 8.0000 | 13.0000 / 5.0000 | 15.0000 / 10.0000 | C |
+| steady-rise-exact-1min | duraISFaverage | 31 / 31 | 4.0000 | 140.5000 / 144.5000 | 162.5000 / 165.0000 | C |
+| steady-rise-exact-1min | dura_ISF | 31 / 31 | 0.0493 | 1.0493 / 1.0000 | 1.0781 / 1.0542 | B |
+| meal-rise-gap6-1min | parabolaMinutes | 2 / 26 | 2.9167 | 22.0833 / 25.0000 | 46.0667 / 46.0667 | E |
+| meal-rise-gap6-1min | a0 | 2 / 26 | 0.1458 | 146.1403 / 145.9945 | 181.1707 / 181.1707 | E |
+| meal-rise-gap6-1min | a1 | 2 / 26 | 0.1083 | 13.4793 / 13.5876 | 18.0001 / 18.0001 | E |
+| meal-rise-gap6-1min | a2 | 2 / 26 | 0.0191 | 0.9834 / 1.0026 | 0.9974 / 0.9974 | E |
+| meal-rise-gap6-1min | bgAcceleration | 2 / 26 | 0.0382 | 1.9669 / 2.0051 | 1.9949 / 1.9949 | E |
+| meal-rise-gap6-1min | corrSqu | 2 / 26 | 0.0002 | 0.9995 / 0.9997 | 0.9999 / 0.9999 | E |
+| meal-rise-gap6-1min | duraISFminutes | 25 / 26 | 212.0000 | 212.0000 / 0.0000 | 4.0000 / 0.0000 | C |
+| meal-rise-gap6-1min | duraISFaverage | 25 / 26 | 11.6620 | 100.3380 / 112.0000 | 174.0000 / 181.0000 | C |
+| meal-rise-gap6-1min | acce_ISF | 2 / 26 | 0.0041 | 1.2115 / 1.2157 | 1.1993 / 1.1993 | F |
+| meal-rise-gap6-1min | dura_ISF | 3 / 26 | 0.0063 | 1.0063 / 1.0000 | 1.0000 / 1.0000 | B |
+| meal-rise-gap12-1min | duraISFminutes | 18 / 20 | 212.0000 | 212.0000 / 0.0000 | 4.0000 / 0.0000 | C |
+| meal-rise-gap12-1min | duraISFaverage | 18 / 20 | 11.6620 | 100.3380 / 112.0000 | 174.0000 / 181.0000 | C |
+| meal-rise-gap12-1min | dura_ISF | 3 / 20 | 0.0063 | 1.0063 / 1.0000 | 1.0000 / 1.0000 | B |
+| plateau-high-gap12-1min | duraISFminutes | 16 / 20 | 232.0000 | 232.0000 / 0.0000 | 240.0000 / 10.0000 | G |
+| plateau-high-gap12-1min | duraISFaverage | 18 / 20 | 1.5942 | 179.9058 / 181.5000 | 179.9217 / 180.6667 | G |
+| plateau-high-gap12-1min | dura_ISF | 18 / 20 | 1.5784 | 2.5784 / 1.0000 | 2.5984 / 1.0672 | B |
+| plateau-high-gap12-1min | variable_sens | 11 / 20 | 17.0000 | 25.0000 / 42.0000 | 25.0000 / 42.0000 | B |
+| meal-rise-duplicates-1min | duraISFminutes | 35 / 35 | 212.0000 | 212.0000 / 0.0000 | 4.0000 / 0.0000 | C |
+| meal-rise-duplicates-1min | duraISFaverage | 35 / 35 | 11.5391 | 100.4609 / 112.0000 | 173.6667 / 181.0000 | C |
+| meal-rise-duplicates-1min | dura_ISF | 3 / 35 | 0.0081 | 1.0081 / 1.0000 | 1.0000 / 1.0000 | B |
+
+Causes:
+
+- **A**: dura on raw 1 min readings (port) vs 5 min buckets (3.2.1): 3.2.1 ends at the oldest whole bucket, minutes in steps of 5
+- **B**: follows from duraISFminutes / duraISFaverage
+- **C**: dura on raw 1 min readings (port) vs 5 min buckets (3.2.1): the 5 % band average moves with every reading, so the port's plateau runs longer
+- **D**: dura on raw 1 min readings (port) vs 5 min buckets (3.2.1): 5x more readings, one noisy reading outside the 5 % band ends the port's plateau earlier
+- **E**: raw-fit switch after the gap: 3.2.1 fits raw readings only when the 3 newest span < 3 min, the port when they span < 8 min; for the 2 readings after the gap 3.2.1 fits the buckets, the port the raw readings
+- **F**: follows from the parabola
+- **G**: dura gap rule (> 13 min): the port measures the 12 min hole between real readings and goes on, 3.2.1 skips 2 gap-filled buckets (15 min) and stops
+
+Values equal on both sides:
+
+| scenario | series | readings | equal values |
+| --- | --- | --- | --- |
+| flat-1min | 110 mg/dL flat | 31 | glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2, bgAcceleration, corrSqu, duraISFaverage, acce_ISF, bg_ISF, pp_ISF |
+| steady-rise-1min | +1 mg/dL/min for 60 min, 110 to 170 | 31 | glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2, bgAcceleration, corrSqu, acce_ISF, bg_ISF, pp_ISF, variable_sens |
+| steady-fall-1min | -1 mg/dL/min for 60 min, 200 to 140 | 31 | glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2, bgAcceleration, corrSqu, acce_ISF, bg_ISF, pp_ISF, variable_sens |
+| meal-rise-1min | accelerating rise for 45 min, 100 to 181 | 31 | glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2, bgAcceleration, corrSqu, acce_ISF, bg_ISF, pp_ISF, variable_sens |
+| plateau-high-1min | 180 mg/dL with a slow 3 mg/dL wave | 31 | glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2, bgAcceleration, corrSqu, acce_ISF, bg_ISF, pp_ISF, variable_sens |
+| noisy-1min | 140 mg/dL drifting up, 6 mg/dL noise | 31 | glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2, bgAcceleration, corrSqu, acce_ISF, bg_ISF, pp_ISF |
+| flat-5min | 110 mg/dL flat | 7 | all 17 |
+| steady-rise-5min | +1 mg/dL/min for 60 min, 110 to 170 | 7 | all 17 |
+| steady-fall-5min | -1 mg/dL/min for 60 min, 200 to 140 | 7 | all 17 |
+| meal-rise-5min | accelerating rise for 45 min, 100 to 181 | 7 | all 17 |
+| plateau-high-5min | 180 mg/dL with a slow 3 mg/dL wave | 7 | all 17 |
+| noisy-5min | 140 mg/dL drifting up, 6 mg/dL noise | 7 | all 17 |
+| steady-rise-exact-1min | steady rise, timestamps exactly 60 s apart | 31 | glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2, bgAcceleration, corrSqu, acce_ISF, bg_ISF, pp_ISF, variable_sens |
+| meal-rise-gap6-1min | meal rise, no readings between 18 and 12 minutes before the end | 26 | glucose, delta, shortAvgDelta, longAvgDelta, bg_ISF, pp_ISF, variable_sens |
+| meal-rise-gap12-1min | meal rise, no readings between 24 and 12 minutes before the end | 20 | glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2, bgAcceleration, corrSqu, acce_ISF, bg_ISF, pp_ISF, variable_sens |
+| plateau-high-gap12-1min | high plateau, no readings between 24 and 12 minutes before the end | 20 | glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2, bgAcceleration, corrSqu, acce_ISF, bg_ISF, pp_ISF |
+| meal-rise-duplicates-1min | meal rise, every 7th reading arrives twice 8 s apart | 35 | glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2, bgAcceleration, corrSqu, acce_ISF, bg_ISF, pp_ISF, variable_sens |
+
+## 2. Upstream golden tests the port had dropped
+
+Re-added from `upstream/3.4.2.6+aisf3.2.1` (`GlucoseStatusTestAutoIsf`, `OpenAPSAutoISFPluginTest`), each run
+on the 3.2.1 copy and on the port. Tests: `LibreGoldenTest`, `ActivityAndExerciseTest`.
+
+| upstream test | value | upstream and 3.2.1 copy | port |
+| --- | --- | --- | --- |
+| calculateValidLibreGlucoseStatusAutoIsf | glucose, 3 deltas, date, parabolaMinutes, deltaPl, deltaPn, bgAcceleration, a0, a1, a2, corrSqu | upstream values | the same values |
+| calculateValidLibreGlucoseStatusAutoIsf | duraISFminutes | 35 | 11 (dura on the raw readings) |
+| calculateValidLibreGlucoseStatusAutoIsf | duraISFaverage | 221.5 | 116.1667 (dura on the raw readings) |
+| calculateValidGlucoseStatusWith10mGap | all 10 asserted values | upstream values | the same values |
+| early15mGapShouldReturnNoFit | corrSqu | 0 | 0 |
+| recentCalibrationShouldReturnNoFit | corrSqu | 0 | 0.9430: the port has no Libre calibration (removed in e1969ebecf), so it fits |
+| activityMonitor | all 5 cases | 1.0 | 1.0 |
+| withinISFLimitsTest, incl. the "Activity mode" line | 6 cases, Activity mode 0.35 | upstream values | the same values |
+
+The upstream Libre fixture's raw readings (113..124 mg/dL) are not the series its buckets were made from
+(214..228 mg/dL), so the size of the dura difference there only shows which data each version measures on.
+Section 1 measures it on consistent series.
+
+## 3. Activity monitor and sensitivity ratio
+
+Test: `ActivityAndExerciseTest`.
+
+**Activity monitor ratio, same steps (activity scale 0.5, inactivity scale 1.5, idle 22-6 h)**
+
+| case | port | 3.2.1 |
+| --- | --- | --- |
+| activity: 400 steps in the last 5 min | 0.850 | 0.850 |
+| partial activity: 250 steps in the last 5 min | 0.925 | 0.925 |
+| activity: 1600 steps in 30 min | 0.850 | 0.850 |
+| inactivity: 20 steps in 60 min | 1.300 | 1.300 |
+| partial inactivity: 150 steps in 60 min | 1.150 | 1.150 |
+| neutral: 400 steps in 60 min | 1.000 | 1.000 |
+| inactivity, but bg below target | 1.000 | 1.000 |
+| inactivity in sleeping hours (23 h, ignore overnight) | 1.000 | 1.000 |
+| activity with a temp target | 1.000 | 1.000 |
+| inactivity 30 min after app start | 1.000 | 1.000 |
+| phone not carried, phone steps | 1.000 | 1.000 |
+| phone not carried, 400 watch steps (port only: watch source) | 0.850 | 1.000 |
+
+**variable_sens (mg/dL/U) for temp targets and activity, flat 110 mg/dL, profile ISF 50**
+
+| case | port | 3.2.1 | port - 3.2.1 |
+| --- | --- | --- | --- |
+| no temp target, autosens 1.0 | 41.7 | 41.7 | 0.0 |
+| no temp target, autosens 0.8 | 41.7 | 41.7 | 0.0 |
+| exercise: TT 120, high TT raises sens | 74.3 | 74.3 | 0.0 |
+| exercise: TT 140 | 98.0 | 98.0 | 0.0 |
+| exercise: TT 100 (above normal target 99) | 42.5 | 42.5 | 0.0 |
+| TT 120, high TT raises sens off | 54.9 | 54.9 | 0.0 |
+| resistance: TT 80, low TT lowers sens | 23.8 | 23.8 | 0.0 |
+| TT 5.5 mmol/L as each version stores it (port 99.0857, 3.2.1 99.0), autosens 0.8 | 41.0 | 40.9 | 0.1 |
+| activity 0.85, autosens 1.0 | 49.0 | 49.0 | 0.0 |
+| activity 0.85, autosens 0.8 | 52.1 | 49.0 | 3.1 |
+| inactivity 1.3, autosens 1.0 | 34.7 | 32.1 | 2.6 |
+| inactivity 1.3, autosens 0.7 | 59.5 | 32.1 | 27.4 |
+| inactivity 1.3, autosens 1.1 | 34.7 | 32.1 | 2.6 |
+
+The port caps the activity ratio with autosens (`activitySensitivityRatio`, issue #2 on blaqone/AAPS-autoISF):
+on activity the smaller of the two, on inactivity autosens when it is below 1, else the larger of the two
+but at most autosens max. 3.2.1 uses the activity ratio alone. The 0.1 for the 5.5 mmol/L temp target is the
+target value itself (99.0857 against 99.0 mg/dL).
+
+## 4. Loop cadence on 1 minute readings
+
+The real `PostCalculationRunner` gate of the port against the 3.4.2.6 rule (`InvokeLoopWorker`: every new
+reading runs the loop). R = loop run, S = loop run in which an SMB is possible (last bolus older than the SMB
+interval - 6 s), - = no run. Minutes 0 to 12. Test: `LoopCadenceTableTest`.
+
+| loop interval | SMB interval | event | bolus | port | 3.4.2.6 | runs port / 3.4 | S port / 3.4 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1 | one SMB, by the run at minute 0 | run + 0 s | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 13 / 13 |
+| 1 | 2 | one SMB, by the run at minute 0 | run + 0 s | `S R S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 13 / 13 | 12 / 12 |
+| 1 | 3 | one SMB, by the run at minute 0 | run + 0 s | `S R R S S S S S S S S S S` | `S R R S S S S S S S S S S` | 13 / 13 | 11 / 11 |
+| 1 | 1 | one SMB, by the run at minute 0 | run + 10 s | `S - S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 12 / 13 | 12 / 12 |
+| 1 | 2 | one SMB, by the run at minute 0 | run + 10 s | `S R - S S S S S S S S S S` | `S R R S S S S S S S S S S` | 12 / 13 | 11 / 11 |
+| 1 | 3 | one SMB, by the run at minute 0 | run + 10 s | `S R R - S S S S S S S S S` | `S R R R S S S S S S S S S` | 12 / 13 | 10 / 10 |
+| 1 | 1 | SMB on every possible run | run + 0 s | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 13 / 13 |
+| 1 | 1 | SMB on every possible run | run + 10 s | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 13 | 7 / 7 |
+| 1 | 2 | SMB on every possible run | run + 10 s | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 9 / 13 | 5 / 5 |
+| 1 | 3 | SMB on every possible run | run + 10 s | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 10 / 13 | 4 / 4 |
+| 1 | 1 | one manual bolus in minute 0, no SMB | at 0:30 | `S - S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 12 / 13 | 12 / 12 |
+| 1 | 2 | one manual bolus in minute 0, no SMB | at 0:30 | `S R - S S S S S S S S S S` | `S R R S S S S S S S S S S` | 12 / 13 | 11 / 11 |
+| 1 | 3 | one manual bolus in minute 0, no SMB | at 0:30 | `S R R - S S S S S S S S S` | `S R R R S S S S S S S S S` | 12 / 13 | 10 / 10 |
+| 1 | 1 | one manual bolus in minute 0, no SMB | at 0:55 | `S R S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 13 / 13 | 12 / 12 |
+| 1 | 3 | one manual bolus in minute 0, no SMB | at 0:55 | `S R R R S S S S S S S S S` | `S R R R S S S S S S S S S` | 13 / 13 | 10 / 10 |
+| 5 | 1 | one SMB, by the run at minute 0 | run + 0 s | `S - - - - S - - - - S - -` | `S S S S S S S S S S S S S` | 3 / 13 | 3 / 13 |
+| 5 | 3 | one SMB, by the run at minute 0 | run + 0 s | `S - - - - S - - - - S - -` | `S R R S S S S S S S S S S` | 3 / 13 | 3 / 11 |
+| 5 | 3 | SMB on every possible run | run + 10 s | `S - - - - S - - - - S - -` | `S R R R S R R R S R R R S` | 3 / 13 | 3 / 4 |
+| 5 | 1 | one manual bolus in minute 0, no SMB | at 0:30 | `S - - - - S - - - - S - -` | `S R S S S S S S S S S S S` | 3 / 13 | 3 / 12 |
+| 5 | 3 | one manual bolus in minute 0, no SMB | at 0:30 | `S - - - - S - - - - S - -` | `S R R R S S S S S S S S S` | 3 / 13 | 3 / 10 |
+
+With loop interval 1 the "S" count is the same on both sides in every case: the port leaves out only runs
+in which no SMB could be given and whose SMB interval ends before the next reading. Such a left-out run
+also sets no temp basal. From the gate (loop 20 s after the reading, 30 s reading jitter), a bolus that lands
+between 20 and 50 s after a reading causes one skip; tested at 30 s ("run + 10 s", "at 0:30", skip) and at
+55 s ("at 0:55", no skip).
+
+## 5. determine_basal end to end
+
+The same inputs through the port's `DetermineBasalAutoISF` and through the 3.2.1 copy. "insulin next 30 min"
+= SMB + 30 minutes of the temp basal the run sets, or of the profile basal when it sets none. Test:
+`DetermineBasalReplayTest`.
+
+| case | SMB port | SMB 3.2.1 | temp port | temp 3.2.1 | eventualBG port | eventualBG 3.2.1 | insulinReq port | insulinReq 3.2.1 | insulin next 30 min port | 3.2.1 | port - 3.2.1 | cause |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| baseline: BG 160 +4, IOB 2.5 | 0.20 | 0.20 | 0.00 for 30 min | 0.00 for 30 min | 261.00 | 261.00 | 0.48 | 0.48 | 0.200 | 0.200 | 0.000 | equal: SMB with a 30 min zero temp |
+| short low temp: BG 120 +6, IOB 1.5 | 0.15 | 0.15 | 0.03 for 30 min | 0.97 for 30 min | 244.00 | 244.00 | 0.32 | 0.32 | 0.165 | 0.635 | -0.470 | smbLowTempReq inverted (upstream AAPS #5082): port basal * (30 - durationReq) / 30, 3.2.1 basal * durationReq / 30 |
+| short low temp: BG 110 +0, IOB 0.5 | 0.05 | 0.05 | 0.60 for 30 min | 0.40 for 30 min | 116.00 | 116.00 | 0.12 | 0.12 | 0.350 | 0.250 | 0.100 | smbLowTempReq inverted (upstream AAPS #5082): port basal * (30 - durationReq) / 30, 3.2.1 basal * durationReq / 30 |
+| short low temp, no SMB (insulinReq < 0): BG 120 +0, IOB 1.0 | none | none | 0.20 for 30 min | 0.80 for 30 min | 133.00 | 133.00 | -0.04 | -0.04 | 0.100 | 0.400 | -0.300 | smbLowTempReq inverted (upstream AAPS #5082): port basal * (30 - durationReq) / 30, 3.2.1 basal * durationReq / 30 |
+| mmol profile: BG 160 +4, IOB 1.0 | 0.50 | 0.50 | 3.00 for 30 min | 3.00 for 30 min | 243.00 | 243.00 | 1.94 | 1.94 | 2.000 | 2.000 | 0.000 | mmol factor: port 18.01559 (ISF 50.4437, target 99.0857), 3.2.1 18.0 (ISF 50.4, target 99.0); equal after rounding here, see the sweep |
+| mmol profile, short low temp: BG 120 +6, IOB 1.5 | 0.15 | 0.15 | 0.07 for 30 min | 0.93 for 30 min | 244.00 | 244.00 | 0.34 | 0.34 | 0.185 | 0.615 | -0.430 | smbLowTempReq inverted (upstream AAPS #5082): port basal * (30 - durationReq) / 30, 3.2.1 basal * durationReq / 30 |
+| TT 100 mg/dL, SMB with high TT off: BG 160 +4, IOB 1.0 | none | 0.50 | 3.00 for 30 min | 3.00 for 30 min | 243.00 | 243.00 | 1.94 | 1.94 | 1.500 | 2.000 | -0.500 | SMB with high TT: port off when round(target) > 99 (Constants.isAboveNormalTarget), 3.2.1 off when target > 100 |
+| TT 101 mg/dL, SMB with high TT off: BG 160 +4, IOB 1.0 | none | none | 3.00 for 30 min | 3.00 for 30 min | 243.00 | 243.00 | 1.92 | 1.92 | 1.500 | 1.500 | 0.000 | equal: both disable SMB above 100 |
+| TT 5.5 mmol/L, SMB with high TT off: BG 160 +4, IOB 1.0 | 0.50 | 0.50 | 3.00 for 30 min | 3.00 for 30 min | 243.00 | 243.00 | 1.94 | 1.94 | 2.000 | 2.000 | 0.000 | both keep SMB on (99.0857 rounds to 99, 99.0 is not above 100); the rest as in the mmol case |
+| last bolus SMB interval - 6 s ago (2:54): BG 160 +4, IOB 1.0 | 0.50 | none | 3.00 for 30 min | 3.00 for 30 min | 243.00 | 243.00 | 1.94 | 1.94 | 2.000 | 1.500 | 0.500 | SMB interval: port SmbIntervalGate allows at interval - 6 s exactly, 3.2.1 needs more than interval - 6 s |
+| inactivity 1.3, autosens 0.7: BG 140 +0, IOB 0.5 | 0.35 | 0.35 | 2.14 for 30 min | 2.74 for 30 min | 146.00 | 146.00 | 0.72 | 0.72 | 1.420 | 1.720 | -0.300 | inactivity: port sensitivity ratio = autosens 0.7 when autosens < 1 (activitySensitivityRatio), 3.2.1 = activity ratio 1.3 |
+
+**Port against 3.2.1 over 2898 inputs (mg/dL profile, no TT, no activity)**
+
+| decisions | count | insulin next 30 min, mean difference port - 3.2.1 | largest difference |
+| --- | --- | --- | --- |
+| equal | 2621 | 0 | 0 |
+| differ by the smbLowTempReq formula only | 277 | 0.012 | -0.470 |
+| differ for another reason | 0 |  |  |
+
+**mmol factor alone (port algorithm, 18.01559 against 18.0): 132 of 2898 decisions differ (108 by at most 0.05 U, 18 by 0.05 to 0.2 U, 6 by more than 0.2 U over 30 min); largest -1.015 U at BG 140, delta 10, IOB 1.5**
+
+| inputs | SMB 18.01559 | SMB 18.0 | temp 18.01559 | temp 18.0 | insulin next 30 min, difference |
+| --- | --- | --- | --- | --- | --- |
+| BG 80, delta 0, IOB 1.5 | none | none | 1.00 for 30 min | 0.00 for 60 min | 0.500 |
+| BG 96, delta -2, IOB 3.0 | none | none | 1.00 for 30 min | 0.00 for 60 min | 0.500 |
+| BG 140, delta 8, IOB 1.5 | 0.45 | 0.45 | 0.97 for 30 min | 2.86 for 30 min | -0.945 |
+| BG 140, delta 10, IOB 1.5 | 0.50 | 0.50 | 0.97 for 30 min | 3.00 for 30 min | -1.015 |
+| BG 144, delta -4, IOB 2.0 | none | none | 1.00 for 30 min | 0.00 for 60 min | 0.500 |
+| BG 180, delta 0, IOB 2.0 | 0.50 | 0.50 | 0.97 for 30 min | 3.00 for 30 min | -1.015 |
+
+The mmol sweep runs the port's algorithm twice, with the profile converted by 18.01559 and by 18.0, so only the
+factor differs. The differences above 0.2 U are threshold flips (reasons in `mmol-factor-sweep-reasons.txt`):
+
+- eventualBG 99 against target 99.0857 or 99.0: "99 < 99.0857" sets a neutral temp of 1 U/h, "99 >= 99" a
+  60 minute zero temp (port +0.5 U over 30 min).
+- durationReq 1 against 0: the slightly higher target makes the worst case insulin just positive, the SMB
+  branch sets a 30 minute low temp of 0.97 U/h and returns before the high temp of 2.86 to 3 U/h (port up to
+  1.015 U less over 30 min). With the 3.2.1 formula that low temp would be 0.03 U/h.
+
+## Not covered
+
+- Real recorded readings of the owner (aapsLogs, Juggluco export) were not replayed.
+- Smoothing (`ApsAutoIsfSmoothedBg`, UKF) and the Libre calibration path.
+- AutoISF factors and determine_basal in one chain (each is compared on its own), iobTH, SMB delivery ratio
+  by BG range, and the plugin code that builds `OapsProfileAutoIsf`.
+- Readings that come early, late or with timestamp jitter at the loop gate.
