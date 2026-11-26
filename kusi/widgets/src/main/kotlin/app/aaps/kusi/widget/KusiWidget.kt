@@ -52,10 +52,6 @@ import app.aaps.kusi.widget.WidgetLogic.MeterLevel
 import java.text.SimpleDateFormat
 import java.util.Date
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 /**
  * KUSI: phone widgets. Port of the 3.4.2.6 kusi home-screen widget (there: app.aaps.ui.widget.Widget) as its own
@@ -88,8 +84,8 @@ class KusiWidget : AppWidgetProvider() {
         private const val TAG = "KusiWidget"
         private const val EXTRA_FROM = "from"
 
-        /** One render at a time, off the main thread (3.4 used one handler thread for the same reason) */
-        private val renderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+        /** Off the main thread, one whole render after the other in start order, as 3.4's handler thread did, see [SerialRenderer] */
+        private val renders = SerialRenderer()
 
         /** Delayed follow-up renders, see [scheduleLockFollowUp] */
         private val handler by lazy { Handler(Looper.getMainLooper()) }
@@ -222,7 +218,7 @@ class KusiWidget : AppWidgetProvider() {
             config.AAPSCLIENT2     -> views.setInt(R.id.glass_tint, "setColorFilter", color(R.color.kusi_widget_glass_tint_aapsclient2))
         }
 
-        renderScope.launch {
+        renders.launch {
             try {
                 if (config.appInitialized) {
                     statsCache.refreshIfNeeded()

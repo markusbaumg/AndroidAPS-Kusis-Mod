@@ -35,15 +35,12 @@ import app.aaps.core.objects.extensions.round
 import app.aaps.kusi.widget.LockWidgetLogic
 import app.aaps.kusi.widget.LockWidgetLogic.PaletteKind
 import app.aaps.kusi.widget.LockWidgetRenderer
+import app.aaps.kusi.widget.SerialRenderer
 import app.aaps.kusi.widget.WidgetLogic
 import app.aaps.kusi.widget.WidgetLogic.BasalState
 import app.aaps.kusi.widget.WidgetStatsCache
 import app.aaps.kusi.widgets.R
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
@@ -57,7 +54,8 @@ import java.util.concurrent.ConcurrentHashMap
  * Type only, no card: BG + trend arrow, age · IOB, one conditional line (loop / temp target / unusual basal / carbs) and,
  * in size L, time in range 24 h. Display only: no bolus, no wizard, a tap opens AAPS. Reads the same read-only sources
  * as the kusi home widget; never reads ISF (nothing that runs AutoISF). Updated through KusiWidgetUpdater (new BG, loop, 60 s tick).
- * Everything runs on its own handler thread inside try/catch, so a render error can never take down the AAPS process.
+ * Every render runs off the main thread, whole and in start order ([SerialRenderer], 3.4: one handler thread), inside
+ * try/catch, so a render error can never take down the AAPS process.
  */
 class LockWidget : AppWidgetProvider() {
 
@@ -80,8 +78,8 @@ class LockWidget : AppWidgetProvider() {
         private const val TAG = "LockWidget"
         private const val EXTRA_FROM = "from"
 
-        /** One render at a time, off the main thread (3.4: one handler thread) */
-        private val renderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+        /** Off the main thread, one whole render after the other in start order, as 3.4's handler thread did, see [SerialRenderer] */
+        private val renders = SerialRenderer()
 
         /** Last rendered state per widget id: an unchanged state is not sent to the host again */
         private val lastKeys = ConcurrentHashMap<Int, String>()
@@ -143,7 +141,7 @@ class LockWidget : AppWidgetProvider() {
 
     private fun render(manager: AppWidgetManager, ids: IntArray, force: Boolean) {
         val ctx = appContext
-        renderScope.launch {
+        renders.launch {
             try {
                 if (!config.appInitialized) return@launch
                 statsCache.refreshIfNeeded()
