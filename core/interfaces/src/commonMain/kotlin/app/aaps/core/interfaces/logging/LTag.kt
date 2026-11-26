@@ -4,6 +4,8 @@ enum class LTag(val tag: String, val defaultValue: Boolean = true, val requiresR
     CORE("CORE"),
     APS("APS"),
     AUTOSENS("AUTOSENS", defaultValue = false),
+    // KUSI: autoisf-log-tag. Verbose AutoISF traces (the full IOB array of every run), off by default.
+    AUTOISF("AUTOISF", defaultValue = false),
     AUTOMATION("AUTOMATION"),
     AUTOTUNE("AUTOTUNE", defaultValue = false),
     BGSOURCE("BGSOURCE"),
