@@ -605,7 +605,8 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                 isProtectionCheckActive = false
                 if (result != ProtectionResult.GRANTED) {
                     mainViewModel.setShowAuthFailedDialog(true)
-                } else kusiWidgetWizard.openIfRequested(this) { navController?.let { handleNavigationRequest(NavigationRequest.Element(ElementType.BOLUS_WIZARD), it); true } ?: false } // KUSI: widget wizard
+                }
+                kusiWidgetWizard.afterAppProtection(this, result, { navController }, ::handleNavigationRequest) // KUSI: widget wizard
             }
         }
     }

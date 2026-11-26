@@ -18,12 +18,15 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.di.injectMetroMembers
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.overview.LastBgData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.protection.ProtectionResult
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.kusi.widget.WidgetLogic.Block
 import app.aaps.kusi.widget.WidgetLogic.WizardBlock
 import app.aaps.kusi.widgets.R
@@ -61,6 +64,19 @@ class WidgetWizard(
     companion object {
 
         const val ACTION_OPEN_WIZARD = "app.aaps.kusi.widget.OPEN_WIZARD"
+
+        /** What the calculator pill opens: the stock bolus wizard, as the overview's wizard button */
+        val WIZARD_REQUEST: NavigationRequest = NavigationRequest.Element(ElementType.BOLUS_WIZARD)
+
+        /**
+         * One attempt to open the wizard through the main activity's navigation. false while the activity has no
+         * navigation controller yet (cold start); [openIfRequested] then tries again.
+         */
+        fun <N : Any> openWizard(navController: () -> N?, navigate: (NavigationRequest, N) -> Unit): Boolean {
+            val nc = navController() ?: return false
+            navigate(WIZARD_REQUEST, nc)
+            return true
+        }
 
         /** How long a cold-started main activity may take to build its navigation */
         const val OPEN_RETRY_MS = 3_000L
@@ -150,10 +166,32 @@ class WidgetWizard(
     }
 
     /**
-     * Hook 2 of the main activity, after its APPLICATION protection was granted. Runs [open] once per armed tap, unless
-     * the lock refuses it. [open] is the activity's own navigation to the bolus wizard, which asks for the BOLUS
-     * authorization like the overview's wizard button. It returns false while the activity's navigation is not built
-     * yet (cold start: the composition sets it on the first frame); then it is tried again for [OPEN_RETRY_MS].
+     * Hook 2 of the main activity: its own line after the APPLICATION protection of refreshOnResume answered, so the
+     * core if / else stays as it is. Granted: opens the bolus wizard once per armed tap through the activity's own
+     * navigation ([navigate] = its handleNavigationRequest, [navController] = its controller, null until the
+     * composition built it), with the same NavigationRequest.Element(BOLUS_WIZARD) as the overview's wizard button,
+     * which asks for the BOLUS authorization. Not granted: drops the request, so a later resume does not open the
+     * wizard. Never throws into the activity.
+     */
+    fun <N : Any> afterAppProtection(activity: ComponentActivity, result: ProtectionResult, navController: () -> N?, navigate: (NavigationRequest, N) -> Unit) {
+        try {
+            if (result != ProtectionResult.GRANTED) return drop()
+            openIfRequested(activity) { openWizard(navController, navigate) }
+        } catch (e: Throwable) {
+            aapsLogger.error(LTag.WIDGET, "Widget carbs: open hook failed", e)
+        }
+    }
+
+    /** Drops a pending main activity request (its protection was not granted) */
+    @Synchronized fun drop() {
+        requestedAt = null
+    }
+
+    /**
+     * After the main activity's APPLICATION protection was granted ([afterAppProtection]). Runs [open] once per armed
+     * tap, unless the lock refuses it. [open] is the activity's own navigation to the bolus wizard, which asks for the
+     * BOLUS authorization like the overview's wizard button. It returns false while the activity's navigation is not
+     * built yet (cold start: the composition sets it on the first frame); then it is tried again for [OPEN_RETRY_MS].
      */
     fun openIfRequested(activity: ComponentActivity, open: () -> Boolean) {
         val valid = synchronized(this) {
