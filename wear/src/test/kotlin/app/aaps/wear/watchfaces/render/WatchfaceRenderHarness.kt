@@ -15,6 +15,9 @@ import androidx.preference.PreferenceManager
 import androidx.wear.watchface.TapType
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.weardata.EventData
+import app.aaps.core.interfaces.rx.weardata.LoopStatusData
+import app.aaps.core.interfaces.rx.weardata.LoopStatusData.LoopMode.CLOSED
+import app.aaps.core.interfaces.rx.weardata.LoopStatusData.LoopMode.OPEN
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
@@ -37,6 +40,7 @@ import app.aaps.wear.watchfaces.orbit.OrbitFaceLogic
 import app.aaps.wear.watchfaces.orbit.OrbitWatchface
 import app.aaps.wear.watchfaces.utils.SimpleUi
 import app.aaps.wear.watchfaces.common.KusiWatchFace
+import app.aaps.wear.watchfaces.common.LoopTimeMemory
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -112,6 +116,11 @@ class WatchfaceRenderHarness {
         val pendingAgoMs: Long? = null,
         /** The watch's own battery (percent), shown at the bottom of the always-on look. */
         val battery: Int = 82,
+        /**
+         * 4.x: a valid enact this many minutes ago was received before (the faces' persisted [LoopTimeMemory]); the
+         * state's own status then carries openApsStatus = -1, as the 4.x phone sends after a run that changed nothing.
+         */
+        val lastEnactAgoMin: Int? = null,
         val data: (now: Long) -> ComplicationData
     )
 
@@ -159,16 +168,22 @@ class WatchfaceRenderHarness {
         return single to EventData.GraphData(pts)
     }
 
+    /**
+     * The phone's status. [loopAgeMin] is the openApsStatus of THIS status: the 4.x phone sends the enact time only after
+     * a loop run that changed something (temp basal or SMB) and -1 (null here) after every other run; the -1-after-an-enact
+     * states set [RenderState.lastEnactAgoMin] as well (the faces remember the last valid time).
+     */
     private fun status(
         now: Long, loopAgeMin: Int? = 2, iob: String = "1.25", cob: String = "12g", basal: String = "0.85 U/h",
         tt: String = "5.5", ttLevel: Int = 0, external: String = "", reservoir: String = "142U", reservoirLevel: Int = 0,
-        battery: String = "78", batteryLevel: Int = 1
+        battery: String = "78", batteryLevel: Int = 1, mode: LoopStatusData.LoopMode = LoopStatusData.LoopMode.UNKNOWN
     ): EventData.Status {
         val loopAt = loopAgeMin?.let { now - it * 60_000L } ?: -1L
         return EventData.Status(
             dataset = 0, externalStatus = external, iobSum = loc(iob), iobDetail = loc("(0.80|0.45)"), cob = cob, currentBasal = loc(basal),
             battery = battery, rigBattery = "64%", openApsStatus = loopAt, bgi = loc("-0.4"), batteryLevel = batteryLevel, patientName = "",
-            tempTarget = loc(tt), tempTargetLevel = ttLevel, reservoirString = reservoir, reservoir = 142.0, reservoirLevel = reservoirLevel
+            tempTarget = loc(tt), tempTargetLevel = ttLevel, reservoirString = reservoir, reservoir = 142.0, reservoirLevel = reservoirLevel,
+            loopMode = mode
         )
     }
 
@@ -263,6 +278,16 @@ class WatchfaceRenderHarness {
         RenderState("sentinel_high_400") { now -> data(now, 22.3, "↗", "+0.4", 1) },
         RenderState("no_profile") { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, iob = "", cob = "", basal = "", external = "Kein Profil")) },
         RenderState("loop_never_pump") { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, loopAgeMin = null)) },
+        // 4.x input: openApsStatus = -1 after a valid enact (runs that changed nothing; then the loop stopped)
+        RenderState("m1_enact_9", lastEnactAgoMin = 9) { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, loopAgeMin = null, mode = CLOSED)) },
+        RenderState("m1_enact_15", lastEnactAgoMin = 15) { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, loopAgeMin = null, mode = CLOSED)) },
+        RenderState("m1_enact_23", lastEnactAgoMin = 23) { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, loopAgeMin = null, mode = CLOSED)) },
+        RenderState("m1_enact_23_low", lastEnactAgoMin = 23) { now -> data(now, 3.2, "↘", "-0.2", -1, st = status(now, loopAgeMin = null, mode = CLOSED)) },
+        RenderState("m1_enact_75", lastEnactAgoMin = 75) { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, loopAgeMin = null, mode = CLOSED)) },
+        RenderState("m1_open_enact_40", lastEnactAgoMin = 40) { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, loopAgeMin = null, mode = OPEN)) },
+        RenderState("m1_enact_23_ambient", mode = Mode.AMBIENT, lastEnactAgoMin = 23) { now ->
+            data(now, 6.4, "→", "+0.1", 0, st = status(now, loopAgeMin = null, mode = CLOSED))
+        },
         RenderState("reservoir_critical") { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, reservoir = "5U", reservoirLevel = 2)) },
         RenderState("reservoir_critical_zero_basal_kh") { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, basal = "0.00 U/h", reservoir = "5U", reservoirLevel = 2)) },
         RenderState("phone_lost_zero_basal_kh", phoneReachable = false) { now ->
@@ -599,6 +624,8 @@ class WatchfaceRenderHarness {
             Face.ORBIT -> Robolectric.buildService(OrbitWatchface::class.java).get().also { inject(it, sp, context) }
         }
         val now = System.currentTimeMillis()
+        // 4.x: the valid enact received before this state's -1 status, as the faces persist it
+        s.lastEnactAgoMin?.let { sp.putLong(LoopTimeMemory.KEY, now - it * 60_000L) }
         phoneGerman = s.lang == "de"
         val d = s.data(now)
         val guard: BolusRequestGuard = when (wf) {
