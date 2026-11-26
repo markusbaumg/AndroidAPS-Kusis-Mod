@@ -130,6 +130,7 @@ class ConfigurationActivity : WearPreferenceActivity(), CustomWatchfaceSettingsH
     suspend fun awaitEditorSession(): EditorSession = editorSessionDeferred!!.await()
 
     override fun createPreferenceFragment(): PreferenceFragmentCompat {
+        app.aaps.wear.kusi.KusiFaceSettings.fragmentFor(watchfaceComponentName?.className)?.let { return it } // KUSI: watch faces
         val configFileName = intent.action
 
         // CustomWatchface has its own screen, built in code, so it needs no xml here - see

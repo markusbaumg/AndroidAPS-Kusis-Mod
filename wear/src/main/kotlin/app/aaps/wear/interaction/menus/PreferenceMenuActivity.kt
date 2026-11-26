@@ -38,6 +38,7 @@ class PreferenceMenuActivity : MenuListActivity() {
             // neither exists in the Watch Face Format face, and a watch that can still run them can
             // reach their settings by long-pressing the face.
             add(MenuItem(R.drawable.watchface_custom, getString(R.string.label_watchface_custom), loadedWatchFaceImage()))
+            app.aaps.wear.kusi.KusiFaceSettings.menuFace(sp)?.let { add(MenuItem(it.icon, getString(it.label))) } // KUSI: watch faces
         }
 
     /**
@@ -90,6 +91,8 @@ class PreferenceMenuActivity : MenuListActivity() {
             getString(R.string.label_watchface_custom)     -> startActivity(Intent(this, WatchfaceConfigurationActivity::class.java).apply {
                 putExtra(getString(R.string.key_selected_watchface), SelectedWatchFace.CUSTOM.ordinal)
             })
+
+            else                                           -> app.aaps.wear.kusi.KusiFaceSettings.openFromMenu(this, sp, position) // KUSI: watch faces
         }
     }
 }
