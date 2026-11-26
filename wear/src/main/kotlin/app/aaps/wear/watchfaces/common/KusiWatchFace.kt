@@ -1,0 +1,445 @@
+/*
+ * The MIT License (MIT)
+ *
+ * Copyright (c) 2015 ustwo studio inc (www.ustwo.com)
+ *
+ * Adapted for AndroidAPS
+ * Migrated to AndroidX WatchFaceService
+ */
+
+package app.aaps.wear.watchfaces.common
+
+import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.text.format.DateFormat
+import android.view.SurfaceHolder
+import android.view.WindowInsets
+import androidx.annotation.VisibleForTesting
+import androidx.wear.watchface.CanvasType
+import androidx.wear.watchface.ComplicationSlot
+import androidx.wear.watchface.ComplicationSlotsManager
+import androidx.wear.watchface.DrawMode
+import androidx.wear.watchface.Renderer
+import androidx.wear.watchface.TapEvent
+import androidx.wear.watchface.WatchFace
+import androidx.wear.watchface.WatchFaceService
+import androidx.wear.watchface.WatchFaceType
+import androidx.wear.watchface.WatchState
+import androidx.wear.watchface.style.CurrentUserStyleRepository
+import androidx.wear.watchface.style.WatchFaceLayer
+import app.aaps.wear.watchfaces.utils.WatchFaceTime
+import app.aaps.wear.watchfaces.utils.WatchMode
+import app.aaps.wear.watchfaces.utils.WatchShape
+import java.time.ZonedDateTime
+import java.util.TimeZone
+
+/**
+ * KUSI: watch faces. Base service of the Halo, Glass and Orbit faces.
+ *
+ * This is the 3.4.2.6 kusi `watchfaces/utils/WatchFace.kt` (the stock AndroidX WatchFaceService bridge plus the kusi
+ * additions: [isLiveRender], [isHeadless] / [onWatchStateKnown], [latestEpochMillis] and the offline render entry
+ * points of the unit-test harness), kept as its own class so the stock 4.x `utils/WatchFace` stays untouched (the
+ * renderer there is private, so these additions cannot be made from a subclass). The kusi faces bind no complication
+ * slots and draw everything in [onDraw]; the 4.x additions of the stock base (complication slot rendering, overlay
+ * pass, preview refresh) are therefore not needed here.
+ */
+@SuppressLint("Deprecated")
+abstract class KusiWatchFace : WatchFaceService() {
+
+    // State accessible to subclasses
+    protected var faceRect = Rect()
+    protected var is24HourFormat = false
+    protected val previousTime = WatchFaceTime()
+    protected val latestTime = WatchFaceTime()
+    protected var isAmbient = false
+    protected var lowBitAmbient = false
+    protected var burnInProtection = false
+
+    /**
+     * False while the renderer draws for an editor / complication preview or screenshot
+     * (renderParameters other than the default interactive ones). Faces can skip interactive-only elements then.
+     */
+    protected var isLiveRender = true
+    protected var watchShape = WatchShape.UNKNOWN
+    protected var layoutComplete = false
+
+    /** True for the headless instance (watch face picker / editor preview); known from [onWatchStateKnown] on. */
+    protected var isHeadless = false
+
+    /** Epoch millis of the time being rendered (the renderer's ZonedDateTime), so ages and the clock share one time source. */
+    protected var latestEpochMillis = 0L
+
+    protected val currentWatchMode: WatchMode
+        get() = when {
+            !isAmbient                        -> WatchMode.INTERACTIVE
+            burnInProtection && lowBitAmbient -> WatchMode.LOW_BIT_BURN_IN
+            burnInProtection                  -> WatchMode.BURN_IN
+            lowBitAmbient                     -> WatchMode.LOW_BIT
+            else                              -> WatchMode.AMBIENT
+        }
+
+    fun getWidth(): Int = faceRect.width()
+    fun getHeight(): Int = faceRect.height()
+    fun getTime(): WatchFaceTime = latestTime
+
+    // Abstract methods for subclasses (maintain backward compatibility)
+
+    /**
+     * Get update rate for interactive mode in milliseconds.
+     *
+     * Determines how frequently the watchface redraws when in interactive (active) mode.
+     * Faster rates provide smoother animations (e.g., second hand) but consume more battery.
+     *
+     * Default: 60000ms (1 minute) - updates only when minute changes
+     * Common values:
+     * - 1000ms: Update every second (for second hand)
+     * - 60000ms: Update every minute (battery efficient)
+     *
+     * @return Update interval in milliseconds
+     */
+    protected open fun getInteractiveModeUpdateRate(): Long = 60 * 1000L
+
+    /**
+     * Called when watchface layout is established.
+     *
+     * Invoked once after watchface service starts, providing screen geometry info.
+     * Use this to calculate layout positions, sizes, and prepare view measurements.
+     *
+     * @param shape Screen shape (ROUND, SQUARE, or RECTANGLE)
+     * @param screenBounds Full screen dimensions as Rect
+     * @param screenInsets System UI insets (chin, notches, etc.) - may be null
+     */
+    @Suppress("SameParameterValue")
+    protected open fun onLayout(shape: WatchShape, screenBounds: Rect, screenInsets: WindowInsets?) {}
+
+    /**
+     * Called when time changes.
+     *
+     * Invoked when time updates according to interactive mode update rate.
+     * Typically used to detect minute/hour changes and trigger data updates.
+     *
+     * Default behavior: No-op. Override to handle time-based updates.
+     *
+     * @param oldTime Previous time value
+     * @param newTime Current time value (use hasMinuteChanged(), hasHourChanged())
+     */
+    protected open fun onTimeChanged(oldTime: WatchFaceTime, newTime: WatchFaceTime) {}
+
+    /**
+     * Render the watchface on the canvas.
+     *
+     * Called whenever the watchface needs to be drawn:
+     * - Time updates (based on interactive mode update rate)
+     * - Watch mode changes (interactive ↔ ambient)
+     * - Data updates (BG, IOB, etc.)
+     * - Invalidation requests
+     *
+     * Implementation must:
+     * - Draw all watchface elements (time, date, BG, complications, charts, etc.)
+     * - Adapt rendering for current watch mode (use isAmbient(), isLowBitAmbient())
+     * - Use lazy initialization pattern (check ::binding.isInitialized)
+     * - Be fast (<16ms for 60fps, ideally <5ms)
+     *
+     * Rendering guidelines:
+     * - Interactive mode: Full color, anti-aliasing, animations
+     * - Ambient mode: Black & white only, no anti-aliasing, simplified
+     * - Low-bit ambient: Additional restrictions (no gradients)
+     *
+     * @param canvas Drawing canvas to render watchface on
+     */
+    protected abstract fun onDraw(canvas: Canvas)
+
+    /**
+     * Called when watch mode changes.
+     *
+     * Invoked when watch transitions between modes:
+     * - INTERACTIVE: Watch is active, full color rendering
+     * - AMBIENT: Watch in always-on display, power-saving mode
+     * - LOW_BIT: Ambient with limited color depth (black & white only)
+     * - LOW_BIT_BURN_IN: Low-bit with burn-in protection requirements
+     *
+     * Typical actions:
+     * - Update colors (setColorDark/Bright/LowRes)
+     * - Adjust second hand visibility
+     * - Simplify rendering for ambient modes
+     * - Trigger redraw
+     *
+     * @param watchMode New watch mode
+     */
+    protected open fun onWatchModeChanged(watchMode: WatchMode) {}
+
+    /**
+     * Called when 12/24-hour format preference changes.
+     *
+     * Invoked when user changes time display format in system settings.
+     * Allows watchface to adapt time formatting (AM/PM vs 24-hour).
+     *
+     * Default behavior: No-op. Override if watchface displays time.
+     *
+     * @param is24HourFormat true for 24-hour format, false for 12-hour with AM/PM
+     */
+    protected open fun on24HourFormatChanged(is24HourFormat: Boolean) {}
+
+    /**
+     * Called when user taps the watchface.
+     *
+     * Handles touch events on the watchface screen.
+     * Use to implement interactive elements (e.g., double-tap to open menu, tap chart to zoom).
+     *
+     * Common tap types (from WatchFaceService):
+     * - TAP_TYPE_TOUCH: Initial touch
+     * - TAP_TYPE_TAP: Quick tap (touch + release)
+     * - TAP_TYPE_TOUCH_CANCEL: Touch cancelled
+     *
+     * Typical implementation checks tap location against UI element bounds
+     * and performs actions (open activity, change chart timeframe, etc.).
+     *
+     * @param tapType Type of tap event
+     * @param x X coordinate of tap in pixels
+     * @param y Y coordinate of tap in pixels
+     * @param eventTime Timestamp of tap event in milliseconds
+     */
+    protected open fun onTapCommand(tapType: Int, x: Int, y: Int, eventTime: Long) {}
+
+    /** Called once the WatchState is known (after onCreate), with [isHeadless] set. Default: no-op. */
+    protected open fun onWatchStateKnown() {}
+
+    // Renderer instance
+    private var renderer: WatchFaceRenderer? = null
+
+    override suspend fun createWatchFace(
+        surfaceHolder: SurfaceHolder,
+        watchState: WatchState,
+        complicationSlotsManager: ComplicationSlotsManager,
+        currentUserStyleRepository: CurrentUserStyleRepository
+    ): WatchFace {
+        isHeadless = watchState.isHeadless
+        onWatchStateKnown()
+        // Create renderer that delegates to abstract methods
+        renderer = WatchFaceRenderer(
+            context = applicationContext,
+            surfaceHolder = surfaceHolder,
+            wState = watchState,
+            currentUserStyleRepository = currentUserStyleRepository
+        )
+
+        return WatchFace(
+            watchFaceType = WatchFaceType.DIGITAL,
+            renderer = renderer!!
+        ).setTapListener(object : WatchFace.TapListener {
+            override fun onTapEvent(tapType: Int, tapEvent: TapEvent, complicationSlot: ComplicationSlot?) {
+                // Ignore complication taps - they're handled by the system
+                if (complicationSlot != null) return
+
+                // Call the abstract onTapCommand method with legacy parameters for backward compatibility
+                // TapEvent provides x, y coordinates and Instant timestamp
+                onTapCommand(tapType, tapEvent.xPos, tapEvent.yPos, tapEvent.tapTime.toEpochMilli())
+            }
+        })
+    }
+
+    /**
+     * Inner renderer class that bridges new AndroidX API with old abstract methods
+     */
+    // Shared assets for renderer (no assets needed for this implementation)
+    class RendererSharedAssets : Renderer.SharedAssets {
+
+        override fun onDestroy() {}
+    }
+
+    private inner class WatchFaceRenderer(
+        private val context: Context,
+        surfaceHolder: SurfaceHolder,
+        private val wState: WatchState,
+        currentUserStyleRepository: CurrentUserStyleRepository
+    ) : Renderer.CanvasRenderer2<RendererSharedAssets>(
+        surfaceHolder,
+        currentUserStyleRepository,
+        wState,
+        CanvasType.HARDWARE,
+        interactiveDrawModeUpdateDelayMillis = getInteractiveModeUpdateRate(),
+        clearWithBackgroundTintBeforeRenderingHighlightLayer = false
+    ) {
+
+        private val dateTimeChangedReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                updateTimeAndInvalidate()
+            }
+        }
+
+        init {
+            // Register broadcast receiver for time changes
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+                addAction(Intent.ACTION_DATE_CHANGED)
+                addAction(Intent.ACTION_TIME_CHANGED)
+            }
+            context.registerReceiver(dateTimeChangedReceiver, filter)
+        }
+
+        override suspend fun createSharedAssets(): RendererSharedAssets {
+            return RendererSharedAssets()
+        }
+
+        override fun render(
+            canvas: Canvas,
+            bounds: Rect,
+            zonedDateTime: ZonedDateTime,
+            sharedAssets: RendererSharedAssets
+        ) {
+            // Update bounds if changed
+            if (faceRect.width() != bounds.width() || faceRect.height() != bounds.height()) {
+                faceRect.set(bounds)
+
+                // Approximate watch shape from bounds
+                watchShape = if (bounds.width() == bounds.height()) {
+                    WatchShape.CIRCLE
+                } else {
+                    WatchShape.SQUARE
+                }
+
+                if (!layoutComplete) {
+                    // Pass null for WindowInsets as it's not available in new API
+                    onLayout(watchShape, faceRect, null)
+                    layoutComplete = true
+                }
+            }
+
+            // Update watch state
+            val newAmbient = renderParameters.drawMode == DrawMode.AMBIENT
+            if (isAmbient != newAmbient) {
+                isAmbient = newAmbient
+                onWatchModeChanged(currentWatchMode)
+            }
+
+            isLiveRender = renderParameters.highlightLayer == null &&
+                renderParameters.watchFaceLayers == WatchFaceLayer.ALL_WATCH_FACE_LAYERS
+            lowBitAmbient = wState.hasLowBitAmbient
+            burnInProtection = wState.hasBurnInProtection
+
+            // Update time from ZonedDateTime
+            updateTime(zonedDateTime)
+
+            // Delegate to abstract onDraw method
+            onDraw(canvas)
+        }
+
+        override fun renderHighlightLayer(
+            canvas: Canvas,
+            bounds: Rect,
+            zonedDateTime: ZonedDateTime,
+            sharedAssets: RendererSharedAssets
+        ) {
+            canvas.drawColor(renderParameters.highlightLayer!!.backgroundTint)
+        }
+
+        private fun updateTime(zonedDateTime: ZonedDateTime) {
+            previousTime.set(latestTime)
+
+            // Convert ZonedDateTime to WatchFaceTime
+            latestTime.year = zonedDateTime.year
+            latestTime.month = zonedDateTime.monthValue - 1 // Calendar uses 0-based months
+            latestTime.monthDay = zonedDateTime.dayOfMonth
+            latestTime.hour = zonedDateTime.hour
+            latestTime.minute = zonedDateTime.minute
+            latestTime.second = zonedDateTime.second
+            latestTime.timezone = zonedDateTime.zone.id
+            latestEpochMillis = zonedDateTime.toInstant().toEpochMilli()
+
+            onTimeChanged(previousTime, latestTime)
+
+            val is24Hour = DateFormat.is24HourFormat(context)
+            if (is24Hour != is24HourFormat) {
+                is24HourFormat = is24Hour
+                on24HourFormatChanged(is24HourFormat)
+            }
+        }
+
+        private fun updateTimeAndInvalidate() {
+            // Update from system time
+            previousTime.set(latestTime)
+            latestTime.setToNow()
+            latestTime.timezone = TimeZone.getDefault().id
+            latestEpochMillis = System.currentTimeMillis()
+
+            onTimeChanged(previousTime, latestTime)
+
+            val is24Hour = DateFormat.is24HourFormat(context)
+            if (is24Hour != is24HourFormat) {
+                is24HourFormat = is24Hour
+                on24HourFormatChanged(is24HourFormat)
+            }
+
+            invalidate()
+        }
+
+        override fun onDestroy() {
+            super.onDestroy()
+            try {
+                context.unregisterReceiver(dateTimeChangedReceiver)
+            } catch (_: IllegalArgumentException) {
+                // Receiver not registered, ignore
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- offline render harness (tests only)
+
+    /**
+     * Offline render harness only (wear/src/test, WatchfaceRenderHarness); never called on the watch. Sets the frame
+     * state exactly as [WatchFaceRenderer.render] does (bounds, mode, live render, time) and draws one frame with
+     * [onDraw]. [time] is the shown clock, [nowMillis] the renderer's epoch time ([latestEpochMillis]).
+     */
+    @VisibleForTesting
+    internal fun renderOffline(canvas: Canvas, time: ZonedDateTime, nowMillis: Long, ambient: Boolean, lowBit: Boolean, burnIn: Boolean, is24h: Boolean) {
+        if (faceRect.width() != canvas.width || faceRect.height() != canvas.height) {
+            faceRect.set(0, 0, canvas.width, canvas.height)
+            watchShape = if (canvas.width == canvas.height) WatchShape.CIRCLE else WatchShape.SQUARE
+            if (!layoutComplete) {
+                onLayout(watchShape, faceRect, null)
+                layoutComplete = true
+            }
+        }
+        if (isAmbient != ambient) {
+            isAmbient = ambient
+            onWatchModeChanged(currentWatchMode)
+        }
+        isLiveRender = true
+        lowBitAmbient = lowBit
+        burnInProtection = burnIn
+        previousTime.set(latestTime)
+        latestTime.year = time.year
+        latestTime.month = time.monthValue - 1
+        latestTime.monthDay = time.dayOfMonth
+        latestTime.hour = time.hour
+        latestTime.minute = time.minute
+        latestTime.second = time.second
+        latestTime.timezone = time.zone.id
+        latestEpochMillis = nowMillis
+        onTimeChanged(previousTime, latestTime)
+        if (is24h != is24HourFormat) {
+            is24HourFormat = is24h
+            on24HourFormatChanged(is24h)
+        }
+        onDraw(canvas)
+    }
+
+    /** Offline render harness only: a tap as the renderer's tap listener delivers it. */
+    @VisibleForTesting
+    internal fun tapOffline(tapType: Int, x: Int, y: Int, eventTime: Long) = onTapCommand(tapType, x, y, eventTime)
+
+    // Helper method for subclasses to trigger invalidation
+    fun invalidate() {
+        renderer?.invalidate()
+    }
+
+    override fun getSystemService(name: String): Any? {
+        // Delegate to application context for backward compatibility
+        return applicationContext.getSystemService(name) ?: super.getSystemService(name)
+    }
+}
