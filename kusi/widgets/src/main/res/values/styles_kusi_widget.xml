@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Text on the glass widget: every string gets a shadow for contrast on unknown wallpapers (1 dp down, 3 dp blur at ~2.75 px/dp) -->
+    <style name="KusiWidgetGlassText">
+        <item name="android:shadowColor">@color/kusi_widget_glass_text_shadow</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">1.5</item>
+        <item name="android:shadowRadius">6</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/kusi_widget_glass_txt2</item>
+    </style>
+
+    <!-- BG digits: a wider, darker halo as extra margin over light wallpapers -->
+    <style name="KusiWidgetGlassText.Bg">
+        <item name="android:shadowColor">#CC000000</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">2</item>
+        <item name="android:shadowRadius">12</item>
+    </style>
+
+</resources>

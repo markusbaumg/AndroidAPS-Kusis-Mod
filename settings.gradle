@@ -67,3 +67,4 @@ include ':ui'
 include ':workflow'
 include ':desktop:shell'
 include ':ios:shell'
+include ':kusi:widgets' // KUSI: phone widgets

@@ -1,0 +1,34 @@
+// KUSI: phone widgets. The kusi home-screen and lock-screen widgets, the quick-bolus confirmation and the wizard
+// entry, as their own module next to the stock widgets in :ui.
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.metro)
+    alias(libs.plugins.compose.compiler)
+    id("android-module-dependencies")
+    id("test-module-dependencies")
+}
+
+android {
+    namespace = "app.aaps.kusi.widgets"
+}
+
+dependencies {
+    implementation(project(":core:data"))
+    implementation(project(":core:interfaces"))
+    implementation(project(":core:keys"))
+    implementation(project(":core:objects"))
+    implementation(project(":core:ui"))
+    // WidgetUpdaterImpl: KusiWidgetUpdater wraps the stock updater
+    implementation(project(":ui"))
+    // BiometricCheck for the protection prompt of the bolus confirmation
+    implementation(project(":implementation"))
+
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.collection)
+    implementation(libs.com.google.android.material)
+    implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(project(":shared:tests"))
+}

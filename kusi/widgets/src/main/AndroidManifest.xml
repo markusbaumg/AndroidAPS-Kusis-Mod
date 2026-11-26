@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: phone widgets. Everything the kusi widgets register lives here; the manifests of :ui and :app are not edited. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+
+        <!-- The kusi glass home widget (R2 "Luft"). Its own provider next to the stock app.aaps.ui.widget.Widget -->
+        <receiver
+            android:name="app.aaps.kusi.widget.KusiWidget"
+            android:exported="true"
+            android:label="@string/kusi_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/kusi_widget_info" />
+        </receiver>
+
+        <activity
+            android:name="app.aaps.kusi.widget.KusiWidgetConfigureActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialComponents.Translucent">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- Lock-screen widget (Good Lock LockStar), display only. Same component name as in 3.4, so a placed widget survives -->
+        <receiver
+            android:name="app.aaps.ui.widget.LockWidget"
+            android:exported="true"
+            android:label="@string/kusi_lock_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/kusi_widget_lock_info" />
+        </receiver>
+
+        <!-- Widget quick-bolus confirmation: started only by the widget's PendingIntent (not exported, no intent-filter) -->
+        <activity
+            android:name="app.aaps.kusi.widget.WidgetBolusActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|fontScale|locale|layoutDirection"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:taskAffinity="app.aaps.widgetbolus"
+            android:theme="@style/Theme.MaterialComponents.Translucent" />
+
+        <!-- Widget calculator pill: arms the bolus wizard request and brings the main activity to the front (not exported, no intent-filter) -->
+        <activity
+            android:name="app.aaps.kusi.widget.WidgetWizardActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity="app.aaps.widgetwizard"
+            android:theme="@style/Theme.MaterialComponents.Translucent" />
+
+    </application>
+
+</manifest>
