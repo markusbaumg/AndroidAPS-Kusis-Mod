@@ -78,29 +78,43 @@ migrated stays a valid whole mg/dL number for the stock port, so the revert need
 ## (c) Watch steps: not-worn and start-up guards, default source phone
 
 Commit subject: `DOSING: guard watch steps like phone steps and make the phone the default step source`
+(with its `fixup!` commits; squash them into it, or drop them together with it).
 
 **What.** Four changes to the activity monitor of the AutoISF plugin, all in `KusiWatchSteps` (new file
-`plugins/aps/.../kusi/KusiWatchSteps.kt`) with three thin hooks in `OpenAPSAutoISFPlugin`:
+`plugins/aps/.../kusi/KusiWatchSteps.kt`) with thin hooks in `OpenAPSAutoISFPlugin`:
 1. Not worn: steps of a watch with no step in the last 15 minutes (`last5 + before5 + before10 == 0`) switch the
    activity monitor off for the run, like a phone that did not move for 15 minutes. Log line "Activity monitor
    disabled: watch seems not to be worn for the last 15m (no steps)".
 2. Start-up: steps of a watch with at most 200 steps in the last hour switch inactivity detection off while the
-   watch has been sending for less than 60 minutes, like the phone in the first 60 minutes after the app started.
-   "Sending" is read from the stored step records (last 75 minutes, records of the phone left out): the time back
-   to the first break longer than 10 minutes between two records (10 minutes is the age up to which the port
-   uses watch steps at all). Log line "Activity monitor initialising for N more minutes (watch steps)".
-3. Automatic (step source 2) takes the watch only when it is fresh (as before) and worn; otherwise the phone,
-   with the phone's own guards. Zero steps of a watch therefore never replace steps of the phone.
+   watch has been counting for less than 60 minutes, like the phone in the first 60 minutes after the app
+   started. "Counting since" is read from the stored step records of the last 75 minutes (records of the phone
+   left out) and is the later of two points:
+   - the first break longer than 10 minutes between two records (10 minutes is the age up to which the port
+     uses watch steps at all): a watch that was off, out of range or not sending;
+   - the newest counter reset: a record whose windows hold fewer steps than an older record proves a running
+     counter must have. A newer 60-minute window covers the older 30-minute window when the two records are at
+     most 25 minutes apart (30 would be exact; the rest is room for the 5-minute blocks of the watch), and a
+     newer 180-minute window covers the older 60-minute one up to 115 minutes apart. A Wear OS watch whose
+     `StepCountListener` is created again (watch app or service restarted, watch rebooted) sends again after
+     40 seconds, so it leaves no break, but its windows start from 0: that is what this sees. Window pairs a
+     source does not fill (the longer window holds less than the shorter), records of other devices and the
+     day-total form of a Garmin watch face (no windows) are never compared.
+   Log line "Activity monitor initialising for N more minutes (watch steps): inactivity detection disabled".
+3. Automatic (step source 2) takes the watch only when it is fresh (as before), worn, and has been counting for
+   60 minutes (point 2); otherwise the phone, with the phone's own guards, which is what AutoISF 3.2.1 did all
+   the time. Zero steps of a watch, and windows that lack the steps from before the watch's start, therefore
+   never replace the steps of the phone. APS log line "KUSI: step source automatic: the watch has been counting
+   for N of 60 minutes, the steps of the phone are used".
 4. `IntKey.ActivityMonitorStepSource` default 2 (automatic) becomes 0 (phone). The settings summary (English and
-   German) names the new rules.
+   German; no other translation of it exists) names the new rules.
 
 **Why.** AutoISF 3.2.1 and the installed kusi build read the steps of the phone only, and trust them only when
 the phone moved in the last 15 minutes and the app has been running for an hour (or the hour has more than 200
 steps). The port added watch steps (`ActivitySteps.kt`) and exempted them from both guards. A watch that is not
-worn, or one that has just been restarted (the Wear OS `StepCountListener` keeps its counts in memory only and
-sends zeros after a restart), reports zeros, and zeros read as inactivity. With automatic as the default this
-reached every user with a paired watch, the owner included: the key does not exist in 3.4, so the default
-applies after the update.
+worn reports zeros; a watch whose step listener was just created again reports windows that lack every step from
+before (the Wear OS `StepCountListener` keeps its counts in memory only). Both read as inactivity. With automatic
+as the default this reached every user with a paired watch, the owner included: the key does not exist in 3.4,
+so the default applies after the update.
 
 **Effect on dose.** The activity monitor sets `activityRatio`, which multiplies the sensitivity ratio:
 inactivity `1 + 0.2 * inactivity_scale_factor` (last hour < 50 steps) or `1 + 0.1 * ...` (<= 200 steps), that is
@@ -108,36 +122,63 @@ up to +20 % insulin with the scale factor 1.0 (more with a larger factor); activ
 insulin). After this commit:
 - Owner after the update (setting never saved): steps from the phone, exactly as on 3.4. Watch and automatic stay
   selectable.
-- Watch or automatic, watch not worn or just restarted: ratio 1.0 instead of up to 1.2, i.e. less insulin than
-  the unpatched port, the same as 3.4 for a phone that lies still or an app that just started.
+- Watch only, watch not worn: 1.0 instead of up to 1.2 (less insulin than the unpatched port).
+- Watch only, watch in its first hour of counting (after a break of more than 10 minutes, or after a restart
+  that lost steps) with at most 200 steps: inactivity is not detected, 1.0 instead of 1.1 / 1.2 (less insulin).
+  With more than 200 steps nothing changes: activity is judged on the windows the watch has; they can only lack
+  steps, so activity is never detected more strongly than whole windows would show.
+- Automatic, watch not worn or in its first hour: the phone's result instead of the watch's, as on 3.4. Against
+  the unpatched port this is less insulin where the watch's empty or incomplete windows read as inactivity, and
+  MORE insulin where the watch saw a walk the phone did not (phone not carried, or counting less in a bag):
+  then 1.0 or the phone's ratio instead of 0.85 / 0.7.
 - Also switched off (as with the phone): a worn watch that counted no step for 15 minutes, for example at a
   desk or asleep. Inactivity is then not detected (1.0 instead of 1.1/1.2), and an activity reduction from a walk
   that ended 15 to 30 minutes ago (`last30 > 1500` with 15 still minutes) is lost: 1.0 instead of 0.85/0.7, i.e.
   MORE insulin than the unpatched port in that one case. The phone guard of 3.4 behaves the same.
 - Activity detection is never switched off by the start-up guard (with at most 200 steps in the hour none of its
-  thresholds can be reached). Nothing changes for phone steps or for a worn watch that has been sending for an
-  hour.
+  thresholds can be reached). Nothing changes for phone steps, nor for a worn watch that sends continuously
+  (Wear OS: every 40 seconds) and has been counting for an hour.
 
-**Limits of this.** The start-up guard looks only for breaks in the records. A watch that keeps sending while it
-lies on the charger and is then put on again, and a restart of the watch app within 10 minutes, are not seen as
-a start: a few steps after that can still read as inactivity (the phone guard of 3.4 has the same gap: a phone
-picked up after an hour on the table). Garmin stores no record when all windows are 0, so a Garmin that is not
-worn gives "no steps" (watch only) or the phone (automatic), as before.
+**Limits of this.**
+- Only a reset that lost steps can be seen. When the windows before the restart were empty, nothing was lost and
+  the windows after it are right. A restart in the middle of a walk can hide the reset when the first new
+  windows already hold more steps than the old ones; the windows then lack at most the steps of the hour before.
+- A watch that keeps sending while it lies on the charger and is then put on again is not seen as a start: the
+  not-worn guard covers the time it lies there, but afterwards its windows contain those zeros, which are not
+  the wearer's inactivity. The phone guard of 3.4 has the same gap (a phone picked up after an hour on the table).
+- Garmin, window form: nothing is stored when all windows are 0. After three hours without a step there is no
+  record: watch only gives "no steps from the watch" (monitor off), automatic gives the phone, as before; the
+  first record after that starts a new hour (a break).
+- Garmin, day-total form (`steps=` only): a record is stored only when steps were counted since the last total.
+  For a wearer who sits a lot, the records are often more than 10 minutes apart, so the watch is rarely
+  "counting for an hour": in watch-only mode inactivity detection is then off most of the time (1.0 instead of
+  1.1 / 1.2, less insulin than the unpatched port), in automatic mode the phone is used most of the time (as on
+  3.4). The guard cannot tell "no steps" from "not connected" in that form; the direction is less insulin, or
+  the 3.4 behaviour.
+- A source whose windows do not agree with each other, or a jump of the watch clock, can look like a reset. The
+  start-up hour then begins again: no inactivity detection (watch only) or the phone (automatic). Same direction.
 
-**Loop timing.** The start-up guard reads the stored step records of the last 75 minutes once per loop run, and
-only for watch steps with at most 200 steps in the hour: one more database query next to the 61-minute one that
-`monitorSteps` already makes for watch and automatic. Phone steps cause no query. No other input or timing of
-the loop changes.
+**Loop timing.** `monitorSteps` reads the stored step records of the last 75 minutes instead of 61, still one
+query, for watch and automatic only (`watchSteps` gives the same result from them; test). The start-up guard in
+`activityMonitor` reads them once more, only for watch steps with at most 200 steps in the hour. The reset check
+compares the send times of those records with each other in memory (about 110 send times, at most some 6000
+comparisons per run). Phone steps cause no query. No other input or timing of the loop changes.
 
-**How to revert.** `git revert` this commit (removes the three hooks, the new file and its test, puts the default
-and the two texts back). Without a revert, the owner can choose watch or automatic in the settings; the guards
-then still apply.
+**How to revert.** `git revert` this commit together with its fixups (removes the hooks, the new file and its
+test, puts the default, the 61-minute query and the two texts back). Without a revert, the owner can choose
+watch or automatic in the settings; the guards then still apply.
 
-**Tests.** `plugins/aps/.../kusi/KusiWatchStepsTest.kt`: the three plugin tests through
-`OpenAPSAutoISFPlugin.activityMonitor` (unworn watch, restarted watch, watch after a break) give 1.2 without the
-hooks and 1.0 with them; the other tests pin the unchanged cases (worn watch with an hour of records still 1.2 /
-1.1, activity still 0.7 / 0.85) and the rules. The automatic choice (hook 1) is covered by the unit tests of
-`KusiWatchSteps.choose` only, because `monitorSteps` is private and runs inside `invoke`.
+**Tests.** `plugins/aps/.../kusi/KusiWatchStepsTest.kt` (23 tests):
+- through `OpenAPSAutoISFPlugin.activityMonitor`: unworn watch, watch sending for 20 minutes, watch after a break,
+  and a watch restarted 20 minutes ago without a break give 1.2 without the hooks (the last one also with the
+  first version of this commit, which looked for breaks only) and 1.0 with them; 70 minutes after the restart
+  1.2 again; a worn watch with an hour of records still 1.2 / 1.1; activity still 0.7 / 0.85; phone steps (with
+  the phone counting as carried, so the run reaches the hook) read no records;
+- through the private `monitorSteps` (called by reflection, as `invoke` calls it): automatic takes the phone for
+  a worn watch counting for 20 minutes (the watch without the fix) and the watch after 75 minutes; watch-only
+  still takes the watch; one query of the last 75 minutes;
+- the rules: `notWorn`, `choose`, `counterReset` (covered windows, empty windows, unfilled windows, other
+  devices, day-total form), `minutesSending` (breaks, resets, the longest record of a send time), `startUpLog`.
 `core/keys/.../kusi/KusiStepSourceDefaultTest.kt` fails with the default 2.
 
 

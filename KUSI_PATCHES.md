@@ -31,18 +31,27 @@ New files (no core touch): `implementation/.../migration/kusi/KusiHalfBasalTarge
 
 ## (c) Watch steps: not-worn and start-up guards, default source phone
 
-Commit subject: `DOSING: guard watch steps like phone steps and make the phone the default step source`
+Commit subject: `DOSING: guard watch steps like phone steps and make the phone the default step source` (with its
+`fixup!` commits)
 
 | file | symbol | kind | why | guarding test |
 |---|---|---|---|---|
-| `plugins/aps/src/commonMain/kotlin/app/aaps/plugins/aps/openAPSAutoISF/OpenAPSAutoISFPlugin.kt` | `monitorSteps()` | call `chooseSteps` replaced by `KusiWatchSteps.choose`, `// KUSI:` | automatic never takes a watch that is not worn | `plugins/aps/src/androidHostTest/kotlin/app/aaps/plugins/aps/kusi/KusiWatchStepsTest.kt` |
+| `plugins/aps/src/commonMain/kotlin/app/aaps/plugins/aps/openAPSAutoISF/OpenAPSAutoISFPlugin.kt` | `monitorSteps()` | the query line reads 75 minutes (`KusiWatchSteps.HISTORY_MINUTES`) instead of 61 and keeps the records in a `val`; the `chooseSteps` call is replaced by one `KusiWatchSteps.choose` call that also gets the records (2 lines), `// KUSI:` | automatic takes only a fresh, worn watch that has been counting for an hour | `plugins/aps/src/androidHostTest/kotlin/app/aaps/plugins/aps/kusi/KusiWatchStepsTest.kt` (tests through `monitorSteps`) |
 | same file | `activityMonitor()` | one `else if` branch (2 lines) after the not-carried branch, `// KUSI:` | not-worn guard for watch steps | same |
 | same file | `activityMonitor()` | one `val` (one call) and one `else if` branch (2 lines) after the start-up branch, `// KUSI:` | start-up guard for watch steps | same |
 | `core/keys/src/commonMain/kotlin/app/aaps/core/keys/IntKey.kt` | `ActivityMonitorStepSource.defaultValue` | value change 2 to 0, `// KUSI:` | default step source phone, as in AutoISF 3.2.1 | `core/keys/src/androidHostTest/kotlin/app/aaps/core/keys/kusi/KusiStepSourceDefaultTest.kt` |
-| `core/keys/src/androidMain/res/values/strings.xml` | `activity_monitor_step_source_summary` | text, `<!-- KUSI: -->` | summary names the watch guards | none (text) |
-| `core/keys/src/androidMain/res/values-de-rDE/strings.xml` | `activity_monitor_step_source_summary` | text, `<!-- KUSI: -->` | German summary, same | none (text) |
+| `core/keys/src/androidMain/res/values/strings.xml` | `activity_monitor_step_source_summary` | text rewritten in place, `<!-- KUSI: -->` | summary names the watch guards and the automatic rule | none (text) |
+| `core/keys/src/androidMain/res/values-de-rDE/strings.xml` | `activity_monitor_step_source_summary` | text rewritten in place, `<!-- KUSI: -->` | German summary, same (the only other translation of this string) | none (text) |
 
 New file (no core touch): `plugins/aps/.../kusi/KusiWatchSteps.kt`.
+
+Deviations from "one thin hook", on purpose:
+- `activityMonitor()` has three hook sites (5 lines) inside the decision chain: the two guards have to sit at the
+  place where the phone's guards sit, and the start-up guard must switch off inactivity detection only, not the
+  whole monitor, so it cannot be folded into the not-worn branch.
+- The summary string is rewritten in place instead of adding a kusi string: `GenerateKeyStringsTask` builds
+  `KeysStrings` from `res/values/strings.xml` only, so a string in a separate kusi file could not be named by
+  the key. On a merge of a new upstream text of this string, keep the kusi text.
 
 
 ## (d) Automation states: set-state fails safe
