@@ -65,6 +65,7 @@ include ':shared:tests'
 include ':appshell'
 include ':ui'
 include ':workflow'
+include ':kusi:replay' // KUSI: replay harness (test-only module)
 include ':desktop:shell'
 include ':ios:shell'
 // KUSI: safety (loop watchdog, log file fallback)
