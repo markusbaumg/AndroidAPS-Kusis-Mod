@@ -6,10 +6,23 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 /**
- * Kusi: guards the small log edit in this module. It is a one-line change in an upstream
- * file, so a merge of a new port version can take it back without a conflict anyone notices.
+ * Kusi: guards the two small log edits in this module. Both are one-line changes in upstream
+ * files, so a merge of a new port version can take them back without a conflict anyone notices.
  */
 class KusiLogHooksTest {
+
+    /**
+     * The settings export logs the keys it leaves out. Those are the secrets and device state
+     * (cloud tokens, client pairing keys), so the value must not be in the line.
+     */
+    @Test
+    fun `the settings export does not log the values of keys it leaves out`() {
+        val source = File("src/androidMain/kotlin/app/aaps/implementation/maintenance/ImportExportPrefsImpl.kt").readText()
+        val line = source.lineSequence().single { it.contains("\"Not exportable key:") }
+
+        assertThat(line).contains("\$key")
+        assertThat(line).doesNotContain("\$value")
+    }
 
     /**
      * Hourly archives (logback.xml in :app), 7 days. MaintenanceImpl.deleteLogs keeps one file less
