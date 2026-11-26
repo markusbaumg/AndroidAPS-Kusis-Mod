@@ -390,7 +390,10 @@ class CommandQueueImplementationTest : TestBaseWithProfile() {
         while (result == null && waitedMs < 8000) {
             Thread.sleep(100); waitedMs += 100
         }
-        assertThat(testPumpPlugin.connected).isTrue()
+        // KUSI: queue-test-race. Counted, not read from `connected`, as upstream 0231490d7f does in the test above:
+        // the test pump keeps the link 0 s, so the queue disconnects about 100 ms after the bolus, which can be
+        // before this line runs. Upstream dev still reads `connected` here.
+        assertThat(testPumpPlugin.connectCalls).isAtLeast(1)
         assertThat(result?.success).isTrue()
     }
 
