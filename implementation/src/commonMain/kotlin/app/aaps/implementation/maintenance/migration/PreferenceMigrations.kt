@@ -117,6 +117,7 @@ class PreferenceMigrations(
         apsMode(sp)
         tempTargetPresets(sp)
         activityMonitorRetired(sp)
+        app.aaps.implementation.maintenance.migration.kusi.KusiHalfBasalTargetMigration.migrate(sp, aapsLogger) // KUSI: half_basal_exercise_target of AutoISF 3.2.1 to mg/dL
     }
 
     /**

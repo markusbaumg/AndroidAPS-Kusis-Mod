@@ -189,7 +189,7 @@ open class OpenAPSAutoISFPlugin(
 
     override fun getSensitivityOverviewString(): String? = null // placeholder for Auto ISF Detailed information for overview
 
-    internal fun getHalfBasalExerciseTargetMgdl(): Int = preferences.get(IntKey.ApsAutoIsfHalfBasalExerciseTarget)
+    internal fun getHalfBasalExerciseTargetMgdl(): Int = app.aaps.plugins.aps.kusi.KusiHalfBasalTarget.guarded(preferences.get(IntKey.ApsAutoIsfHalfBasalExerciseTarget), aapsLogger) // KUSI: half basal exercise target range guard
     override suspend fun invoke(initiator: String, tempBasalFallback: Boolean) = withContext(Dispatchers.Default) {
         aapsLogger.debug(LTag.APS, "invoke from $initiator tempBasalFallback: $tempBasalFallback")
         lastAPSResult = null

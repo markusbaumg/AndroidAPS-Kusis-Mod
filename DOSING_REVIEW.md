@@ -35,9 +35,44 @@ the value explicitly in the AutoISF settings after the update (plan section 8, "
 
 ## (b) half_basal_exercise_target: migration to mg/dL and range guard
 
-Commit: not on this branch yet.
+Commit subject: `DOSING: migrate half_basal_exercise_target to mg/dL and guard its range on read`
 
-_(b) review text comes with its commit._
+**What.** Two parts, both for the key `half_basal_exercise_target`.
+1. A one-time migration (`KusiHalfBasalTargetMigration`, hooked at the end of `PreferenceMigrations.migrate`, so
+   it runs at start-up and on a settings import). It applies the reading rule of 3.4 (`below 36 = mmol/L, times
+   18.0; otherwise mg/dL`), rounds, and stores a whole mg/dL number. A result outside 120..200 mg/dL removes the
+   key (default 160) and logs a line. A whole number inside 120..200 is never touched again.
+2. A range guard where the AutoISF plugin reads the value (`KusiHalfBasalTarget.guarded`, hooked in
+   `OpenAPSAutoISFPlugin.getHalfBasalExerciseTargetMgdl`): outside 120..200 mg/dL gives 160 and a log line in
+   every run. That function is the only reader; its result goes to the IOB array and to `determine_basal`.
+
+**Why.** In AutoISF 3.2.1 the key is a unit-aware double. Code reading showed two stored forms: the 3.4 settings
+screen saves the value converted to mg/dL as a Float (`AdaptiveUnitPreference.persistString`), and a plain
+`put` or an older value can be in user units. 3.4 read both by magnitude. In 4.x the same name is an `IntKey`
+in mg/dL, read without any range check:
+- a Float (162.0) or the text "162.0" is not a whole number, so 4.x silently uses the default 160: the owner's
+  value is lost without a message;
+- the text "9" or the whole number 9 is read as 9 mg/dL.
+
+**Effect on dose.** Only with "high temp target raises sensitivity" on and a temp target above 100 mg/dL (and
+the mirror case with low temp targets). The formula is `c = half_basal_target - 100`,
+`ratio = c / (c + target - 100)`. With 9 mg/dL `c` is -91, the product test `c * (c + target - 100) <= 0`
+or the cap then gives the autosens maximum (up to 1.5): basal and ISF are set for MORE insulin during exercise
+instead of less (correct with 162 and target 140: ratio 0.61). After this commit a 3.4 value keeps the mg/dL
+value 3.4 dosed with, to the nearest whole number (8.9 mmol/L was 160.2, is now 160). The owner's stored value
+is not known (plan, "Unverified"); if it is the Float form, the unpatched port would have used 160 instead.
+A value that 4.x users saved (whole number 120..200) is unchanged.
+
+**Limits of this.** Rounding to whole mg/dL (at most 0.5 mg/dL off). A value outside 120..200 in either unit is
+not rescued but replaced by 160. `PrepareGraphDataRunner` (prediction graph only) uses the constant 160 as in
+the stock port; not changed. Simple mode still returns the default.
+
+**How to revert.** `git revert` this commit: removes both hooks and the two new files. A value that was already
+migrated stays a valid whole mg/dL number for the stock port, so the revert needs no data repair.
+
+**Tests.** `implementation/.../migration/kusi/KusiHalfBasalTargetMigrationTest.kt` (the two tests through
+`PreferenceMigrations.migrate` fail without the hook), `plugins/aps/.../kusi/KusiHalfBasalTargetTest.kt`
+(the plugin test with a stored 9 fails without the hook: it gets 9).
 
 
 ## (c) Watch steps: not-worn and start-up guards, default source phone
