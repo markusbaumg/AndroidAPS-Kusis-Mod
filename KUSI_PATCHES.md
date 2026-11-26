@@ -9,9 +9,11 @@ Columns: file, symbol, kind, why, guarding test.
 
 ## (a) SMB delivery ratio default 0.2
 
-Commit: not on this branch yet.
+Commit subject: `DOSING: restore the SMB delivery ratio default 0.2 of AutoISF 3.2.1`
 
-_(a) no core touch listed yet._
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `core/keys/src/commonMain/kotlin/app/aaps/core/keys/DoubleKey.kt` | `ApsAutoIsfSmbDeliveryRatio.defaultValue` | value change 0.5 to 0.2, marked `// KUSI:` | default of AutoISF 3.2.1 and of the installed build | `core/keys/src/androidHostTest/kotlin/app/aaps/core/keys/kusi/KusiSmbDeliveryRatioDefaultTest.kt` |
 
 
 ## (b) half_basal_exercise_target: migration to mg/dL and range guard
