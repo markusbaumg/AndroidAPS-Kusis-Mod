@@ -11,6 +11,7 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import java.io.File
 import java.security.InvalidKeyException
@@ -54,7 +55,17 @@ class KusiKeystoreFailureTest {
         override fun load(): SecretKey = key
     }
 
-    private fun keystoreFailure() = InvalidKeyException("Keystore operation failed", mock<KeyStoreException>())
+    /**
+     * A mock of an Android Keystore exception that a failure report can print. A mock's constructor never runs, so
+     * without these two its stack trace and its suppressed list are null, and Truth and Gradle then fail with a
+     * NullPointerException of their own instead of reporting the real failure.
+     */
+    private inline fun <reified T : Throwable> androidException(): T = mock {
+        on { stackTrace } doReturn emptyArray()
+        on { suppressed } doReturn emptyArray()
+    }
+
+    private fun keystoreFailure() = InvalidKeyException("Keystore operation failed", androidException<KeyStoreException>())
 
     private fun sealedWith(keys: MemoryKeys) = KeystoreStoreCipher(keys).encrypt(byteArrayOf(1, 2, 3))
 
@@ -79,7 +90,7 @@ class KusiKeystoreFailureTest {
     fun `a Keystore failure deeper in the causes counts too`() {
         val keys = MemoryKeys()
         val sealed = sealedWith(keys)
-        val key = FailingKey(InvalidKeyException("init failed", ProviderException("keystore", mock<KeyStoreException>())))
+        val key = FailingKey(InvalidKeyException("init failed", ProviderException("keystore", androidException<KeyStoreException>())))
 
         assertThrows<InvalidKeyException> { KeystoreStoreCipher(KeysWith(key, keys)).decrypt(sealed) }
 
@@ -90,7 +101,7 @@ class KusiKeystoreFailureTest {
     fun `a locked Keystore is a Keystore failure, not unreadable`() {
         val keys = MemoryKeys()
         val sealed = sealedWith(keys)
-        val key = FailingKey(mock<UserNotAuthenticatedException>())
+        val key = FailingKey(androidException<UserNotAuthenticatedException>())
 
         val thrown = assertThrows<InvalidKeyException> { KeystoreStoreCipher(KeysWith(key, keys)).decrypt(sealed) }
 
