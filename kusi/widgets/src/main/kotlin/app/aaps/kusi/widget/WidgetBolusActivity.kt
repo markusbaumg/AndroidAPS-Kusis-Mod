@@ -149,6 +149,9 @@ class WidgetBolusActivity : MetroAppCompatActivity() {
     /** The prepared bolus the master holds (and pauses SMBs for) until it is committed or discarded */
     private var preparedId: Long? = null
 
+    /** The protection prompts this activity asked for, cancelled in onDestroy while still open */
+    private var ownRequests: OwnProtectionRequests? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // never restore a confirmation (rotation, process death)
@@ -177,9 +180,10 @@ class WidgetBolusActivity : MetroAppCompatActivity() {
         phase = Phase.PROTECTION
         // The main activity is bypassed, so its APPLICATION protection is asked here, then the BOLUS authorization
         // that the navigation asks before it opens the insulin dialog
-        protectionCheck.requestProtection(ProtectionCheck.Protection.APPLICATION) { app ->
+        val requests = OwnProtectionRequests(protectionCheck).also { ownRequests = it }
+        requests.requestProtection(ProtectionCheck.Protection.APPLICATION) { app ->
             if (app != ProtectionResult.GRANTED) done()
-            else protectionCheck.requestAuthorization(ProtectionCheck.Protection.BOLUS) { bolus ->
+            else requests.requestAuthorization(ProtectionCheck.Protection.BOLUS) { bolus ->
                 if (bolus.grantedLevel != null) prepare() else done()
             }
         }
@@ -233,6 +237,13 @@ class WidgetBolusActivity : MetroAppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        // Left during the protection (home, screen off: noHistory finishes this activity): its prompts end with it,
+        // they must not show up later in the main activity's ProtectionHost (their callbacks get CANCELLED -> done())
+        try {
+            ownRequests?.cancelPending()
+        } catch (e: Throwable) {
+            aapsLogger.error(LTag.WIDGET, "Widget bolus: cancelling the protection prompt failed", e)
+        }
         // whatever happened: a prepared bolus that was not committed is dropped, the SMB pause ends
         discardPrepared()
     }
