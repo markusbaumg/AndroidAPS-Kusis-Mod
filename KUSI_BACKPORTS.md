@@ -4,52 +4,104 @@ Branch `kusi/4.0.0-upstream-fixes`, base `feature/kusi/4.0.0` (a381cd9108 = blaq
 Scanned range: `git log --no-merges 4.0.0..nightscout/dev` at nightscout/dev = 08ac1c2337 (2026-11-25, local ref, not
 fetched again): 1176 commits, 900 of them "New translations" / "New Crowdin updates", **276 others**. Every one of the
 276 has a decision below (sections 1 to 3; the bulk rows in section 3 name the rule, appendix A lists the hashes the
-bulk rows cover). Drop this whole branch once the port is rebased onto an official 4.0.1 tag: every commit here is
-upstream code and is in 4.0.1-dev already.
+bulk rows cover). Once the port is rebased onto an official 4.0.1 tag, the ported commits can be dropped: each is
+upstream code and is in 4.0.1-dev already. The kusi tests of section 1b are then kept as new files; the one marked
+line in `CommandQueueImplementationTest` is dropped if upstream has fixed that race by then.
 
-"cherry-pick -x" means the commit applied without conflict and its patch is identical to upstream (`git patch-id`
-equal). "hand-resolved" names what differs. No commit mixes in a refactor or a kusi change.
+"cherry-pick -x" means the commit applied with `git cherry-pick -x` without conflict. Its patch is identical to
+upstream (`git patch-id --stable` equal) unless the row says "context differs": then only context lines and hunk
+offsets differ and the added and removed lines are identical. "hand-resolved" names what differs. No ported commit
+mixes in a refactor or a kusi change; the kusi additions of this track (tests only) are listed in section 1b.
+
+The branch was rebuilt on 26 Nov to drop the Dash bolus commit (dec98d6397, see section 2), so every commit hash
+from `49d74de8cf` on differs from the earlier drafts of this file. The tree is otherwise unchanged (checked:
+the old head `bd178e17ad` and the rebuilt one `f20d03eb38` differ only by that one patch, and the patch-ids of the
+diff and of the dropped commit are equal). The test commits of section 1b and the doc update came after.
 
 ## 1. Ported (one commit per upstream fix, in branch order)
 
 | Upstream | Subject | Our commit | How | Why it matters here |
 |---|---|---|---|---|
-| fafd426a62 | Queue and PumpSync wait for the app start, a pump record is no longer dropped before it | 02d203a704 | hand-resolved: code equal to upstream; the new test calls the 4.0.0 `CommandQueueImplementation` constructor (no `{ uiInteraction }`, added upstream by 159c1ce576, not ported) | Dash queues a status read from `onStart`, before the app has a profile. A history/status record it brought (a bolus, a TBR) was dropped by PumpSync for good. The queue now holds until `config.appInitialized`, and PumpSync waits up to 30 s (`Config.awaitInitialized`, already in 4.0.0). On Android `MainApp.doInit` calls `initCompleted()`; the queue also holds while a settings import rebuilds the plugins. Not loop timing: no loop run can happen before init either. |
+| fafd426a62 | Queue and PumpSync wait for the app start, a pump record is no longer dropped before it | 02d203a704 | hand-resolved: code equal to upstream; the new test calls the 4.0.0 `CommandQueueImplementation` constructor (no `{ uiInteraction }`, added upstream by 159c1ce576, not ported) | Dash queues a status read from `onStart`, before the app has a profile. A history/status record it brought (a bolus, a TBR) was dropped by PumpSync for good. The queue now holds until `config.appInitialized`, and PumpSync waits up to 30 s (`Config.awaitInitialized`, already in 4.0.0). On Android `MainApp.doInit` calls `initCompleted()`; the queue also holds while a settings import rebuilds the plugins. Not loop timing: no loop run can happen before init either (`ProfileFunctionImpl.getProfile` returns no profile until then). **Loop input** (IOB), see "Loop inputs" below. **Known limitation**, see below. |
 | e8076e8360 | Queue: an empty queue with a closed link ends the drain (upstream subject goes on: "; out-of-range scenario waits 30 s for the link") | 9045a56327 | hand-resolved: left out the pump-scenario e2e files (not in 4.0.0) and the `AppRootGraph.commandExecutor` accessor + its `GraphScopeStabilityTest` line, which only those scenarios use; test constructor as above | Empty queue and no BLE link: the drain ends instead of connecting only to disconnect; no Bluetooth watchdog toggle for no command. Dash has real connect state (`isConnected` = pod link CONNECTED), so this path is live for Dash. |
 | 0231490d7f | Queue test: count the connect call, the queue may have disconnected already | 74e0b6e04e | cherry-pick -x | Test-only follow-up of e8076e8360 (a race in its test). |
 | 712b8fa4b3 | Queue: an empty queue with no link ends the drain without a disconnect | 077b544cd8 | cherry-pick -x | Follow-up: no `disconnect()` on a link someone else is opening. |
 | 9221bf3385 | Queue: the connection limit counts from the last command, so a long command does not drop the next one | 86f0f32578 | hand-resolved: test constructor as above only | After a long bolus, the next command with the pod briefly out of range was dropped at once as "timed out", without a connection attempt. `CommandExecutor.kt` is now byte-equal to dev. |
-| dec98d6397 | DOSING: Omnipod Dash: a bolus of 16.15 U is no longer refused | e87588d6f9 | cherry-pick -x, message prefixed `DOSING:` by us | See the note below: no accepted dose changes. |
-| 265d6ef6b7 | Settings: a setting stored as another type is read, not a crash | b44887968f | cherry-pick -x | `SPImpl` is the watch's settings file and the phone's old 3.x file, read once at the migration. 343 crash reports upstream on 4.0.0. |
-| 526bea14cc | Settings: a decimal read as a whole number is rounded, not lost | 494501cfd4 | cherry-pick -x | A 3.x setting stored as Float and read as Int in 4.x fell back to the default without a word. Matters for the 3.4 to 4.x settings takeover. |
-| 2f05c314fb | Settings test: no comma in a test name, iOS does not accept it | c27220befc | cherry-pick -x | Test-name follow-up of 526bea14cc, kept so the files equal upstream. |
-| 75098c6fa7 | Settings store: the whole file is synced before it replaces the old one, a Keystore failure is not taken for a missing key (#5562, #5412) | 62f8fe55f7 | cherry-pick -x | Plan risk R17. The GCM tag at the end of the encrypted store (settings and Dash pod state) was written after the sync, so a hard reboot could leave zeros there and the store would not open. A Keystore hiccup was read as "no key", and "Start fresh" was then offered, which deletes the only key. |
-| 225288f1f9 | Import: add the insulin of a 3.x backup to the insulin list (#5453) | 1f29716fcb | cherry-pick -x | Importing a 3.x export into a fresh 4.x install kept the install's default insulin silently. Now the backup's insulin is added to the insulin list and a notification says it is not active yet. It does not switch the running insulin. |
-| 79fa9f69f5 | PumpSync: a record a little before the first profile takes that profile | 74637295b8 | cherry-pick -x | A pump record up to 60 s before the first profile ever was dropped. Only on a database with no earlier profile. |
-| 1d19f437ff | NS food: a decimal value no longer loses the whole food list | ddec78958f | cherry-pick -x | NSClient v3 read: one decimal in the shared food collection lost the whole page. |
-| 2b30ce14b0 | NSClient: "no end" durations survive Nightscout, one bad treatment no longer stops the sync | c2c3f31c5d | cherry-pick -x | Nightscout returns Long.MAX_VALUE ("no end": permanent TT, scene without duration, forced running mode) rounded; reading it failed the whole page, and a first load took that for the end of the history. Upload of "no end" becomes 2^53-1; a forced OPEN_LOOP / LGS goes up with the open-ended mark 0. |
-| 4340d85e6a | Overview graph: a value that is not a number is not drawn and is reported, the main screen crashed on it | d16d9658d5 | hand-resolved: conflict only in `SecondaryGraphScaleHelpersTest`, kept the port's AutoISF tests next to upstream's | Gap, by decision: the AutoISF series the port added to `OverviewDataCacheImpl` (acce/bg/pp/dura/final ISF, iobTH, BG parabola) are not routed through the new cache check, because that would be a kusi change to port code, not an upstream fix. The secondary-graph AutoISF series still pass the axis-level check (`axisRange`, `filterToRange`); the BG parabola does not. |
-| 0782bf4d0e | Signature verifier: do not crash the app on a damaged revoked certs file | 671a518d11 | cherry-pick -x | One bad download of `revoked_certs.txt` put the app into a restart loop (9.1K events upstream). Same code since 3.2.x. Upstream has no test for it. |
-| a7e3143204 | Keep SMS Communicator enabled after an upgrade from 3.x | 26d7aed283 | cherry-pick -x | Settings loss at the 3.4 to 4.x takeover: the plugin moved from GENERAL to SYNC, so an SMS Communicator enabled in 3.4 came up disabled in 4.x without a word. The migration only carries the 3.x value over and never overwrites a choice stored by 4.x; if it is off in 3.4 nothing changes. |
-| bac7e4a460 | Carousels: the pager is not scrolled before it has a page | 09de9c8d6b | cherry-pick -x | "List is empty" crash on the first frame of the Profile management and Insulin management screens. Insulin management is where the insulin has to be checked right after the 3.4 to 4.x migration (plan blocker 1). Upstream has no test for it. |
+| 265d6ef6b7 | Settings: a setting stored as another type is read, not a crash | 49d74de8cf | cherry-pick -x | `SPImpl` is the watch's settings file and the phone's old 3.x file, read once at the migration. 343 crash reports upstream on 4.0.0. |
+| 526bea14cc | Settings: a decimal read as a whole number is rounded, not lost | 0d5096f8f4 | cherry-pick -x | A 3.x setting stored as Float and read as Int in 4.x fell back to the default without a word. Matters for the 3.4 to 4.x settings takeover. |
+| 2f05c314fb | Settings test: no comma in a test name, iOS does not accept it | 74b5809109 | cherry-pick -x | Test-name follow-up of 526bea14cc, kept so the files equal upstream. |
+| 75098c6fa7 | Settings store: the whole file is synced before it replaces the old one, a Keystore failure is not taken for a missing key (#5562, #5412) | 3cb4e9bf24 | cherry-pick -x | Plan risk R17. The GCM tag at the end of the encrypted store (settings and Dash pod state) was written after the sync, so a hard reboot could leave zeros there and the store would not open. A Keystore hiccup was read as "no key", and "Start fresh" was then offered, which deletes the only key. Upstream added no test for the Keystore split; ours is `KusiKeystoreFailureTest` (section 1b). |
+| 225288f1f9 | Import: add the insulin of a 3.x backup to the insulin list (#5453) | 9063a5e1ab | cherry-pick -x | Importing a 3.x export into a fresh 4.x install kept the install's default insulin silently. Now the backup's insulin is added to the insulin list and a notification says it is not active yet. It does not switch the running insulin. |
+| 79fa9f69f5 | PumpSync: a record a little before the first profile takes that profile | 6482554e9c | cherry-pick -x | A pump record up to 60 s before the first profile ever was dropped. Only on a database with no earlier profile. **Loop input** (IOB), see below. |
+| 1d19f437ff | NS food: a decimal value no longer loses the whole food list | ac1c7e8de1 | cherry-pick -x | NSClient v3 read: one decimal in the shared food collection lost the whole page. **Loop input** only through what the user then enters from the food list, see below. |
+| 2b30ce14b0 | NSClient: "no end" durations survive Nightscout, one bad treatment no longer stops the sync | d657a9346a | cherry-pick -x | Nightscout returns Long.MAX_VALUE ("no end": permanent TT, scene without duration, forced running mode) rounded; reading it failed the whole page, and a first load took that for the end of the history. Upload of "no end" becomes 2^53-1; a forced OPEN_LOOP / LGS goes up with the open-ended mark 0. **Loop input** (temp targets, running modes, and carbs or boluses that came after a bad row now arrive), see below. |
+| 4340d85e6a | Overview graph: a value that is not a number is not drawn and is reported, the main screen crashed on it | f79877fac2 | hand-resolved: conflict only in `SecondaryGraphScaleHelpersTest`, kept the port's AutoISF tests next to upstream's | Gap, by decision: the AutoISF series the port added to `OverviewDataCacheImpl` (acce/bg/pp/dura/final ISF, iobTH, BG parabola) are not routed through the new cache check, because that would be a kusi change to port code, not an upstream fix. The secondary-graph AutoISF series still pass the axis-level check (`axisRange`, `filterToRange`); the BG parabola does not. |
+| 0782bf4d0e | Signature verifier: do not crash the app on a damaged revoked certs file | 514066d257 | cherry-pick -x | One bad download of `revoked_certs.txt` put the app into a restart loop (9.1K events upstream). Same code since 3.2.x. Upstream has no test for it; ours of the parser is `KusiRevokedCertsParserTest` (section 1b). That a download with no usable line is not saved stays untested (needs the network). |
+| a7e3143204 | Keep SMS Communicator enabled after an upgrade from 3.x | d7d705d60f | cherry-pick -x | Settings loss at the 3.4 to 4.x takeover: the plugin moved from GENERAL to SYNC, so an SMS Communicator enabled in 3.4 came up disabled in 4.x without a word. The migration only carries the 3.x value over and never overwrites a choice stored by 4.x; if it is off in 3.4 nothing changes. |
+| bac7e4a460 | Carousels: the pager is not scrolled before it has a page | 1e312ee73b | cherry-pick -x, **context differs**: patch-id 531841c420 against upstream 4125c6fb8a, because one context import line (`androidx.compose.ui.unit.dp` here, `LocalDensity` upstream) and the hunk offsets of `ProfileManagementScreen.kt` differ; the added and removed lines are identical (checked with a diff of the +/- lines) | "List is empty" crash on the first frame of the Profile management and Insulin management screens. Insulin management is where the insulin has to be checked right after the 3.4 to 4.x migration (plan blocker 1). Upstream has no test for it, and none was added here (a Compose UI test of the first frame). |
 
-### Note on dec98d6397 (Dash bolus command)
+Patch-ids checked again after the rebuild, ours against upstream, for all 17 ported commits: equal for the 12 rows
+marked "cherry-pick -x" without "context differs"; different for the 4 hand-resolved rows (fafd426a62, e8076e8360,
+9221bf3385, 4340d85e6a, each says why) and for bac7e4a460 (context only).
 
-It changes how the bolus amount is checked and normalised in `ProgramBolusCommand.Builder.setNumberOfUnits`
-(`toInt()` became `roundToInt()`), so it was checked as a dosing change before porting, twice (the earlier engineer's
-run and an independent recomputation over doubles formed five ways per amount): for every 0.05 U step from 0.05 to
-30.00 U the old code either refused the amount or produced the same pulse count as the new code
-(`numberOfPulses = round(units * 20)`; the old cut of `numberOfUnits` to 0.01 U is below half a pulse). The only step
-the old code refused is 16.15 U, now sent as 323 pulses. No accepted amount changes. Off-step amounts stay refused,
-except within half a thousandth of a unit of a step (every bolus reaches the builder already rounded to 0.05 U;
-the pod-activation prime volumes go through `Round.roundTo` to the same step). The upstream test
-`everyStepOf005UpTo30UIsTaken` covers all 600 steps and `anAmountOffTheStepIsStillRefused` keeps the off-step refusal.
-The same bug is in the installed 3.4 build. Its own commit, prefixed `DOSING:`, so the owner can drop it with one revert.
+### Loop inputs: these fixes need the loop-behaviour review before they ship
+
+None of the ported commits changes dosing math, SMB/AutoISF logic, limits or loop timing. Four of them do change
+what the loop reads, because they stop data from being lost:
+
+- fafd426a62 and 79fa9f69f5: pump boluses and TBRs that PumpSync dropped (before the app start, or just before the
+  first profile) are now stored. IOB then includes insulin that was really delivered and was missing before.
+- 2b30ce14b0: Nightscout treatments after a row that failed to read are no longer lost, and "no end" temp targets,
+  scenes and running modes now arrive. On a master that takes treatments or temp targets from Nightscout, this can
+  change COB, IOB and the target.
+- 1d19f437ff: the food list loads again. Food entries are not a loop input themselves; carbs reach the loop only
+  when the user enters them from the list.
+
+CLAUDE.md requires a review of loop behaviour for loop-input changes before they ship, so this is an owner/review
+item, not only a device test: before this branch is merged into the master that gets installed, review these four,
+and check the first loop runs after the install against the pod history (IOB equal to the delivered insulin, no
+bolus or TBR record twice, no Nightscout carbs that were not eaten).
+
+Why 646ed8b55b (section 2) was handled differently, although COB is a loop input too: the four above restore records
+that the pump or Nightscout really holds, so the loop sees what happened. 646ed8b55b changes which carbs the app
+itself stores after a failed or cancelled bolus, inside the bolus path, and it comes mixed with a refactor of that
+path. Both are loop-input changes. The difference is that a data-loss fix cannot make the loop see a record that
+does not exist.
+
+### Known limitation of fafd426a62: a failed start keeps the queue held
+
+Upstream dev has the same code; this is not a port error, and it is not changed here. The new hold
+`queue.isHeld() || !config.appInitialized` in `CommandExecutor.drainOnce` has no bound. `appInitialized` is
+`done && !reconfiguring`. If the start throws after `configBuilder.initialize()` has started the plugins (in the
+running-mode reconciler start, the automation start, `dataMigrations()` with the 3.4 to 4.x insulin migration of plan
+risk R11, or `doInit()` before `initCompleted()`), `MainApp` calls `config.initFailed()`, and
+`ConfigImpl.initFailed` sets only `error`, never `done`. `appInitialized` then stays false for the whole process:
+
+- The app stays on the splash screen with the error (the main screens are only composed once `done`).
+- The loop does not run (`ProfileFunctionImpl.getProfile` returns no profile, and `LoopPlugin` stops at "no profile
+  set"), and the watch handler, the automation
+  runtime and the bolus executor refuse while `appInitialized` is false. That part was the same before this commit.
+- New: commands that were queued directly, such as the Dash driver's start status read and the running-mode
+  reconciler's `cancelTempBasal` or TBR, wait for ever with "waiting for the app to start" in the log, with no result
+  and no alarm from the queue. Before this commit they drained and reached the pod.
+- The pod keeps running what it runs (basal, or a TBR until it ends). A force stop and a new start is the way out.
+
+If the owner wants it, a kusi follow-up in another track can fail the queue with a reason once
+`initProgressFlow.value.error != null`. It is on the device-test list as "init failure leaves the queue held".
+
+## 1b. Kusi additions of this track (tests only, no production code)
+
+| Our commit | What | Why |
+|---|---|---|
+| 12cdae8f6e | `CommandQueueImplementationTest` "the queue does not reach the pump before the app has finished starting": the last check counts `connectCalls` instead of reading `connected`, marked `// KUSI: queue-test-race` | The same race upstream 0231490d7f fixed in the test above it: the test pump keeps the link 0 s, so the queue disconnects about 100 ms after the bolus, and the test polls every 100 ms. Found by reading, not seen failing. Upstream dev still reads `connected` there. |
+| 717521b7ad, 3ca4cbae37 (mocks printable in a failure report) | new `app/src/test/kotlin/app/aaps/settingsstore/kusi/KusiKeystoreFailureTest.kt`, 6 tests | The Keystore split of 75098c6fa7 came without a test. An `InvalidKeyException` from `Cipher.init` with an `android.security.KeyStoreException` among its causes, or a `UserNotAuthenticatedException`, is tried 3 times and passed on; one without is unreadable at once. On the storage level a Keystore failure is no `StoreUnreadableException`, so "Start fresh" (which deletes the only key) is not offered, and the file and key stay. The tests reach the new branch through the JVM's own AES-GCM with a key whose bytes cannot be read; the real `AndroidKeystoreKeys.load` / `delete` need the Android Keystore and stay untested. Taking the check out of `decrypt` on purpose makes the 4 Keystore-failure tests fail (section 5). The two simpler cases the review suggested (a failing `Keys.load()`) already existed before this track: `KeystoreStoreCipherTest` "a Keystore that does not answer is not unreadable, and is tried three times" and `AndroidStorageTest` "a Keystore that does not answer is not unreadable". |
+| 362f4261e4 | new `plugins/constraints/src/androidHostTest/.../signatureVerifier/kusi/KusiRevokedCertsParserTest.kt`, 7 tests | The parser of 0782bf4d0e came without a test. It is private, so the test calls it by reflection instead of changing upstream code: colons and spaces, comments, empty lines, CRLF, damaged lines, a captive portal page (empty list), null, and every hash of the shipped `revoked_certs.txt`. Taking the hex check out on purpose makes the damaged-line and captive-portal tests fail (section 5). |
 
 ## 2. Not ported: changes dosing, a delivery gate, loop inputs or loop timing (owner decides)
 
 | Upstream | Subject | What it does | Why not ported |
 |---|---|---|---|
+| dec98d6397 | Omnipod Dash: a bolus of 16.15 U is no longer refused | In `ProgramBolusCommand.Builder.setNumberOfUnits` (the builder of the bolus command the pod gets) the step check and the stored amount use `roundToInt()` instead of `toInt()`. Adds `everyStepOf005UpTo30UIsTaken` (all 600 steps) and `anAmountOffTheStepIsStillRefused`. | **Changes what reaches the pod**, so it is outside this track (the brief: "anything that changes dosing ... is NOT ported"). It was ported in an earlier round as a `DOSING:` commit and dropped again on 26 Nov after review. The analysis, for the owner: computed over doubles, every 0.05 U step from 0.05 to 30.00 U formed five ways, the old check refused only 16.15 U (16.15 * 1000 = 16149.99...), which would be sent as 323 pulses. For every amount the old code accepted, the pulse count is the same with the new code (`numberOfPulses = round(units * 20)`; the old cut of the amount to 0.01 U is less than half a pulse). Off-step amounts within 0.0005 U of a step become accepted and rounded, for example 0.9996 U is sent as 1.00 U; every bolus reaches the builder already rounded to the 0.05 U step, and the pod-activation prime volumes go through `Round.roundTo` to the same step. The same bug is in the installed 3.4 build. To take it: `git cherry-pick -x dec98d6397` as its own `DOSING:` commit, after the owner says so. |
 | 7e80f7c51b (PR #5506: 7ab90a395c, 33875af3af; only on branch `nightscout/o5`, not in `dev`) | TZ/DST Transition Handling for Omnipod DASH and Omnipod 5 | Dash: `canHandleDST()` becomes true once the pod's zone offset is known; the driver checks every minute and on a time event, then suspends the pod and reprograms the basal with the new clock by itself; the loop is blocked by a new constraint until that is confirmed; a running temp basal is lost; `baseBasalRate` is read with the pod's offset; new persisted pod-state fields; 1122 lines, about half for the Omnipod 5 driver that 4.0.0 does not have. | Changes delivery (automatic suspend and basal reprogram), a loop constraint, a loop input (base basal) and the persisted pod state. Not merged into `dev`; built on the o5 Dash/O5 split. See section 4. |
 | 159c1ce576 | Insulin change: alarm and no doses while the pump has not written the new concentration (#5486) | Refuses bolus, SMB, TBR and extended bolus while a concentration change is pending and the profile write failed; alarm at every KeepAlive. | New dosing gate in the queue. Only matters when the insulin concentration is changed (U100 to U200). |
 | 19f1586a49 | Insulin migration: an upgraded AAPSClient keeps the DIA of its records | `migration32to33` keeps a DIA that has no peak (marks the peak -1); `MainApp.dataMigrations` moves before the plugin start and the VACUUM, and first fills those peaks from the v3 insulin selection; Nightscout fallback insulin uses the profile JSON's DIA; `InsulinType.iCfg` removed; a client does not seed the insulin list. 19 files. | Changes the DB migration the owner will run and the insulin curve of migrated records, so IOB (plan risk R11). The reported bug is an AAPSClient's (3.x client switches carry DIA but peak 0). For a master the relevant part is the start-up order: `dataMigrations` before the plugins start would narrow the window of plan blocker 1 (old boluses on the placeholder insulin until stamped). The port also edits `DatabaseMigrations.kt` and `MainApp.kt`, so this needs a hand-merge. Review together with R11 before the real migration. |
@@ -120,37 +172,85 @@ They are two different fixes.
   `OmnipodDashCommandConfirmationTest` covers it. Nothing to port.
 - **PR #5506**: makes the Dash driver handle a DST or time zone change by itself (described in section 2).
 
-Without #5506, 4.0.0 is **not** quite like 3.4 at a DST change. Both have `canHandleDST()` false for Dash, so
-`DstHelperPlugin` warns 12 h before and, for the 3 hours after the change, sets running mode `SUSPENDED_BY_DST`; the
-pod keeps its old clock until the user sends "Set time". In 3.4 that mode only stopped the loop (SMB and TBR from the
-loop). In 4.0.0 `PumpCommandGate` refuses every pump command in `SUSPENDED_BY_DST` except cancelling a temp basal,
-so a **manual bolus, a manual TBR and an extended bolus are refused for those 3 hours** too (plan risk R12). Next DST
-change: Sunday 28 March 2027. That is the owner's decision between porting #5506 (delivery change, above), a kusi
-patch of the DST window, or living with it once a year.
+Without #5506, 4.0.0 differs from 3.4 at a DST change **only in the phone's own treatment dialogs**. Both have
+`canHandleDST()` false for Dash, so `DstHelperPlugin` warns 12 h before and, for the 3 hours after the change, sets
+running mode `SUSPENDED_BY_DST`; the pod keeps its old clock until the user sends "Set time".
+
+(Corrected 26 Nov after review: an earlier version said that in 3.4 this mode only stopped the loop. That was wrong.)
+
+- **3.4 already refused** a lot in that window, because `RM.Mode.isSuspended()` includes `SUSPENDED_BY_DST`
+  (`core/data/.../RM.kt:65` on feature/kusi/3.4.2.6): the watch bolus, wizard and quick wizard
+  (`DataHandlerMobile.kt:723`, `:885`, `:958`), the kusi widget bolus and wizard (`WidgetBolusActivity.kt:254`,
+  `WidgetWizardActivity.kt:101`), the SMS `BOLUS` command (`SmsCommunicatorPlugin.kt:322`), and the automation user
+  buttons, which were hidden (`OverviewFragment.kt:690`). The loop stopped too.
+- **3.4 allowed** the phone's own dialogs: `InsulinDialog` checks only `isPumpSuspended()` (DISCONNECTED_PUMP or
+  SUSPENDED_BY_PUMP); the overview Treatment, Wizard and QuickWizard buttons and the Actions TBR and extended bolus
+  check only DISCONNECTED_PUMP and the pump's own suspended flag; `TreatmentDialog`, `WizardDialog`,
+  `TempBasalDialog` and `ExtendedBolusDialog` check no running mode; and the 3.4 queue has no running-mode gate.
+- **4.0.0** adds `PumpCommandGate` at the queue, which refuses every pump command in `SUSPENDED_BY_DST` except
+  cancelling a temp basal. So the regression against 3.4 is limited to the phone's manual bolus (Insulin, Treatment,
+  Wizard and QuickWizard dialogs), manual TBR and extended bolus, which are refused for those 3 hours too
+  (plan risk R12). Cancelling a TBR still works.
+
+Next DST change: Sunday 28 March 2027. The owner decides between porting #5506 (delivery change, above), a kusi patch
+of the DST window, or accepting that, once a year for 3 hours, the phone dialogs are refused as the watch, widget and
+SMS bolus already were in 3.4.
 
 ## 5. Tests run
 
-All on branch head 09de9c8d6b (the code of the 18 ported commits; this file and `KUSI_PATCHES.md` were committed
-after), through `/Users/markus/dev/autoisf4-wt/gradle-locked.sh`, JDK 21, 26 Nov 2026. Counts are read from the JUnit
-XML files of each task.
+Through `/Users/markus/dev/autoisf4-wt/gradle-locked.sh`, JDK 21 (Temurin 21.0.13.1), 26 Nov 2026. Counts are read
+from the JUnit XML files of each task, checked to be from that run (file times).
 
-| Gradle task | Result | Covers |
-|---|---|---|
-| `:implementation:testAndroidHostTest` | 1365 tests, 0 failed | `CommandQueueImplementationTest` (88), `PreferenceMigrationsTest` (29, incl. the 5 SMS Communicator tests), `PreferenceImportApplierTest`, `PumpSyncConcentrationTest`, `PumpSyncNewPumpTest` |
-| `:shared:impl:testAndroidHostTest --rerun` | 155 tests, 0 failed | `SPImplTest`, `EncryptedKeyValueStoreTest`, `StoreCodecTest`, `StoreFileSerializerTest` (commonTest runs here too) |
-| `:core:nssdk:jvmTest --rerun` | 226 tests, 0 failed | `WireDurationTest`, `NsSdkResponseContractTest`, `JavaScriptJsonTest`, `FoodAndEntryToleranceTest`. `core/nssdk` has only a `jvm` target (the one Android uses) and iOS. |
-| `:core:interfaces:testAndroidHostTest` | 192 tests, 0 failed | module of `ImportExportPrefs.ImportOutcome` and `NotificationId` (no test of those two in it) |
-| `:plugins:sync:testAndroidHostTest` | 1244 tests, 0 failed | `RunningModeExtensionKtTest`, `LoadTreatmentsWorkerTest` |
-| `:plugins:constraints:testAndroidHostTest` | 123 tests, 0 failed | module of the signature verifier (it has no test of its own) |
-| `:pump:omnipod:dash:testDebugUnitTest` | 129 tests, 0 failed | `ProgramBolusCommandTest` (3, incl. all 600 steps), `OmnipodDashCommandConfirmationTest` |
-| `:pump:omnipod:common:testDebugUnitTest` | 78 tests, 0 failed | module of `ProgramBolusCommand` |
-| `:ui:testAndroidHostTest` | 926 tests, **2 failed** | `ImportViewModelTest`, `NonFiniteGraphValuesTest`, `SecondaryGraphScaleHelpersTest`, `OverviewDataCacheRunningModeTest` pass. The 2 failures are `OverviewScreenVariantsTest` "stacked layout shows BG value, delta and time ago once a reading arrives" and "split layout keeps the BG time ago line": **pre-existing**, the same 2 fail on the base a381cd9108 (run there with `--tests ...OverviewScreenVariantsTest`: 10 tests, 2 failed). Cause: the port's 9561b4c7d0 shows BG age in seconds only below 2 min, the fixture still expects "300s ago". |
-| `:app:testFullDebugUnitTest --tests 'app.aaps.settingsstore.*' --tests 'app.aaps.di.*'` | 83 tests, 0 failed | `AndroidStorageTest`, `KeystoreStoreCipherTest`, `SharedPreferencesMigrationTest`, the Metro graph tests (`GraphScopeStabilityTest` and 13 more) |
-| `:app:compileFullReleaseKotlin` | compiles | Metro graph of the release app with the new `PreferenceImportApplier` and `PumpSyncImplementation` constructors |
-| `:wear:compileFullReleaseKotlin` | compiles | the watch uses `SPImpl` |
+Two rounds. **Round 2** (after the review, code head 3ca4cbae37) ran every module whose code or tests changed in that
+round. **Round 1** (old head 09de9c8d6b) covers the other modules: `git diff --stat 09de9c8d6b 3ca4cbae37` shows only
+the two docs, the dropped Dash patch (`ProgramBolusCommand.kt`, `ProgramBolusCommandTest.kt`) and the three test
+files of section 1b, so the round 1 results of all other modules still apply to the final tree.
+
+| Gradle task | Round | Result | Covers |
+|---|---|---|---|
+| `:implementation:testAndroidHostTest` | 2 | 1365 tests, 0 failed | `CommandQueueImplementationTest` (88, incl. the `connectCalls` fix), `PreferenceMigrationsTest` (29, incl. the 5 SMS Communicator tests), `PreferenceImportApplierTest`, `PumpSyncConcentrationTest`, `PumpSyncNewPumpTest` |
+| `:app:testFullDebugUnitTest --tests 'app.aaps.settingsstore.*' --tests 'app.aaps.di.*'` | 2 | 89 tests, 0 failed | `KusiKeystoreFailureTest` (6, new), `AndroidStorageTest`, `KeystoreStoreCipherTest`, `SharedPreferencesMigrationTest`, the Metro graph tests (`GraphScopeStabilityTest` and 13 more). Run again after 3ca4cbae37: 89, 0 failed. |
+| `:plugins:constraints:testAndroidHostTest` | 2 | 130 tests, 0 failed | `KusiRevokedCertsParserTest` (7, new) and the module's 123 others |
+| `:pump:omnipod:dash:testDebugUnitTest` | 2 | 127 tests, 0 failed | Dash code back at the base after the drop: `ProgramBolusCommandTest` (1, the base's own), `OmnipodDashCommandConfirmationTest` |
+| `:pump:omnipod:common:testDebugUnitTest` | 2 | 78 tests, 0 failed | module of `ProgramBolusCommand` |
+| `:app:compileFullReleaseKotlin` | 2 | compiles | Metro graph of the release app with the new `PreferenceImportApplier` and `PumpSyncImplementation` constructors |
+| `:wear:compileFullReleaseKotlin` | 2 | compiles | the watch uses `SPImpl` |
+| Mutation check, `KeystoreStoreCipher.decrypt` without `if (e.isKeystoreFailure()) throw e`, `:app:testFullDebugUnitTest --tests 'app.aaps.settingsstore.kusi.*'` | 2 | 6 tests, **4 failed as intended** | The 4 Keystore-failure tests fail ("expected InvalidKeyException but was SealedDataUnreadableException", "was StoreUnreadableException"), the 2 others pass. Source restored with `git checkout`, then the normal run above. |
+| Mutation check, `parseRevokedCertsFile` without the hex check, `:plugins:constraints:testAndroidHostTest --tests '*KusiRevokedCertsParserTest'` | 2 | 7 tests, **2 failed as intended** | The damaged-line and captive-portal tests fail with the `DecoderException` the fix prevents. Restored, then the normal run above. |
+| `:shared:impl:testAndroidHostTest --rerun` | 1 | 155 tests, 0 failed | `SPImplTest`, `EncryptedKeyValueStoreTest`, `StoreCodecTest`, `StoreFileSerializerTest` (commonTest runs here too) |
+| `:core:nssdk:jvmTest --rerun` | 1 | 226 tests, 0 failed | `WireDurationTest`, `NsSdkResponseContractTest`, `JavaScriptJsonTest`, `FoodAndEntryToleranceTest`. `core/nssdk` has only a `jvm` target (the one Android uses) and iOS. |
+| `:core:interfaces:testAndroidHostTest` | 1 | 192 tests, 0 failed | module of `ImportExportPrefs.ImportOutcome` and `NotificationId` (no test of those two in it) |
+| `:plugins:sync:testAndroidHostTest` | 1 | 1244 tests, 0 failed | `RunningModeExtensionKtTest`, `LoadTreatmentsWorkerTest` |
+| `:ui:testAndroidHostTest` | 1 | 926 tests, **2 failed** | `ImportViewModelTest`, `NonFiniteGraphValuesTest`, `SecondaryGraphScaleHelpersTest`, `OverviewDataCacheRunningModeTest` pass. The 2 failures are `OverviewScreenVariantsTest` "stacked layout shows BG value, delta and time ago once a reading arrives" and "split layout keeps the BG time ago line": **pre-existing**, the same 2 fail on the base a381cd9108 (run there with `--tests ...OverviewScreenVariantsTest`: 10 tests, 2 failed). Cause: the port's 9561b4c7d0 shows BG age in seconds only below 2 min, the fixture still expects "300s ago". |
 
 Not run: the `jvmTest` (desktop) tasks of `ui` and `shared:impl`, any iOS task, instrumented tests, the full
 `:app` unit test suite (only the two packages above). Nothing was installed or run on a device.
+
+## 6. Device tests (cannot be done in unit tests)
+
+- Dash queue at app start (fafd426a62): pod commands queued from `onStart` wait until the start is done and then
+  run; the pod history and status read at the start is stored, not dropped.
+- **Init failure leaves the queue held** (fafd426a62, known limitation above): only if a start ever fails after the
+  plugins started. Expected: splash screen with the error, the queue log says "waiting for the app to start", no
+  command reaches the pod until a force stop and a new start. Not to be provoked on the owner's phone with a pod on.
+- Dash with the pod briefly out of range right after a long bolus (9221bf3385): the next command is still tried and
+  not dropped as "timed out".
+- Empty queue with no pod link (e8076e8360, 712b8fa4b3): the drain ends with no Bluetooth watchdog toggle, and new
+  commands still reach the pod.
+- Settings store (75098c6fa7): settings and Dash pod state survive a hard reboot or power loss; "Start fresh" is
+  offered only when the store really does not open with its key.
+- 3.4 to 4.x takeover on the test device: settings stored with another type or as Float are read correctly
+  (265d6ef6b7, 526bea14cc); SMS Communicator keeps its 3.x state (a7e3143204); importing a 3.x export adds its
+  insulin to the list and shows the notification (225288f1f9).
+- NSClient v3 first load against the real Nightscout (2b30ce14b0, 1d19f437ff): treatments after a permanent temp
+  target, an endless scene or a forced running mode still arrive; the food list loads; running mode and temp target
+  durations are not cut.
+- First loop runs after the install, checked against the pod history (the loop-input review above): IOB equals the
+  delivered insulin, no bolus or TBR record twice, no Nightscout carbs that were not eaten.
+- Insulin management and Profile management screens open without a crash (bac7e4a460), also with several profiles
+  and the active one not first.
+- Watch app with the changed `SPImpl` (265d6ef6b7, 526bea14cc): watch settings read as before. Phone and watch are
+  installed as a matched pair.
 
 ## Appendix A: the 140 commits that touch only other pumps, CI, iOS, desktop, docs or build files
 
