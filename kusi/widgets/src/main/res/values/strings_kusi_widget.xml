@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- kusi glass widget -->
+    <string name="kusi_widget_target">Target %1$s</string>
+    <string name="kusi_widget_age_now">now</string>
+    <string name="kusi_widget_age_min">%1$d′ ago</string>
+    <string name="kusi_widget_age_hours">%1$d h ago</string>
+    <string name="kusi_widget_tir_24h" translatable="false">24 h</string>
+    <string name="kusi_widget_tir_7d">7 d</string>
+    <string name="kusi_widget_tir_30d">30 d</string>
+    <string name="kusi_widget_iob" translatable="false">IOB</string>
+    <string name="kusi_widget_cob">COB</string>
+    <string name="kusi_widget_tdd" translatable="false">TDD</string>
+    <string name="kusi_widget_unit_carbs" translatable="false">g</string>
+    <!-- the owner wants "U" on the widget in every language (core insulin_unit_shortname is "IE" in German) -->
+    <string name="kusi_widget_unit_insulin" translatable="false">U</string>
+    <string name="kusi_widget_tir_description">Time in range %1$s: %2$s</string>
+    <string name="kusi_widget_tir_days">%1$d d</string>
+    <string name="kusi_widget_mean_glucose">Ø Glucose</string>
+    <string name="kusi_widget_hba1c" translatable="false">HbA1c</string>
+    <string name="kusi_widget_mean_glucose_description">Average glucose, 14 days: %1$s %2$s</string>
+    <string name="kusi_widget_hba1c_description">Estimated HbA1c, 14 days: %1$s percent</string>
+    <string name="kusi_widget_bolus_request">Request bolus of %1$s U</string>
+    <string name="kusi_widget_bolus_locked">Bolus locked</string>
+    <string name="kusi_widget_bolus_title">Widget bolus</string>
+    <string name="kusi_widget_bolus_requested">Requested: %1$s U</string>
+    <string name="kusi_widget_bolus_iob_now">IOB now: %1$s U</string>
+    <string name="kusi_widget_bolus_glucose">Glucose: %1$s (%2$s)</string>
+    <string name="kusi_widget_bolus_not_given">Nothing delivered: %1$s</string>
+    <string name="kusi_widget_bolus_block_not_supported">Not available in this build</string>
+    <string name="kusi_widget_bolus_block_not_initialized">AAPS is still starting</string>
+    <string name="kusi_widget_bolus_block_screen_locked">Unlock the phone first</string>
+    <string name="kusi_widget_bolus_block_pump_not_ready">Pump not ready</string>
+    <string name="kusi_widget_bolus_block_suspended">Loop suspended or pump disconnected</string>
+    <string name="kusi_widget_bolus_block_bolus_running">A bolus is already running</string>
+    <string name="kusi_widget_bolus_block_no_bg">No glucose data</string>
+    <string name="kusi_widget_bolus_block_stale">Glucose data too old</string>
+    <string name="kusi_widget_bolus_block_low">Glucose low</string>
+    <string name="kusi_widget_bolus_block_recent_bolus">A bolus was given less than a minute ago</string>
+    <string name="kusi_widget_bolus_block_invalid_amount">Invalid bolus amount</string>
+    <string name="kusi_widget_bolus_block_constrained">Constraints allow no bolus</string>
+    <string name="kusi_widget_bolus_expired">Confirmation expired</string>
+    <string name="kusi_widget_bolus_changed">Data changed in the meantime</string>
+    <string name="kusi_widget_carbs_description">Bolus calculator</string>
+    <string name="kusi_widget_wizard_not_opened">Bolus wizard not opened: %1$s</string>
+    <string name="kusi_widget_wizard_block_no_profile">No profile</string>
+    <string name="kusi_widget_wizard_block_pump_suspended">Pump suspended or disconnected</string>
+    <string name="kusi_widget_bolus_amount_1">Bolus button 1 (U)</string>
+    <string name="kusi_widget_bolus_amount_2">Bolus button 2 (U)</string>
+    <string name="kusi_widget_opacity">Glass tint</string>
+    <string name="kusi_widget_isf" translatable="false">ISF</string>
+    <string name="kusi_widget_tt_left">%1$s left</string>
+    <string name="kusi_widget_unit_rate" translatable="false">U/h</string>
+    <string name="kusi_widget_since">for %1$s</string>
+    <string name="kusi_widget_paused">Paused</string>
+    <string name="kusi_widget_disconnected">Disconnected</string>
+    <string name="kusi_widget_pump_stopped">Pump stopped</string>
+    <string name="kusi_widget_smb_ago">SMB %1$s U · %2$d′ ago</string>
+    <string name="kusi_widget_smb_now">SMB %1$s U · now</string>
+    <string name="kusi_widget_isf_description">Sensitivity %1$s</string>
+    <string name="kusi_widget_basal_description">Basal %1$s</string>
+    <string name="kusi_widget_bolus_locked_reason">Bolus locked · %1$s</string>
+    <string name="kusi_widget_lock_low">low</string>
+    <string name="kusi_widget_lock_stale">old data</string>
+    <string name="kusi_widget_lock_no_bg">no data</string>
+    <string name="kusi_widget_lock_paused">paused</string>
+    <string name="kusi_widget_lock_pump">pump</string>
+    <string name="kusi_widget_lock_running">bolus running</string>
+    <string name="kusi_widget_lock_starting">starting</string>
+    <string name="kusi_widget_lock_recent">just bolused</string>
+    <string name="kusi_widget_age_minutes_long">%1$d min ago</string>
+    <string name="kusi_widget_last_low">last: low</string>
+    <string name="kusi_widget_last_high">last: high</string>
+    <string name="kusi_widget_no_data_since">No data since %1$s</string>
+    <string name="kusi_widget_no_data_since_low">No data since %1$s\nlast: %2$s low</string>
+    <string name="kusi_widget_no_data">No data</string>
+    <string name="kusi_widget_bolus_label">Bolus</string>
+    <string name="kusi_widget_quick_bolus_locked">locked · %1$s</string>
+    <string name="kusi_widget_locked">locked</string>
+    <string name="kusi_widget_calc_locked">Bolus calculator locked: %1$s</string>
+    <string name="kusi_widget_bolus_unlocked">Bolus no longer locked</string>
+    <string name="kusi_widget_value_unknown" translatable="false">–</string>
+    <string name="kusi_widget_percent" translatable="false">%1$d %%</string>
+    <!-- 4.x port: own names, the stock widget keeps use_black_color / widget_configuration / widget_description -->
+    <string name="kusi_widget_configuration">Widget configuration</string>
+    <string name="kusi_widget_use_black">Use black color</string>
+    <string name="kusi_widget_name">AAPS kusi</string>
+    <string name="kusi_widget_description">AAPS kusi glass widget: glucose, time in range, IOB, quick bolus</string>
+</resources>

@@ -177,6 +177,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     @Inject lateinit var graphViewModelFactory: GraphViewModel.Factory
     @Inject lateinit var chipsViewModelFactory: ChipsViewModel.Factory
     @Inject lateinit var overviewDataCache: OverviewDataCache
+    @Inject lateinit var kusiWidgetWizard: app.aaps.kusi.widget.WidgetWizard // KUSI: widget wizard
 
     private var accessTree: ActivityResultLauncher<Uri?>? = null
     private var requestMultiplePermissions: ActivityResultLauncher<Array<String>>? = null
@@ -257,6 +258,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         // confirmation. It also covers the dialogs, because this window stays visible under them. System and
         // accessibility overlays still show. Needs HIDE_OVERLAY_WINDOWS.
         window.setHideOverlayWindows(true)
+        kusiWidgetWizard.attach(this, savedInstanceState) // KUSI: widget wizard
 
         // Activity result launchers (from base class)
         accessTree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -604,6 +606,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                 if (result != ProtectionResult.GRANTED) {
                     mainViewModel.setShowAuthFailedDialog(true)
                 }
+                kusiWidgetWizard.afterAppProtection(this, result, { navController }, ::handleNavigationRequest) // KUSI: widget wizard
             }
         }
     }
