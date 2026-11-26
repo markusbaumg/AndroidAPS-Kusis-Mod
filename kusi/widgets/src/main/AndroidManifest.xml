@@ -2,6 +2,10 @@
 <!-- KUSI: phone widgets. Everything the kusi widgets register lives here; the manifests of :ui and :app are not edited. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- WidgetBolusActivity hides other apps' overlays over the confirmation (window.setHideOverlayWindows), as the
+         main activity does. :app declares it too; the merge keeps one entry. Declared here so the module lint knows. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+
     <application>
 
         <!-- The kusi glass home widget (R2 "Luft"). Its own provider next to the stock app.aaps.ui.widget.Widget -->
