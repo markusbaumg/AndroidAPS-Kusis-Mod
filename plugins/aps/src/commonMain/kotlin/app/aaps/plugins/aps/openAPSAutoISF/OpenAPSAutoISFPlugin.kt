@@ -586,7 +586,7 @@ open class OpenAPSAutoISFPlugin(
         val useSleepState = automationStateService.inState("Sleeping", "True")
         aapsLogger.debug(LTag.APS, "State json for Sleep mode: {\"Sleeping\":\"${automationStateService.getState("Sleeping")}\"}")
         if (useSleepState && steps != null && steps.last15Sum == steps.last30) {
-            automationStateService.setState("query_got_up", "query_it")
+            app.aaps.core.interfaces.automation.kusi.KusiAutomationState.setIfDefined(automationStateService, "query_got_up", "query_it", aapsLogger, LTag.APS) // KUSI: automation states, fails safe without query_got_up
         }
         aapsLogger.debug(LTag.APS, "State json for got up query: {\"query_got_up\":\"${automationStateService.getState("query_got_up")}\"}")
 

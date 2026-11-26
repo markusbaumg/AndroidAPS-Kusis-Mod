@@ -138,9 +138,37 @@ hooks and 1.0 with them; the other tests pin the unchanged cases (worn watch wit
 
 ## (d) Automation states: set-state fails safe
 
-Commit: not on this branch yet.
+Commit subject: `DOSING: let setting an undefined automation state fail safe in the APS run and in automations`
 
-_(d) review text comes with its commit._
+**What.** A new helper `KusiAutomationState.setIfDefined` (new file
+`core/interfaces/.../automation/kusi/KusiAutomationState.kt`) calls `AutomationStateInterface.setState` and, when
+that throws, logs a warning and returns false. Two callers use it:
+1. `OpenAPSAutoISFPlugin.activityMonitor`, where the run sets `query_got_up` = `query_it` (while `Sleeping` is
+   `True` and the steps of the last 30 minutes all fall in the last 15, `last15Sum == last30`). Without a defined `query_got_up`
+   state (or without the value `query_it`) the run now logs "Automation state "query_got_up" not set ..." and
+   goes on.
+2. The automation action "set state" (`ActionSetAutomationState.doAction`): an undefined state or value gives a
+   failed result with the comment INVALID and changes no state, instead of an exception.
+
+**Why.** `AutomationStateStore.setState` (and the 3.4 `AutomationStateService.setState` it was ported from)
+accepts only states and values defined before and uses `require`, i.e. it throws `IllegalArgumentException` for
+anything else. In 3.4 and in the port nobody catches it: in the APS run the exception leaves
+`OpenAPSAutoISFPlugin.invoke` and the loop run (`LoopPlugin` calls `usedAPS.invoke` without a catch), in the
+automation it goes into the coroutine that runs the actions. A rule written for a state that was renamed or
+deleted later, or a settings import without the states, is enough.
+
+**Effect on dose.** With defined states: none; the same call is made and the activity ratio is the same (test
+"sleeping with a query_got_up state"). With `Sleeping` = `True`, no `query_got_up` state and that step condition:
+before, every such loop run ended with the exception, so no new temp basal and no SMB were decided while the
+condition lasted (the pump went on with what it ran); now the run completes and doses exactly as it would with
+the state defined, i.e. the loop is back to normal dosing, which can be more or less insulin than the stalled
+state. The automation action changes no dose by itself.
+
+**How to revert.** `git revert` this commit (two hooks and the helper with its tests). Data are not touched.
+
+**Tests.** `plugins/aps/.../kusi/KusiSleepStateTest.kt` (2 of 4 tests throw `IllegalArgumentException` without
+the hook), `plugins/automation/.../actions/kusi/KusiActionSetAutomationStateTest.kt` (2 of 3 throw without the
+hook; it uses the real `AutomationStateStore`).
 
 
 ## (e) SMB minutes above the max are read unclamped (test only)

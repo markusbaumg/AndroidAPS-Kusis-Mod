@@ -47,9 +47,14 @@ New file (no core touch): `plugins/aps/.../kusi/KusiWatchSteps.kt`.
 
 ## (d) Automation states: set-state fails safe
 
-Commit: not on this branch yet.
+Commit subject: `DOSING: let setting an undefined automation state fail safe in the APS run and in automations`
 
-_(d) no core touch listed yet._
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `plugins/aps/src/commonMain/kotlin/app/aaps/plugins/aps/openAPSAutoISF/OpenAPSAutoISFPlugin.kt` | `activityMonitor()` | `setState` call replaced by one `KusiAutomationState.setIfDefined` call, `// KUSI:` | the APS run does not throw without `query_got_up` | `plugins/aps/src/androidHostTest/kotlin/app/aaps/plugins/aps/kusi/KusiSleepStateTest.kt` |
+| `plugins/automation/src/commonMain/kotlin/app/aaps/plugins/automation/actions/ActionSetAutomationState.kt` | `doAction()` | `setState` call replaced by one `setIfDefined` call plus a failed-result return (2 lines), `// KUSI:` | the action does not throw for an undefined state or value | `plugins/automation/src/androidHostTest/kotlin/app/aaps/plugins/automation/actions/kusi/KusiActionSetAutomationStateTest.kt` |
+
+New file (no core touch): `core/interfaces/src/commonMain/kotlin/app/aaps/core/interfaces/automation/kusi/KusiAutomationState.kt`.
 
 
 ## (e) SMB minutes above the max are read unclamped (test only)
