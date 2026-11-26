@@ -31,9 +31,18 @@ New files (no core touch): `implementation/.../migration/kusi/KusiHalfBasalTarge
 
 ## (c) Watch steps: not-worn and start-up guards, default source phone
 
-Commit: not on this branch yet.
+Commit subject: `DOSING: guard watch steps like phone steps and make the phone the default step source`
 
-_(c) no core touch listed yet._
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `plugins/aps/src/commonMain/kotlin/app/aaps/plugins/aps/openAPSAutoISF/OpenAPSAutoISFPlugin.kt` | `monitorSteps()` | call `chooseSteps` replaced by `KusiWatchSteps.choose`, `// KUSI:` | automatic never takes a watch that is not worn | `plugins/aps/src/androidHostTest/kotlin/app/aaps/plugins/aps/kusi/KusiWatchStepsTest.kt` |
+| same file | `activityMonitor()` | one `else if` branch (2 lines) after the not-carried branch, `// KUSI:` | not-worn guard for watch steps | same |
+| same file | `activityMonitor()` | one `val` (one call) and one `else if` branch (2 lines) after the start-up branch, `// KUSI:` | start-up guard for watch steps | same |
+| `core/keys/src/commonMain/kotlin/app/aaps/core/keys/IntKey.kt` | `ActivityMonitorStepSource.defaultValue` | value change 2 to 0, `// KUSI:` | default step source phone, as in AutoISF 3.2.1 | `core/keys/src/androidHostTest/kotlin/app/aaps/core/keys/kusi/KusiStepSourceDefaultTest.kt` |
+| `core/keys/src/androidMain/res/values/strings.xml` | `activity_monitor_step_source_summary` | text, `<!-- KUSI: -->` | summary names the watch guards | none (text) |
+| `core/keys/src/androidMain/res/values-de-rDE/strings.xml` | `activity_monitor_step_source_summary` | text, `<!-- KUSI: -->` | German summary, same | none (text) |
+
+New file (no core touch): `plugins/aps/.../kusi/KusiWatchSteps.kt`.
 
 
 ## (d) Automation states: set-state fails safe

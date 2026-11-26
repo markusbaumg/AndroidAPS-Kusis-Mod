@@ -171,7 +171,7 @@ open class OpenAPSAutoISFPlugin(
         if (source == STEP_SOURCE_PHONE) return phoneSteps()
         val now = dateUtil.now()
         val watch = watchSteps(persistenceLayer.getStepsCountFromTimeToTime(now - T.mins(61).msecs(), now), now)
-        return chooseSteps(source, phoneSteps(), watch)
+        return app.aaps.plugins.aps.kusi.KusiWatchSteps.choose(source, phoneSteps(), watch) // KUSI: watch steps, automatic never takes a watch that is not worn
     }
     private val phone_moved; get() = PhoneMovementDetector.phoneMoved()
     val normalTarget = Constants.NORMAL_TARGET_MGDL
@@ -598,10 +598,15 @@ open class OpenAPSAutoISFPlugin(
             consoleLog.add("Activity monitor disabled: no steps from the watch in the last 10m")
         } else if (!steps.fromWatch && !phoneMoved) {
             consoleLog.add("Activity monitor disabled: Phone seems not to be carried for the last 15m")
+        } else if (app.aaps.plugins.aps.kusi.KusiWatchSteps.notWorn(steps)) { // KUSI: watch steps, not-worn guard
+            consoleLog.add(app.aaps.plugins.aps.kusi.KusiWatchSteps.NOT_WORN_LOG) // KUSI: watch steps, not-worn guard
         } else {
             val source = if (steps.fromWatch) "watch" else "phone"
+            val kusiWatchStartUp = app.aaps.plugins.aps.kusi.KusiWatchSteps.startUpLog(steps, dateUtil.now()) { from, to -> persistenceLayer.getStepsCountFromTimeToTime(from, to) } // KUSI: watch steps, start-up guard
             if (!steps.fromWatch && time_since_start < 60 && steps.last60 <= 200) {
                 consoleLog.add("Activity monitor initialising for ${60 - time_since_start} more minutes: inactivity detection disabled")
+            } else if (kusiWatchStartUp != null) { // KUSI: watch steps, start-up guard
+                consoleLog.add(kusiWatchStartUp) // KUSI: watch steps, start-up guard
             } else if (useSleepState && steps.last60 <= 200) {
                 consoleLog.add("Activity monitor disabled inactivity detection: sleeping state")
             } else if (((inactivity_idle_start > inactivity_idle_end && (now >= inactivity_idle_start || now < inactivity_idle_end))
