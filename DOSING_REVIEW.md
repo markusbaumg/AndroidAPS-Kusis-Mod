@@ -173,9 +173,31 @@ hook; it uses the real `AutomationStateStore`).
 
 ## (e) SMB minutes above the max are read unclamped (test only)
 
-Commit: not on this branch yet.
+Commit subject: `DOSING: pin that SMB minutes above the port's limit are read unclamped (test only)`
 
-_(e) review text comes with its commit._
+**What.** Only a test, `implementation/.../sharedPreferences/kusi/KusiSmbMinutesUnclampedTest.kt`, through the real
+`PreferencesImpl`. No code and no limit changes. It pins:
+- the limit of the port is 120 minutes for `smbmaxminutes` and `uamsmbmaxminutes` (the kusi 3.4 build has 600);
+- a stored 300 / 600 is read as 300 / 600, both in the typed form of the device store and in the text form of a
+  settings import;
+- values inside the limit are read as they are; only simple mode gives the default 30 (`defaultedBySM`).
+
+**Why.** The owner's 3.4 values can be above 120, and the task is to know what the port does with them, not to
+change it. `PreferencesImpl.get(IntPreferenceKey)` does not clamp to `min`/`max` (it clamps only calculated
+doubles); the limit is enforced by the settings screen when a value is entered.
+
+**Effect on dose.** None from this commit. What it documents: after the update a stored value above 120 goes
+unchanged into `maxSMBBasalMinutes` / `maxUAMSMBBasalMinutes` (`OpenAPSAutoISFPlugin`, profile build) and from
+there into `maxBolus = round(smb_max_range * current_basal * minutes / 60, 1)` in `determine_basal`. SMBs can
+therefore be as large as on 3.4 (with 300 minutes and 1 U/h basal: 5 U per SMB, times `smb_max_range`).
+Not covered by a test (needs the device): whether the Compose settings screen shows such a value, or clamps it
+to 120 when the owner opens and saves the screen; after such a save the SMBs would be capped at 120 minutes.
+The owner has to decide whether 120 is meant to apply (plan 7.5).
+
+**How to revert.** `git revert` this commit (removes the test only).
+
+**Test.** The test passes before and after this commit by design: it pins current behaviour. It fails if the port
+starts to clamp or to reject such a value.
 
 
 ## (f) AutoISF division-by-zero fallbacks

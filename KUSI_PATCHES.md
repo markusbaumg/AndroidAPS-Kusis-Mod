@@ -59,9 +59,10 @@ New file (no core touch): `core/interfaces/src/commonMain/kotlin/app/aaps/core/i
 
 ## (e) SMB minutes above the max are read unclamped (test only)
 
-Commit: not on this branch yet.
+Commit subject: `DOSING: pin that SMB minutes above the port's limit are read unclamped (test only)`
 
-_(e) no core touch listed yet._
+No core touch. New test file only:
+`implementation/src/androidHostTest/kotlin/app/aaps/implementation/sharedPreferences/kusi/KusiSmbMinutesUnclampedTest.kt`.
 
 
 ## (f) AutoISF division-by-zero fallbacks
