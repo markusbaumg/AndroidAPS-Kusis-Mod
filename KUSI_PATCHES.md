@@ -75,6 +75,10 @@ No core touch: no fallback is reachable in the port, so none is ported. New test
 
 ## (g) Libre correction keys fslCal_Slope / fslCal_Offset migration
 
-Commit: not on this branch yet.
+Commit subject: `DOSING: migrate the Libre correction fslCal_Slope / fslCal_Offset of AutoISF 3.2.1 once`
 
-_(g) no core touch listed yet._
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/migration/PreferenceMigrations.kt` | `migrate()` | one call after `tidepool(sp)`, `// KUSI:` | runs `KusiLibreCorrectionMigration` at start-up and on import | `implementation/src/androidHostTest/kotlin/app/aaps/implementation/maintenance/migration/kusi/KusiLibreCorrectionMigrationTest.kt` |
+
+New file (no core touch): `implementation/.../migration/kusi/KusiLibreCorrectionMigration.kt`.
