@@ -62,6 +62,9 @@ class LoopWatchdog(
     @Volatile private var appStartTime = 0L
     @Volatile private var lastLoopInactiveSeen = 0L
 
+    // Since when the checks have seen BG the loop could act on, without a break (see LoopWatchdogLogic.nextPendingBg)
+    @Volatile private var pendingBg: LoopWatchdogLogic.PendingBg? = null
+
     /**
      * Call once when the watchdog starts: starts the grace period and, like
      * LocalAlertUtils.preSnoozeAlarms, holds the alarm back for 5 minutes if no snooze is pending.
@@ -69,6 +72,7 @@ class LoopWatchdog(
     fun onStart() {
         val now = dateUtil.now()
         appStartTime = now
+        pendingBg = null
         if (preferences.get(LoopWatchdogLongKey.NextLoopNotRunningAlarm) < now)
             preferences.put(LoopWatchdogLongKey.NextLoopNotRunningAlarm, now + LoopWatchdogLogic.STARTUP_SNOOZE)
     }
@@ -117,7 +121,14 @@ class LoopWatchdog(
         if (!isLoopActive) lastLoopInactiveSeen = now
         val lastLoopDecision = loop.lastRun?.lastAPSRun ?: 0L
         val lastBgTimestamp = persistenceLayer.getLastGlucoseValue()?.timestamp ?: 0L
-        val referenceTime = maxOf(lastLoopDecision, appStartTime, lastLoopInactiveSeen)
+        val pending = LoopWatchdogLogic.nextPendingBg(pendingBg, now, lastLoopDecision, lastBgTimestamp)
+        pendingBg = pending
+        // "No decision" since the last decision, app start or the loop last seen inactive, as on 3.4 (the alarm text) ...
+        val noDecisionSince = maxOf(lastLoopDecision, appStartTime, lastLoopInactiveSeen)
+        // ... but the loop gets the whole threshold from the moment it had BG to act on: this check runs on
+        // a new BG, before the loop has decided on it, and after a CGM gap the last decision is old.
+        // Without pending BG evaluateLoopNotRunning raises nothing anyway.
+        val referenceTime = maxOf(noDecisionSince, pending?.since ?: now)
 
         val action = LoopWatchdogLogic.evaluateLoopNotRunning(
             now = now,
@@ -131,7 +142,7 @@ class LoopWatchdog(
         )
         when (action) {
             LoopAlertAction.RAISE   -> {
-                val minutes = ((now - referenceTime) / 60_000L).toInt()
+                val minutes = ((now - noDecisionSince) / 60_000L).toInt()
                 val text = rh.gs(R.string.kusi_loop_not_running_alert, minutes)
                 aapsLogger.debug(
                     LTag.CORE, "Generating loop not running alarm. lastLoopDecision: " + dateUtil.dateAndTimeString(lastLoopDecision) +

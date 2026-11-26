@@ -73,9 +73,64 @@ class LoopWatchdogLogicTest {
 
     @Test
     fun `1-minute readings keep arriving while the loop is stuck - raised at the threshold, not before`() {
-        // every reading is newer than the last decision; only the age of the decision counts
-        assertThat(evaluate(lastLoopDecision = now - mins(14), lastBgTimestamp = now)).isEqualTo(LoopAlertAction.DISMISS)
-        assertThat(evaluate(lastLoopDecision = now - mins(15), lastBgTimestamp = now)).isEqualTo(LoopAlertAction.RAISE)
+        // every reading is newer than the last decision; the caller measures from the first one the
+        // loop did not handle (here 1 min after the decision), see nextPendingBg
+        assertThat(evaluate(lastLoopDecision = now - mins(14), referenceTime = now - mins(13), lastBgTimestamp = now)).isEqualTo(LoopAlertAction.DISMISS)
+        assertThat(evaluate(lastLoopDecision = now - mins(15), referenceTime = now - mins(14), lastBgTimestamp = now)).isEqualTo(LoopAlertAction.NONE)
+        assertThat(evaluate(lastLoopDecision = now - mins(16), referenceTime = now - mins(15), lastBgTimestamp = now)).isEqualTo(LoopAlertAction.RAISE)
+    }
+
+    @Test
+    fun `BG just back after a gap - the caller's reference of now keeps it silent`() {
+        // same inputs as a stuck loop, except the reference: the stretch of pending BG starts now
+        assertThat(evaluate(lastLoopDecision = now - mins(20), referenceTime = now, lastBgTimestamp = now)).isEqualTo(LoopAlertAction.NONE)
+        assertThat(evaluate(lastLoopDecision = now - mins(65), referenceTime = now - mins(14), lastBgTimestamp = now)).isEqualTo(LoopAlertAction.NONE)
+    }
+
+    // ---- nextPendingBg: since when the loop has had BG to act on ----
+
+    private val decision = now - mins(20)
+
+    @Test
+    fun `no pending BG without a fresh reading newer than the last decision`() {
+        assertThat(LoopWatchdogLogic.nextPendingBg(null, now, decision, lastBgTimestamp = 0L)).isNull()
+        assertThat(LoopWatchdogLogic.nextPendingBg(null, now, decision, lastBgTimestamp = now - mins(10))).isNull()
+        // the newest reading was handled by the last decision
+        assertThat(LoopWatchdogLogic.nextPendingBg(null, now, decision, lastBgTimestamp = decision - 1)).isNull()
+        // a stretch ends at a check without pending BG
+        val previous = LoopWatchdogLogic.PendingBg(since = now - mins(5), decision = decision, freshUntil = now + mins(4))
+        assertThat(LoopWatchdogLogic.nextPendingBg(previous, now, lastLoopDecision = now - 1, lastBgTimestamp = now - 2)).isNull()
+    }
+
+    @Test
+    fun `a stretch starts at the check, not at the time of the reading`() {
+        // a backfill after a dropout: the newest reading is 8 minutes old when it reaches AAPS
+        val pending = LoopWatchdogLogic.nextPendingBg(null, now, decision, lastBgTimestamp = now - mins(8))
+        assertThat(pending).isEqualTo(LoopWatchdogLogic.PendingBg(since = now, decision = decision, freshUntil = now + mins(1)))
+    }
+
+    @Test
+    fun `a stretch goes on while the reading seen before is still fresh and no decision came`() {
+        val previous = LoopWatchdogLogic.PendingBg(since = now - mins(10), decision = decision, freshUntil = now)
+        val pending = LoopWatchdogLogic.nextPendingBg(previous, now, decision, lastBgTimestamp = now - mins(1))
+        assertThat(pending).isEqualTo(LoopWatchdogLogic.PendingBg(since = now - mins(10), decision = decision, freshUntil = now + mins(8)))
+    }
+
+    @Test
+    fun `a stretch starts again after a new decision`() {
+        val previous = LoopWatchdogLogic.PendingBg(since = now - mins(10), decision = decision, freshUntil = now + mins(8))
+        val newDecision = now - mins(1)
+        val pending = LoopWatchdogLogic.nextPendingBg(previous, now, newDecision, lastBgTimestamp = now)
+        assertThat(pending?.since).isEqualTo(now)
+        assertThat(pending?.decision).isEqualTo(newDecision)
+    }
+
+    @Test
+    fun `a stretch starts again when the reading seen before went stale before this check`() {
+        // no check in between (phone asleep through a gap): there may have been a time without usable BG
+        val previous = LoopWatchdogLogic.PendingBg(since = now - mins(20), decision = decision, freshUntil = now - 1)
+        val pending = LoopWatchdogLogic.nextPendingBg(previous, now, decision, lastBgTimestamp = now)
+        assertThat(pending?.since).isEqualTo(now)
     }
 
     @Test

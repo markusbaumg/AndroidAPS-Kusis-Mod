@@ -45,7 +45,10 @@ import org.mockito.kotlin.whenever
 
 /**
  * The watchdog against mocked AAPS interfaces. Ported from the kusi 3.4.2.6 tests
- * (LocalAlertUtilsImplTest.checkLoopNotRunningAlert*, KeepAliveWorkerTest.checkLoopRunning*).
+ * (LocalAlertUtilsImplTest.checkLoopNotRunningAlert*, KeepAliveWorkerTest.checkLoopRunning*), with
+ * time running: on 4.x the check runs on every new BG, before the loop has decided on it, so a
+ * single check proves little. [bgEveryMinute] lets BG arrive and checks each reading, as the
+ * BG trigger of the plugin does.
  */
 class LoopWatchdogTest {
 
@@ -62,15 +65,17 @@ class LoopWatchdogTest {
     private val pump: PumpWithConcentration = mock()
     private val profile: EffectiveProfile = mock()
 
-    private val now = 100_000_000L
+    private val start = 100_000_000L
+    private var clock = start
     private fun mins(m: Int) = m * 60_000L
+    private fun at(m: Int) = start + mins(m)
     private val threshold = mins(15)
 
     private lateinit var sut: LoopWatchdog
 
     @BeforeEach
     fun setUp() = runTest {
-        whenever(dateUtil.now()).thenReturn(now)
+        whenever(dateUtil.now()).thenAnswer { clock }
         whenever(dateUtil.dateAndTimeString(any())).thenReturn("time")
         whenever(config.APS).thenReturn(true)
         whenever(preferences.get(LoopWatchdogBooleanKey.AlertLoopNotRunning)).thenReturn(true)
@@ -100,6 +105,37 @@ class LoopWatchdogTest {
         whenever(persistenceLayer.getLastGlucoseValue()).thenReturn(gv)
     }
 
+    /** A new reading at minute [minute], and the check it triggers. */
+    private suspend fun bgAt(minute: Int) {
+        clock = at(minute)
+        lastBg(clock)
+        sut.check()
+    }
+
+    /** A reading every minute from [from] to [to], each with its check (1-minute CGM). */
+    private suspend fun bgEveryMinute(from: Int, to: Int) {
+        for (m in from..to) bgAt(m)
+    }
+
+    /** The ticker checks from [from] to [to] while no reading arrives (CGM gap, phone awake). */
+    private suspend fun ticksWithoutBg(from: Int, to: Int) {
+        for (m in from..to) {
+            clock = at(m)
+            sut.check()
+        }
+    }
+
+    /** The loop decides on the reading just checked, a few seconds after it arrived. */
+    private fun loopDecidesNow() = lastDecision(clock + 5_000L)
+
+    /** A reading every minute from [from] to [to], and the loop deciding on each, after its check. */
+    private suspend fun loopDecidesOnEveryReading(from: Int, to: Int) {
+        for (m in from..to) {
+            bgAt(m)
+            loopDecidesNow()
+        }
+    }
+
     private fun verifyRaised() =
         verify(notificationManager).post(eq(NotificationId.LOOP_NOT_RUNNING), eq("Loop not running"), any<NotificationLevel>(), any<Int>(), eq(AlarmSound.ALARM), any(), anyOrNull())
 
@@ -107,31 +143,43 @@ class LoopWatchdogTest {
         verify(notificationManager, never()).post(any(), any<String>(), any<NotificationLevel>(), any<Int>(), anyOrNull(), any(), anyOrNull())
 
     @Test
-    fun `raises the alarm and snoozes for the threshold`() = runTest {
-        lastDecision(now - mins(20))
-        lastBg(now - mins(1))
+    fun `raises when BG keeps arriving for the threshold without a decision, and snoozes`() = runTest {
+        lastDecision(at(0))
 
-        sut.check()
+        // the first reading the loop did not handle came at minute 1
+        bgEveryMinute(1, 15)
+        verifyNotRaised()
 
+        bgAt(16)
         verifyRaised()
-        verify(preferences).put(LoopWatchdogLongKey.NextLoopNotRunningAlarm, now + threshold)
-        verify(notificationManager, never()).dismiss(NotificationId.LOOP_NOT_RUNNING)
+        verify(preferences).put(LoopWatchdogLongKey.NextLoopNotRunningAlarm, at(16) + threshold)
     }
 
     @Test
-    fun `the alarm text names the minutes without a decision`() = runTest {
-        lastDecision(now - mins(20))
-        lastBg(now - mins(1))
+    fun `the alarm text names the minutes since the last decision`() = runTest {
+        lastDecision(at(0))
 
-        sut.check()
+        bgEveryMinute(1, 16)
 
-        verify(rh).gs(R.string.kusi_loop_not_running_alert, 20)
+        verify(rh).gs(R.string.kusi_loop_not_running_alert, 16)
+    }
+
+    @Test
+    fun `a 5-minute CGM with the loop stuck raises one threshold after the first reading it did not handle`() = runTest {
+        lastDecision(at(0))
+
+        // phone asleep between readings: only the BG trigger checks
+        for (m in listOf(5, 10, 15)) bgAt(m)
+        verifyNotRaised()
+
+        bgAt(20)
+        verifyRaised()
     }
 
     @Test
     fun `dismisses when the loop runs`() = runTest {
-        lastDecision(now - mins(1))
-        lastBg(now)
+        lastDecision(at(-1))
+        lastBg(at(0))
 
         sut.check()
 
@@ -141,12 +189,114 @@ class LoopWatchdogTest {
     }
 
     @Test
-    fun `stays silent while snoozed`() = runTest {
-        whenever(preferences.get(LoopWatchdogLongKey.NextLoopNotRunningAlarm)).thenReturn(now + mins(5))
-        lastDecision(now - mins(20))
-        lastBg(now - mins(1))
+    fun `a loop deciding on every reading never raises`() = runTest {
+        lastDecision(at(0))
 
-        sut.check()
+        loopDecidesOnEveryReading(1, 120)
+
+        verifyNotRaised()
+    }
+
+    // ---- BG back after a CGM gap: the check runs on the new reading, before the loop decides on it ----
+
+    @Test
+    fun `BG back after a 20-minute gap does not raise before the loop decides`() = runTest {
+        lastDecision(at(0))
+        lastBg(at(0) - 10_000L)
+
+        // phone awake: the ticker checks through the gap
+        ticksWithoutBg(1, 19)
+        bgAt(20)
+        verifyNotRaised()
+
+        loopDecidesNow()
+        loopDecidesOnEveryReading(21, 60)
+        verifyNotRaised()
+    }
+
+    @Test
+    fun `BG back after a 65-minute gap does not raise before the loop decides, phone awake or asleep`() = runTest {
+        // awake: the ticker checks through the gap
+        lastDecision(at(0))
+        lastBg(at(0) - 10_000L)
+        ticksWithoutBg(1, 64)
+        bgAt(65)
+        verifyNotRaised()
+        loopDecidesNow()
+
+        // asleep: no check at all during the next gap
+        bgAt(130)
+        verifyNotRaised()
+    }
+
+    @Test
+    fun `BG back after a gap but still no decision raises one threshold after BG came back`() = runTest {
+        lastDecision(at(0))
+        lastBg(at(0) - 10_000L)
+        ticksWithoutBg(1, 19)
+
+        bgEveryMinute(20, 34)
+        verifyNotRaised()
+
+        bgAt(35)
+        verifyRaised()
+        // the text counts from the last decision
+        verify(rh).gs(R.string.kusi_loop_not_running_alert, 35)
+    }
+
+    @Test
+    fun `loop interval 10 with a 5-minute CGM and one missed reading does not raise`() = runTest {
+        whenever(preferences.get(IntKey.ApsLoopInterval)).thenReturn(10)
+        // effective threshold max(15, 10 + 5) = 15
+        lastDecision(at(0))
+
+        // asleep: minute 5 is a reading the loop leaves out (interval 10), minute 10 is missed;
+        // the reading at minute 15 comes 15 minutes after the decision
+        bgAt(5)
+        bgAt(15)
+        verifyNotRaised()
+
+        // awake: the ticker checks in between; minute 20 left out, minute 25 missed
+        lastDecision(at(15))
+        bgAt(20)
+        ticksWithoutBg(21, 29)
+        bgAt(30)
+        verifyNotRaised()
+    }
+
+    @Test
+    fun `a reading the loop left out on purpose and a long gap after it do not raise`() = runTest {
+        whenever(preferences.get(IntKey.ApsLoopInterval)).thenReturn(10)
+        lastDecision(at(0))
+
+        // minute 5 is left out (interval 10); then no reading and no check until minute 25
+        bgAt(5)
+        bgAt(25)
+
+        verifyNotRaised()
+    }
+
+    @Test
+    fun `a new decision starts the count again`() = runTest {
+        lastDecision(at(0))
+        bgEveryMinute(1, 10)
+        loopDecidesNow()
+
+        bgEveryMinute(11, 25)
+        verifyNotRaised()
+
+        bgAt(26)
+        verifyRaised()
+    }
+
+    // ---- snooze and switches ----
+
+    @Test
+    fun `stays silent while snoozed`() = runTest {
+        whenever(preferences.get(LoopWatchdogLongKey.NextLoopNotRunningAlarm)).thenReturn(at(21))
+        lastDecision(at(0))
+
+        bgEveryMinute(1, 20)
 
         verifyNotRaised()
     }
@@ -154,25 +304,24 @@ class LoopWatchdogTest {
     @Test
     fun `a snooze further away than one threshold is shortened`() = runTest {
         // the threshold was lowered, or the clock was set back
-        whenever(preferences.get(LoopWatchdogLongKey.NextLoopNotRunningAlarm)).thenReturn(now + mins(120))
-        lastDecision(now - mins(1))
-        lastBg(now)
+        whenever(preferences.get(LoopWatchdogLongKey.NextLoopNotRunningAlarm)).thenReturn(at(120))
+        lastDecision(at(-1))
+        lastBg(at(0))
 
         sut.check()
 
-        verify(preferences).put(LoopWatchdogLongKey.NextLoopNotRunningAlarm, now + threshold)
+        verify(preferences).put(LoopWatchdogLongKey.NextLoopNotRunningAlarm, at(0) + threshold)
     }
 
     @Test
     fun `no alarm when the alert is switched off`() = runTest {
         whenever(preferences.get(LoopWatchdogBooleanKey.AlertLoopNotRunning)).thenReturn(false)
-        lastDecision(now - mins(20))
-        lastBg(now - mins(1))
+        lastDecision(at(0))
 
-        sut.check()
+        bgEveryMinute(1, 30)
 
         verifyNotRaised()
-        verify(notificationManager).dismiss(NotificationId.LOOP_NOT_RUNNING)
+        verify(notificationManager, times(30)).dismiss(NotificationId.LOOP_NOT_RUNNING)
     }
 
     @Test
@@ -186,24 +335,23 @@ class LoopWatchdogTest {
 
     @Test
     fun `no alarm without fresh BG - that is the missed readings alarm`() = runTest {
-        lastDecision(now - mins(20))
-        lastBg(now - mins(10))
-        sut.check()
+        lastDecision(at(0))
+        lastBg(at(1))
+        ticksWithoutBg(1, 60)
         lastBg(null)
-        sut.check()
+        ticksWithoutBg(61, 90)
 
         verifyNotRaised()
-        verify(notificationManager, never()).dismiss(NotificationId.LOOP_NOT_RUNNING)
     }
 
     @Test
     fun `no alarm while the loop is suspended, disconnected or disabled`() = runTest {
-        lastDecision(now - mins(120))
-        lastBg(now - mins(1))
+        lastDecision(at(-120))
 
-        for (mode in listOf(RM.Mode.SUSPENDED_BY_USER, RM.Mode.DISCONNECTED_PUMP, RM.Mode.DISABLED_LOOP, RM.Mode.SUSPENDED_BY_PUMP, RM.Mode.SUPER_BOLUS)) {
+        val modes = listOf(RM.Mode.SUSPENDED_BY_USER, RM.Mode.DISCONNECTED_PUMP, RM.Mode.DISABLED_LOOP, RM.Mode.SUSPENDED_BY_PUMP, RM.Mode.SUPER_BOLUS)
+        for ((i, mode) in modes.withIndex()) {
             whenever(loop.runningMode()).thenReturn(mode)
-            sut.check()
+            bgEveryMinute(i * 30 + 1, i * 30 + 30)
         }
 
         verifyNotRaised()
@@ -211,66 +359,60 @@ class LoopWatchdogTest {
 
     @Test
     fun `open loop and LGS count as running`() = runTest {
-        lastDecision(now - mins(20))
-        lastBg(now - mins(1))
+        lastDecision(at(0))
         whenever(loop.runningMode()).thenReturn(RM.Mode.OPEN_LOOP)
-
-        sut.check()
-
+        bgEveryMinute(1, 16)
         verifyRaised()
+
+        whenever(loop.runningMode()).thenReturn(RM.Mode.CLOSED_LOOP_LGS)
+        bgEveryMinute(17, 17)
+        verify(notificationManager, times(2)).post(eq(NotificationId.LOOP_NOT_RUNNING), any<String>(), any<NotificationLevel>(), any<Int>(), anyOrNull(), any(), anyOrNull())
     }
 
     @Test
     fun `no alarm when the pump is not initialized or has no basal rate`() = runTest {
-        lastDecision(now - mins(120))
-        lastBg(now - mins(1))
+        lastDecision(at(-120))
 
         // Pump driver not ready (e.g. after a restart)
         whenever(pump.isInitialized()).thenReturn(false)
-        sut.check()
+        bgEveryMinute(1, 30)
         // Dash pod change: no active pod -> no basal program -> baseBasalRate 0.0
         whenever(pump.isInitialized()).thenReturn(true)
         val zero = PumpRate(0.0)
         whenever(pump.baseBasalRate).thenReturn(zero)
         whenever(ch.fromPump(zero)).thenReturn(0.0)
-        sut.check()
+        bgEveryMinute(31, 60)
 
         verifyNotRaised()
     }
 
     @Test
     fun `no alarm without a profile or with the loop plugin disabled`() = runTest {
-        lastDecision(now - mins(120))
-        lastBg(now - mins(1))
+        lastDecision(at(-120))
 
         whenever(profileFunction.getProfile()).thenReturn(null)
-        sut.check()
+        bgEveryMinute(1, 30)
         whenever(profileFunction.getProfile()).thenReturn(profile)
         whenever(loop.isEnabled()).thenReturn(false)
-        sut.check()
+        bgEveryMinute(31, 60)
 
         verifyNotRaised()
     }
 
     @Test
     fun `does not fire right after resume from suspend`() = runTest {
-        lastDecision(now - mins(120))
-        lastBg(now - mins(1))
+        lastDecision(at(-120))
 
-        // suspended: seen inactive now
+        // suspended up to minute 10
         whenever(loop.runningMode()).thenReturn(RM.Mode.SUSPENDED_BY_USER)
-        sut.check()
-        // resumed 14 minutes later, still no decision: inside the grace period
+        bgEveryMinute(1, 10)
+        // resumed, still no decision: 14 minutes after the last inactive check, inside the grace
         whenever(loop.runningMode()).thenReturn(RM.Mode.CLOSED_LOOP)
-        whenever(dateUtil.now()).thenReturn(now + mins(14))
-        lastBg(now + mins(14))
-        sut.check()
+        bgEveryMinute(11, 24)
         verifyNotRaised()
 
         // one more minute without a decision: now it is an alarm
-        whenever(dateUtil.now()).thenReturn(now + mins(15))
-        lastBg(now + mins(15))
-        sut.check()
+        bgAt(25)
         verifyRaised()
     }
 
@@ -278,24 +420,20 @@ class LoopWatchdogTest {
     fun `does not fire within the startup grace, fires after it`() = runTest {
         sut.onStart()
         // onStart pre-snoozes for 5 minutes when no snooze is pending
-        verify(preferences).put(LoopWatchdogLongKey.NextLoopNotRunningAlarm, now + mins(5))
-        whenever(preferences.get(LoopWatchdogLongKey.NextLoopNotRunningAlarm)).thenReturn(now + mins(5))
+        verify(preferences).put(LoopWatchdogLongKey.NextLoopNotRunningAlarm, at(5))
+        whenever(preferences.get(LoopWatchdogLongKey.NextLoopNotRunningAlarm)).thenReturn(at(5))
         lastDecision(null)
 
-        whenever(dateUtil.now()).thenReturn(now + mins(14))
-        lastBg(now + mins(14))
-        sut.check()
+        bgEveryMinute(0, 14)
         verifyNotRaised()
 
-        whenever(dateUtil.now()).thenReturn(now + mins(15))
-        lastBg(now + mins(15))
-        sut.check()
+        bgAt(15)
         verifyRaised()
     }
 
     @Test
     fun `onStart keeps a pending snooze`() {
-        whenever(preferences.get(LoopWatchdogLongKey.NextLoopNotRunningAlarm)).thenReturn(now + mins(10))
+        whenever(preferences.get(LoopWatchdogLongKey.NextLoopNotRunningAlarm)).thenReturn(at(10))
 
         sut.onStart()
 
@@ -306,28 +444,28 @@ class LoopWatchdogTest {
     fun `a loop interval of 10 minutes lifts a threshold of 10 to 15`() = runTest {
         whenever(preferences.get(LoopWatchdogIntKey.AlertsLoopNotRunningThreshold)).thenReturn(10)
         whenever(preferences.get(IntKey.ApsLoopInterval)).thenReturn(10)
-        lastBg(now)
+        lastDecision(at(0))
 
-        lastDecision(now - mins(11))
-        sut.check()
+        // 10 minutes of BG without a decision would be enough for the setting alone
+        bgEveryMinute(1, 15)
         verifyNotRaised()
 
-        lastDecision(now - mins(15))
-        sut.check()
+        bgAt(16)
         verifyRaised()
     }
 
     @Test
     fun `writes a Nightscout announcement only when that option is on`() = runTest {
-        lastDecision(now - mins(20))
-        lastBg(now - mins(1))
+        lastDecision(at(0))
 
-        sut.check()
+        bgEveryMinute(1, 16)
+        verifyRaised()
         verify(persistenceLayer, never()).insertPumpTherapyEventIfNewByTimestamp(any(), any(), any(), any(), anyOrNull(), any())
 
+        // the snooze is not kept by the mock, so the next reading raises again
         whenever(preferences.get(BooleanKey.NsClientCreateAnnouncementsFromErrors)).thenReturn(true)
-        sut.check()
-        verify(persistenceLayer).insertPumpTherapyEventIfNewByTimestamp(any(), eq(now), any(), any(), eq("Loop not running"), any())
+        bgAt(17)
+        verify(persistenceLayer).insertPumpTherapyEventIfNewByTimestamp(any(), eq(at(17)), any(), any(), eq("Loop not running"), any())
     }
 
     @Test
@@ -336,10 +474,14 @@ class LoopWatchdogTest {
         var snooze = 0L
         whenever(preferences.get(LoopWatchdogLongKey.NextLoopNotRunningAlarm)).thenAnswer { snooze }
         doAnswer { snooze = it.getArgument(1); Unit }.whenever(preferences).put(eq(LoopWatchdogLongKey.NextLoopNotRunningAlarm), any<Long>())
-        lastDecision(now - mins(20))
+        lastDecision(at(0))
+        bgEveryMinute(1, 15)
+        verifyNotRaised()
+
         // The first pass waits at the BG read until the second one has been started (new BG and ticker together)
+        clock = at(16)
         val gate = CompletableDeferred<Unit>()
-        val gv = GV(timestamp = now - mins(1), raw = null, value = 100.0, trendArrow = TrendArrow.FLAT, noise = null, sourceSensor = SourceSensor.LIBRE_3)
+        val gv = GV(timestamp = at(16), raw = null, value = 100.0, trendArrow = TrendArrow.FLAT, noise = null, sourceSensor = SourceSensor.LIBRE_3)
         whenever(persistenceLayer.getLastGlucoseValue()).doSuspendableAnswer { gate.await(); gv }
 
         val first = launch { sut.check() }
@@ -350,7 +492,7 @@ class LoopWatchdogTest {
         second.join()
 
         verify(notificationManager, times(1)).post(eq(NotificationId.LOOP_NOT_RUNNING), any<String>(), any<NotificationLevel>(), any<Int>(), anyOrNull(), any(), anyOrNull())
-        assertThat(snooze).isEqualTo(now + threshold)
+        assertThat(snooze).isEqualTo(at(16) + threshold)
     }
 
     @Test
