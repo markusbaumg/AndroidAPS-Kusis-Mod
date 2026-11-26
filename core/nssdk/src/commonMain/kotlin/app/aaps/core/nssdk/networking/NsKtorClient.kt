@@ -1,5 +1,6 @@
 package app.aaps.core.nssdk.networking
 
+import app.aaps.core.nssdk.kusi.NsLogRedaction
 import app.aaps.core.nssdk.nsSdkJson
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -64,7 +65,8 @@ internal object NsKtorClient {
         return Stack(NightscoutApi(main, baseUrl), main, refresh)
     }
 
-    fun build(logging: Boolean, logger: (String) -> Unit): HttpClient = nsHttpClient(logging, logger) {
+    // KUSI: token-masking. The refresh URL carries the access token; it must not reach the log.
+    fun build(logging: Boolean, logger: (String) -> Unit): HttpClient = nsHttpClient(logging, NsLogRedaction.redacting(logger)) {
         expectSuccess = false
 
         install(ContentNegotiation) {

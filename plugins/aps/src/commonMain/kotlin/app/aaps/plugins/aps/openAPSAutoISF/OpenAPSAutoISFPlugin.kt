@@ -411,7 +411,10 @@ open class OpenAPSAutoISFPlugin(
         aapsLogger.debug(LTag.APS, ">>> Invoking determine_basal AutoISF <<<")
         aapsLogger.debug(LTag.APS, "Glucose status:     $glucoseStatus")
         aapsLogger.debug(LTag.APS, "Current temp:       $currentTemp")
-        aapsLogger.debug(LTag.APS, "IOB data:           ${iobArray.joinToString()}")
+        // KUSI: autoisf-log-tag. Log only. Size and iobArray[0] (where the algorithm starts) under APS; the whole
+        // IOB curve (about 20 KB a run, every minute on a 1-minute loop) under AUTOISF, built only when that is on.
+        aapsLogger.debug(LTag.APS, "IOB data:           ${iobArray.size} points, now $iobData")
+        aapsLogger.debug(LTag.AUTOISF) { "IOB data (full):    ${iobArray.joinToString()}" }
         aapsLogger.debug(LTag.APS, "Profile:            $oapsProfile")
         aapsLogger.debug(LTag.APS, "Autosens data:      $autosensResult")
         aapsLogger.debug(LTag.APS, "Meal data:          $mealData")

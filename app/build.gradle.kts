@@ -238,6 +238,8 @@ dependencies {
     implementation(project(":database:persistence"))
     implementation(project(":pump:virtual"))
     implementation(project(":workflow"))
+    // KUSI: safety (loop watchdog plugin registers itself; logback.xml names WritableLogFileDefiner)
+    implementation(project(":kusi:safety"))
 
     // Pump drivers — only for full + pumpcontrol flavors. Derived from the :pump:* modules included
     // in settings.gradle (single source of truth) minus one exception:

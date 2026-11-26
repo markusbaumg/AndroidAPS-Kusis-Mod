@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kusi_loop_watchdog">Loop-Überwachung</string>
+    <string name="kusi_loop_watchdog_description">Alarm, wenn der Loop laufen sollte und BZ-Werte ankommen, aber keine Loop-Entscheidung fällt</string>
+    <string name="kusi_enable_loop_not_running_alert">Alarm, wenn der Loop nicht läuft</string>
+    <string name="kusi_enable_loop_not_running_alert_summary">Alarm, wenn der Loop aktiv ist und BZ-Werte ankommen, aber in der eingestellten Zeit keine Loop-Entscheidung gefallen ist</string>
+    <string name="kusi_loop_not_running_threshold">Schwelle für «Loop läuft nicht»</string>
+    <string name="kusi_loop_not_running_alert">Loop läuft nicht: seit %1$d min keine Loop-Entscheidung, obwohl BZ-Werte ankommen</string>
+</resources>

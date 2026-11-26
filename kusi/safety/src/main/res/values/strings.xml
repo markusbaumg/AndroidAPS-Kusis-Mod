@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kusi_loop_watchdog">Loop watchdog</string>
+    <string name="kusi_loop_watchdog_description">Alarm when the loop should run and BG data is arriving, but no loop decision is made</string>
+    <string name="kusi_enable_loop_not_running_alert">Alert if loop is not running</string>
+    <string name="kusi_enable_loop_not_running_alert_summary">Alarm when the loop is enabled and BG data is arriving, but no loop decision was made for the set time</string>
+    <string name="kusi_loop_not_running_threshold">Loop not running threshold</string>
+    <string name="kusi_loop_not_running_alert">Loop not running: no loop decision for %1$d min although BG data is arriving</string>
+</resources>

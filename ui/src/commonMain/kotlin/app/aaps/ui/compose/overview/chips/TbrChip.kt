@@ -34,6 +34,7 @@ import app.aaps.core.ui.compose.icons.IcTbrLow
 import app.aaps.core.ui.compose.navigation.label
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.core.ui.compose.stringResourceOrNull
+import app.aaps.ui.kusi.OverviewDisplayRules
 
 /**
  * @see TbrChipHighPreview
@@ -83,7 +84,7 @@ fun TbrChip(
                     tint = iconColor,
                     modifier = Modifier.size(AapsSpacing.chipIconSize)
                 )
-                if (rate > 0.0) {
+                if (OverviewDisplayRules.tbrChipShowsRate(state, rate)) { // KUSI: tbr-chip-zero-temp (was: rate > 0.0, which hid a zero temp)
                     Text(
                         text = stringResource(CoreUiStrings.pump_base_basal_rate, rate),
                         style = MaterialTheme.typography.bodyMedium,

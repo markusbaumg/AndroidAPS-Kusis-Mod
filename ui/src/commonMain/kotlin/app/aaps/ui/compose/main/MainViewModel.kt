@@ -17,6 +17,7 @@ import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderAction
 import app.aaps.core.interfaces.alerts.EatReminderState
+import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.RT
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.automation.Automation
@@ -92,6 +93,7 @@ import app.aaps.ui.compose.quickLaunch.ResolvedQuickLaunchItem
 import app.aaps.ui.compose.scenes.SceneIcons
 import app.aaps.ui.compose.tempTarget.toTTPresetsWithDisplayName
 import app.aaps.ui.compose.wizardDialog.showWizardBolusConfirmation
+import app.aaps.ui.kusi.OverviewDisplayRules
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -282,9 +284,16 @@ class MainViewModel(
      * a low projected, a big delta). Only from a run of the last 15 minutes; other APS do not say it, then false.
      */
     private fun smbBlockedNow(): Boolean {
-        val run = loop.lastRun ?: return false
-        if (run.lastAPSRun < dateUtil.now() - T.mins(15).msecs()) return false
-        return (run.request?.rawData() as? RT)?.autoIsf?.smbOn == false
+        // KUSI: smb-triangle. Unknown (no run, old run, run without an SMB decision) was drawn as "allowed";
+        // the rule now lives in OverviewDisplayRules.smbBlocked.
+        val run = loop.lastRun
+        return OverviewDisplayRules.smbBlocked(
+            autoIsfActive = activePlugin.activeAPS?.algorithm == APSResult.Algorithm.AUTO_ISF,
+            lastApsRun = run?.lastAPSRun,
+            stoppedEarly = run?.request?.stoppedEarly == true,
+            smbOn = (run?.request?.rawData() as? RT)?.autoIsf?.smbOn,
+            now = dateUtil.now()
+        )
     }
 
     init {

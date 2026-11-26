@@ -142,6 +142,9 @@ class PeriodicMaintenance(
 
         /** One day per daily pass, plus room for a pass that runs late. */
         val MAX_CUTOFF_STEP = 2.days
-        const val KEEP_LOG_FILES = 30
+        // KUSI: log-retention. Was 30, which is 30 days with the daily archives of stock AAPS. The AutoISF
+        // port writes hourly archives (app/src/main/assets/logback.xml), so 30 kept only the last 29 hours.
+        // 7 days of hourly archives, the same as maxHistory there; deleteLogs keeps one file less than asked.
+        const val KEEP_LOG_FILES = 7 * 24 + 1
     }
 }

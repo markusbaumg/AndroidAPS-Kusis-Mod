@@ -392,7 +392,9 @@ class ImportExportPrefsImpl(
                 if (preferences.isExportableKey(key))
                     entries[key] = value.toString()
                 else
-                    aapsLogger.warn(LTag.CORE, "Not exportable key: $key $value")
+                    // KUSI: token-masking. Key only: the keys that are not exportable are the secrets and
+                    // device state (cloud tokens, pairing keys), and this runs on every settings export.
+                    aapsLogger.warn(LTag.CORE, "Not exportable key: $key")
             }
             val prefs = Prefs(entries, prepareMetadata(context))
             encryptedPrefsFormat.savePreferences(newFile, prefs, password)
