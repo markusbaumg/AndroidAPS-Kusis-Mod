@@ -78,9 +78,10 @@ No core touch. New test file only:
 
 ## (f) AutoISF division-by-zero fallbacks
 
-Commit subject: `DOSING: pin that the kusi division-by-zero fallbacks are not needed in the port (test only)`
+Commit subject: `DOSING: pin that the kusi division-by-zero fallbacks are not needed in the port (test only)` (with
+its `fixup!` commit)
 
-No core touch: no fallback is reachable in the port, so none is ported. New test file only:
+No core touch: no fallback is reachable in a run of the port, so none is ported. New test file only:
 `plugins/aps/src/androidHostTest/kotlin/app/aaps/plugins/aps/kusi/KusiDivisionGuardsTest.kt`.
 
 

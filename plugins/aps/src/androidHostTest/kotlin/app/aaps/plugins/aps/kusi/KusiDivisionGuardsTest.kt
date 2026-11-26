@@ -2,31 +2,55 @@ package app.aaps.plugins.aps.kusi
 
 import app.aaps.core.interfaces.aps.AutosensResult
 import app.aaps.core.interfaces.aps.CurrentTemp
+import app.aaps.core.interfaces.aps.GlucoseStatusAutoIsf
 import app.aaps.core.interfaces.aps.GlucoseStatusSMB
 import app.aaps.core.interfaces.aps.IobTotal
 import app.aaps.core.interfaces.aps.MealData
 import app.aaps.core.interfaces.aps.OapsProfileAutoIsf
 import app.aaps.core.interfaces.aps.RT
+import app.aaps.core.interfaces.bgQualityCheck.BgQualityCheck
+import app.aaps.core.interfaces.constraints.ConstraintsChecker
+import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.iob.GlucoseStatusProvider
+import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.DoubleKey
+import app.aaps.plugins.aps.openAPSAutoISF.ActivityState
 import app.aaps.plugins.aps.openAPSAutoISF.DetermineBasalAutoISF
+import app.aaps.plugins.aps.openAPSAutoISF.GlucoseStatusCalculatorAutoIsf
+import app.aaps.plugins.aps.openAPSAutoISF.OpenAPSAutoISFPlugin
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.Mock
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 
 /**
  * KUSI, documentation only: the division-by-zero fallbacks of the kusi 3.4 `determine_basal` were not ported,
- * because their divisors cannot reach zero in the port (see DOSING_REVIEW.md, item (f)). These tests pin the two
- * cases that can be run directly in `determine_basal`:
+ * because their divisors cannot reach zero in a run of the port (see DOSING_REVIEW.md, item (f)). These tests pin
+ * what can be run directly:
  *
  * - `roundSMBTo = 1 / bolus_increment`: the kusi build used 10.0 (0.1 U steps) for a step of 0. Every pump of the
  *   port has a step of at least 0.01 U, so 0 cannot come in. If it did, the port gives no SMB at all (a NaN
  *   bolus fails `microBolus > 0`), and nothing non-finite reaches the result.
  * - `blendPct = (minZTGuardBG - threshold) / (target_bg - threshold)`: the branch needs
- *   `threshold <= minZTGuardBG < target_bg`, so `target_bg - threshold` is above 0 whenever it runs. A target at
- *   the lowest possible value (where target and threshold are equal) gives a finite result.
+ *   `threshold <= minZTGuardBG < target_bg`, so `target_bg - threshold` is above 0 whenever it runs; that follows
+ *   from the condition, no test is needed for it. The one test here only shows that the lowest target, where
+ *   target and threshold are equal and that branch cannot run at all, gives a finite result.
+ * - `csf` and `remainingCATime` could go to 0 or below only with a sensitivity ratio of 0 or below, which only a
+ *   stored activity scale factor outside its limits (0 to 1.5) can give. The AutoISF plugin always runs in AutoISF
+ *   mode, and then such a ratio makes the variable ISF 0, negative or infinite, which the plugin's input check
+ *   rejects before `determine_basal` is called.
  */
 class KusiDivisionGuardsTest : TestBaseWithProfile() {
+
+    @Mock lateinit var constraintChecker: ConstraintsChecker
+    @Mock lateinit var persistenceLayer: PersistenceLayer
+    @Mock lateinit var glucoseStatusProvider: GlucoseStatusProvider
+    @Mock lateinit var bgQualityCheck: BgQualityCheck
 
     private lateinit var sut: DetermineBasalAutoISF
     private val currentTime = 1656358822000L
@@ -110,11 +134,60 @@ class KusiDivisionGuardsTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `a target where target and threshold are equal gives a finite result`() {
-        // threshold = min_bg - 0.5 * (min_bg - 40) equals min_bg only at 40 mg/dL
+    fun `a target of 40 mg per dL, where target and threshold are equal, gives a finite result`() {
+        // threshold = min_bg - 0.5 * (min_bg - 40) equals min_bg only at 40 mg/dL. The blend branch needs
+        // threshold <= minZTGuardBG < target_bg, which is empty then: it does not run, nor its division.
         for (glucose in listOf(39.0, 40.0, 45.0, 150.0, 200.0)) {
             val rT = run(profile().copy(min_bg = 40.0, max_bg = 40.0, target_bg = 40.0), glucose = glucose)
             rT.assertFinite()
         }
+    }
+
+    // ----- why csf and remainingCATime cannot reach 0 in a run: the plugin never calls determine_basal then -----
+
+    private fun plugin(calculator: GlucoseStatusCalculatorAutoIsf) = OpenAPSAutoISFPlugin(
+        aapsLogger, rxBus, constraintChecker, rh, profileFunction, profileUtil, config, activePlugin,
+        iobCobCalculator, hardLimits, preferences, dateUtil, processedTbrEbData, persistenceLayer, glucoseStatusProvider,
+        bgQualityCheck, notificationManager, sut, calculator, { apsResultProvider() }, ch
+    )
+
+    /** What `invalidInputs` of `OpenAPSAutoISFPlugin.invoke` checks for the variable ISF in AutoISF mode. */
+    private fun rejectedByTheInputCheck(variableSens: Double) = !variableSens.isFinite() || variableSens <= 0.0
+
+    @Test
+    fun `the AutoISF plugin always runs in AutoISF mode, so its input check covers the variable ISF`() {
+        // invoke() passes autoIsfMode = usingDynamicIsf() to determine_basal and to the input check
+        assertThat(plugin(mock()).usingDynamicIsf()).isTrue()
+    }
+
+    @Test
+    fun `an activity ratio of 0 or below gives a variable ISF the input check rejects`() = runTest {
+        // A stored activity_scale_factor of 4.0 (only by editing an export) gives 1 - 0.3 * 4.0 = -0.2.
+        val negative = ActivityState(ratio = 1 - 0.3 * 4.0, activityDetected = true)
+        val zero = ActivityState(ratio = 1 - 0.3 * (1 / 0.3), activityDetected = true)
+        assertThat(zero.ratio).isEqualTo(0.0)
+
+        // AutoISF weights off: sens / ratio
+        whenever(preferences.get(BooleanKey.ApsUseAutoIsfWeights)).thenReturn(false)
+        val weightsOff = mock<GlucoseStatusCalculatorAutoIsf>()
+        whenever(weightsOff.getGlucoseStatusData(false)).thenReturn(GlucoseStatusAutoIsf(glucose = 90.0))
+        assertThat(rejectedByTheInputCheck(plugin(weightsOff).autoISF(effectiveProfile, 1.0, negative))).isTrue()
+        assertThat(rejectedByTheInputCheck(plugin(weightsOff).autoISF(effectiveProfile, 1.0, zero))).isTrue()
+
+        // AutoISF weights on: sens / (autoISF factor * ratio)
+        whenever(preferences.get(BooleanKey.ApsUseAutoIsfWeights)).thenReturn(true)
+        whenever(preferences.get(DoubleKey.ApsAutoIsfMin)).thenReturn(0.7)
+        whenever(preferences.get(DoubleKey.ApsAutoIsfMax)).thenReturn(1.5)
+        whenever(preferences.get(DoubleKey.ApsAutoIsfBgAccelWeight)).thenReturn(2.0)
+        whenever(preferences.get(DoubleKey.ApsAutoIsfBgBrakeWeight)).thenReturn(4.0)
+        whenever(iobCobCalculator.ads).thenReturn(mock())
+        val weightsOn = mock<GlucoseStatusCalculatorAutoIsf>()
+        whenever(weightsOn.getGlucoseStatusData(false)).thenReturn(
+            GlucoseStatusAutoIsf(glucose = 90.0, bgAcceleration = 6.0, a0 = 90.3, a1 = 2.0, a2 = 3.0, corrSqu = 0.95)
+        )
+        assertThat(rejectedByTheInputCheck(plugin(weightsOn).autoISF(effectiveProfile, 1.0, negative))).isTrue()
+
+        // control: the same with an activity ratio in range is accepted
+        assertThat(rejectedByTheInputCheck(plugin(weightsOn).autoISF(effectiveProfile, 1.0, ActivityState(ratio = 0.7, activityDetected = true)))).isFalse()
     }
 }

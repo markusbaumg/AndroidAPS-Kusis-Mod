@@ -274,42 +274,68 @@ starts to clamp or to reject such a value.
 ## (f) AutoISF division-by-zero fallbacks
 
 Commit subject: `DOSING: pin that the kusi division-by-zero fallbacks are not needed in the port (test only)`
+(with its `fixup!` commit).
 
-**What.** No fallback is ported: none of the six divisors can reach zero (or a non-finite value the fallback
-would catch) in the port. This commit only adds `plugins/aps/.../kusi/KusiDivisionGuardsTest.kt`, which runs the
-two cases that can be run directly in `determine_basal`.
+**What.** No fallback is ported: in a loop run of the port none of the six divisors can reach zero, or a value the
+fallback would catch. This commit only adds `plugins/aps/.../kusi/KusiDivisionGuardsTest.kt`, which runs what can
+be run directly (see Test).
 
 The kusi 3.4 build (commit `028e5d39c7`, "Kusi adaptations for 3.4.0") has six fallbacks in
 `DetermineBasalAutoISF`. Each one against the port (`plugins/aps/.../openAPSAutoISF/DetermineBasalAutoISF.kt`):
 
-| spot (port line) | kusi fallback | divisor in the port | reachable? |
+| spot (port line) | kusi fallback | divisor in the port | reachable in a run? |
 |---|---|---|---|
-| `totalCA = totalCI / csf` (568) | `csf > 0` else 0 | `csf = sens / carb_ratio`. The plugin aborts the run before `determine_basal` unless profile ISF, carb ratio and autosens ratio are finite and above 0, and in AutoISF mode also `variable_sens` (`invalidInputs`, plugin line 367). Without AutoISF `sens = round(profile.sens / sensitivityRatio, 1)`, with ISF hard limits of at least 2 mg/dL and a positive ratio (below). | no |
-| `remainingCIpeak = ... / (remainingCATime / 2)` (576) | `remainingCATime > 0` else 0 | `3 / sensitivityRatio`, or with carbs the larger of that and `COB / 20`, plus `1.5 * lastCarbAge / 60` with `lastCarbAge >= 0` (the meal data only take carbs up to now). At least 1 h even with an autosens maximum of 3. | no |
+| `totalCA = totalCI / csf` (568) | `csf > 0` else 0 | `csf = sens / carb_ratio`, and `sens` is `variable_sens`: `OpenAPSAutoISFPlugin` always calls `determine_basal` with `autoIsfMode = usingDynamicIsf()`, which is `true`. The plugin aborts the run before `determine_basal` unless profile ISF, carb ratio and autosens ratio are finite and above 0, and `variable_sens` too (`invalidInputs`, plugin line 367). | no (test) |
+| `remainingCIpeak = ... / (remainingCATime / 2)` (576) | `remainingCATime > 0` else 0 | `3 / sensitivityRatio`, or with carbs the larger of that and `COB / 20`, plus `1.5 * lastCarbAge / 60` with `lastCarbAge >= 0` (the meal data only take carbs up to now). At least 1 h even with an autosens maximum of 3, as long as `sensitivityRatio` is above 0 (below). | no (test, for the ratio) |
 | `fractionCarbsLeft = mealCOB / carbs` (772) | `carbs > 0` else 0 | already guarded the same way in AAPS 4.0.0 | already in 4.0.0, skipped |
-| `blendPct = (minZTGuardBG - threshold) / (target_bg - threshold)` (819) | `target_bg > threshold` else 0.5 | the branch runs only for `threshold <= minZTGuardBG < target_bg`, so `target_bg - threshold > 0` | no (test) |
+| `blendPct = (minZTGuardBG - threshold) / (target_bg - threshold)` (819) | `target_bg > threshold` else 0.5 | the branch runs only for `threshold <= minZTGuardBG < target_bg`, so `target_bg - threshold > 0` whenever it runs | no (by the branch condition; the test only runs the lowest target, where the branch cannot run) |
 | `carbsReq = round((... ) / csf - COB)` (962) | `csf > 0` else 0 | as the first row; besides, `round()` of the port turns a non-finite value into 0 (with a console token), the same result as the fallback | no |
 | `roundSMBTo = 1 / bolus_increment` (1157) | step > 0 else 10.0 (0.1 U) | `pumpDescription.bolusStep`: 0.1 after `PumpDescription.resetSettings()` (called from `init`), and `fillFor` takes the step of the pump type: at least 0.01 for every type that can be chosen (the record tags `USER` and `CACHE` have none and are filtered out of the virtual pump's list); Omnipod Dash 0.05 | no (test) |
 
-`sensitivityRatio` is above 0 in every branch: autosens ratio (checked above 0), the exercise formula only when
-`c * (c + target - 100) > 0` and otherwise `min(1.5, autosens_max)`, activity `min(autosens, 1 - 0.3 * factor)`
-or inactivity `max(...)` capped at `autosens_max`.
+`sensitivityRatio` is above 0 in every branch as long as the scale factors are in their settings range (0 to
+1.5): autosens ratio (checked above 0), the exercise formula only when `c * (c + target - 100) > 0` and otherwise
+`min(1.5, autosens_max)`, activity `min(autosens, 1 - 0.3 * factor)` or `min(autosens, 1 - 0.15 * factor)`
+(at least 0.55), inactivity `max(...)` capped at `autosens_max`.
+
+**Outside the settings range (owner decision, not part of this item).** `activity_scale_factor` and
+`inactivity_scale_factor` are read without a range check, like the SMB minutes in (e); only the settings screens
+of 3.4 and 4.x limit them to 0..1.5. A stored activity factor above 1/0.3 = 3.33 (full activity) or 1/0.15 = 6.67
+(partial activity), possible only by editing an export, makes the activity ratio and with it `sensitivityRatio`
+0 or negative (an inactivity factor cannot: inactivity takes the larger of autosens and its ratio). Then:
+- `autoISF()` returns a variable ISF of `sens / ratio` or `sens / (autoISF factor * ratio)`: negative, 0 after
+  rounding, or infinite. The input check rejects it and the run ends before `determine_basal` (test). The kusi
+  fallbacks are not reached. The loop then makes no new decision while activity is detected; the pump goes on with
+  what it runs.
+- One exception, by code reading: with the ratio exactly 0 (a factor for which `1 - 0.3 * f` is exactly 0.0, for
+  example 3.3333333333333335) and BG low enough for the branch that caps the ISF at 720 (`bg_ISF < 1`), the
+  variable ISF is 720, the check passes, and `determine_basal` runs with `sensitivityRatio` 0: basal 0,
+  `remainingCATime` infinite, `totalCI` NaN when `ci` is 0. The kusi fallbacks would not catch that either:
+  `csf = 720 / carb_ratio > 0` and `remainingCATime = Infinity > 0`.
+- The reviewer's case, `determine_basal` with `autoIsfMode = false`, happens only when it is called directly
+  (tests). There `csf` and `remainingCATime` would go negative, and the kusi `csf > 0` and `remainingCATime > 0`
+  fallbacks would put 0 in; with a ratio far enough below 0 the rounded `sens` is 0 and `totalCI / csf` a true
+  division by zero. The earlier text of this section ("`csf > 0` holds for an infinite ISF") was right only for a
+  ratio of exactly 0.
+
+So the two fallbacks are not reachable in a run, and they would not make such a run sane if they were (basal and
+ISF stay negative). The fix for the cause is a range guard where the two factors are read (like the one in (b)),
+as its own DOSING item. It is not made here: this track may change only items (a) to (g). Owner decision.
 
 **Effect on dose.** None; no code changes. For the record: if a bolus step of 0 ever came in, the port would
 give no SMB at all (the bolus is NaN and fails `microBolus > 0`), the kusi build would have rounded to 0.1 U and
 given one. The test pins the port's (safer) behaviour.
 
-**Found on the way (not part of this item, owner decision).** `activity_scale_factor` and
-`inactivity_scale_factor` are read without a range check, like the SMB minutes in (e). The settings screens of
-3.4 and 4.x limit them to 0..1.5. A stored activity factor of 3.34 or more (only by editing an export) would
-make the activity ratio 0 or negative, and with it `sensitivityRatio` and the ISF; the kusi fallbacks would not
-catch that either (`csf > 0` holds for an infinite ISF). Not changed here.
+**How to revert.** `git revert` this commit together with its fixup (removes the test only).
 
-**How to revert.** `git revert` this commit (removes the test only).
-
-**Test.** Passes before and after by design (documents current behaviour): with a bolus step of 0 no SMB and
-only finite values (normal and AutoISF mode; the same scenario with 0.1 gives an SMB), and with target and
-threshold equal (min_bg = max_bg = 40 mg/dL) only finite values for BG 39 to 200.
+**Test.** Passes before and after by design (documents current behaviour), 5 tests:
+- with a bolus step of 0 no SMB and only finite values (normal and AutoISF mode; the same scenario with 0.1 gives
+  an SMB);
+- the lowest target (min_bg = max_bg = 40 mg/dL, where target and threshold are equal and the blend branch cannot
+  run): only finite values for BG 39 to 200. This does not run the `blendPct` division; it is safe by its branch
+  condition;
+- the AutoISF plugin runs in AutoISF mode (`usingDynamicIsf()` is true), and an activity ratio of -0.2 (factor
+  4.0) or 0 gives a variable ISF that the input check rejects, with AutoISF weights off and on; the control with
+  0.7 is accepted.
 
 
 ## (g) Libre correction keys fslCal_Slope / fslCal_Offset migration
