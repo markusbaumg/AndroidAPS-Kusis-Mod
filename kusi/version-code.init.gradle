@@ -1,0 +1,10 @@
+// KUSI: sets the version code of the app and wear APKs from -PkusiVersionCode, without editing a core build file.
+// Used by the Makefile (gradlew -I kusi/version-code.init.gradle -PkusiVersionCode=<n>).
+allprojects { project ->
+    project.plugins.withId('com.android.application') {
+        def code = project.providers.gradleProperty('kusiVersionCode').map { it.toInteger() }
+        project.extensions.getByName('androidComponents').onVariants(project.extensions.getByName('androidComponents').selector().all()) { variant ->
+            if (code.present) variant.outputs.each { it.versionCode.set(code.get()) }
+        }
+    }
+}
