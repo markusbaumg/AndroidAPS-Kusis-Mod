@@ -204,11 +204,33 @@ automation it goes into the coroutine that runs the actions. A rule written for 
 deleted later, or a settings import without the states, is enough.
 
 **Effect on dose.** With defined states: none; the same call is made and the activity ratio is the same (test
-"sleeping with a query_got_up state"). With `Sleeping` = `True`, no `query_got_up` state and that step condition:
-before, every such loop run ended with the exception, so no new temp basal and no SMB were decided while the
-condition lasted (the pump went on with what it ran); now the run completes and doses exactly as it would with
-the state defined, i.e. the loop is back to normal dosing, which can be more or less insulin than the stalled
-state. The automation action changes no dose by itself.
+"sleeping with a query_got_up state").
+
+APS run, with `Sleeping` = `True`, no `query_got_up` state (or no value `query_it`) and that step condition
+(no step between 15 and 30 minutes ago): before, every such loop run ended with the exception, so no new temp
+basal and no SMB were decided while the condition lasted (the pump went on with what it ran); now the run
+completes and doses exactly as it would with the state defined, i.e. the loop is back to normal dosing, which
+can be more or less insulin than the stalled state.
+
+Automation, a rule whose "set state" action names an undefined state or value, with its conditions true. Before,
+the `IllegalArgumentException` left `doAction` and `AutomationRuntime.runEvent`:
+- the actions after it in the same rule did not run;
+- no rule after it ran in that pass of `processActions`, and the rule's `lastRun` was not set, so the next pass
+  ran it, and failed, again;
+- the exception left `processActions` into the coroutine that had called it: the 150-second timer loop
+  (`newScope.launch { while (isActive) { processActions(); delay(150.seconds) } }`), the charging and network
+  collectors (`onEach { processActions() }.launchIn(newScope)`), or a `scope.launch { processActions() }` of the
+  new-BG, location and BT subscriptions. That scope is `Dispatchers.Default + SupervisorJob()` without a
+  `CoroutineExceptionHandler`, so the exception ended that loop or collector and went on to the thread's default
+  handler, which on Android ends the process (the port says so itself in the comment on
+  `PluginBase.pluginScope`; the phone app sets no default handler of its own). AAPS, and the loop with it, was
+  gone until Android started it again, and the rule failed again on its first pass while its conditions held;
+- the other callers of `processEvent` (for example a user action sent from the watch) got the exception too.
+
+After this commit the action gives a failed result ("▼ ... INVALID" in the automation log) and changes no state.
+The other actions of that rule and the rules after it run again: temp targets, profile switches, SMB and loop
+actions, so the dosing those rules were written for comes back, and the app keeps running. Not verified on a
+device: the end of the process (the host tests show only the exception leaving `doAction`).
 
 **How to revert.** `git revert` this commit (two hooks and the helper with its tests). Data are not touched.
 
