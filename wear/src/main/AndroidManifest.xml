@@ -51,6 +51,79 @@
             android:name="com.google.android.gms.version"
             android:value="@integer/google_play_services_version" />
 
+        <!-- KUSI: watch faces (begin). The Halo, Glass and Orbit faces and the quick-bolus picker. Service class names as in the 3.4 kusi build, so a selected face survives the update. -->
+        <service
+            android:name=".watchfaces.HaloWatchface"
+            android:allowEmbedded="true"
+            android:exported="true"
+            android:label="@string/label_watchface_halo"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/watch_face" />
+            <meta-data
+                android:name="com.google.android.wearable.watchface.preview"
+                android:resource="@drawable/watchface_halo" />
+            <meta-data
+                android:name="com.google.android.wearable.watchface.wearableConfigurationAction"
+                android:value="androidx.wear.watchface.editor.action.WATCH_FACE_EDITOR" />
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+                <category android:name="com.google.android.wearable.watchface.category.WATCH_FACE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".watchfaces.glass.GlassWatchface"
+            android:allowEmbedded="true"
+            android:exported="true"
+            android:label="@string/label_watchface_glass"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/watch_face" />
+            <meta-data
+                android:name="com.google.android.wearable.watchface.preview"
+                android:resource="@drawable/watchface_glass" />
+            <meta-data
+                android:name="com.google.android.wearable.watchface.wearableConfigurationAction"
+                android:value="androidx.wear.watchface.editor.action.WATCH_FACE_EDITOR" />
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+                <category android:name="com.google.android.wearable.watchface.category.WATCH_FACE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".watchfaces.orbit.OrbitWatchface"
+            android:allowEmbedded="true"
+            android:exported="true"
+            android:label="@string/label_watchface_orbit"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/watch_face" />
+            <meta-data
+                android:name="com.google.android.wearable.watchface.preview"
+                android:resource="@drawable/watchface_orbit" />
+            <meta-data
+                android:name="com.google.android.wearable.watchface.wearableConfigurationAction"
+                android:value="androidx.wear.watchface.editor.action.WATCH_FACE_EDITOR" />
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+                <category android:name="com.google.android.wearable.watchface.category.WATCH_FACE" />
+            </intent-filter>
+        </service>
+        <!-- Quick-bolus picker, opened only by the bolus ball of a kusi face ("Auswahl" mode). Not exported. Its own
+             task (no affinity), so closing it never lands in a menu or wizard left in the app's task. -->
+        <activity
+            android:name=".interaction.actions.QuickBolusActivity"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:exported="false"
+            android:label="@string/quick_bolus_title"
+            android:launchMode="singleTop"
+            android:noHistory="true" />
+        <!-- KUSI: watch faces (end) -->
+
         <service
             android:name=".watchfaces.CircleWatchface"
             android:allowEmbedded="true"
