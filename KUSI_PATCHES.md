@@ -67,9 +67,10 @@ No core touch. New test file only:
 
 ## (f) AutoISF division-by-zero fallbacks
 
-Commit: not on this branch yet.
+Commit subject: `DOSING: pin that the kusi division-by-zero fallbacks are not needed in the port (test only)`
 
-_(f) no core touch listed yet._
+No core touch: no fallback is reachable in the port, so none is ported. New test file only:
+`plugins/aps/src/androidHostTest/kotlin/app/aaps/plugins/aps/kusi/KusiDivisionGuardsTest.kt`.
 
 
 ## (g) Libre correction keys fslCal_Slope / fslCal_Offset migration

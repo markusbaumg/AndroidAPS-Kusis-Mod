@@ -202,9 +202,43 @@ starts to clamp or to reject such a value.
 
 ## (f) AutoISF division-by-zero fallbacks
 
-Commit: not on this branch yet.
+Commit subject: `DOSING: pin that the kusi division-by-zero fallbacks are not needed in the port (test only)`
 
-_(f) review text comes with its commit._
+**What.** No fallback is ported: none of the six divisors can reach zero (or a non-finite value the fallback
+would catch) in the port. This commit only adds `plugins/aps/.../kusi/KusiDivisionGuardsTest.kt`, which runs the
+two cases that can be run directly in `determine_basal`.
+
+The kusi 3.4 build (commit `028e5d39c7`, "Kusi adaptations for 3.4.0") has six fallbacks in
+`DetermineBasalAutoISF`. Each one against the port (`plugins/aps/.../openAPSAutoISF/DetermineBasalAutoISF.kt`):
+
+| spot (port line) | kusi fallback | divisor in the port | reachable? |
+|---|---|---|---|
+| `totalCA = totalCI / csf` (568) | `csf > 0` else 0 | `csf = sens / carb_ratio`. The plugin aborts the run before `determine_basal` unless profile ISF, carb ratio and autosens ratio are finite and above 0, and in AutoISF mode also `variable_sens` (`invalidInputs`, plugin line 367). Without AutoISF `sens = round(profile.sens / sensitivityRatio, 1)`, with ISF hard limits of at least 2 mg/dL and a positive ratio (below). | no |
+| `remainingCIpeak = ... / (remainingCATime / 2)` (576) | `remainingCATime > 0` else 0 | `3 / sensitivityRatio`, or with carbs the larger of that and `COB / 20`, plus `1.5 * lastCarbAge / 60` with `lastCarbAge >= 0` (the meal data only take carbs up to now). At least 1 h even with an autosens maximum of 3. | no |
+| `fractionCarbsLeft = mealCOB / carbs` (772) | `carbs > 0` else 0 | already guarded the same way in AAPS 4.0.0 | already in 4.0.0, skipped |
+| `blendPct = (minZTGuardBG - threshold) / (target_bg - threshold)` (819) | `target_bg > threshold` else 0.5 | the branch runs only for `threshold <= minZTGuardBG < target_bg`, so `target_bg - threshold > 0` | no (test) |
+| `carbsReq = round((... ) / csf - COB)` (962) | `csf > 0` else 0 | as the first row; besides, `round()` of the port turns a non-finite value into 0 (with a console token), the same result as the fallback | no |
+| `roundSMBTo = 1 / bolus_increment` (1157) | step > 0 else 10.0 (0.1 U) | `pumpDescription.bolusStep`: 0.1 after `PumpDescription.resetSettings()` (called from `init`), and `fillFor` takes the step of the pump type: at least 0.01 for every type that can be chosen (the record tags `USER` and `CACHE` have none and are filtered out of the virtual pump's list); Omnipod Dash 0.05 | no (test) |
+
+`sensitivityRatio` is above 0 in every branch: autosens ratio (checked above 0), the exercise formula only when
+`c * (c + target - 100) > 0` and otherwise `min(1.5, autosens_max)`, activity `min(autosens, 1 - 0.3 * factor)`
+or inactivity `max(...)` capped at `autosens_max`.
+
+**Effect on dose.** None; no code changes. For the record: if a bolus step of 0 ever came in, the port would
+give no SMB at all (the bolus is NaN and fails `microBolus > 0`), the kusi build would have rounded to 0.1 U and
+given one. The test pins the port's (safer) behaviour.
+
+**Found on the way (not part of this item, owner decision).** `activity_scale_factor` and
+`inactivity_scale_factor` are read without a range check, like the SMB minutes in (e). The settings screens of
+3.4 and 4.x limit them to 0..1.5. A stored activity factor of 3.34 or more (only by editing an export) would
+make the activity ratio 0 or negative, and with it `sensitivityRatio` and the ISF; the kusi fallbacks would not
+catch that either (`csf > 0` holds for an infinite ISF). Not changed here.
+
+**How to revert.** `git revert` this commit (removes the test only).
+
+**Test.** Passes before and after by design (documents current behaviour): with a bolus step of 0 no SMB and
+only finite values (normal and AutoISF mode; the same scenario with 0.1 gives an SMB), and with target and
+threshold equal (min_bg = max_bg = 40 mg/dL) only finite values for BG 39 to 200.
 
 
 ## (g) Libre correction keys fslCal_Slope / fslCal_Offset migration
