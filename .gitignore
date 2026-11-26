@@ -34,3 +34,7 @@ wear/pumpcontrol/*
 .claude/settings.local.json
 .claude/CLAUDE_COMMANDS.md
 keystore.properties
+
+# KUSI: local build output and Claude Code worktrees
+/dist/
+.claude/worktrees/
