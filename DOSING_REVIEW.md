@@ -36,6 +36,7 @@ the value explicitly in the AutoISF settings after the update (plan section 8, "
 ## (b) half_basal_exercise_target: migration to mg/dL and range guard
 
 Commit subject: `DOSING: migrate half_basal_exercise_target to mg/dL and guard its range on read`
+(with its `fixup!` commit).
 
 **What.** Two parts, both for the key `half_basal_exercise_target`.
 1. A one-time migration (`KusiHalfBasalTargetMigration`, hooked at the end of `PreferenceMigrations.migrate`, so
@@ -72,7 +73,9 @@ migrated stays a valid whole mg/dL number for the stock port, so the revert need
 
 **Tests.** `implementation/.../migration/kusi/KusiHalfBasalTargetMigrationTest.kt` (the two tests through
 `PreferenceMigrations.migrate` fail without the hook), `plugins/aps/.../kusi/KusiHalfBasalTargetTest.kt`
-(the plugin test with a stored 9 fails without the hook: it gets 9).
+(the plugin test with a stored 9 fails without the hook: it gets 9). The file scan
+`app/src/testFull/.../RawPreferenceStoreScanTest.kt` lists the new migration file with its reason (it reads the
+store it is handed, like `PreferenceMigrations`; without the entry that test fails).
 
 
 ## (c) Watch steps: not-worn and start-up guards, default source phone

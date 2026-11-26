@@ -80,6 +80,8 @@ class RawPreferenceStoreScanTest {
         // belongs to the insulin now, and the insulin stopped being a plugin.
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/migration/InsulinMigration.kt" to
             "reads the v3 insulin and DIA names this build no longer registers, to stamp records that predate ICfg",
+        "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/migration/kusi/KusiHalfBasalTargetMigration.kt" to // KUSI: half basal exercise target migration, called from PreferenceMigrations
+            "reads the AutoISF 3.2.1 form of half_basal_exercise_target, which this build cannot read as its key, over the store PreferenceMigrations hands it",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/migration/FileKeyValueStore.kt" to
             "an in-memory store over an import file, so the migrations above run on it without touching the device",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/migration/kusi/KusiLibreCorrectionMigration.kt" to // KUSI: Libre correction migration, called from PreferenceMigrations

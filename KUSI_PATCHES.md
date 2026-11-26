@@ -18,12 +18,14 @@ Commit subject: `DOSING: restore the SMB delivery ratio default 0.2 of AutoISF 3
 
 ## (b) half_basal_exercise_target: migration to mg/dL and range guard
 
-Commit subject: `DOSING: migrate half_basal_exercise_target to mg/dL and guard its range on read`
+Commit subject: `DOSING: migrate half_basal_exercise_target to mg/dL and guard its range on read` (with its
+`fixup!` commit)
 
 | file | symbol | kind | why | guarding test |
 |---|---|---|---|---|
 | `implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/migration/PreferenceMigrations.kt` | `migrate()` | one call, last line of the list, `// KUSI:` | runs `KusiHalfBasalTargetMigration` at start-up and on import | `implementation/src/androidHostTest/kotlin/app/aaps/implementation/maintenance/migration/kusi/KusiHalfBasalTargetMigrationTest.kt` |
 | `plugins/aps/src/commonMain/kotlin/app/aaps/plugins/aps/openAPSAutoISF/OpenAPSAutoISFPlugin.kt` | `getHalfBasalExerciseTargetMgdl()` | read wrapped in one call, `// KUSI:` | range guard 120..200 mg/dL, else 160 and a log line | `plugins/aps/src/androidHostTest/kotlin/app/aaps/plugins/aps/kusi/KusiHalfBasalTargetTest.kt` |
+| `app/src/testFull/kotlin/app/aaps/keys/RawPreferenceStoreScanTest.kt` | `allowed` | one allowlist entry (2 lines) after `InsulinMigration.kt`, `// KUSI:` | the new migration reads the raw store it is handed, like `PreferenceMigrations`; without the entry the scan fails | the scan test itself |
 
 New files (no core touch): `implementation/.../migration/kusi/KusiHalfBasalTargetMigration.kt`,
 `plugins/aps/.../kusi/KusiHalfBasalTarget.kt`.
