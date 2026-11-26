@@ -170,8 +170,8 @@ open class OpenAPSAutoISFPlugin(
         val source = preferences.get(IntKey.ActivityMonitorStepSource)
         if (source == STEP_SOURCE_PHONE) return phoneSteps()
         val now = dateUtil.now()
-        val watch = watchSteps(persistenceLayer.getStepsCountFromTimeToTime(now - T.mins(61).msecs(), now), now)
-        return app.aaps.plugins.aps.kusi.KusiWatchSteps.choose(source, phoneSteps(), watch) // KUSI: watch steps, automatic never takes a watch that is not worn
+        val records = persistenceLayer.getStepsCountFromTimeToTime(now - T.mins(app.aaps.plugins.aps.kusi.KusiWatchSteps.HISTORY_MINUTES).msecs(), now) // KUSI: watch steps, 75 instead of 61 minutes, for the start of the watch
+        return app.aaps.plugins.aps.kusi.KusiWatchSteps.choose(source, phoneSteps(), watchSteps(records, now), records, now) { aapsLogger.debug(LTag.APS, it) } // KUSI: watch steps, automatic takes only a worn watch counting for an hour
     }
     private val phone_moved; get() = PhoneMovementDetector.phoneMoved()
     val normalTarget = Constants.NORMAL_TARGET_MGDL

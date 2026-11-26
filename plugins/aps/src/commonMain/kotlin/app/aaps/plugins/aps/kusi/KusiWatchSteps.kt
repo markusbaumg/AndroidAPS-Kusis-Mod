@@ -35,8 +35,10 @@ import app.aaps.plugins.aps.openAPSAutoISF.chooseSteps
  *   all), or a [counterReset], a record whose windows hold fewer steps than an older record proves they
  *   must. A Wear OS restart leaves a break of one to three minutes only, so the second sign is the one that
  *   sees it.
- * - **Automatic** ([choose]): the watch is used only when it is fresh and worn; otherwise the phone, with
- *   the phone's own guards. Zero steps of a watch therefore never replace non-zero steps of the phone.
+ * - **Automatic** ([choose]): the watch is used only when it is fresh, worn and has been counting for 60
+ *   minutes; otherwise the phone, with the phone's own guards, exactly as AutoISF 3.2.1 did. Zero steps of
+ *   a watch, and windows of a watch that miss the steps from before its start, therefore never replace the
+ *   steps of the phone.
  *
  * Nothing changes for the steps of the phone, nor for a worn watch that has been counting for an hour.
  * Activity detection (less insulin) is never switched off by the start-up guard: with at most 200 steps
@@ -53,8 +55,12 @@ internal object KusiWatchSteps {
     /** The longest break between two watch records that still counts as sending without a break. */
     const val MAX_GAP_MS = WATCH_STEPS_MAX_AGE_MS
 
-    /** How far back the records are read: the start-up length plus one gap, plus some slack. */
-    const val HISTORY_MS = (START_UP_MINUTES + 15) * 60_000L
+    /**
+     * How far back the records are read: the start-up length plus one gap, plus some slack. The step windows of
+     * the port need 61 minutes; the records of the last 75 contain those, so the same query serves both.
+     */
+    const val HISTORY_MINUTES = START_UP_MINUTES + 15
+    const val HISTORY_MS = HISTORY_MINUTES * 60_000L
 
     /**
      * Up to this distance between two records, the 30 minute window of the older one lies inside the 60
@@ -71,16 +77,32 @@ internal object KusiWatchSteps {
     fun initialisingLog(watchMinutes: Long) =
         "Activity monitor initialising for ${START_UP_MINUTES - watchMinutes} more minutes (watch steps): inactivity detection disabled"
 
+    fun automaticPhoneLog(watchMinutes: Long) =
+        "KUSI: step source automatic: the watch has been counting for $watchMinutes of $START_UP_MINUTES minutes, the steps of the phone are used"
+
     /** True for steps of a watch that counted no step in the last 15 minutes. Never true for the phone. */
     fun notWorn(steps: MonitorSteps): Boolean = steps.fromWatch && steps.last15Sum <= 0
 
     /**
-     * The steps of this run. Phone and watch as in the port; automatic takes the watch only when it is fresh
-     * ([watch] not null) and worn, otherwise the phone.
+     * The steps of this run. Phone and watch as in the port. Automatic takes the watch only when it is fresh
+     * ([watch] not null), worn, and has been counting for [START_UP_MINUTES] ([minutesSending] over
+     * [records], the stored step records up to [now]); otherwise the phone. [log] gets a line when a fresh,
+     * worn watch is passed over because of its start.
+     *
+     * In its first hour a watch's windows miss the steps from before its start, while the phone's are whole:
+     * the phone may see a walk (less insulin) or an idle hour (more) that the watch cannot. Taking the phone
+     * then is what AutoISF 3.2.1 did all the time.
      */
-    fun choose(source: Int, phone: MonitorSteps, watch: MonitorSteps?): MonitorSteps? =
-        if (source == STEP_SOURCE_AUTOMATIC) watch?.takeUnless { notWorn(it) } ?: phone
-        else chooseSteps(source, phone, watch)
+    fun choose(source: Int, phone: MonitorSteps, watch: MonitorSteps?, records: List<SC>, now: Long, log: (String) -> Unit = {}): MonitorSteps? {
+        if (source != STEP_SOURCE_AUTOMATIC) return chooseSteps(source, phone, watch)
+        if (watch == null || notWorn(watch)) return phone
+        val minutes = minutesSending(records, now)
+        if (minutes < START_UP_MINUTES) {
+            log(automaticPhoneLog(minutes))
+            return phone
+        }
+        return watch
+    }
 
     /**
      * True when [newer] holds fewer steps than a counter that kept running since [older] must show: the step

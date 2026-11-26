@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.GlucoseStatusProvider
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.DoubleKey
+import app.aaps.core.keys.IntKey
 import app.aaps.plugins.aps.openAPSAutoISF.DetermineBasalAutoISF
 import app.aaps.plugins.aps.openAPSAutoISF.GlucoseStatusCalculatorAutoIsf
 import app.aaps.plugins.aps.openAPSAutoISF.MonitorSteps
@@ -16,6 +17,7 @@ import app.aaps.plugins.aps.openAPSAutoISF.PHONE_STEPS_DEVICE
 import app.aaps.plugins.aps.openAPSAutoISF.STEP_SOURCE_AUTOMATIC
 import app.aaps.plugins.aps.openAPSAutoISF.STEP_SOURCE_PHONE
 import app.aaps.plugins.aps.openAPSAutoISF.STEP_SOURCE_WATCH
+import app.aaps.plugins.aps.openAPSAutoISF.watchSteps
 import app.aaps.plugins.aps.openAPSSMB.PhoneMovementDetector
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
@@ -25,8 +27,11 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 
 /**
  * KUSI: the not-carried and start-up guards of AutoISF 3.2.1 apply to the steps of a watch too, and in
@@ -186,22 +191,96 @@ class KusiWatchStepsTest : TestBaseWithProfile() {
         val idlePhone = phone(0, 0, 0, 0, 0)
         val unworn = watch(0, 0, 0, 0, 0)
         val worn = watch(20, 10, 0, 40, 60)
+        val anHour = sendingFor(75)
         // zero steps of a watch never replace non-zero steps of the phone
-        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, walkingPhone, unworn)).isSameInstanceAs(walkingPhone)
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, walkingPhone, unworn, anHour, now)).isSameInstanceAs(walkingPhone)
         // nor zero steps of the phone: then the phone's own guards decide
-        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, idlePhone, unworn)).isSameInstanceAs(idlePhone)
-        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, walkingPhone, worn)).isSameInstanceAs(worn)
-        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, walkingPhone, null)).isSameInstanceAs(walkingPhone)
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, idlePhone, unworn, anHour, now)).isSameInstanceAs(idlePhone)
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, walkingPhone, worn, anHour, now)).isSameInstanceAs(worn)
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, walkingPhone, null, anHour, now)).isSameInstanceAs(walkingPhone)
+    }
+
+    @Test
+    fun `automatic takes the phone while the watch is in its first hour`() {
+        val walkingPhone = phone(300, 300, 300, 1500, 3000)
+        // more than 200 steps: the start-up guard would not stop it, but the windows lack the walk before the start
+        val worn = watch(250, 0, 0, 250, 250)
+        val logged = mutableListOf<String>()
+        // after a break
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, walkingPhone, worn, sendingFor(20), now, logged::add)).isSameInstanceAs(walkingPhone)
+        assertThat(logged).containsExactly("KUSI: step source automatic: the watch has been counting for 20 of 60 minutes, the steps of the phone are used")
+        // after a restart without a break
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, walkingPhone, worn, restarted(20), now)).isSameInstanceAs(walkingPhone)
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, walkingPhone, worn, restarted(58), now)).isSameInstanceAs(walkingPhone)
+        // from the hour on, the watch
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, walkingPhone, worn, restarted(60), now)).isSameInstanceAs(worn)
+        // an unworn watch is passed over without a start-up line
+        logged.clear()
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_AUTOMATIC, walkingPhone, watch(0, 0, 0, 0, 0), sendingFor(20), now, logged::add)).isSameInstanceAs(walkingPhone)
+        assertThat(logged).isEmpty()
     }
 
     @Test
     fun `phone and watch source are as in the port`() {
         val p = phone(1, 2, 3, 4, 5)
         val unworn = watch(0, 0, 0, 0, 0)
-        assertThat(KusiWatchSteps.choose(STEP_SOURCE_PHONE, p, unworn)).isSameInstanceAs(p)
-        // watch only: the watch, and the not-worn guard switches the monitor off afterwards
-        assertThat(KusiWatchSteps.choose(STEP_SOURCE_WATCH, p, unworn)).isSameInstanceAs(unworn)
-        assertThat(KusiWatchSteps.choose(STEP_SOURCE_WATCH, p, null)).isNull()
+        val worn = watch(250, 0, 0, 250, 250)
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_PHONE, p, unworn, emptyList(), now)).isSameInstanceAs(p)
+        // watch only: the watch, and the not-worn and start-up guards of the activity monitor decide afterwards
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_WATCH, p, unworn, emptyList(), now)).isSameInstanceAs(unworn)
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_WATCH, p, worn, sendingFor(20), now)).isSameInstanceAs(worn)
+        assertThat(KusiWatchSteps.choose(STEP_SOURCE_WATCH, p, null, emptyList(), now)).isNull()
+    }
+
+    // ----- through the hook in the private OpenAPSAutoISFPlugin.monitorSteps, which invoke() calls -----
+
+    /** Calls the private suspend `monitorSteps()` of [this], the function that picks the steps of a loop run. */
+    private suspend fun OpenAPSAutoISFPlugin.monitorStepsOfRun(): MonitorSteps? {
+        val method = OpenAPSAutoISFPlugin::class.java.getDeclaredMethod("monitorSteps", Continuation::class.java).apply { isAccessible = true }
+        return suspendCoroutineUninterceptedOrReturn<Any?> { continuation -> method.invoke(this, continuation) } as MonitorSteps?
+    }
+
+    /** Records of a worn watch with windows (the phone counts nothing in host tests). */
+    private fun wornFor(minutes: Long): List<SC> = (0..minutes * 60 / 40).map { i ->
+        SC(duration = 180 * minute, timestamp = now - i * 40_000L, steps5min = 40, steps10min = 60, steps15min = 80, steps30min = 120,
+           steps60min = 150, steps180min = 400, device = "Galaxy Watch5 Pro", utcOffset = 0)
+    }
+
+    @Test
+    fun `a loop run in automatic mode takes the phone while the watch is in its first hour`() = runTest {
+        whenever(preferences.get(IntKey.ActivityMonitorStepSource)).thenReturn(STEP_SOURCE_AUTOMATIC)
+        storedRecords(wornFor(20))
+        assertThat(plugin().monitorStepsOfRun()!!.fromWatch).isFalse()
+        storedRecords(wornFor(75))
+        val steps = plugin().monitorStepsOfRun()!!
+        assertThat(steps.fromWatch).isTrue()
+        assertThat(steps.last60).isEqualTo(150)
+    }
+
+    @Test
+    fun `a loop run in watch mode still takes a watch in its first hour, the activity monitor guards it`() = runTest {
+        whenever(preferences.get(IntKey.ActivityMonitorStepSource)).thenReturn(STEP_SOURCE_WATCH)
+        storedRecords(wornFor(20))
+        assertThat(plugin().monitorStepsOfRun()!!.fromWatch).isTrue()
+    }
+
+    @Test
+    fun `a loop run reads the step records of the last 75 minutes once`() = runTest {
+        whenever(preferences.get(IntKey.ActivityMonitorStepSource)).thenReturn(STEP_SOURCE_AUTOMATIC)
+        storedRecords(wornFor(75))
+        plugin().monitorStepsOfRun()
+        verify(persistenceLayer, times(1)).getStepsCountFromTimeToTime(any(), any())
+        verify(persistenceLayer).getStepsCountFromTimeToTime(now - 75 * minute, now)
+    }
+
+    @Test
+    fun `the steps of the watch are the same from 75 minutes of records as from 61`() {
+        // A watch face that sends its day total: the windows are sums of the records, and an older record must not count.
+        fun dayTotal(ago: Long, steps: Int) = SC(duration = 3 * minute, timestamp = now - ago, steps5min = steps, steps10min = 0, steps15min = 0,
+                                                steps30min = 0, steps60min = 0, steps180min = 0, device = "Garmin", utcOffset = 0)
+        val records = listOf(dayTotal(2 * minute, 10), dayTotal(40 * minute, 100), dayTotal(65 * minute, 1000), dayTotal(74 * minute, 1000))
+        assertThat(watchSteps(records, now)).isEqualTo(watchSteps(records.filter { it.timestamp >= now - 61 * minute }, now))
+        assertThat(watchSteps(records, now)!!.last60).isEqualTo(110)
     }
 
     @Test
