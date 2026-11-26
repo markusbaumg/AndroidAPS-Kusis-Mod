@@ -22,7 +22,34 @@ DEVICE ?=
 
 prop = $(shell sed -n 's/^$(1)=//p' $(KEYPROPS))
 
-.PHONY: build verify install-phone install-watch test-aps clean upstream-status
+.PHONY: build build-client verify install-phone install-watch install-client test-aps clean upstream-status
+
+GRADLE_ARGS = -Porg.gradle.java.installations.paths=$(JDK21) \
+	-I kusi/version-code.init.gradle -PkusiVersionCode=$(VERSION_CODE) \
+	-Pandroid.injected.signing.store.file='$(call prop,storeFile)' \
+	-Pandroid.injected.signing.store.password='$(call prop,storePassword)' \
+	-Pandroid.injected.signing.key.alias='$(call prop,keyAlias)' \
+	-Pandroid.injected.signing.key.password='$(call prop,keyPassword)'
+CLIENT_PKG := info.nightscout.aapsclient
+
+# AAPSClient for a second phone (follower with remote control). Own package, so it never replaces AAPS.
+build-client:
+	@test -n "$(JDK21)" || { echo "No JDK 21 under ~/.gradle/jdks"; exit 1; }
+	@echo "gradlew :app:assembleAapsclientRelease (versionCode $(VERSION_CODE), signing injected)"
+	@./gradlew :app:assembleAapsclientRelease $(GRADLE_ARGS)
+	mkdir -p $(DIST)
+	cp app/build/outputs/apk/aapsclient/release/app-aapsclient-release.apk $(DIST)/
+	@a=$(DIST)/app-aapsclient-release.apk; \
+		c=$$($(APKSIGNER) verify --print-certs $$a 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | head -1); \
+		b=$$($(AAPT2) dump badging $$a | sed -n "s/^package: name='\([^']*\)' versionCode='\([^']*\)' versionName='\([^']*\)'.*/\1 code=\2 name=\3/p"); \
+		echo "$$a"; echo "  cert $$c"; echo "  $$b"; \
+		[ "$$c" = "$(CERT)" ] || { echo "  WRONG CERTIFICATE"; exit 1; }; \
+		case "$$b" in "$(CLIENT_PKG) code=$(VERSION_CODE) "*) ;; *) echo "  UNEXPECTED PACKAGE OR VERSION CODE"; exit 1;; esac
+
+# The client is a follower app; it may go on any phone, but an explicit DEVICE is still required.
+install-client:
+	@test -n "$(DEVICE)" || { echo "Give DEVICE=<adb serial>"; exit 1; }
+	$(ADB) -s $(DEVICE) install -r $(DIST)/app-aapsclient-release.apk
 
 build:
 	@test -n "$(JDK21)" || { echo "No JDK 21 under ~/.gradle/jdks"; exit 1; }
