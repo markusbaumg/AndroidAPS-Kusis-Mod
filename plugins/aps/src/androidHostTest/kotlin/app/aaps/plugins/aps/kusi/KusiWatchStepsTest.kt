@@ -16,6 +16,7 @@ import app.aaps.plugins.aps.openAPSAutoISF.PHONE_STEPS_DEVICE
 import app.aaps.plugins.aps.openAPSAutoISF.STEP_SOURCE_AUTOMATIC
 import app.aaps.plugins.aps.openAPSAutoISF.STEP_SOURCE_PHONE
 import app.aaps.plugins.aps.openAPSAutoISF.STEP_SOURCE_WATCH
+import app.aaps.plugins.aps.openAPSSMB.PhoneMovementDetector
 import app.aaps.shared.tests.TestBaseWithProfile
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -73,12 +74,24 @@ class KusiWatchStepsTest : TestBaseWithProfile() {
     private fun phone(last5: Int, before5: Int, before10: Int, last30: Int, last60: Int) =
         MonitorSteps(last5, before5, before10, last30, last60, fromWatch = false)
 
-    private fun record(ago: Long, device: String = "Galaxy Watch5 Pro") =
-        SC(duration = 5 * minute, timestamp = now - ago, steps5min = 0, steps10min = 0, steps15min = 0, steps30min = 0,
-           steps60min = 0, steps180min = 0, device = device, utcOffset = 0)
+    private fun record(ago: Long, device: String = "Galaxy Watch5 Pro", steps30: Int = 0, steps60: Int = 0, steps180: Int = 0, duration: Long = 5 * minute) =
+        SC(duration = duration, timestamp = now - ago, steps5min = 0, steps10min = 0, steps15min = 0, steps30min = steps30,
+           steps60min = steps60, steps180min = steps180, device = device, utcOffset = 0)
 
     /** A Wear OS watch sends every 40 seconds. */
     private fun sendingFor(minutes: Long): List<SC> = (0..minutes * 60 / 40).map { record(it * 40_000L) }
+
+    /**
+     * A Wear OS watch that has sent every 40 seconds for 75 minutes, and whose step listener was created
+     * again [minutesAgo] minutes ago (watch app restarted; an even number, so a record falls on it): no break
+     * in the records, but the windows start from 0. Before, the watch had counted a walk: 300 / 500 / 900
+     * steps in 30 / 60 / 180 minutes.
+     */
+    private fun restarted(minutesAgo: Long): List<SC> = (0..75L * 60 / 40).map { i ->
+        val ago = i * 40_000L
+        if (ago <= minutesAgo * minute) record(ago, steps30 = 10, steps60 = 10, steps180 = 10)
+        else record(ago, steps30 = 300, steps60 = 500, steps180 = 900)
+    }
 
     private suspend fun storedRecords(records: List<SC>) {
         whenever(persistenceLayer.getStepsCountFromTimeToTime(any(), any())).thenReturn(records)
@@ -108,6 +121,16 @@ class KusiWatchStepsTest : TestBaseWithProfile() {
     }
 
     @Test
+    fun `a watch restarted without a break in the records is not read as inactivity`() = runTest {
+        // Wear OS sends again 40 seconds after the restart: the only sign is the windows starting from 0
+        storedRecords(restarted(20))
+        assertThat(plugin().ratioFor(watch(30, 0, 0, 30, 30))).isEqualTo(1.0)
+        // an hour after the restart the windows are whole again
+        storedRecords(restarted(70))
+        assertThat(plugin().ratioFor(watch(30, 0, 0, 30, 30))).isWithin(1e-9).of(1.2)
+    }
+
+    @Test
     fun `a worn watch that has been sending for an hour still detects inactivity`() = runTest {
         storedRecords(sendingFor(75))
         assertThat(plugin().ratioFor(watch(30, 0, 0, 30, 30))).isWithin(1e-9).of(1.2)
@@ -123,8 +146,26 @@ class KusiWatchStepsTest : TestBaseWithProfile() {
 
     @Test
     fun `the steps of the phone do not ask for the watch records`() = runTest {
-        plugin().ratioFor(phone(0, 0, 0, 0, 0))
+        // The phone must count as carried, or its own guard ends the run before the start-up hook is reached.
+        phoneMovedJustNow {
+            // App started long ago (AppStart 0) and a phone without steps: the run reaches the inactivity
+            // branch, so it went past the start-up hook, and that hook did not read the records.
+            assertThat(plugin().ratioFor(phone(0, 0, 0, 0, 0))).isWithin(1e-9).of(1.2)
+        }
         verify(persistenceLayer, never()).getStepsCountFromTimeToTime(any(), any())
+    }
+
+    /** Runs [block] while `PhoneMovementDetector.phoneMoved()` is true (its last movement is now). */
+    private suspend fun phoneMovedJustNow(block: suspend () -> Unit) {
+        val lastMovement = PhoneMovementDetector::class.java.getDeclaredField("lastUpdateTimestamp").apply { isAccessible = true }
+        val before = lastMovement.getLong(null)
+        lastMovement.setLong(null, System.currentTimeMillis())
+        try {
+            assertThat(PhoneMovementDetector.phoneMoved()).isTrue()
+            block()
+        } finally {
+            lastMovement.setLong(null, before)
+        }
     }
 
     // ----- the rules themselves -----
@@ -173,6 +214,74 @@ class KusiWatchStepsTest : TestBaseWithProfile() {
         val tenMinutes = listOf(record(0), record(10 * minute), record(20 * minute), record(30 * minute),
                                 record(40 * minute), record(50 * minute), record(60 * minute), record(70 * minute))
         assertThat(KusiWatchSteps.minutesSending(tenMinutes, now)).isEqualTo(70L)
+    }
+
+    @Test
+    fun `minutes sending counts back to a counter reset when there is no break`() {
+        assertThat(KusiWatchSteps.minutesSending(restarted(20), now)).isEqualTo(20L)
+        assertThat(KusiWatchSteps.minutesSending(restarted(58), now)).isEqualTo(58L)
+        assertThat(KusiWatchSteps.minutesSending(restarted(70), now)).isAtLeast(60)
+        // windows that keep running give the whole run
+        val running = (0..75L * 60 / 40).map { record(it * 40_000L, steps30 = 300, steps60 = 500, steps180 = 900) }
+        assertThat(KusiWatchSteps.minutesSending(running, now)).isAtLeast(60)
+        // a break that is newer than the reset wins
+        val resetThenBreak = restarted(40).filterNot { (now - it.timestamp) in 15 * minute..30 * minute }
+        assertThat(KusiWatchSteps.minutesSending(resetThenBreak, now)).isLessThan(16)
+    }
+
+    @Test
+    fun `a counter reset is a newer window holding fewer steps than an older one it covers`() {
+        val older = record(5 * minute, steps30 = 300, steps60 = 500, steps180 = 900)
+        // the 30 minutes before lie inside the newer 60 minutes: fewer steps there is a reset
+        assertThat(KusiWatchSteps.counterReset(older, record(4 * minute, steps30 = 10, steps60 = 299, steps180 = 900))).isTrue()
+        assertThat(KusiWatchSteps.counterReset(older, record(4 * minute, steps30 = 10, steps60 = 300, steps180 = 900))).isFalse()
+        // the 60 minutes before lie inside the newer 180 minutes
+        assertThat(KusiWatchSteps.counterReset(older, record(4 * minute, steps30 = 0, steps60 = 300, steps180 = 499))).isTrue()
+        // steps leaving the windows over time are no reset: 30 inside 60 holds only up to 25 minutes apart
+        val walkLongAgo = record(30 * minute, steps30 = 300, steps60 = 300, steps180 = 300)
+        assertThat(KusiWatchSteps.counterReset(walkLongAgo, record(0, steps30 = 0, steps60 = 0, steps180 = 300))).isFalse()
+        // a watch whose older windows were empty lost nothing
+        val idle = record(5 * minute)
+        assertThat(KusiWatchSteps.counterReset(idle, record(4 * minute))).isFalse()
+        // the walk of 30 to 60 minutes before the restart shows in 60 inside 180
+        val walkedAnHourAgo = record(5 * minute, steps30 = 0, steps60 = 150, steps180 = 150)
+        assertThat(KusiWatchSteps.counterReset(walkedAnHourAgo, record(4 * minute))).isTrue()
+    }
+
+    @Test
+    fun `a counter reset is not concluded from windows a source does not fill`() {
+        // a source that never fills the 180 minute window
+        val no180 = record(5 * minute, steps30 = 0, steps60 = 150, steps180 = 0)
+        assertThat(KusiWatchSteps.counterReset(no180, record(4 * minute, steps30 = 0, steps60 = 0, steps180 = 0))).isFalse()
+        // nor the 60 minute window
+        val no60 = record(5 * minute, steps30 = 100, steps60 = 0, steps180 = 0)
+        assertThat(KusiWatchSteps.counterReset(no60, record(4 * minute, steps30 = 50, steps60 = 0, steps180 = 0))).isFalse()
+        // a watch face that sends its day total stores steps5min only
+        val dayTotal = SC(duration = 3 * minute, timestamp = now - 5 * minute, steps5min = 400, steps10min = 0, steps15min = 0,
+                          steps30min = 0, steps60min = 0, steps180min = 0, device = "Garmin", utcOffset = 0)
+        assertThat(KusiWatchSteps.counterReset(dayTotal, dayTotal.copy(timestamp = now, steps5min = 3))).isFalse()
+        // another device, the same time or an older "newer" record
+        val older = record(5 * minute, steps30 = 300, steps60 = 500, steps180 = 900)
+        assertThat(KusiWatchSteps.counterReset(older, record(4 * minute, device = "Garmin"))).isFalse()
+        assertThat(KusiWatchSteps.counterReset(older, record(5 * minute))).isFalse()
+        assertThat(KusiWatchSteps.counterReset(older, record(6 * minute))).isFalse()
+    }
+
+    @Test
+    fun `the longest record of a send time is the one compared`() {
+        // An older Wear OS app fills only some windows in the shorter records of one send time (AAPS #5499).
+        val before = listOf(
+            record(5 * minute, steps30 = 0, steps60 = 0, steps180 = 0, duration = 5 * minute),
+            record(5 * minute, steps30 = 300, steps60 = 500, steps180 = 900, duration = 180 * minute)
+        )
+        val after = listOf(
+            record(0, steps30 = 0, steps60 = 0, steps180 = 0, duration = 5 * minute),
+            record(0, steps30 = 300, steps60 = 500, steps180 = 900, duration = 180 * minute)
+        )
+        assertThat(KusiWatchSteps.minutesSending(before + after, now)).isEqualTo(5L)
+        // and with the longest record of the newer time empty, the reset is seen
+        val afterReset = listOf(record(0, duration = 180 * minute))
+        assertThat(KusiWatchSteps.minutesSending(before + afterReset, now)).isEqualTo(0L)
     }
 
     @Test
