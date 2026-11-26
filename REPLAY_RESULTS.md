@@ -59,6 +59,9 @@ called directly. No production code is changed by this branch (see KUSI_PATCHES.
 17 values compared per reading: glucose, delta, shortAvgDelta, longAvgDelta, parabolaMinutes, a0, a1, a2,
 bgAcceleration, corrSqu, duraISFminutes, duraISFaverage, acce_ISF, bg_ISF, pp_ISF, dura_ISF, variable_sens.
 Every value not listed here is equal on both sides within 1e-9. Test: `GlucoseStatusReplayTest`.
+The differences table below is condensed from `glucose-status-differences.md` (cause text replaced by
+letters, the "at min before end" column left out, port and 3.2.1 values merged per cell); the numbers are
+the same. The equal-values table is a copy of `glucose-status-equal.md`.
 
 | scenario | value | differing readings | max abs diff | port / 3.2.1 at the max | port / 3.2.1 at the last reading | cause |
 | --- | --- | --- | --- | --- | --- | --- |
