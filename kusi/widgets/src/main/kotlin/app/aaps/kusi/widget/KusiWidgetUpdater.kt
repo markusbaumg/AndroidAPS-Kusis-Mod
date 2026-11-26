@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Display
+import androidx.annotation.VisibleForTesting
 import app.aaps.core.interfaces.widget.WidgetUpdater
 import app.aaps.ui.widget.LockWidget
 import app.aaps.ui.widget.WidgetUpdaterImpl
@@ -24,9 +25,13 @@ import kotlinx.coroutines.launch
  * WidgetUpdater.update (new BG / loop result, the 60 s tick, language change, widget settings) reaches both.
  *
  * The kusi part runs on its own single thread, never on the caller's (the loop's post-calculation workflow calls
- * update), and never throws into the caller. The home widget is, like the stock widgets, held back while no display
- * is on. The lock-screen widget is not: it may be shown on the always-on display (doze), it was updated on every
- * tick in 3.4, and it skips unchanged states itself.
+ * update), and never throws into the caller. It only sends broadcasts and does not suspend, so the single thread runs
+ * the fan-outs one after the other in call order; the renders themselves are serialized by [SerialRenderer]. The home
+ * widget is, like the stock widgets, held back while no display is on. The lock-screen widget is not: it may be shown
+ * on the always-on display (doze), it was updated on every tick in 3.4, and it skips unchanged states itself.
+ *
+ * Guarded by KusiWidgetUpdaterTest: the stock update is called exactly once with the same argument, before the kusi
+ * part, and a failing or blocking kusi part never reaches the caller.
  */
 @ContributesBinding(AppScope::class, replaces = [WidgetUpdaterImpl::class])
 @SingleIn(AppScope::class)
@@ -37,10 +42,23 @@ class KusiWidgetUpdater(
 ) : WidgetUpdater {
 
     private val gate = KusiScreenGate()
-    private val displayManager: DisplayManager? = context.getSystemService(DisplayManager::class.java)
+    private val displayManager: DisplayManager? =
+        try {
+            context.getSystemService(DisplayManager::class.java)
+        } catch (e: Throwable) {
+            Log.e(TAG, "no display manager", e)
+            null
+        }
 
     /** One fan-out at a time, in call order, off the caller's thread */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+
+    /** The kusi part of one update. A var only so the test can make it fail or block; the app never replaces it. */
+    @VisibleForTesting
+    internal var kusiUpdate: (String) -> Unit = { from ->
+        LockWidget.updateWidget(context, from)
+        if (gate.request(isAnyDisplayOn())) KusiWidget.updateWidget(context, from)
+    }
 
     init {
         try {
@@ -61,11 +79,10 @@ class KusiWidgetUpdater(
     }
 
     override fun update(from: String) {
+        // the stock widgets first and unchanged: as without the kusi module (its exceptions reach the caller as before)
         stock.update(from)
-        launchGuarded {
-            LockWidget.updateWidget(context, from)
-            if (gate.request(isAnyDisplayOn())) KusiWidget.updateWidget(context, from)
-        }
+        val kusi = kusiUpdate
+        launchGuarded { kusi(from) }
     }
 
     private fun launchGuarded(block: () -> Unit) {
