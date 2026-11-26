@@ -84,10 +84,12 @@ No core touch: no fallback is reachable in the port, so none is ported. New test
 
 ## (g) Libre correction keys fslCal_Slope / fslCal_Offset migration
 
-Commit subject: `DOSING: migrate the Libre correction fslCal_Slope / fslCal_Offset of AutoISF 3.2.1 once`
+Commit subject: `DOSING: migrate the Libre correction fslCal_Slope / fslCal_Offset of AutoISF 3.2.1 once` (with its
+`fixup!` commits)
 
 | file | symbol | kind | why | guarding test |
 |---|---|---|---|---|
-| `implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/migration/PreferenceMigrations.kt` | `migrate()` | one call after `tidepool(sp)`, `// KUSI:` | runs `KusiLibreCorrectionMigration` at start-up and on import | `implementation/src/androidHostTest/kotlin/app/aaps/implementation/maintenance/migration/kusi/KusiLibreCorrectionMigrationTest.kt` |
+| `implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/migration/PreferenceMigrations.kt` | `migrate()` | one call after `tidepool(sp)`, with `dateUtil.now()` (already a constructor parameter), `// KUSI:` | runs `KusiLibreCorrectionMigration` at start-up and on import | `implementation/src/androidHostTest/kotlin/app/aaps/implementation/maintenance/migration/kusi/KusiLibreCorrectionMigrationTest.kt` |
+| `app/src/testFull/kotlin/app/aaps/keys/RawPreferenceStoreScanTest.kt` | `allowed` | one allowlist entry (2 lines) after `FileKeyValueStore.kt`, `// KUSI:` | the new file reads the raw store it is handed, like `PreferenceMigrations`; without the entry the scan fails | the scan test itself |
 
 New file (no core touch): `implementation/.../migration/kusi/KusiLibreCorrectionMigration.kt`.

@@ -5,6 +5,7 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.ProfileUtil
+import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.DoubleKey
 import app.aaps.implementation.maintenance.migration.FileKeyValueStore
@@ -16,6 +17,7 @@ import app.aaps.implementation.maintenance.migration.kusi.KusiLibreCorrectionMig
 import app.aaps.implementation.maintenance.migration.kusi.KusiLibreCorrectionMigration.OLD_OFFSET
 import app.aaps.implementation.maintenance.migration.kusi.KusiLibreCorrectionMigration.OLD_SLOPE
 import app.aaps.implementation.maintenance.migration.kusi.KusiLibreCorrectionMigration.OLD_SMOOTHING
+import app.aaps.implementation.maintenance.migration.kusi.KusiLibreCorrectionMigration.RECENT_MS
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -29,22 +31,36 @@ import org.mockito.kotlin.whenever
 
 /**
  * KUSI: the fixed CGM correction of AutoISF 3.2.1 (`fslCal_Slope`, `fslCal_Offset`) moves to the correction keys
- * of the port, once, and only when 3.4 really applied it. See [KusiLibreCorrectionMigration].
+ * of the port, once, and only when 3.4 really applied it to the sensor in use. See [KusiLibreCorrectionMigration].
  */
 class KusiLibreCorrectionMigrationTest {
 
     private val logger = mock<AAPSLogger>()
 
-    /** What the store of a 3.4 user who used the correction holds: not in simple mode, values went through it. */
+    /** The time of the start (or import) that runs the migration. */
+    private val now = 1_700_000_000_000L
+    private val minute = 60_000L
+
+    /**
+     * The store of the phone at start-up. Not a [FileKeyValueStore], which is what an import hands the
+     * migrations; the values are kept in one only because it is a plain map store.
+     */
+    private class DeviceStore(values: Map<String, Any?>) : KeyValueStore by FileKeyValueStore(values)
+
+    /**
+     * What the store of a 3.4 user who used the correction holds right after an update in place: not in simple
+     * mode, and the last value went through the correction 5 minutes ago.
+     */
     private fun applied34(units: String = "mg/dl", vararg values: Pair<String, Any?>) = mapOf<String, Any?>(
-        "units" to units, "simple_mode" to false, OLD_LAST_TIME to 1_700_000_000_000L,
+        "units" to units, "simple_mode" to false, OLD_LAST_TIME to now - 5 * minute,
         "fsl_last_raw" to 132.0, "fsl_last_smooth" to 131.5
     ) + values
 
-    private fun migrated(values: Map<String, Any?>): FileKeyValueStore =
-        FileKeyValueStore(values).also { KusiLibreCorrectionMigration.migrate(it, logger) }
+    /** Migrated at start-up. */
+    private fun migrated(values: Map<String, Any?>): KeyValueStore =
+        DeviceStore(values).also { KusiLibreCorrectionMigration.migrate(it, logger, now) }
 
-    private fun FileKeyValueStore.oldKeysLeft() = OLD_KEYS.filter { it in getAll() }
+    private fun KeyValueStore.oldKeysLeft() = OLD_KEYS.filter { it in getAll() }
 
     private fun warned(text: String) = verify(logger).warn(eq(LTag.CORE), argThat<String> { contains(text) })
 
@@ -97,12 +113,10 @@ class KusiLibreCorrectionMigrationTest {
         assertThat(store.getAll()[NEW_OFFSET]).isEqualTo(12.0)
     }
 
-    @Test fun `the text forms of an import file are read, a decimal comma too`() {
-        val store = migrated(mapOf("units" to "mg/dl", "simple_mode" to "false", OLD_LAST_TIME to "1700000000000",
-                                   OLD_SLOPE to "1,1", OLD_OFFSET to " -10,5 "))
-        assertThat(store.getAll()[NEW_SLOPE]).isEqualTo(1.1)
-        assertThat(store.getAll()[NEW_OFFSET]).isEqualTo(-10.5)
-        assertThat(store.asTextMap()[NEW_SLOPE]).isEqualTo("1.1")
+    @Test fun `a correction that went through 3_4 just inside the 3 hours is copied`() {
+        val store = migrated(applied34("mg/dl", OLD_OFFSET to "20", OLD_LAST_TIME to now - RECENT_MS))
+        assertThat(store.getAll()[NEW_OFFSET]).isEqualTo(20.0)
+        assertThat(RECENT_MS).isEqualTo(3 * 60 * minute)
     }
 
     @Test fun `a slope alone is copied without an offset`() {
@@ -137,6 +151,38 @@ class KusiLibreCorrectionMigrationTest {
         assertThat(store.oldKeysLeft()).isEmpty()
         warned("3.4 never applied it")
         assertThat(migrated(applied34("mg/dl", OLD_OFFSET to "30", OLD_LAST_TIME to -1L)).getAll()).doesNotContainKey(NEW_OFFSET)
+    }
+
+    @Test fun `nothing is copied when the last corrected value is older than 3 hours, the values are logged to set by hand`() {
+        // 3.4 wrote fsl_last_time_raw for every value without raw of Libre 2/3 or G7 and never cleared it: a stale
+        // one only shows that some value went through the correction once. The source may have changed since.
+        val store = migrated(applied34("mmol", OLD_SLOPE to "1.1", OLD_OFFSET to "1.5", OLD_LAST_TIME to now - RECENT_MS - minute))
+        assertThat(store.getAll()).doesNotContainKey(NEW_SLOPE)
+        assertThat(store.getAll()).doesNotContainKey(NEW_OFFSET)
+        assertThat(store.oldKeysLeft()).isEmpty()
+        warned("181 minutes before this start, not within the 180 minutes")
+        warned("set slope 1.1 and offset 27.0 mg/dL in the BG source settings by hand")
+        // days old
+        assertThat(migrated(applied34("mg/dl", OLD_OFFSET to "30", OLD_LAST_TIME to now - 3 * 24 * 60 * minute)).getAll()).doesNotContainKey(NEW_OFFSET)
+    }
+
+    @Test fun `nothing is copied when the last corrected value is in the future`() {
+        assertThat(migrated(applied34("mg/dl", OLD_OFFSET to "30", OLD_LAST_TIME to now + 5 * minute)).getAll()[NEW_OFFSET]).isEqualTo(30.0)
+        val store = migrated(applied34("mg/dl", OLD_OFFSET to "30", OLD_LAST_TIME to now + 11 * minute))
+        assertThat(store.getAll()).doesNotContainKey(NEW_OFFSET)
+        warned("11 minutes after this start")
+    }
+
+    @Test fun `nothing is copied from an import file, the values are logged to set by hand, text and decimal comma read`() {
+        // The file cannot show whether the sensor of this phone goes through the correction.
+        val store = FileKeyValueStore(mapOf("units" to "mg/dl", "simple_mode" to "false", OLD_LAST_TIME to (now - minute).toString(),
+                                            OLD_SLOPE to "1,1", OLD_OFFSET to " -10,5 "))
+        KusiLibreCorrectionMigration.migrate(store, logger, now)
+        assertThat(store.getAll()).doesNotContainKey(NEW_SLOPE)
+        assertThat(store.getAll()).doesNotContainKey(NEW_OFFSET)
+        assertThat(store.oldKeysLeft()).isEmpty()
+        warned("slope 1.1, offset -10.5 (mg/dL) not migrated from an import file")
+        warned("set slope 1.1 and offset -10.5 mg/dL in the BG source settings by hand")
     }
 
     @Test fun `a correction set in the port is never overwritten`() {
@@ -184,7 +230,7 @@ class KusiLibreCorrectionMigrationTest {
     @Test fun `it runs once`() {
         val store = migrated(applied34("mg/dl", OLD_OFFSET to "20"))
         store.putDouble(NEW_OFFSET, 5.0) // the user changes it in the port afterwards
-        KusiLibreCorrectionMigration.migrate(store, logger)
+        KusiLibreCorrectionMigration.migrate(store, logger, now)
         assertThat(store.getAll()[NEW_OFFSET]).isEqualTo(5.0)
     }
 
@@ -194,12 +240,12 @@ class KusiLibreCorrectionMigrationTest {
         val config = mock<Config>()
         whenever(config.APS).thenReturn(true)
         val dateUtil = mock<DateUtil>()
-        whenever(dateUtil.now()).thenReturn(1_700_000_000_000L)
+        whenever(dateUtil.now()).thenReturn(now)
         return PreferenceMigrations(logger, config, mock<PersistenceLayer>(), dateUtil, mock<ProfileUtil>())
     }
 
-    @Test fun `the preference migrations move a 3_4 mmol correction`() = runTest {
-        val store = FileKeyValueStore(applied34("mmol", OLD_SLOPE to "1.1", OLD_OFFSET to "1.5"))
+    @Test fun `the preference migrations move a 3_4 mmol correction at start-up`() = runTest {
+        val store = DeviceStore(applied34("mmol", OLD_SLOPE to 1.1, OLD_OFFSET to 1.5))
         preferenceMigrations().migrate(store)
         assertThat(store.getDouble(NEW_SLOPE, 1.0)).isEqualTo(1.1)
         assertThat(store.getDouble(NEW_OFFSET, 0.0)).isEqualTo(27.0)
@@ -207,8 +253,16 @@ class KusiLibreCorrectionMigrationTest {
     }
 
     @Test fun `the preference migrations leave a simple mode store without a correction`() = runTest {
-        val store = FileKeyValueStore(applied34("mg/dl", OLD_OFFSET to "30", "simple_mode" to "true"))
+        val store = DeviceStore(applied34("mg/dl", OLD_OFFSET to 30.0, "simple_mode" to true))
         preferenceMigrations().migrate(store)
+        assertThat(store.getAll()).doesNotContainKey(NEW_OFFSET)
+        assertThat(store.oldKeysLeft()).isEmpty()
+    }
+
+    @Test fun `the preference migrations copy nothing from an import file`() = runTest {
+        val store = FileKeyValueStore(applied34("mmol", OLD_SLOPE to "1.1", OLD_OFFSET to "1.5"))
+        preferenceMigrations().migrate(store)
+        assertThat(store.getAll()).doesNotContainKey(NEW_SLOPE)
         assertThat(store.getAll()).doesNotContainKey(NEW_OFFSET)
         assertThat(store.oldKeysLeft()).isEmpty()
     }

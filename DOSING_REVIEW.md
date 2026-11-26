@@ -312,13 +312,20 @@ threshold equal (min_bg = max_bg = 40 mg/dL) only finite values for BG 39 to 200
 ## (g) Libre correction keys fslCal_Slope / fslCal_Offset migration
 
 Commit subject: `DOSING: migrate the Libre correction fslCal_Slope / fslCal_Offset of AutoISF 3.2.1 once`
+(with its `fixup!` commits; squash them into it, or drop them together with it).
 
 **What.** A one-time migration (`KusiLibreCorrectionMigration`, new file, hooked into `PreferenceMigrations.migrate`
-after `tidepool`, so it runs at start-up and on a settings import). When any of the old keys is there:
-- `fslCal_Slope` / `fslCal_Offset` are copied to `bgsource_correction_slope` / `bgsource_correction_offset` only
-  when 3.4 applied them, i.e. all of: not neutral (slope 1.0 and offset 0), 3.4 not in simple mode (`simple_mode`,
-  default true as in 3.4), and `fsl_last_time_raw` present and above 0 (3.4 wrote it only on the path that
-  applied the correction), and neither new key exists yet (a value set in the port wins).
+after `tidepool`, so it runs at start-up and on a settings import; the hook passes `dateUtil.now()`). When any of
+the old keys is there:
+- At start-up, `fslCal_Slope` / `fslCal_Offset` are copied to `bgsource_correction_slope` /
+  `bgsource_correction_offset` only when 3.4 applied them to the sensor in use, i.e. all of: not neutral (slope
+  1.0 and offset 0), 3.4 not in simple mode (`simple_mode`, default true as in 3.4), neither new key exists yet
+  (a value set in the port wins), and `fsl_last_time_raw` is recent: at most 3 hours before this start and at
+  most 10 minutes after it.
+- From an import file (`FileKeyValueStore`) nothing is copied: the file cannot show whether the sensor of this
+  phone goes through the correction. The same when `fsl_last_time_raw` is missing, not above 0, or not recent.
+  In these cases the values the migration would have written (in mg/dL, clamped) are logged as a warning with
+  "set slope ... and offset ... mg/dL in the BG source settings by hand".
 - The offset becomes mg/dL: times 18.0 (the factor 3.4 used) when `units` is anything but `mg/dl` (the 3.4
   rule), rounded to 0.01. Slope outside 0.5..1.5 and offset outside -50..+50 mg/dL are clamped to the limits of
   the port, with a warning. A neutral part (slope 1.0 or offset 0) is not written; the port's default is the same.
@@ -332,13 +339,24 @@ after `tidepool`, so it runs at start-up and on a settings import). When any of 
 new names, so without the migration an owner with a correction would dose on uncorrected values after the
 update.
 
+Why "recent": `fsl_last_time_raw` is the time of the last value that went through the 3.4 correction path. 3.4
+wrote it for every value without raw from `Libre2`, `Libre2 Native`, `Libre3` or `G7`, also with a neutral
+correction and in simple mode, and never cleared it. A stale one only shows that some value took that path once;
+the source may have changed since (another sensor, or a source that sends raw now). The port applies the
+correction to every xDrip value, so a stale positive offset would raise every BG the loop doses on, by up to
++50 mg/dL: more insulin. Right after an update in place it is minutes old (Juggluco with Libre 3 sends every
+minute), so the owner's case is migrated when BG was flowing in the 3 hours before the update.
+
 **Effect on dose.** For a migrated correction: every value that comes in through xDrip (Juggluco) is stored as
 `max(40, value * slope + offset)`, the same BG basis 3.4 used for corrected values, apart from the points below.
 Example: offset +1.5 mmol/L becomes +27 mg/dL; without the migration the loop would see 27 mg/dL less (less
 insulin), with a negative offset more (more insulin). Nothing changes when the old values were neutral, when 3.4
-was in simple mode, or when 3.4 never applied them.
+was in simple mode, when no value went through the 3.4 correction in the 3 hours before the start, or on an
+import: then the loop doses on uncorrected values until the owner sets the logged values by hand.
 
 **What cannot be migrated (owner decision where it matters).**
+- A correction from an import file, or one whose last corrected value is older than 3 hours: logged, to be set
+  by hand.
 - `fsl_exp1_factor` (exponential smoothing of the corrected values, 1.0 = off): the port has no such smoothing.
   A factor below 1.0 is logged as a warning; with it, 3.4 stored smoothed values, the port stores unsmoothed
   ones (a smoothing plugin such as UKF can be chosen instead).
@@ -347,17 +365,20 @@ was in simple mode, or when 3.4 never applied them.
 - The stored last values `fsl_last_raw`, `fsl_last_smooth`, `fsl_last_time_raw`: state of the smoothing only.
 - The scope: 3.4 corrected only values without raw (`EXTRA_RAW == 0`) from sources tagged `Libre2`,
   `Libre2 Native`, `Libre3` or `G7`. The port corrects every xDrip value, also in simple mode and also in
-  Nightscout. `fsl_last_time_raw` proves that values of the owner's source went through the 3.4 correction at
-  some point, not that every value did. To check on the device: the 3.4 log has a line "Calibration json:" for
+  Nightscout. A recent `fsl_last_time_raw` proves that the source in use took the 3.4 correction path within the
+  last 3 hours, not that every value did. To check on the device: the 3.4 log has a line "Calibration json:" for
   every corrected value.
 - Offsets beyond +-50 mg/dL (more than about +-2.8 mmol/L): clamped, so the BG basis differs by the excess.
 
-**How to revert.** `git revert` this commit removes the migration and the hook. It does NOT undo a migration
-that already ran: the copied values stay in `bgsource_correction_slope` / `_offset` and the port keeps applying
-them, and the old keys are gone (their values are in the log). To undo the effect, set slope 1.00 and offset 0 in
-the BG source settings.
+**How to revert.** `git revert` this commit together with its fixups removes the migration and the hook. It does
+NOT undo a migration that already ran: the copied values stay in `bgsource_correction_slope` / `_offset` and the
+port keeps applying them, and the old keys are gone (their values are in the log). To undo the effect, set slope
+1.00 and offset 0 in the BG source settings.
 
-**Tests.** `implementation/.../migration/kusi/KusiLibreCorrectionMigrationTest.kt` (19 tests). The two tests
-through `PreferenceMigrations.migrate` fail without the hook (old keys stay, slope reads 1.0 instead of 1.1); the
-others pin each rule above (units, simple mode, no `fsl_last_time_raw`, existing new key, clamping, device and
-import forms, not a number, smoothing report, runs once).
+**Tests.** `implementation/.../migration/kusi/KusiLibreCorrectionMigrationTest.kt` (23 tests). The test through
+`PreferenceMigrations.migrate` with the device store fails without the hook (slope reads 1.0 instead of 1.1);
+the four tests of the recency and import rules fail without those rules (they copy); the others pin each rule
+above (units, simple mode, no `fsl_last_time_raw`, 3 hours exactly, existing new key, clamping, typed forms,
+text forms of an import, not a number, smoothing report, runs once). The file scan
+`app/src/testFull/.../RawPreferenceStoreScanTest.kt` lists the new file with its reason (it reads the store it
+is handed, like `PreferenceMigrations`).

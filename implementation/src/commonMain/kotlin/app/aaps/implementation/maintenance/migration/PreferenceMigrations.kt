@@ -114,7 +114,7 @@ class PreferenceMigrations(
         localProfile(sp)
         insulinPlugins(sp)
         tidepool(sp)
-        app.aaps.implementation.maintenance.migration.kusi.KusiLibreCorrectionMigration.migrate(sp, aapsLogger) // KUSI: fslCal_Slope / fslCal_Offset of AutoISF 3.2.1 to the port's correction keys
+        app.aaps.implementation.maintenance.migration.kusi.KusiLibreCorrectionMigration.migrate(sp, aapsLogger, dateUtil.now()) // KUSI: fslCal_Slope / fslCal_Offset of AutoISF 3.2.1 to the port's correction keys
         apsMode(sp)
         tempTargetPresets(sp)
         activityMonitorRetired(sp)
