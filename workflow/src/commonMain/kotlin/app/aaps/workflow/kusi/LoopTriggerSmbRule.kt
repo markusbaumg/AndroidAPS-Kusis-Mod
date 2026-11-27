@@ -29,4 +29,30 @@ object LoopTriggerSmbRule {
     fun waitForNextRun(lastBolusTime: Long, smbIntervalMinutes: Int, now: Long, nextRunIn: Long): Boolean =
         SmbIntervalGate.tooSoon(lastBolusTime, smbIntervalMinutes, now) &&
             !SmbIntervalGate.tooSoon(lastBolusTime, smbIntervalMinutes, now + nextRunIn - 1)
+
+    /** The loop interval, in milliseconds, at which the loop runs on every reading: 1 minute, the smallest setting. */
+    const val EVERY_READING_LOOP_INTERVAL_MS = 60_000L
+
+    /**
+     * KUSI: every-reading (round 3, owner-approved loop timing). True when the trigger has no SMB rule
+     * at all: with a loop interval of 1 minute ([loopIntervalMs], `IntKey.ApsLoopInterval` in
+     * milliseconds) every new reading that is at least 30 s newer than the last looped one runs the
+     * loop, whatever the last bolus is. That is what the installed 3.4 build does on 1 minute readings
+     * (`InvokeLoopWorker`: every new reading runs), apart from the 30 s rule, which 3.4 does not have.
+     *
+     * Why: [waitForNextRun] left a reading out when the gate refused an SMB at the trigger's moment
+     * and would open within 30 s. On the owner's readings (every 59.8 s, SMB interval 1 minute) that
+     * was 2.2 % of the runs, each one a reading without a loop decision (no temp basal update, no
+     * prediction), and an SMB the gate would have allowed a few seconds after the trigger came one
+     * reading later.
+     *
+     * What this does not change: how soon after a bolus an SMB may go out. The trigger only starts a
+     * loop run; it hands the run nothing about the bolus. The APS (`DetermineBasalAutoISF`),
+     * `LoopPlugin.applySMBRequest` and `CommandSMBBolus` each ask [SmbIntervalGate] with the clock of
+     * their own moment, as before. A run that comes while the gate refuses calculates, may set a temp
+     * basal, and delivers no SMB.
+     *
+     * Loop interval 2 and above: false, the trigger is the one of round 2 ([waitForNextRun]).
+     */
+    fun runsOnEveryReading(loopIntervalMs: Long): Boolean = loopIntervalMs <= EVERY_READING_LOOP_INTERVAL_MS
 }
