@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: test app. The stock AAPS icon, smaller, inside the safe zone of the orange adaptive icon ic_kusi4test. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@mipmap/ic_launcher"
+    android:inset="30dp" />

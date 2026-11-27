@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: test app. Merged only into the "AAPS 4 Test" build (kusi/testapp/kusi4test.init.gradle). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Runs before Application.onCreate: Firebase off from the first start (see KusiTestEarlyInit) -->
+        <provider
+            android:name="app.aaps.kusi.testapp.KusiTestEarlyInit"
+            android:authorities="${applicationId}.kusi4test.early"
+            android:exported="false"
+            android:initOrder="1000" />
+    </application>
+
+</manifest>
