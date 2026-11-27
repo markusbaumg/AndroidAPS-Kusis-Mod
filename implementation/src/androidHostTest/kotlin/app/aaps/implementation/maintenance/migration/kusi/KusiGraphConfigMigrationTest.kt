@@ -8,6 +8,7 @@ import app.aaps.core.interfaces.overview.graph.GraphConfig
 import app.aaps.core.interfaces.overview.graph.SecondaryGraph
 import app.aaps.core.interfaces.overview.graph.SeriesType
 import app.aaps.core.interfaces.profile.ProfileUtil
+import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.AppPlatform
@@ -19,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -269,6 +271,60 @@ class KusiGraphConfigMigrationTest {
         assertThat(line.firstValue).contains("[FINAL_ISF+ACCE_ISF+BG_ISF] [COB+DEVIATIONS] [SENSITIVITY+HEART_RATE]")
         assertThat(line.firstValue).contains("not carried: TREAT (always shown), BAS (always shown), STEPS (more than two in a graph)")
         verify(logger, never()).warn(any<LTag>(), any<String>())
+        verify(logger, never()).error(any<LTag>(), any<String>(), any<Throwable>())
+    }
+
+    // ----- an error never stops the app from starting -----
+
+    /** A store that holds a 3.4 setup and nothing of the port, every call the migration makes stubbed. */
+    private fun storeWithOldSetup(): KeyValueStore = mock<KeyValueStore>().also {
+        whenever(it.contains(old)).thenReturn(true)
+        whenever(it.getAll()).thenReturn(mapOf(old to mixedSetup))
+        whenever(it.getString(new, "")).thenReturn("")
+    }
+
+    private fun verifyOneErrorLogged() {
+        verify(logger, times(1)).error(eq(LTag.CORE), any<String>(), any<Throwable>())
+    }
+
+    @Test fun `a store that fails on reading - returns normally, logs the error, the old name is removed, nothing written`() {
+        val store = storeWithOldSetup()
+        whenever(store.getAll()).thenThrow(IllegalStateException("made-up read error"))
+        KusiGraphConfigMigration.migrate(store, logger)
+        verify(store).remove(old)
+        verify(store, never()).putString(any(), any())
+        verifyOneErrorLogged()
+    }
+
+    @Test fun `a store that fails on writing the port's setup - returns normally, logs the error, the old name is removed`() {
+        val store = storeWithOldSetup()
+        doThrow(IllegalStateException("made-up write error")).whenever(store).putString(eq(new), any())
+        KusiGraphConfigMigration.migrate(store, logger)
+        verify(store).remove(old)
+        verifyOneErrorLogged()
+    }
+
+    @Test fun `a store that fails on removing the old name - returns normally, logs the error`() {
+        val store = storeWithOldSetup()
+        doThrow(IllegalStateException("made-up remove error")).whenever(store).remove(old)
+        KusiGraphConfigMigration.migrate(store, logger)
+        verifyOneErrorLogged()
+    }
+
+    @Test fun `a store that fails on asking for the old name - returns normally, logs the error`() {
+        val store = mock<KeyValueStore>()
+        whenever(store.contains(old)).thenThrow(IllegalStateException("made-up error"))
+        KusiGraphConfigMigration.migrate(store, logger)
+        verify(store, never()).putString(any(), any())
+        verifyOneErrorLogged()
+    }
+
+    @Test fun `the stubbed store converts normally when nothing fails - the error tests test the error, not the stubs`() {
+        val store = storeWithOldSetup()
+        KusiGraphConfigMigration.migrate(store, logger)
+        verify(store).putString(new, KusiGraphConfigMigration.toJson(mixedExpected))
+        verify(store).remove(old)
+        verify(logger, never()).error(any<LTag>(), any<String>(), any<Throwable>())
     }
 
     // ----- the whole way -----

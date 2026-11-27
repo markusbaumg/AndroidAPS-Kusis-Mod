@@ -97,10 +97,26 @@ object KusiGraphConfigMigration {
     /** The result of a conversion: the setup of the port, and the 3.4 series it has no place for. */
     data class Converted(val config: GraphConfig, val notCarried: List<String>)
 
+    /**
+     * Never throws. It runs inside `MainApp`'s start, where an exception would stop the plugins and the loop from
+     * starting (`config.initFailed`), and the graph setup is not worth that: on any error it logs it, removes the
+     * old name all the same (so it still runs once) and the port's default graphs apply.
+     */
     fun migrate(sp: KeyValueStore, aapsLogger: AAPSLogger) {
-        if (!sp.contains(OLD_KEY)) return
+        try {
+            if (!sp.contains(OLD_KEY)) return
+            try {
+                migrateOnce(sp, aapsLogger)
+            } finally {
+                sp.remove(OLD_KEY)
+            }
+        } catch (e: Exception) {
+            aapsLogger.error(LTag.CORE, "KUSI: '$OLD_KEY' of 3.4 not migrated because of an error, the graphs are the port's default", e)
+        }
+    }
+
+    private fun migrateOnce(sp: KeyValueStore, aapsLogger: AAPSLogger) {
         val raw = sp.getAll()[OLD_KEY]
-        sp.remove(OLD_KEY)
         if (sp.getString(NEW_KEY, "").isNotBlank()) {
             aapsLogger.info(LTag.CORE, "KUSI: '$NEW_KEY' is set already, '$OLD_KEY' of 3.4 removed without use")
             return
