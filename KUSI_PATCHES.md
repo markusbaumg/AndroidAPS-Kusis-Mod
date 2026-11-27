@@ -671,3 +671,15 @@ Merge notes for this track:
 - `PreferenceMigrations.migrate`: the new call is appended after the `KusiHalfBasalTargetMigration` line; order
   does not matter, the keys differ.
 - The setting row has an English literal text (`TextRef.Literal`); no string resource of a core module was touched.
+## Track objectives-off (round 3, owner decision 27 Nov 2026)
+
+The Objectives never restrict this build (`KusiObjectives.restrictionsOff = true`). Reason: Objective progress is
+device state that a settings import does not bring, so a fresh install would block closed loop, SMB and automations.
+All other constraints (Safety, max IOB, pump limits) are unchanged.
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `plugins/constraints/.../objectives/ObjectivesPlugin.kt` | the 7 constraint functions, 1 import | hook: early return, marked `// KUSI: objectives-off` | switch applies | `ObjectivesPluginTest.kusiSwitchOnLeavesEveryConstraintUntouchedOnAFreshInstall`, `kusiSwitchIsOnByDefaultInThisBuild` |
+| `plugins/constraints/.../ObjectivesPluginTest.kt`, `ConstraintsCheckerImplTest.kt` | `@BeforeEach` | 1 line each: switch off | the stock tests keep testing the stock restrictions | themselves |
+
+Revert: set the initial value in `objectives/kusi/KusiObjectives.kt` to `false`.
