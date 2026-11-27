@@ -32,7 +32,8 @@ import kotlinx.coroutines.flow.onEach
  * Who reads them (`OpenAPSAutoISFPlugin`):
  * - the step counter ([StepService]): the steps graph from the phone (`steps_graph_from_smartphone`,
  *   stored as a "Smartphone" steps record), and the steps of a run when the step source is the phone
- *   or "automatic" (the phone when the watch sent nothing for 10 min). Those steps feed the activity
+ *   (the default) or "automatic" (the phone unless a fresh, worn watch has counted for an hour:
+ *   `KusiWatchSteps.choose`). Those steps feed the activity
  *   ratio (only with `activity_detection` on), the `query_got_up` automation state while "Sleeping"
  *   is set (also with detection off), the log and the APS screen.
  * - the accelerometer ([PhoneMovementDetector], about 5 Hz): only the activity monitor with detection
