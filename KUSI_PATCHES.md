@@ -704,3 +704,21 @@ Branch `kusi/4.0.0-r6-widget`. No core file is touched: every change is inside `
 A widget that is already placed keeps its rows (seen on the Pixel launcher): after the update it has to be removed
 and placed again ("AAPS kusi"). Whether One UI then gives 5 x 2 has to be read off the phone; also try to drag it
 down to 1 row there (it should not be possible; if it is, raise `minResizeHeight`).
+
+<!-- from track r7-widget-carryover -->
+
+# KUSI patches: track r7-widget-carryover (27 Nov, widget settings carried over from 3.4)
+
+Branch `kusi/4.0.0-r7-widget-carryover`. One core test file gets an allowlist line; everything else is inside
+`kusi/widgets`. Dosing review: `DOSING_REVIEW_R7_widget.md`.
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `app/src/testFull/kotlin/app/aaps/keys/RawPreferenceStoreScanTest.kt` | allowlist entry for `KusiWidgetInheritance.kt`, `// KUSI: widget carry-over` | it opens the old plain settings file (`<package>_preferences`) with `getSharedPreferences`, read only, once | itself (`:app:testFullDebugUnitTest`) |
+| `kusi/widgets/.../KusiWidgetInheritance.kt` (new) | reads `appwidget_<id>`, `appwidget_use_black_<id>`, `widget_bolus1_cu_<id>`, `widget_bolus2_cu_<id>` of the highest 3.4 widget id with a tint or an amount from the old file (4.x moves the settings into the encrypted store and keeps that file unchanged for one release) and stores them once as `inherited_*` in `kusi_widgets` | after the in-place update the placed 3.4 widget is the stock 4.x widget; the kusi widget is placed again with a new id, so a copy per id would never be read | `KusiWidgetInheritanceTest` |
+| `kusi/widgets/.../KusiWidgetPrefs.kt` | `init` runs the inheritance; a widget id without its own value answers with the inherited tint / dark glass / amounts, otherwise the 4.x default. An inherited amount outside 0.05..3.0 U is ignored (4.x default, never clamped) | own values set in the configuration screen win; the stock keys and the stock widget are not touched | `KusiWidgetInheritanceTest` |
+| `kusi/widgets/.../KusiWidgetLanguage.kt` (new), `KusiWidget.kt`, `app/aaps/ui/widget/LockWidget.kt` (kusi class) | the texts the widgets set from code (and the time format) come from a context in the phone's languages (`LocaleManager.systemLocales`, Android 13+) | 4.x makes the AAPS language the app's language through Android (`MainApp.applyAppLanguage`), so the application context, which 3.4 left in the phone's language, became English with AAPS set to "en" while the launcher still resolves the layout labels ("KH", "Ø Glukose") in the phone's language. The AAPS language setting is not changed | `KusiWidgetLanguageTest` |
+
+The stock 4.x widget keeps the 3.4 tint of the placed widget (`appwidget_<id>` is still `IntComposedKey.WidgetOpacity`,
+`appwidget_use_black_<id>` is moved to `widget_use_black_<id>` by `PreferenceMigrations.widgetUseBlack`). The
+`widget_bolus*_cu_<id>` keys are moved into the store but no 4.x key reads them.
