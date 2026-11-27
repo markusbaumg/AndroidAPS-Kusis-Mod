@@ -149,7 +149,10 @@ object LockWidgetRenderer {
             views.setViewVisibility(R.id.lock_arrow_box, View.VISIBLE)
         } else views.setViewVisibility(R.id.lock_arrow_box, View.GONE)
 
-        setLine(views, R.id.lock_meta, model.meta, spec.metaSp, fontScale)
+        // KUSI: test app. "TEST" in front of the meta line when the build sets kusi_widget_badge (empty in the real build)
+        val badge = ctx.getString(R.string.kusi_widget_badge)
+        val meta = if (badge.isEmpty()) model.meta else listOf(Run("$badge  ", KusiWidgetBadge.COLOR, Weight.MEDIUM)) + (model.meta ?: emptyList())
+        setLine(views, R.id.lock_meta, meta, spec.metaSp, fontScale)
         setLine(views, R.id.lock_line3, model.line3, spec.line3Sp, fontScale)
         setLine(views, R.id.lock_line4, model.line4, spec.line4Sp, fontScale)
         return views

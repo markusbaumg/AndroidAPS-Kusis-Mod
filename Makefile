@@ -111,12 +111,12 @@ TEST_DIST  := build/kusi4test-dist
 TEST_APK   := $(TEST_DIST)/aaps4test-full-release.apk
 TEST_OUT   := app/build/kusi4test/outputs/apk/full/release/app-full-release.apk
 # Must not be in the test APK: what reaches the pod, SMS, the watch, Tidepool, Open Humans or Garmin, and every widget
-# (a placed test widget looks like the real one: its bolus is virtual, its IOB is the virtual pump's)
+# except the kusi home widget, which the test build marks TEST and which cannot start a treatment
 TEST_FORBIDDEN := android.permission.BLUETOOTH_CONNECT android.permission.BLUETOOTH_SCAN android.permission.SEND_SMS \
 	android.permission.RECEIVE_SMS app.aaps.weardata.permission app.aaps.widgetbolus app.aaps.widgetwizard \
 	SmsReceiver DataLayerListenerServiceMobile WearDataReceiver OHLoginActivity RedirectUriReceiverActivity AuthFlowIn \
-	IQGarminBindingService android.appwidget.provider app.aaps.kusi.widget.KusiWidget app.aaps.ui.widget.LockWidget \
-	app.aaps.kusi.widget.WidgetBolusActivity app.aaps.kusi.widget.WidgetWizardActivity app.aaps.ui.widget.BgGraphWidget \
+	IQGarminBindingService \
+	app.aaps.ui.widget.BgGraphWidget \
 	app.aaps.ui.widget.CompactBgWidget app.aaps.ui.widget.GlucoseCircleWidget app.aaps.ui.widget.SmallWidget \
 	'"app.aaps.ui.widget.Widget"'
 
@@ -126,7 +126,7 @@ build-test:
 	@test -n "$(JDK21)" || { echo "No JDK 21 under ~/.gradle/jdks"; exit 1; }
 	@test -f $(KEYPROPS) || { echo "Missing $(KEYPROPS)"; exit 1; }
 	@echo "$(GRADLEW) -I $(TEST_INIT) :app:assembleFullRelease (versionCode $(VERSION_CODE), signing injected)"
-	@$(GRADLEW) -I $(TEST_INIT) :app:assembleFullRelease $(GRADLE_ARGS)
+	@$(GRADLEW) -I $(TEST_INIT) :app:assembleFullRelease -Pkusi.widget.quickBolus=true $(GRADLE_ARGS)
 	rm -rf $(TEST_DIST)
 	mkdir -p $(TEST_DIST)
 	cp $(TEST_OUT) $(TEST_APK)
@@ -158,7 +158,7 @@ verify-test:
 		[ -z "$$p" ] || { echo "  PUMP DRIVER CLASSES IN APK: $$p"; exit 1; }; \
 		for x in $$d; do unzip -p $$a $$x | LC_ALL=C grep -a -q 'Lapp/aaps/kusi/testapp/KusiTestInterlock;' && ok=1; done; \
 		[ -n "$$ok" ] || { echo "  KusiTestInterlock missing"; exit 1; }; \
-		echo "  test package, own log folder, no pump driver, no Bluetooth, SMS, wear parts or widgets: OK"
+		echo "  test package, own log folder, no pump driver, no Bluetooth, SMS or wear parts; only the TEST-marked home widget: OK"
 
 # The test app goes next to the real AAPS (own package, nothing replaced). A phone that is the loop phone (its serial,
 # however adb names it: USB serial, ip:port or adb-<serial>-xxxx._adb-tls-connect._tcp) or that has the real AAPS

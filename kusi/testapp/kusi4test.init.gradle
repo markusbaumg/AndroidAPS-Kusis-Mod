@@ -7,7 +7,7 @@
 //  - applicationId info.nightscout.androidaps.kusi4test, name "AAPS 4 Test", orange launcher icon, versionName -kusi4test
 //  - leaves out every :pump:* driver module (only :pump:virtual stays) and adds :kusi:testapp with the interlocks
 //  - overlay manifest (kusi/testapp/app-overlay): no Bluetooth, no SMS, no wear service, no fixed login callbacks,
-//    no widgets
+//    no widgets except the kusi home widget, which is marked TEST (kusi_widget_badge)
 //  - logback.xml with its own log folder Documents/aapsLogs_kusi4test
 //  - a dummy google-services.json for the test package (nothing can be delivered to the real Firebase project)
 //  - :app builds into app/build/kusi4test, so a test APK never lies where `make build` picks up the real one
@@ -85,6 +85,7 @@ gradle.beforeProject { p ->
 
             variant.applicationId.set(TEST_ID)
             variant.resValues.put(variant.makeResValueKey('string', 'app_name'), resValue.newInstance(TEST_NAME, 'KUSI: test app'))
+            variant.resValues.put(variant.makeResValueKey('string', 'kusi_widget_badge'), resValue.newInstance('TEST', 'KUSI: test app, marks the home widget'))
             variant.manifestPlaceholders.put('appIcon', '@mipmap/ic_kusi4test')
             variant.manifestPlaceholders.put('appIconRound', '@mipmap/ic_kusi4test')
             variant.outputs.each { out ->

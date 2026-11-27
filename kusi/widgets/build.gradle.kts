@@ -10,6 +10,11 @@ plugins {
 
 android {
     namespace = "app.aaps.kusi.widgets"
+    // KUSI: quick bolus of the home widget. Off unless the build passes -Pkusi.widget.quickBolus=true (the test app does)
+    buildFeatures { buildConfig = true }
+    defaultConfig {
+        buildConfigField("boolean", "KUSI_QUICK_BOLUS", (providers.gradleProperty("kusi.widget.quickBolus").orNull == "true").toString())
+    }
 }
 
 dependencies {

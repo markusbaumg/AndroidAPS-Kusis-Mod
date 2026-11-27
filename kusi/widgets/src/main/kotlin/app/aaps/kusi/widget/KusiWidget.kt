@@ -271,7 +271,10 @@ class KusiWidget : AppWidgetProvider() {
         val eps = persistenceLayer.getEffectiveProfileSwitchActiveAt(now)
         val profileName = eps?.originalProfileName?.takeIf { it.isNotBlank() } ?: profileFunction.getProfileName()
         val pct = eps?.originalPercentage?.takeIf { it != 100 }
-        val profileText = SpannableStringBuilder(profileName).also { sb ->
+        val badge = gs(R.string.kusi_widget_badge) // empty in the real build, "TEST" in the test app
+        val profileText = SpannableStringBuilder().also { sb ->
+            if (badge.isNotEmpty()) appendStyled(sb, "$badge  ", KusiWidgetBadge.COLOR, 1f)
+            sb.append(profileName)
             if (pct != null) appendStyled(sb, " $pct %", txt3, 0.88f)
         }
         views.setTextViewText(R.id.profile, profileText)

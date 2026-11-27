@@ -18,7 +18,7 @@ object KusiWidgets {
      * widget that doses is only switched on after a supervised test. With false the pills and the lock text are not
      * shown and WidgetBolusActivity refuses every bolus request (the lock explanation still works).
      */
-    const val QUICK_BOLUS_ENABLED = false
+    const val QUICK_BOLUS_ENABLED = app.aaps.kusi.widgets.BuildConfig.KUSI_QUICK_BOLUS
 
     /**
      * The widget ids of an update a provider may render into: only its own placed ones ([own], from getAppWidgetIds of
