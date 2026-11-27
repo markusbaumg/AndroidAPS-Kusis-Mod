@@ -439,7 +439,8 @@
     <string name="inactivity_scale_factor_title">Scale factor for final inactivity sensitivity</string>
     <string name="inactivity_scale_factor_summary" formatted="false">Default: 1.0\nIf inactivity is detected then its default contribution of 10% or 20% is scaled up or down by this ratio\nA value of 0.0 disables inactivity contribution to sensitivity</string>
     <string name="activity_monitor_step_source_title">Steps from</string>
-    <string name="activity_monitor_step_source_summary">Where the activity monitor takes the steps from. Automatic uses the watch when it sent steps in the last 10 minutes, otherwise the phone. With the watch only and no fresh steps, the monitor changes nothing.</string>
+    <!-- KUSI: watch steps, the summary names the not-worn and start-up guards of the watch and the automatic rule -->
+    <string name="activity_monitor_step_source_summary">Where the activity monitor takes the steps from. Automatic uses the watch when it sent steps in the last 10 minutes, counted steps in the last 15 and has been counting for an hour, otherwise the phone. With the watch only and no fresh steps, the monitor changes nothing. A watch without steps for 15 minutes counts as not worn, and in its first hour of counting (also after a restart) it detects no inactivity.</string>
     <string name="activity_monitor_step_source_phone">Phone</string>
     <string name="activity_monitor_step_source_watch">Watch (Garmin, Wear OS)</string>
     <string name="activity_monitor_step_source_automatic">Automatic</string>

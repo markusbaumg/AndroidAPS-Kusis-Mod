@@ -35,15 +35,16 @@ import java.io.File
 
 /**
  * Kusi: the phone's step counter and accelerometer are registered only while the activity monitor's
- * settings need them (DOSING_REVIEW_R2.md section 3). Defaults: detection off, steps graph from the phone
- * on, step source "automatic".
+ * settings need them (DOSING_REVIEW_R2.md section 3). The settings start from the keys' own defaults:
+ * detection off, steps graph from the phone on, step source phone (0; the dosing-guards track changed it
+ * from "automatic", pinned by `KusiStepSourceDefaultTest` in core/keys).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class KusiPhoneSensorsTest {
 
-    private val detection = MutableStateFlow(false)
-    private val graph = MutableStateFlow(true)
-    private val source = MutableStateFlow(STEP_SOURCE_AUTOMATIC)
+    private val detection = MutableStateFlow(BooleanKey.ActivityMonitorDetection.defaultValue)
+    private val graph = MutableStateFlow(BooleanKey.ActivityMonitorShowStepsFromSmartphone.defaultValue)
+    private val source = MutableStateFlow(IntKey.ActivityMonitorStepSource.defaultValue)
     private val simpleMode = MutableStateFlow(false)
 
     /** What get() answers in simple mode, which changes no stored value of the key itself. */
@@ -109,19 +110,32 @@ class KusiPhoneSensorsTest {
         assertThat(IntKey.ActivityMonitorStepSource.min).isEqualTo(STEP_SOURCE_PHONE)
         assertThat(STEP_SOURCE_WATCH).isEqualTo(1)
         assertThat(IntKey.ActivityMonitorStepSource.max).isEqualTo(STEP_SOURCE_AUTOMATIC)
-        assertThat(IntKey.ActivityMonitorStepSource.defaultValue).isEqualTo(STEP_SOURCE_AUTOMATIC)
+        // The default source itself is pinned by KusiStepSourceDefaultTest (core/keys); any source is in range.
+        assertThat(IntKey.ActivityMonitorStepSource.defaultValue).isIn(listOf(STEP_SOURCE_PHONE, STEP_SOURCE_WATCH, STEP_SOURCE_AUTOMATIC))
     }
 
     // ---------------------------------------------------------------- registration
 
     @Test
     fun `with the defaults the step counter is registered as in stock 4_x, the accelerometer is not`() {
+        assertThat(BooleanKey.ActivityMonitorDetection.defaultValue).isFalse()
+        assertThat(BooleanKey.ActivityMonitorShowStepsFromSmartphone.defaultValue).isTrue()
         start()
 
         verifyStepCounterRegistered(1)
         verifyAccelerometerRegistered(0)
         assertThat(sut.stepCounterRegistered).isTrue()
         assertThat(sut.accelerometerRegistered).isFalse()
+    }
+
+    @Test
+    fun `with detection and graph at their defaults the result does not depend on the default step source`() {
+        // Detection off (no accelerometer) and graph on (step counter) decide alone, so the default source
+        // phone of the integrated build gives the same registrations as "automatic" did on the branch base.
+        for (src in listOf(STEP_SOURCE_PHONE, STEP_SOURCE_WATCH, STEP_SOURCE_AUTOMATIC)) {
+            assertThat(PhoneSensorNeed.stepCounter(BooleanKey.ActivityMonitorShowStepsFromSmartphone.defaultValue, BooleanKey.ActivityMonitorDetection.defaultValue, src)).isTrue()
+            assertThat(PhoneSensorNeed.accelerometer(BooleanKey.ActivityMonitorDetection.defaultValue, src)).isFalse()
+        }
     }
 
     @Test

@@ -170,8 +170,8 @@ open class OpenAPSAutoISFPlugin(
         val source = preferences.get(IntKey.ActivityMonitorStepSource)
         if (source == STEP_SOURCE_PHONE) return phoneSteps()
         val now = dateUtil.now()
-        val watch = watchSteps(persistenceLayer.getStepsCountFromTimeToTime(now - T.mins(61).msecs(), now), now)
-        return chooseSteps(source, phoneSteps(), watch)
+        val records = persistenceLayer.getStepsCountFromTimeToTime(now - T.mins(app.aaps.plugins.aps.kusi.KusiWatchSteps.HISTORY_MINUTES).msecs(), now) // KUSI: watch steps, 75 instead of 61 minutes, for the start of the watch
+        return app.aaps.plugins.aps.kusi.KusiWatchSteps.choose(source, phoneSteps(), watchSteps(records, now), records, now) { aapsLogger.debug(LTag.APS, it) } // KUSI: watch steps, automatic takes only a worn watch counting for an hour
     }
     private val phone_moved; get() = PhoneMovementDetector.phoneMoved()
     val normalTarget = Constants.NORMAL_TARGET_MGDL
@@ -189,7 +189,7 @@ open class OpenAPSAutoISFPlugin(
 
     override fun getSensitivityOverviewString(): String? = null // placeholder for Auto ISF Detailed information for overview
 
-    internal fun getHalfBasalExerciseTargetMgdl(): Int = preferences.get(IntKey.ApsAutoIsfHalfBasalExerciseTarget)
+    internal fun getHalfBasalExerciseTargetMgdl(): Int = app.aaps.plugins.aps.kusi.KusiHalfBasalTarget.guarded(preferences.get(IntKey.ApsAutoIsfHalfBasalExerciseTarget), aapsLogger) // KUSI: half basal exercise target range guard
     override suspend fun invoke(initiator: String, tempBasalFallback: Boolean) = withContext(Dispatchers.Default) {
         aapsLogger.debug(LTag.APS, "invoke from $initiator tempBasalFallback: $tempBasalFallback")
         lastAPSResult = null
@@ -589,7 +589,7 @@ open class OpenAPSAutoISFPlugin(
         val useSleepState = automationStateService.inState("Sleeping", "True")
         aapsLogger.debug(LTag.APS, "State json for Sleep mode: {\"Sleeping\":\"${automationStateService.getState("Sleeping")}\"}")
         if (useSleepState && steps != null && steps.last15Sum == steps.last30) {
-            automationStateService.setState("query_got_up", "query_it")
+            app.aaps.core.interfaces.automation.kusi.KusiAutomationState.setIfDefined(automationStateService, "query_got_up", "query_it", aapsLogger, LTag.APS) // KUSI: automation states, fails safe without query_got_up
         }
         aapsLogger.debug(LTag.APS, "State json for got up query: {\"query_got_up\":\"${automationStateService.getState("query_got_up")}\"}")
 
@@ -601,10 +601,15 @@ open class OpenAPSAutoISFPlugin(
             consoleLog.add("Activity monitor disabled: no steps from the watch in the last 10m")
         } else if (!steps.fromWatch && !phoneMoved) {
             consoleLog.add("Activity monitor disabled: Phone seems not to be carried for the last 15m")
+        } else if (app.aaps.plugins.aps.kusi.KusiWatchSteps.notWorn(steps)) { // KUSI: watch steps, not-worn guard
+            consoleLog.add(app.aaps.plugins.aps.kusi.KusiWatchSteps.NOT_WORN_LOG) // KUSI: watch steps, not-worn guard
         } else {
             val source = if (steps.fromWatch) "watch" else "phone"
+            val kusiWatchStartUp = app.aaps.plugins.aps.kusi.KusiWatchSteps.startUpLog(steps, dateUtil.now()) { from, to -> persistenceLayer.getStepsCountFromTimeToTime(from, to) } // KUSI: watch steps, start-up guard
             if (!steps.fromWatch && time_since_start < 60 && steps.last60 <= 200) {
                 consoleLog.add("Activity monitor initialising for ${60 - time_since_start} more minutes: inactivity detection disabled")
+            } else if (kusiWatchStartUp != null) { // KUSI: watch steps, start-up guard
+                consoleLog.add(kusiWatchStartUp) // KUSI: watch steps, start-up guard
             } else if (useSleepState && steps.last60 <= 200) {
                 consoleLog.add("Activity monitor disabled inactivity detection: sleeping state")
             } else if (((inactivity_idle_start > inactivity_idle_end && (now >= inactivity_idle_start || now < inactivity_idle_end))

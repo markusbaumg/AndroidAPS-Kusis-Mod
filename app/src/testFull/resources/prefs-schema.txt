@@ -189,6 +189,7 @@ enableSMB_with_high_temptarget|BooleanKey|true
 enableSMB_with_temptarget|BooleanKey|true
 enable_carbs_required_alert_local|BooleanKey|true
 enable_fabric2|BooleanKey|true
+enable_loop_not_running_alert|LoopWatchdogBooleanKey|true
 enable_missed_bg_readings|BooleanKey|true
 enable_pump_unreachable_alert|BooleanKey|true
 enable_unattended_export|BooleanKey|true
@@ -292,6 +293,7 @@ local_profile_last_change|LongNonKey|true
 location|StringKey|true
 log_%s|BooleanComposedKey|true
 loop_interval|IntKey|true
+loop_not_running_threshold|LoopWatchdogIntKey|true
 loop_openmode_min_change|IntKey|true
 low_mark|UnitDoubleKey|true
 low_temptarget_lowers_sensitivity|BooleanKey|true
@@ -310,6 +312,7 @@ medtronic_std_boluses_delivered|MedtronicLongNonKey|true
 medtronic_tbrs_set|MedtronicLongNonKey|true
 medtrum_session_token|MedtrumLongNonKey|true
 missed_bg_readings_threshold|IntKey|true
+nextLoopNotRunningAlarm|LoopWatchdogLongKey|false
 nextMissedReadingsAlarm|LocalAlertLongKey|false
 nextPumpDisconnectedAlarm|LocalAlertLongKey|false
 notification_reader_dedup_state|StringNonKey|true

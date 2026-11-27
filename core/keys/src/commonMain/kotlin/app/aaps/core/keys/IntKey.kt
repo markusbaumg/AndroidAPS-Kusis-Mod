@@ -416,7 +416,7 @@ enum class IntKey(
     // AutoISF fork: where the activity monitor takes its steps from (0 phone, 1 watch, 2 watch when fresh, else phone)
     ActivityMonitorStepSource(
         key = "activity_monitor_step_source",
-        defaultValue = 2,
+        defaultValue = 0, // KUSI: watch steps, the default is the phone as in AutoISF 3.2.1 (the port had 2, automatic)
         min = 0,
         max = 2,
         title = KeysStrings.activity_monitor_step_source_title,
