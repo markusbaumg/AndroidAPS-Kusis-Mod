@@ -404,7 +404,8 @@ combov2,insight,eopatch,virtual}/`, `app/src/androidTest*`, `.circleci/`, `.gith
 Appended, the sections above are left as round 1 wrote them. Details in `DOSING_REVIEW_R2.md`.
 
 - **dec98d6397 (section 2) is ported** in round 2 as its own `DOSING:` commit (`git cherry-pick -x`; patch-id of
-  the two upstream files equal to upstream), after the owner's go-ahead, with `KusiProgramBolusPulsesTest`.
+  the two upstream files equal to upstream), as the round 2 brief asks, with `KusiProgramBolusPulsesTest`. It is on
+  the track branch only; merging it is the owner's call.
   **Correction** of the analysis in section 2: "for every amount the old code accepted, the pulse count is the same"
   holds on the 0.05 U grid (re-checked for 3450 accepted amounts in six forms), not off it: the old code also took
   `[step + 0.0005, step + 0.001)` (e.g. 1.0007 U as 1.00 U), which the new code refuses. No caller sends an off-grid

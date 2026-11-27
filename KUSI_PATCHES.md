@@ -291,8 +291,8 @@ activity then shows its "authorization failed" dialog). No bolus can follow from
 
 # KUSI patches: track r2-dash-fixes (round 2)
 
-Branch `kusi/4.0.0-r2-dash-fixes`. Owner-approved pump-command changes for Omnipod Dash, each a `DOSING:` commit with
-its section in `DOSING_REVIEW_R2.md`. The production change is upstream code, ported with `git cherry-pick -x`, so it
+Branch `kusi/4.0.0-r2-dash-fixes`. Pump-command changes for Omnipod Dash that the round 2 brief lists as approved, each a
+`DOSING:` commit with its section in `DOSING_REVIEW_R2.md`; the owner reviews each before it is merged. The production change is upstream code, ported with `git cherry-pick -x`, so it
 carries no `// KUSI:` marker (the `(cherry picked from commit ...)` line is the marker, as in track upstream-fixes);
 it drops out on a rebase onto a release that has it. This supersedes the note at the top of this file (track
 upstream-fixes) that `pump/omnipod` is equal to the base.
