@@ -19,8 +19,21 @@ pod gets) rounds instead of cutting, in two lines:
 | kept amount | `(units * 100).toInt() / 100.0` | `(units * 100).roundToInt() / 100.0` |
 
 The pulse count is computed after that, unchanged: `numberOfPulses = Math.round(amount * 20)`. The two upstream files
-(`ProgramBolusCommand.kt`, `ProgramBolusCommandTest.kt`) are byte-equal to nightscout/dev dec98d6397 (12 Nov 2026,
-`git cherry-pick -x`). The kusi addition is a test file only.
+(`ProgramBolusCommand.kt`, `ProgramBolusCommandTest.kt`) are byte-equal to nightscout/dev dec98d6397 (author Milos
+Kozak, 12 Nov 2026). The kusi addition is a test file only.
+
+**Provenance.** The commit is not a plain cherry-pick. It holds the upstream change, the kusi test and the doc lines
+of this section in one commit under the owner's name, with the `(cherry picked from commit dec98d6397...)` line. So
+`git log --author` and `git blame` on the two lines show the owner, not the upstream author. Round 1 did it
+differently: in track upstream-fixes each upstream commit keeps its upstream author (e.g. 1e312ee73b, 514066d257:
+Milos Kozak), and the kusi tests are separate commits. The patch-id of the two upstream files equals upstream's
+(`git patch-id --stable`: ab1a9966... for both). The patch-id of the whole commit does not (3a9ae17f...), because the
+commit also holds the kusi test and the docs. So a rebase does not skip this commit (see "How to revert"). Changing
+only the author (`git commit --amend --author=...`) was not done: it would credit the kusi test and the docs to the
+upstream author. If the owner
+wants the round 1 form, split the commit before merging: the two upstream files as a commit with author
+`Milos Kozak <m.kozak@sysop.cz>` and the `DOSING:` subject (its upstream test fails before and passes after), then
+the kusi test and the docs as a second commit. The hashes in this file then change.
 
 **Why.** 16.15 is stored as the double 16.149999999999998..., and `16.15 * 1000` is 16149.999999999998. The cut made
 16149, which is not a multiple of 50, so the builder threw "Number of units must be dividable by 0.05". The
@@ -73,8 +86,11 @@ band, the 1.14 detail, 16.15 as 323 pulses).
 
 **How to revert.** `git revert` this commit (it holds the two upstream files, the kusi test, and the doc lines of
 this section in `DOSING_REVIEW_R2.md` and `KUSI_PATCHES.md`). Or put `toInt()` back in the two lines. 16.15 U is then
-refused again. On a rebase onto an AAPS release that has dec98d6397, the two upstream files drop out by themselves;
-the kusi test file stays and still passes.
+refused again. On a rebase onto an AAPS release that has dec98d6397, the commit is not skipped as a whole (its
+patch-id is not upstream's, see "Provenance"), but its two upstream files merge as no-ops. That was checked without a
+checkout: `git merge-tree --write-tree` of this commit onto integration r1 plus dec98d6397 is clean, and its result
+differs from that base only by the kusi test and the two doc files. The kusi test file stays; it tests code that is
+then byte-equal to this branch.
 
 **Device test.** Not required for the pulse count (the command bytes are compared in the unit test). Not tested on a
 pod. If the owner wants proof on hardware: a 16.15 U bolus into a pod that is **not on the body**.
@@ -123,11 +139,16 @@ safety behaviour**. #5506 has no such part:
   command flow. Porting it is a separate owner decision (option A below).
 
 **Correction to round 1** (KUSI_BACKPORTS.md section 2 says #5506 is "built on the o5 Dash/O5 split"): the Dash half
-does **not** need the split. The files it changes are byte-equal in 4.0.0 and in the PR's base dcd7c822da, except
-`BasalProgram.kt` (o5 renamed the `segments` field for its Gson state) and `BasalProgramTest.kt` (not in 4.0.0).
+does **not** need the split. Of the 15 files it changes, 4 are new and 7 are byte-equal in 4.0.0 and in the PR's
+base dcd7c822da. The other 4 differ: `BasalProgram.kt` (o5 renamed the `segments` field for its Gson state;
+hand-merge), `BasalProgramTest.kt` (not in 4.0.0), and `pump/omnipod/common/src/main/res/values/strings.xml` (blob
+aca4a512 in the base, f9ee1d74 in 4.0.0) and `DashOverviewViewModel.kt` (bba909ba, 47496bdd). The last two apply with
+a 1-line offset each: `git apply --check -v` of the patch below gives "Hunk #1 succeeded at 33 (offset -1 lines)"
+and "at 270 (offset 1 line)", exit 0. (The round 2 text first said "byte-equal except `BasalProgram.kt`"; the
+reviewer found the two other files, and the blob comparison above confirms it.)
 Checked by a dry run on this branch, discarded afterwards (not committed, tree verified clean):
-`git diff dcd7c822da 7e80f7c51b -- pump/omnipod/dash pump/omnipod/common` minus those two files applies with offsets
-only; `BasalProgram.rateAt` and its imports were taken by hand; then
+`git diff dcd7c822da 7e80f7c51b -- pump/omnipod/dash pump/omnipod/common` minus the two `BasalProgram` files applies
+with offsets only; `BasalProgram.rateAt` and its imports were taken by hand; then
 `gradle-locked.sh :pump:omnipod:common:testDebugUnitTest :pump:omnipod:dash:testDebugUnitTest` compiled and passed:
 dash 152 tests, common 91, 0 failed (new or changed by #5506: `OmnipodDashTimeChangeTest` 11, `OmnipodTimeChangeTest`
 8, `PodTimeChangePersistenceTest` 1, `NeedsBasalCorrectionTest` 22, `OmnipodDashCommandConfirmationTest` 7,
@@ -217,3 +238,22 @@ is no regression of the move to 4.x.
   "enacted" state for up to a status read. Worth porting later as its own `DOSING:` commit (it changes the result the
   loop acts on), with a test that drives `setTempBasalAbsolute` with an unconfirmed command. Not urgent for the switch
   to 4.x.
+
+
+## 4. Independent review of this track: findings and what was done
+
+Docs only; no code or test changed after the review. Tests run again on this tree, forced past the Gradle cache:
+`gradle-locked.sh :pump:omnipod:dash:testDebugUnitTest --rerun :pump:omnipod:common:testDebugUnitTest --rerun`,
+BUILD SUCCESSFUL, dash 137 tests and common 78, 0 failed (counted from the JUnit XML files of that run).
+
+- **"Byte-equal except `BasalProgram.kt`" (section 2, KUSI_BACKPORTS.md round 2 notes) was wrong.** Confirmed by
+  comparing the blobs of the 15 files in dcd7c822da and 4.0.0: `strings.xml` (common) and `DashOverviewViewModel.kt`
+  differ too. They apply with a 1-line offset (`git apply --check -v`, exit 0), so the conclusion stands. Both texts
+  now name all 4 differing files.
+- **Provenance of d396447f84.** Confirmed: its author is the owner, not Milos Kozak, and it also holds the kusi test
+  and the docs, while the round 1 upstream commits keep the upstream author and keep kusi tests separate. The
+  reviewer's note that "a rebase still drops it" holds for the two upstream files (they merge as no-ops), not for the
+  commit: its whole patch-id (3a9ae17f...) differs from upstream's (ab1a9966...), so git does not skip it. The history
+  was not rewritten: changing only the author would credit the kusi test and docs to the upstream author, and a split
+  changes the hashes the docs and the round 2 report refer to. Section 1 "Provenance" and the KUSI_PATCHES.md track
+  section now state this and describe the split the owner can do before merging.
