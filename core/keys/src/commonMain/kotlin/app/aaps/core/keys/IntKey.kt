@@ -311,7 +311,7 @@ enum class IntKey(
     ),
     ApsLoopInterval(
         key = "loop_interval",
-        defaultValue = 5,
+        defaultValue = 1, // KUSI: loop-interval-default. Stock 5. The kusi 3.4 build loops on every 1-minute reading and has no such key, so the default is what an in-place update gets.
         min = 1,
         max = 10,
         title = KeysStrings.pref_title_loop_interval,

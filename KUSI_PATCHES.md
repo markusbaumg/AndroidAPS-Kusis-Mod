@@ -683,3 +683,8 @@ All other constraints (Safety, max IOB, pump limits) are unchanged.
 | `plugins/constraints/.../ObjectivesPluginTest.kt`, `ConstraintsCheckerImplTest.kt` | `@BeforeEach` | 1 line each: switch off | the stock tests keep testing the stock restrictions | themselves |
 
 Revert: set the initial value in `objectives/kusi/KusiObjectives.kt` to `false`.
+## Track loop-default (round 3)
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `core/keys/.../IntKey.kt` | `ApsLoopInterval.defaultValue` 5 -> 1 | changed default, marked `// KUSI: loop-interval-default` | 3.4 has no such key; an in-place update would otherwise loop on every 5th reading | `KusiLoopIntervalDefaultTest` |
