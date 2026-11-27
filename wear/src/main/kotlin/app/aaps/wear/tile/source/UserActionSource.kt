@@ -36,7 +36,7 @@ class UserActionSource(private val context: Context, private val sp: SP, private
                 aapsLogger.info(LTag.WEAR, """getSelectedActions: active ${userAction.title} guid=${userAction.id}""")
             }
         }
-        return userList
+        return app.aaps.wear.kusi.KusiInsulinOnly.userActionTile(context.resources, userList) // KUSI: insulin-only input
     }
 
     override fun getValidFor(): Long? = null
@@ -44,5 +44,5 @@ class UserActionSource(private val context: Context, private val sp: SP, private
     private fun getUserActionData(sp: SP): EventData.UserAction =
         EventData.deserialize(sp.getString(R.string.key_user_action_data, EventData.UserAction(arrayListOf()).serialize())) as EventData.UserAction
 
-    override fun getResourceReferences(resources: Resources): List<Int> = listOf(R.drawable.ic_user_options)
+    override fun getResourceReferences(resources: Resources): List<Int> = listOf(R.drawable.ic_user_options) + app.aaps.wear.kusi.KusiInsulinOnly.tileResources // KUSI: insulin-only input
 }

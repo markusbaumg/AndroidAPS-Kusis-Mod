@@ -20,6 +20,9 @@ import org.mockito.kotlin.whenever
  * Tests for [UserActionSource] — the tile source that maps up to four user-action entries
  * (deserialized from an [EventData.UserAction] payload stored in [SP]) into tile [app.aaps.wear.tile.Action]s.
  *
+ * KUSI: insulin-only input. The kusi tile starts with an "Insulin" button (BolusActivity) and shows at most three user
+ * actions after it, without the "User Action Requested" toast (KusiInsulinOnly); the expectations below say so.
+ *
  * Fresh mocks are built (rather than extending WearTestBase) because the class reads
  * [Context.getResources] which the shared base does not stub.
  */
@@ -44,6 +47,7 @@ class UserActionSourceTest {
     fun setup() {
         whenever(context.resources).thenReturn(resources)
         whenever(resources.getString(R.string.action_user_action_confirmation)).thenReturn(confirmationMessage)
+        whenever(resources.getString(R.string.action_insulin)).thenReturn("Insulin") // KUSI: insulin-only input
         source = UserActionSource(context, sp, aapsLogger)
     }
 
@@ -51,14 +55,14 @@ class UserActionSourceTest {
     fun getSelectedActionsMapsSingleEntry() {
         stubEntries(UserActionEntry(timeStamp = 1_000L, id = "id-1", title = "Do thing"))
 
-        val actions = source.getSelectedActions()
+        val actions = source.getSelectedActions().drop(1) // KUSI: after the insulin button
 
         assertThat(actions).hasSize(1)
         val action = actions[0]
         assertThat(action.buttonText).isEqualTo("Do thing")
         assertThat(action.iconRes).isEqualTo(R.drawable.ic_user_options)
         assertThat(action.activityClass).isEqualTo(BackgroundActionActivity::class.java.name)
-        assertThat(action.message).isEqualTo(confirmationMessage)
+        assertThat(action.message).isNull() // KUSI: no toast (stock: confirmationMessage)
         assertThat(action.action).isEqualTo(EventData.ActionUserActionPreCheck("id-1", "Do thing"))
     }
 
@@ -70,7 +74,7 @@ class UserActionSourceTest {
             UserActionEntry(timeStamp = 3L, id = "c", title = "Charlie")
         )
 
-        val actions = source.getSelectedActions()
+        val actions = source.getSelectedActions().drop(1) // KUSI: after the insulin button
 
         assertThat(actions).hasSize(3)
         assertThat(actions.map { it.buttonText }).containsExactly("Alpha", "Bravo", "Charlie").inOrder()
@@ -82,7 +86,7 @@ class UserActionSourceTest {
     }
 
     @Test
-    fun getSelectedActionsCapsAtFour() {
+    fun getSelectedActionsCapsAtFour() { // KUSI: four buttons = insulin + three user actions
         stubEntries(
             UserActionEntry(timeStamp = 1L, id = "1", title = "One"),
             UserActionEntry(timeStamp = 2L, id = "2", title = "Two"),
@@ -95,7 +99,7 @@ class UserActionSourceTest {
         val actions = source.getSelectedActions()
 
         assertThat(actions).hasSize(4)
-        assertThat(actions.map { it.buttonText }).containsExactly("One", "Two", "Three", "Four").inOrder()
+        assertThat(actions.map { it.buttonText }).containsExactly("Insulin", "One", "Two", "Three").inOrder()
     }
 
     @Test
@@ -118,7 +122,7 @@ class UserActionSourceTest {
 
         val actions = source.getSelectedActions()
 
-        assertThat(actions).isEmpty()
+        assertThat(actions.map { it.buttonText }).containsExactly("Insulin") // KUSI: stock is empty
     }
 
     @Test
@@ -128,6 +132,6 @@ class UserActionSourceTest {
 
     @Test
     fun getResourceReferencesReturnsSingleDrawable() {
-        assertThat(source.getResourceReferences(resources)).containsExactly(R.drawable.ic_user_options)
+        assertThat(source.getResourceReferences(resources)).containsExactly(R.drawable.ic_user_options, R.drawable.ic_bolus) // KUSI
     }
 }
