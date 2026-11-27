@@ -120,11 +120,12 @@ at `time` and returns null when there is none. `IobCobCalculatorPlugin` then lea
 (`calculateIobToTimeFromTempBasalsIncludingConvertedExtended`, `getCalculationToTimeTempBasals`). So after a
 cleanup that deleted the profile of "before the last profile switch", the basal IOB of all temporary basals that
 started before that switch is missing until they are older than DIA: IOB too low after high temps (more insulin
-than intended), too high after zero temps. `TddCalculatorImpl.sumInterval` returns null for such a day
-(`allowMissingData = false`), so the 7 day TDD of dynamic ISF is missing.
+than intended), too high after zero temps. `TddCalculatorImpl.sumInterval` returns null for a day with such a stretch
+(`allowMissingData = false`), so the 7 day TDD of dynamic ISF is missing (the SMB plugin; the AutoISF plugin the
+owner runs does not use the TDD).
 
 When it happens: the previous effective profile switch is older than the kept history, a new permanent one is made
-(a profile switch, also with a percentage or time shift, or the end of a temporary one), and the daily cleanup runs
+(a profile switch, also with a percentage or time shift), and the daily cleanup runs
 while temporary basals from before the switch are still inside DIA (6 h for the owner), or within the 8 days the
 TDD looks back. With six months of history that needs a profile unchanged for six months; with the 14 days of the
 3.4 build or the 16 days of section (3) it needs one unchanged for about two weeks, which is the normal case. The
@@ -163,3 +164,117 @@ comment calls them "desktop tests"; they are plain JVM unit tests of this one mo
 
 **Revert.** `git revert` the commit: the four call sites go back to `deleteOlderThan(than)`. Do not revert it while
 section (3) is in and the history is set below six months.
+
+
+
+## (3) Database history: setting "keep history" (default 186 days = stock), and the owner's 3.4 value carried over
+
+Commit subject: `History: kusi setting for the days the daily cleanup keeps, 3.4 value carried over`
+
+Not a dosing change by itself: with the setting untouched the cleanup is the stock one, to the millisecond
+(`PeriodicMaintenanceTest`, stock and unchanged, passes). It is reviewed here because the migration makes the
+owner's short history effective on the update, and history is loop input. Needs section (2).
+
+**What.**
+
+- New setting `kusi_history_keep_days` (`core/keys/.../kusi/KusiHistoryKeys.kt`): default 186, limits **16** to 186,
+  unit days, default in simple mode. Shown in Maintenance settings after "logs amount" (title "Keep history (kusi)",
+  English text only), exported with the settings.
+- `PeriodicMaintenance` (the daily pass) takes the days from `KusiHistoryKeep.keepDays` instead of the constant
+  `KEEP_DAYS`: three places marked `// KUSI: history-days`. Whatever is stored, the result is inside 16..186; a
+  stored value below 1 gives 186.
+- One-time migration `KusiHistoryDaysMigration` (with the other preference migrations, at every start and on every
+  settings import): the 3.4 key `maintenance_cleanup_days` (`IntKey.MaintenanceCleanupDays` of the kusi 3.4 build)
+  is written to the new key, limited to 16..186, and removed. **The owner's 14 becomes 16.** A value already set in
+  the port wins; a value that is no whole number is left alone and the default 186 applies.
+- The clock-jump limit of stock (#5210: the cutoff moves forward at most 2 days per pass) is kept. One addition: when
+  the setting was lowered since the last pass, the cutoff may also move by the number of days it was lowered, once
+  (`KusiHistoryKeep.loweredByMs`). Without it, lowering 186 to 16 would take about 170 days to take effect. A clock
+  jump on top is still held back (`KusiHistoryKeepTest`).
+
+**Why 16 and not the owner's 14 (or the 10 of the 3.4 build).** The loop needs much less (below). Two things the
+owner looks at need more than 14 days:
+
+- Mean glucose, HbA1c and "days with data" of the statistics screen and of the kusi widget come from
+  `DexcomTirCalculatorImpl.calculate`: the glucose values from local midnight 14 days back to the last midnight. Read
+  at 23:00 that reaches 14 days and 23 hours back. A cleanup that keeps 14 days cuts into the first of those 14 days
+  as soon as it has run today; 15 days are enough except in the two weeks after the clocks go back (one hour of the
+  first day, late in the evening); 16 days always are (`KusiHistoryFloorTest`, calendar of Europe/Zurich, 2026).
+- The age of a 15 day sensor (Libre 3 Plus) is the time since its "sensor change" record. With 14 days the record
+  is deleted on the sensor's last day (sensor age status light, sensor age automation trigger).
+
+Effect of 16 instead of 14: two more days of rows, about 14 % more than the owner has now. To go back to 14, see
+"Owner decision" below; it is one constant.
+
+**What the loop needs, from the 4.x code.**
+
+| input | how far back | where |
+| --- | --- | --- |
+| IOB from boluses, temporary basals, extended boluses | DIA of the running profile (owner: 6 h) | `IobCobCalculatorPlugin.range()`, `getBolusesFromTime(toTime - range())`, `getTemporaryBasalsStartingFromTimeToTime(toTime - range(), ...)` |
+| autosens and COB (glucose, carbs, treatments) | 24 h + DIA | `IobCobCalculatorPlugin.calculateDetectionStart`: `from - (24 + dia) h` |
+| AutoISF: steps for the activity monitor | 75 min | `OpenAPSAutoISFPlugin` with `KusiWatchSteps.HISTORY_MINUTES` |
+| AutoISF: temporary target | the one running now | `getTemporaryTargetActiveAt(now)`; protected by section (2) |
+| profile of a past moment | as far as the inputs above, plus the one in force | `ProfileFunctionImpl.getProfile(time)`; protected by section (2) |
+| running mode, requested profile | the ones in force | protected by section (2) |
+| TDD of 7 days (dynamic ISF of the SMB plugin; not used by the AutoISF plugin) | midnight 7 days back: up to 8 days | `OpenAPSSMBPlugin`: `tddCalculator.calculate(7, allowMissingDays = false)` |
+| largest bolus of the last 7 days (default of max IOB in simple mode) | 7 days | `PreferencesImpl.recentMaxBolus` |
+
+The longest is 8 days. The floor of 16 is twice that, and it cannot be undercut by a stored value: `keepDays`
+limits on reading, the settings screen limits on writing, the migration limits what it carries over.
+
+**What a 16 day history removes that stock (186 days) keeps.** Rows older than 16 days of: glucose values, boluses,
+carbs, temporary and extended basals, temporary targets (expired), APS results, therapy events (care portal:
+notes, site and sensor changes, announcements), bolus calculator results, user entries, the stored daily totals
+(TDD), heart rate, steps, preference changes, and replaced profile switches / running modes. Not deleted at any
+setting: foods, the version history, and the records in force (section 2). Device statuses keep 2 days at any setting.
+
+What the owner sees of it:
+
+- Statistics screen: time in range and time in tight range "30 days", and the TDD average of 28 days, are
+  computed from the 16 to 17 days that exist. 7 days and the 14 day figures are complete.
+- Kusi widget: the 24 h and 7 d meters and mean glucose / HbA1c (14 days) are complete. The third time-in-range meter
+  ("30 d") shows what exists and is labelled with the real span: "16 d" or "17 d" (on the 3.4 build with 14 days:
+  "14 d" or "15 d"). Its oldest day is always a partial one, at any history shorter than 31 days.
+- History browser, treatments and care portal lists end 16 days back. The site rotation view (45 days) shows 16.
+  The user entries export (90 days) holds 16. Autotune can use at most 16 days (the owner does not run it).
+- Nightscout keeps everything that was uploaded. A row that could not be uploaded for 16 days is deleted on the
+  phone without having reached Nightscout (stock: after 186 days).
+
+**Effect for the owner on the update.** The 3.4 build keeps 14 days now, so the database holds 14 days. After the
+update the first daily pass keeps 16: the history grows by two days over two days and stays there. No pass deletes
+anything the 3.4 build would have kept. The first pass starts from `last_cleanup_run` of the 3.4 build (same key
+name in both), so the clock-jump limit works from the first pass (`KusiHistoryKeepTest`).
+
+**Not changed, to know.**
+
+- The "cleanup" button of the maintenance screen (93 days and the tracked changes) and the NSClient full-sync cleanup
+  (93 days) are stock. With a 16 day history they find nothing older to delete.
+- The setting is not synced to an AAPS client (no `SyncSpec`).
+- Text of the setting row is English only (`TextRef.Literal`, no string resource was added to a core file).
+
+**Not checked.** No device in this track: that the 3.4 key reaches the migration on the phone (through the move of
+the settings into the 4.x store at the first start) is assumed from the two existing kusi migrations, which read
+3.4-only keys the same way; it was not seen on a device. The row on the maintenance settings screen was not
+looked at; it is drawn by the generic renderer for `IntPreferenceKey` (a slider, 170 steps).
+
+**Tests.**
+
+| test | what |
+| --- | --- |
+| `:core:keys` `KusiHistoryKeysTest` (4) | default 186, limits 16..186, exported, last-pass days not exported |
+| `:implementation` `KusiHistoryKeepTest` (14) | days from the setting inside 16..186, stored 14 keeps 16, first pass after the update from 3.4, lowering takes effect in one pass, raising, the clock-jump limit with a short history (alone, on the first pass, together with a lowered setting) |
+| `:implementation` `KusiHistoryFloorTest` (4) | 16 days cover the 14 whole days at every hour, also around both clock changes; 14 do not; 15 fail only after 23:00 in the two weeks after 25 October |
+| `:implementation` `KusiHistoryDaysMigrationTest` (14) | 14 becomes 16 in every stored form (number, text), the whole way through `PreferenceMigrations` and `PreferencesImpl` for an update in place and for an import, other values, runs once, a port value wins, exported |
+| `:implementation` `PeriodicMaintenanceTest`, `KeepAliveWorkerTest` (stock, unchanged) | with the setting untouched: 186 days, the stock pass |
+| `:ui` `KusiHistorySettingVisibleTest` (1) | the row is in the maintenance settings |
+| `:database:impl` `KusiCleanupProtectionDbTest` (section 2) | an in-force profile switch older than the limit survives a 14 day cleanup |
+
+These are new functions, so there is no "failed before": before this commit the keys do not exist and the pass
+keeps 186 days whatever was stored in 3.4.
+
+**Owner decision.** 16 days instead of the stored 14. To keep 14 (or the 10 of the 3.4 build): `FLOOR_DAYS` in
+`KusiHistoryKeys.kt`; `KusiHistoryFloorTest` then fails and says what is cut (the first of the 14 days of mean
+glucose / HbA1c, and the sensor change record on day 15).
+
+**Revert.** `git revert` the commit: the pass keeps 186 days again and the history grows back by itself. The stored
+`kusi_history_keep_days` is then an unused key. Or, without a revert: set the row to 186.
