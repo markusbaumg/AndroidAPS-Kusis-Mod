@@ -148,7 +148,11 @@ class PostCalculationRunner(
      * run. Such a run could not deliver an SMB (`LoopPlugin` and `CommandSMBBolus` ask the same
      * question), and it would push the next run, which could deliver, a whole loop interval further.
      * When the SMB interval ends only after the next normal run anyway, leaving the run out gains
-     * nothing, so it happens. With a loop interval of 1 minute this means a run on every new value.
+     * nothing, so it happens.
+     * KUSI: loop-timing. With a loop interval of 1 minute this is not a run on every new value: a value
+     * is left out when its trigger finds the SMB gate opening within the next 30 s, and a value less
+     * than 30 s after a looped one never runs. "Could not deliver" holds at the trigger's moment; the
+     * APS decides later (queue wait). See LoopTriggerSmbRule and REPLAY_RESULTS.md 4 and 4b.
      * A run after 5 minutes or more always happens, so the loop is never slower than with a 5 minute
      * CGM unless the user set a loop interval above 5.
      *

@@ -291,12 +291,14 @@ activity then shows its "authorization failed" dialog). No bolus can follow from
 
 # KUSI patches: track loop-timing (round 2)
 
-Every touch of a core (non-kusi) file in branch `kusi/4.0.0-r2-loop-timing`. Each is a `DOSING:` commit with its
-section in `DOSING_REVIEW_R2.md`. New code lives in `kusi` packages.
+Every touch of a core (non-kusi) file in branch `kusi/4.0.0-r2-loop-timing`. The two code hooks are `DOSING:`
+commits with their sections in `DOSING_REVIEW_R2.md`; the third row is a comment only. New code lives in `kusi`
+packages.
 
 | file | symbol | kind | why | guarding test |
 |---|---|---|---|---|
-| `workflow/src/commonMain/kotlin/app/aaps/workflow/PostCalculationRunner.kt` | `isLoopRunDue`, last statement (plus one import) | hook, `// KUSI: loop-timing`: the four lines that computed `smbFreeAt = lastBolusTime + smbInterval` become one call to `LoopTriggerSmbRule.waitForNextRun` | loop timing (owner-approved): the trigger counted the SMB interval without `SmbIntervalGate`'s 6 s tolerance and dropped runs in which an SMB was allowed (finding of track replay-harness, row above). Now both of its SMB questions go to `SmbIntervalGate.tooSoon`. Loop interval 5 and above: no effect (the rule is not reached). DOSING_REVIEW_R2.md (1) | `LoopTriggerSmbGateAgreementTest` (4), `LoopCadenceTableTest` (2), `PostCalculationRunnerTest` |
+| `workflow/src/commonMain/kotlin/app/aaps/workflow/PostCalculationRunner.kt` | `isLoopRunDue`, last statement (plus one import) | hook, `// KUSI: loop-timing`: the four lines that computed `smbFreeAt = lastBolusTime + smbInterval` become one call to `LoopTriggerSmbRule.waitForNextRun` | loop timing (owner-approved): the trigger counted the SMB interval without `SmbIntervalGate`'s 6 s tolerance and dropped runs in which an SMB was allowed (finding of track replay-harness, row above). Now both of its SMB questions go to `SmbIntervalGate.tooSoon`. Loop interval 5 and above: no effect (the rule is not reached). Side effects at loop interval 1 (upper edge of the skip window 6 s later, more SMB-capable runs than 3.4 with non-BG database changes): DOSING_REVIEW_R2.md (1), owner decision before merging | `LoopTriggerSmbGateAgreementTest` (5), `LoopCadenceTableTest` (2), `LoopJitterCadenceTest` (3), `PostCalculationRunnerTest` |
+| `workflow/src/commonMain/kotlin/app/aaps/workflow/PostCalculationRunner.kt` | KDoc of `isLoopRunDue`, one sentence | comment only, `KUSI: loop-timing`: "With a loop interval of 1 minute this means a run on every new value" replaced by what the trigger does (values left out by the SMB rule and by the 30 s reading rule; the APS decides after the trigger) | the old sentence was false before and after the fix (`REPLAY_RESULTS.md` 4 and 4b) and is dosing-relevant timing a maintainer would rely on. No code change | none (comment) |
 | `plugins/aps/src/commonMain/kotlin/app/aaps/plugins/aps/openAPSAutoISF/DetermineBasalAutoISF.kt` | `determine_basal`, first statements | hook, `// KUSI: smb-triangle`: `lastSmbOn = null; lastSmbOffReason = null` | display only: a run that returns before the SMB decision (CGM data checks, `abortNonFinite`) left the previous run's SMB state for the overview's SMB triangle. No dosing output changes. DOSING_REVIEW_R2.md (3) | `DetermineBasalAutoIsfGoldenTest` (4: 107 golden results, SMB state after early returns) |
 
 New code (no core touch): `workflow/src/commonMain/kotlin/app/aaps/workflow/kusi/LoopTriggerSmbRule.kt`. Kusi file
