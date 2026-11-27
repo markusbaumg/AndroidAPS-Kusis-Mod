@@ -65,6 +65,7 @@ class DataLayerListenerServiceWear : WearableListenerService() {
     private var handler = Handler(HandlerThread(this::class.simpleName + "Handler").also { it.start() }.looper)
 
     private val disposable = CompositeDisposable()
+    private val kusiResendDebounce = app.aaps.wear.kusi.KusiResendDebounce() // KUSI: wear battery
     private var heartRateListener: HeartRateListener? = null
     private var stepCountListener: StepCountListener? = null
 
@@ -82,7 +83,8 @@ class DataLayerListenerServiceWear : WearableListenerService() {
         // touches the listeners, so it stays where the collector is.
         rxBus.toFlow(EventWearToMobile::class)
             .collectResilient(scope, aapsLogger, LTag.WEAR, start = CoroutineStart.UNDISPATCHED) {
-                withContext(Dispatchers.IO) { sendMessage(rxPath, it.payload.serialize()) }
+                if (kusiResendDebounce.skip(it.payload)) aapsLogger.debug(LTag.WEAR, "Resend request skipped (debounced)") // KUSI: wear battery
+                else withContext(Dispatchers.IO) { sendMessage(rxPath, it.payload.serialize()) }
             }
         rxBus.toFlow(EventWearDataToMobile::class)
             .collectResilient(scope, aapsLogger, LTag.WEAR, start = CoroutineStart.UNDISPATCHED) {

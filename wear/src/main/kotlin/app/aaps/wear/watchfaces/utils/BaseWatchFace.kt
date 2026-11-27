@@ -148,6 +148,7 @@ abstract class BaseWatchFace : WatchFace() {
     var reservoirWarningColor = Color.YELLOW
     private var bolusColor = Color.MAGENTA
     private var lowResMode = false
+    private val kusiChartGate = app.aaps.wear.kusi.KusiChartGate() // KUSI: wear battery. Chart rebuilt only for a change.
     private var layoutSet = false
     var bIsRound = false
     var dividerMatchesBg = false
@@ -245,7 +246,7 @@ abstract class BaseWatchFace : WatchFace() {
                 complicationData = data
                 // Only update if binding is initialized
                 if (::binding.isInitialized && (!simpleUi.isEnabled(currentWatchMode) || !needUpdate())) {
-                    setupCharts()
+                    if (kusiChartGate.shouldRebuild(data, lowResMode, simpleUi.isEnabled(currentWatchMode))) setupCharts() // KUSI: wear battery
                     setDataFields()
                 }
                 invalidate()
@@ -828,8 +829,10 @@ abstract class BaseWatchFace : WatchFace() {
         setSecond()                 // will remove second from main date and time if not in Interactive mode
         lowResMode = isLowRes(watchMode)
         if (simpleUi.isEnabled(currentWatchMode)) simpleUi.setAntiAlias(currentWatchMode)
-        else
+        else {
+            if (kusiChartGate.shouldRebuild(complicationData, lowResMode, false)) setupCharts() // KUSI: wear battery
             setDataFields()
+        }
         invalidate()
     }
 

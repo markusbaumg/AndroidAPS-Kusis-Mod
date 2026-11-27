@@ -54,10 +54,11 @@ class ComplicationDataRepository(
         else
             current.customWatchfaceDefault
 
-    private val dataStore: DataStore<ComplicationData> = DataStoreFactory.create(
+    // KUSI: wear battery. Data equal to what is stored is not written again (timestamp heartbeat once a minute).
+    private val dataStore: DataStore<ComplicationData> = app.aaps.wear.kusi.KusiChangeOnlyStore.wrap(DataStoreFactory.create(
         serializer = ComplicationDataSerializer(aapsLogger),
         produceFile = { context.dataStoreFile("complication_data.pb") }
-    )
+    ))
 
     /**
      * Reactive Flow of complication data
