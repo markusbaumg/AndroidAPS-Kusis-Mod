@@ -23,6 +23,8 @@ import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.objects.extensions.round
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -31,8 +33,9 @@ import kotlin.math.ceil
  * KUSI: watch confirm screen. Reads the display-only [KusiConfirmInputs] of a watch treatment confirm (port of the
  * 3.4.2.6 kusi `DataHandlerMobile.confirmDetails`, see KUSI_PATCHES.md, track wear2).
  *
- * DISPLAY ONLY: it reads current values and changes nothing. The confirm never needs it: any failure gives null and
- * the watch shows the stock confirm screen. Nothing it returns is delivered or sent back; the watch's confirm sends
+ * DISPLAY ONLY: it reads current values and changes nothing. The confirm never needs it: a thrown failure gives null,
+ * a non-finite value is dropped, and anything that would not encode gives null (see [encodable]); the watch then shows
+ * the stock confirm screen. Nothing it returns is delivered or sent back; the watch's confirm sends
  * the stock returnCommand (the bolusId), and the master delivers only what it parked.
  *
  * - The plain profile ISF and IC are read (`getProfileIsfMgdl`, `getIc`), never `getIsfMgdl`, which would run
@@ -64,7 +67,7 @@ internal class KusiWearConfirm(
         else {
             val now = dateUtil.now()
             val offered = request?.let { offered(it) }
-            treatment(returnCommand, progress.id, request, offered, progress.wizardDetail, now)?.let { measured(it, now) }
+            treatment(returnCommand, progress.id, request, offered, progress.wizardDetail, now)?.let { measured(it, now) }?.let { encodable(it) }
         }
     } catch (e: CancellationException) {
         throw e
@@ -110,6 +113,23 @@ internal class KusiWearConfirm(
             lastBolusAmount = lastBolus?.amount,
             maxBolus = t.maxBolus ?: orNull { constraintChecker.getMaxBolusAllowed().value() },
         )
+    }
+
+    /**
+     * [k] with every value the wire can carry, or null. The phone sends the ConfirmAction as JSON with the default
+     * `Json` (EventData.serialize), which throws on NaN and Infinity: one non-finite display value would cost the whole
+     * confirm, the stock returnCommand and lines included. A non-finite value is therefore dropped ([finite]), and
+     * whatever still does not encode gives null (the watch shows the stock screen).
+     */
+    private fun encodable(k: KusiConfirmInputs): KusiConfirmInputs? {
+        val f = finite(k) ?: return null.also { aapsLogger.debug(LTag.WEAR, "Kusi confirm values dropped: non-finite amount") }
+        return try {
+            Json.encodeToString(KusiConfirmInputs.serializer(), f)
+            f
+        } catch (e: SerializationException) {
+            aapsLogger.error(LTag.WEAR, "Kusi confirm values not encodable", e)
+            null
+        }
     }
 
     private inline fun <T> orNull(block: () -> T): T? = try {
@@ -164,6 +184,28 @@ internal class KusiWearConfirm(
 
             else                               -> null
         }
+
+        /**
+         * [k] with each non-finite optional value set to null (its row stays out on the watch), or null when the amount
+         * itself is not finite. Covers every Double of [KusiConfirmInputs]; KusiWearConfirmTest checks that by reflection.
+         */
+        fun finite(k: KusiConfirmInputs): KusiConfirmInputs? =
+            if (!k.insulin.isFinite()) null
+            else k.copy(
+                requestedInsulin = k.requestedInsulin.finiteOrNull(),
+                bgMgdl = k.bgMgdl.finiteOrNull(),
+                deltaMgdl = k.deltaMgdl.finiteOrNull(),
+                lowMarkMgdl = k.lowMarkMgdl.finiteOrNull(),
+                isfMgdl = k.isfMgdl.finiteOrNull(),
+                ic = k.ic.finiteOrNull(),
+                iobNow = k.iobNow.finiteOrNull(),
+                cobNow = k.cobNow.finiteOrNull(),
+                secondsPerUnit = k.secondsPerUnit.finiteOrNull(),
+                lastBolusAmount = k.lastBolusAmount.finiteOrNull(),
+                maxBolus = k.maxBolus.finiteOrNull(),
+            )
+
+        private fun Double?.finiteOrNull(): Double? = this?.takeIf { it.isFinite() }
 
         /** The master's negative-carbs clamp (MasterActionExecutorImpl.clampNegativeCarbs): no future removal, at most the COB. */
         inline fun clampNegativeCarbs(carbs: Int, carbsTimeOffsetMinutes: Int, cob: () -> Double): Int {

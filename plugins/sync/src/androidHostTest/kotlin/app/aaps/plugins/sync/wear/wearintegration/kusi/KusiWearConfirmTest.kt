@@ -34,7 +34,9 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.constraints.ConstraintObject
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.SerializationException
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -240,6 +242,72 @@ class KusiWearConfirmTest {
     @Test
     fun `a failure gives no values instead of no confirm`() = runTest {
         whenever(constraintChecker.applyBolusConstraints(any<Constraint<Double>>())).thenThrow(IllegalStateException("boom"))
+        assertThat(sut().inputs(ActionProgress.Prepared(42L), EventData.ActionBolusConfirmed(42L), bolus())).isNull()
+    }
+
+    // ------------------------------------------------------------------ the confirm always reaches the watch
+
+    private fun confirmWith(k: KusiConfirmInputs?) = EventData.ConfirmAction(
+        "Bolus", message = "", returnCommand = EventData.ActionBolusConfirmed(42L),
+        lines = listOf(EventData.ConfirmActionLine("INSULIN", "Bolus 5.00 U")), kusiConfirm = k
+    )
+
+    @Test
+    fun `an unfiltered NaN would cost the whole stock confirm`() {
+        // why the filter exists: the phone encodes with the default Json, which refuses NaN / Infinity
+        val raw = KusiConfirmInputs(bolusId = 42L, kind = KusiConfirmInputs.KIND_BOLUS, insulin = 5.0, cobNow = Double.NaN)
+        assertThrows<SerializationException> { confirmWith(raw).serialize() }
+    }
+
+    @Test
+    fun `non-finite values leave only their rows out and the stock confirm still round-trips`() = runTest {
+        stubMeasurements()
+        whenever(iobCobCalculator.getCobInfo(any())).thenReturn(CobInfo(now, Double.NaN, 0.0))
+        whenever(profile.getProfileIsfMgdl()).thenReturn(Double.NaN)
+        whenever(profile.getIc()).thenReturn(Double.POSITIVE_INFINITY)
+        whenever(glucoseStatus.delta).thenReturn(Double.NEGATIVE_INFINITY)
+        whenever(persistenceLayer.getNewestBolusOfType(BS.Type.NORMAL)).thenReturn(BS(timestamp = now - 60_000L, amount = Double.NaN, type = BS.Type.NORMAL, iCfg = ICfg("Fiasp", 55, 6.0, 1.0)))
+        // a NaN IOB makes Round.roundTo throw: that value is dropped by orNull
+        whenever(iobCobCalculator.calculateIobFromBolus()).thenReturn(IobTotal(time = now, iob = Double.NaN))
+
+        val i = sut().inputs(ActionProgress.Prepared(42L), EventData.ActionBolusConfirmed(42L), bolus(insulin = 6.0, carbs = 20))!!
+        assertThat(i.cobNow).isNull()
+        assertThat(i.isfMgdl).isNull()
+        assertThat(i.ic).isNull()
+        assertThat(i.deltaMgdl).isNull()
+        assertThat(i.lastBolusAmount).isNull()
+        assertThat(i.iobNow).isNull()
+        // the finite values stay
+        assertThat(i.insulin).isEqualTo(5.0)
+        assertThat(i.bgMgdl).isEqualTo(115.0)
+        assertThat(i.maxBolus).isEqualTo(5.0)
+
+        val back = EventData.deserialize(confirmWith(i).serialize()) as EventData.ConfirmAction
+        assertThat(back.returnCommand).isEqualTo(EventData.ActionBolusConfirmed(42L))
+        assertThat(back.lines).isEqualTo(confirmWith(null).lines)
+        assertThat(back.kusiConfirm).isEqualTo(i)
+    }
+
+    @Test
+    fun `finite covers every Double of the inputs`() {
+        // set every Double field (also one added later) to NaN, behind the constructor's back
+        val k = KusiConfirmInputs(bolusId = 42L, kind = KusiConfirmInputs.KIND_BOLUS, insulin = 1.0)
+        val doubles = KusiConfirmInputs::class.java.declaredFields.filter { (it.type == Double::class.javaObjectType || it.type == Double::class.javaPrimitiveType) && it.name != "insulin" }
+        assertThat(doubles.map { it.name }).containsAtLeast("iobNow", "cobNow", "deltaMgdl", "bgMgdl", "isfMgdl", "ic", "lowMarkMgdl", "lastBolusAmount", "maxBolus")
+        doubles.forEach { it.isAccessible = true; it.set(k, Double.NaN) }
+
+        val f = KusiWearConfirm.finite(k)!!
+        doubles.forEach { assertThat(it.get(f)).isNull() }
+        assertThat(EventData.deserialize(confirmWith(f).serialize())).isEqualTo(confirmWith(f))
+        // a non-finite amount drops all values: the stock screen
+        assertThat(KusiWearConfirm.finite(k.copy(insulin = Double.NaN))).isNull()
+        assertThat(KusiWearConfirm.finite(k.copy(insulin = Double.POSITIVE_INFINITY))).isNull()
+    }
+
+    @Test
+    fun `a non-finite offered dose sends the stock confirm without values`() = runTest {
+        stubMeasurements()
+        whenever(constraintChecker.applyBolusConstraints(any<Constraint<Double>>())).thenReturn(ConstraintObject(Double.NaN, mock()))
         assertThat(sut().inputs(ActionProgress.Prepared(42L), EventData.ActionBolusConfirmed(42L), bolus())).isNull()
     }
 
