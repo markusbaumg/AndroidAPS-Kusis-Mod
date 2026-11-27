@@ -2,8 +2,8 @@
 
 Sections (1) and (3) each belong to one `DOSING:` commit on branch `kusi/4.0.0-r2-loop-timing` (base
 `integration/kusi-4.0.0-r1`). The two commits are independent of each other: each one can be merged or reverted
-alone. Nothing here is installed or merged before the owner
-approves it.
+alone. Section (2) changes no code; it lists the remaining cadence differences for the owner. Nothing here is
+installed or merged before the owner approves it.
 
 Each section says: what, why, effect on dose and timing with numbers, how to revert, and which test failed before
 and passes after.
@@ -167,6 +167,19 @@ the change; logs in the track report):
 - `kusi/replay/.../LoopCadenceTableTest.kt` (both tests): new expected patterns above; before the change 13 rows of
   the first table and 24 delay rows of the sweep differed, exactly the rows marked as changed above.
 - Unchanged and passing: `PostCalculationRunnerTest` (all 20), all of `:workflow` (74 tests) and `:kusi:replay` (21).
+
+
+## (2) Remaining cadence differences against 3.4 at reading jitter (analysis, no code change)
+
+Measured by `LoopJitterCadenceTest` (test-only commit, real `PostCalculationRunner` with fix (1) against the 3.4.2.6
+`InvokeLoopWorker` rule, loop interval 1); full table and the list with numbers in `REPLAY_RESULTS.md` section 4b.
+In short: the port leaves out more readings than 3.4 (up to 30 of 61 per hour with readings 50 to 70 s apart or
+arriving late, and every reading less than 30 s after a looped one), all of them runs in which no SMB is allowed;
+it never left out a reading in which an SMB was allowed (x = 0 in all 91 rows). When database changes that are not
+readings come between readings, the port loops a left-out reading later with an SMB allowed and has up to a third
+more SMB-capable runs than 3.4 (41 against 31 per hour at SMB interval 1). Gaps of 6 to 12 min, backfill, readings
+less than 5 s apart and a reading during a running calculation behave the same in both. Nothing of this is changed;
+the owner decides (see the options in (1) and the track report).
 
 
 ## (3) SMB triangle: the SMB state of a run is cleared at its start (display only)
