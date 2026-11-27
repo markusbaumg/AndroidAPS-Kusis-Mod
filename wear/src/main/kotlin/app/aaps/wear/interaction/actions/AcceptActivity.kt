@@ -116,6 +116,7 @@ class AcceptActivity : AppCompatActivity() {
             ?.let { runCatching { Json.decodeFromString<EventData.WizardDetail>(it) }.getOrNull() }
 
         isWizardFlow = wizardDetail != null
+        val kusi = app.aaps.wear.kusi.confirm.KusiConfirm.matching(app.aaps.wear.kusi.confirm.KusiConfirm.decode(extras?.getString(app.aaps.wear.kusi.confirm.KusiConfirm.KEY_INPUTS)), actionKey, wizardDetail) // KUSI: watch confirm screen
 
         if (wizardDetail != null && actionKey.isNotEmpty()) {
             wizardBolusId = runCatching {
@@ -161,7 +162,7 @@ class AcceptActivity : AppCompatActivity() {
                                 // The other lines repeat what the detail page shows. A warning is the one thing the
                                 // page would otherwise drop, e.g. a dose capped to the max bolus.
                                 val warnings = lines.filter { (role, _) -> role == "WARNING" }.map { (_, text) -> text }
-                                WizardDetailPage(wizardDetail, correctionSteps, warnings) { correctionSteps = it }
+                                WizardDetailPage(wizardDetail, correctionSteps, warnings, kusiExtra = { total -> if (kusi != null) app.aaps.wear.kusi.confirm.KusiConfirmSections(app.aaps.wear.kusi.confirm.KusiConfirm.details(kusi, total)) }) { correctionSteps = it } // KUSI: watch confirm screen (kusiExtra)
                             } else {
                                 val curvedTitle = if (hasLines) title.ifEmpty { null } else null
                                 Box(modifier = Modifier.fillMaxSize()) {
@@ -208,6 +209,7 @@ class AcceptActivity : AppCompatActivity() {
                                                     textAlign = TextAlign.Center,
                                                 )
                                             }
+                                            if (kusi != null) app.aaps.wear.kusi.confirm.KusiConfirmSections(app.aaps.wear.kusi.confirm.KusiConfirm.details(kusi, null)) // KUSI: watch confirm screen
                                         }
                                     } else {
                                         val scrollState = rememberScrollState()
@@ -245,6 +247,7 @@ class AcceptActivity : AppCompatActivity() {
                                 carbs = wizardDetail?.carbs,
                                 eCarbs = wizardDetail?.eCarbsGrams ?: 0,
                                 onConfirm = { confirmationSent = true; confirm(correctionU) },
+                                kusiTop = app.aaps.wear.kusi.confirm.kusiConfirmTop(kusi?.let { app.aaps.wear.kusi.confirm.KusiConfirm.details(it, adjustedTotal) }), // KUSI: watch confirm screen
                             )
                         }
                     }
@@ -310,7 +313,7 @@ class AcceptActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun WizardConfirmPage(enabled: Boolean, totalInsulin: Double?, carbs: Int?, eCarbs: Int, onConfirm: () -> Unit) {
+private fun WizardConfirmPage(enabled: Boolean, totalInsulin: Double?, carbs: Int?, eCarbs: Int, onConfirm: () -> Unit, kusiTop: app.aaps.wear.kusi.confirm.KusiConfirmTop? = null) { // KUSI: watch confirm screen (kusiTop)
     val haptic = LocalHapticFeedback.current
     val fmt = remember { NumberFormat.DECIMAL_2 }
     Column(
@@ -321,9 +324,9 @@ private fun WizardConfirmPage(enabled: Boolean, totalInsulin: Double?, carbs: In
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = stringResource(R.string.confirm),
-            color = Color.White,
-            fontSize = 18.sp,
+            text = kusiTop?.word ?: stringResource(R.string.confirm), // KUSI: watch confirm screen (top warning, display only)
+            color = kusiTop?.color ?: Color.White, // KUSI: watch confirm screen
+            fontSize = if (kusiTop != null) 15.sp else 18.sp, // KUSI: watch confirm screen
             fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.height(14.dp))
@@ -340,7 +343,7 @@ private fun WizardConfirmPage(enabled: Boolean, totalInsulin: Double?, carbs: In
             Icon(
                 painter = painterResource(R.drawable.ic_confirm),
                 contentDescription = stringResource(R.string.confirm),
-                tint = ConfirmGreen,
+                tint = kusiTop?.color ?: ConfirmGreen, // KUSI: watch confirm screen
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -366,7 +369,7 @@ private fun WizardConfirmPage(enabled: Boolean, totalInsulin: Double?, carbs: In
 
 /** [warnings] are the master's warning lines, already localized, shown under the total so a capped dose is not taken for the calculated one. */
 @Composable
-private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: Int, warnings: List<String>, onCorrectionStepsChange: (Int) -> Unit) {
+private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: Int, warnings: List<String>, kusiExtra: @Composable (adjustedTotal: Double) -> Unit = {}, onCorrectionStepsChange: (Int) -> Unit) { // KUSI: watch confirm screen (kusiExtra)
     val fmt2 = remember { NumberFormat.DECIMAL_2 }
     val fmt1 = remember { NumberFormat.DECIMAL_1 }
     val haptic = LocalHapticFeedback.current
@@ -658,6 +661,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                 }
             }
         }
+        kusiExtra(adjustedTotal) // KUSI: watch confirm screen
     }
 }
 
