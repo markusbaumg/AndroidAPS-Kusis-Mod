@@ -3,8 +3,11 @@ package app.aaps
 import android.app.Application
 import android.app.LocaleManager
 import android.bluetooth.BluetoothDevice
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -52,6 +55,8 @@ import app.aaps.implementation.receivers.ChargingStateReceiver
 import app.aaps.implementation.receivers.KeepAliveWorker
 import app.aaps.implementation.receivers.NetworkChangeReceiver
 import app.aaps.implementation.receivers.TimeDateOrTZChangeReceiver
+import app.aaps.kusi.sensors.KusiPhoneSensors
+import app.aaps.plugins.aps.openAPSSMB.PhoneMovementDetector
 import app.aaps.settingsstore.AndroidStorage
 import app.aaps.settingsstore.IdleWorkerFactory
 import app.aaps.settingsstore.SettingsUnreadableNotification
@@ -528,9 +533,23 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         config.initCompleted()
         rxBus.send(EventAppInitialized())
 
-        // KUSI: phone-sensors. Also registers the accelerometer for PhoneMovementDetector, now only while the
-        // activity monitor uses it (was: registered here unconditionally). See KusiPhoneSensors.
         activityMonitoringRegistrar.registerIfPermitted(this)
+
+        // Register accelerometer so PhoneMovementDetector can tell AutoISF's activity monitor whether the phone is being carried
+        // KUSI: phone-sensors. KusiPhoneSensors (through registerIfPermitted above) registers the accelerometer, and only
+        // while the activity monitor uses it, so this stock block is skipped; it is kept unchanged so upstream edits merge.
+        if (!KusiPhoneSensors.REGISTERS_PHONE_SENSORS) try {
+            val sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+            val accelerometerSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            if (accelerometerSensor != null) {
+                sensorManager.registerListener(PhoneMovementDetector, accelerometerSensor, SensorManager.SENSOR_DELAY_NORMAL)
+                aapsLogger.debug(LTag.CORE, "Accelerometer sensor registered for phone movement detection")
+            } else {
+                aapsLogger.warn(LTag.CORE, "Accelerometer sensor not available on this device")
+            }
+        } catch (e: Exception) {
+            aapsLogger.error(LTag.CORE, "Failed to register accelerometer sensor", e)
+        }
 
         aapsLogger.debug("doInit end")
     }

@@ -1,8 +1,10 @@
 package app.aaps.kusi.sensors
 
+import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import app.aaps.ActivityMonitoringRegistrar
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
@@ -235,15 +237,63 @@ class KusiPhoneSensorsTest {
 
     // ---------------------------------------------------------------- the hooks
 
+    /** A context whose sensor service is [sensorManager]. Build.VERSION.SDK_INT is 0 in these tests. */
+    private val context: Context = mock {
+        on { getSystemService(Context.SENSOR_SERVICE) } doReturn sensorManager
+    }
+
     @Test
-    fun `stock code no longer registers either sensor itself`() {
+    fun `sync answers that it owns the registration`() {
+        assertThat(sut.sync(context)).isTrue()
+        assertThat(KusiPhoneSensors.REGISTERS_PHONE_SENSORS).isTrue()
+    }
+
+    @Test
+    fun `the registrar registers through KusiPhoneSensors only, its stock step counter code does not run`() {
+        val registrar = ActivityMonitoringRegistrar(sut, mock<AAPSLogger>())
+
+        repeat(3) { registrar.registerIfPermitted(context) } // start and two resumes, defaults
+
+        // Registered by KusiPhoneSensors (its state), and only once: the stock code below the guard would
+        // register the step counter a second time.
+        assertThat(sut.stepCounterRegistered).isTrue()
+        verifyStepCounterRegistered(1)
+        verifyAccelerometerRegistered(0)
+
+        detection.value = true // the accelerometer, which the stock registrar never registers
+        registrar.registerIfPermitted(context)
+        verifyAccelerometerRegistered(1)
+        verifyStepCounterRegistered(1)
+    }
+
+    @Test
+    fun `the registrar registers nothing when nothing needs the phone sensors (stock registered the step counter)`() {
+        graph.value = false
+        source.value = STEP_SOURCE_WATCH
+        val registrar = ActivityMonitoringRegistrar(sut, mock<AAPSLogger>())
+
+        registrar.registerIfPermitted(context)
+
+        verify(sensorManager, never()).registerListener(any<SensorEventListener>(), anyOrNull<Sensor>(), any<Int>())
+    }
+
+    @Test
+    fun `the stock registrations stay in the core files and are skipped by the kusi guards`() {
         val mainApp = findSource("app/src/main/kotlin/app/aaps/MainApp.kt").readText()
         val registrar = findSource("app/src/main/kotlin/app/aaps/ActivityMonitoringRegistrar.kt").readText()
 
-        assertThat(mainApp).doesNotContain("registerListener(")
+        // MainApp: the one accelerometer registration is inside the block the guard skips.
+        val guard = "if (!KusiPhoneSensors.REGISTERS_PHONE_SENSORS) try {"
         assertThat(mainApp).contains("activityMonitoringRegistrar.registerIfPermitted(this)")
-        assertThat(registrar).doesNotContain("registerListener(")
-        assertThat(registrar).contains("kusiPhoneSensors.sync(context) // KUSI: phone-sensors")
+        assertThat(mainApp).contains(guard)
+        assertThat(mainApp.split("registerListener(").size - 1).isEqualTo(1)
+        assertThat(mainApp.substringAfter(guard).substringBefore("catch (e: Exception)")).contains("registerListener(PhoneMovementDetector")
+
+        // Registrar: the guard is the first statement, before the stock step counter code.
+        assertThat(registrar).contains(
+            "fun registerIfPermitted(context: Context) {\n        if (kusiPhoneSensors.sync(context)) return // KUSI: phone-sensors"
+        )
+        assertThat(registrar.substringBefore("if (kusiPhoneSensors.sync(context)) return")).doesNotContain("registerListener(")
     }
 
     /** Test working directories differ between Gradle and IDE runs, so walk up to find the repository file. */

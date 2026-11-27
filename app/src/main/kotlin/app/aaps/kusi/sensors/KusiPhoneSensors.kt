@@ -64,10 +64,16 @@ object PhoneSensorNeed {
  *   way to forget its last count, so a second registration would book every step taken in between into
  *   one 5-minute block, which reads as activity.
  * - The accelerometer is registered and unregistered as the settings change. [PhoneMovementDetector]
- *   only remembers the time of the last movement, so a new registration simply starts from "not moved".
+ *   only remembers the time of its last movement and keeps it while unregistered, so after a new
+ *   registration it reads "moved" only if it saw a movement in the last 15 min while it was registered;
+ *   otherwise it reads "not moved" until the phone moves again.
  *
  * Settings are read through [Preferences.get], as the AutoISF plugin reads them (simple mode included),
  * at start, on every resume of the main screen, and when one of the three settings or simple mode changes.
+ *
+ * Hooks (`// KUSI: phone-sensors`): `ActivityMonitoringRegistrar.registerIfPermitted` calls [sync] first and
+ * returns when it answers true; MainApp's accelerometer block is skipped by [REGISTERS_PHONE_SENSORS]. The
+ * stock code stays in both files, unchanged and not run.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -87,13 +93,18 @@ class KusiPhoneSensors(
     @Volatile var accelerometerRegistered = false
         private set
 
-    /** At start and on every resume, in place of the stock registration. */
-    fun sync(context: Context) {
+    /**
+     * At start and on every resume, in place of the stock registration. Returns [REGISTERS_PHONE_SENSORS]
+     * (true): the caller's stock registration must not run as well, or the step counter would be registered
+     * whenever permitted, as in stock.
+     */
+    fun sync(context: Context): Boolean {
         val app = context.applicationContext ?: context
         attach(app.getSystemService(Context.SENSOR_SERVICE) as? SensorManager) {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
                 ContextCompat.checkSelfPermission(app, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
         }
+        return REGISTERS_PHONE_SENSORS
     }
 
     /** [sync] without the Android lookups, for tests. */
@@ -150,5 +161,11 @@ class KusiPhoneSensors(
             aapsLogger.error(LTag.CORE, "Failed to register the phone $name", e)
             false
         }
+    }
+
+    companion object {
+
+        /** This class registers both phone sensors; the stock registrations in the core files are skipped. */
+        const val REGISTERS_PHONE_SENSORS = true
     }
 }
