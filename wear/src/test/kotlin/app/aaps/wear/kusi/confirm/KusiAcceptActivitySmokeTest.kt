@@ -5,6 +5,10 @@ import android.content.Intent
 import android.os.Looper
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.KusiConfirmInputs
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import app.aaps.wear.R
 import app.aaps.wear.comm.DataLayerListenerServiceWear
 import app.aaps.wear.interaction.actions.AcceptActivity
 import com.google.common.truth.Truth.assertThat
@@ -19,7 +23,8 @@ import org.robolectric.annotation.Config
 
 /**
  * KUSI: watch confirm screen. The confirm screen opens and composes its first page with the values (bolus with
- * warnings, wizard), and without them as stock. A smoke test only: the look and the tap need the watch.
+ * warnings, wizard), and without them as stock; which texts are composed is read from the semantics tree. The look,
+ * the fit on the round screen and the tap need the watch.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "de-rDE-w225dp-h225dp-round-xhdpi")
@@ -46,6 +51,22 @@ class KusiAcceptActivitySmokeTest {
         return activity
     }
 
+    /** Every text the composed screen holds (the semantics tree; no Compose test library in :wear). */
+    private fun texts(activity: AcceptActivity): List<String> {
+        val composeView = activity.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as androidx.compose.ui.platform.ComposeView
+        val root = composeView.getChildAt(0) as androidx.compose.ui.node.RootForTest
+        val out = ArrayList<String>()
+        fun walk(n: SemanticsNode) {
+            n.config.getOrNull(SemanticsProperties.Text)?.forEach { out += it.text }
+            n.children.forEach(::walk)
+        }
+        walk(root.semanticsOwner.unmergedRootSemanticsNode)
+        return out
+    }
+
+    private fun string(id: Int) = RuntimeEnvironment.getApplication().getString(id)
+    private val effectHeader get() = string(R.string.kusi_confirm_section_effect).uppercase()
+
     private val worried = KusiConfirmInputs(
         bolusId = 42L, kind = KusiConfirmInputs.KIND_BOLUS, insulin = 4.5, carbs = 20, requestedInsulin = 6.0, requestedCarbs = 20, unitsMgdl = false,
         now = now, bgMgdl = 65.0, bgTimestamp = now - 120_000L, deltaMgdl = -12.0, arrow = "↓", lowMarkMgdl = 70.0, isfMgdl = 45.0, ic = 13.0,
@@ -53,15 +74,33 @@ class KusiAcceptActivitySmokeTest {
     )
 
     @Test
-    fun `a bolus with warnings opens`() {
+    fun `a bolus with warnings shows the master's lines, then warnings and effect`() {
         val activity = open(intent(EventData.ActionBolusConfirmed(42L), listOf("BOLUS" to "Bolus: 4,50 U", "CARBS" to "KH: 20 g"), worried))
         assertThat(activity.isFinishing).isFalse()
+        val shown = texts(activity)
+        // the master's lines first (unchanged), then the warning chip (low and falling: "TIEF · FÄLLT"), then the effect card
+        val lines = shown.indexOf("KH: 20 g")
+        val chip = shown.indexOfFirst { it.startsWith(string(R.string.kusi_confirm_w_low)) }
+        val effect = shown.indexOf(effectHeader)
+        assertThat(shown.indexOf("Bolus: 4,50 U")).isAtLeast(0)
+        assertThat(listOf(shown.indexOf("Bolus: 4,50 U"), lines, chip, effect)).isInStrictOrder()
     }
 
     @Test
-    fun `values of another confirm leave the stock screen`() {
+    fun `values of another confirm are not shown, the stock lines are`() {
         val activity = open(intent(EventData.ActionBolusConfirmed(43L), listOf("BOLUS" to "Bolus: 4,50 U"), worried))
         assertThat(activity.isFinishing).isFalse()
+        val shown = texts(activity)
+        assertThat(shown).contains("Bolus: 4,50 U")
+        assertThat(shown.filter { it.startsWith(string(R.string.kusi_confirm_w_low)) }).isEmpty()
+        assertThat(shown).containsNoneOf(effectHeader, string(R.string.kusi_confirm_section_timing).uppercase())
+    }
+
+    @Test
+    fun `without values the screen is stock`() {
+        val shown = texts(open(intent(EventData.ActionBolusConfirmed(42L), listOf("BOLUS" to "Bolus: 4,50 U"), null)))
+        assertThat(shown).contains("Bolus: 4,50 U")
+        assertThat(shown).doesNotContain(effectHeader)
     }
 
     @Test
@@ -74,5 +113,7 @@ class KusiAcceptActivitySmokeTest {
         val inputs = worried.copy(bolusId = 77L, kind = KusiConfirmInputs.KIND_WIZARD, insulin = 2.0, carbs = 30, requestedInsulin = null, requestedCarbs = null, maxBolus = 10.0)
         val activity = open(intent(EventData.ActionWizardConfirmed(77L), listOf("BOLUS" to "Bolus: 2,00 U"), inputs, wd))
         assertThat(activity.isFinishing).isFalse()
+        // the calculation page carries the effect card
+        assertThat(texts(activity)).contains(effectHeader)
     }
 }
