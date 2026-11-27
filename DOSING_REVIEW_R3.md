@@ -87,3 +87,79 @@ under Robolectric with the limits of the real keys (`KusiSmbMinutesRowTest`).
 **Revert.** `git revert` the commit, or set the two literals back to 120. A stored 240 is then read as 240 again
 until a slider is touched (the state of round 1 and 2). `KusiSmbMinutesRowTest` and the changed tests have to be
 reverted with it (same commit).
+
+
+## (2) History cleanup: records still in force are never deleted
+
+Commit subject: `DOSING: history cleanup keeps the records still in force (profile, running mode, temp target)`
+
+No dosing formula, limit or timing changes. It is listed here because the rows concerned are loop inputs: the
+profile of a past moment (IOB of temporary basals, TDD), the running mode and the temporary target. The commit only
+ever keeps rows that stock deletes; it never deletes a row stock keeps. It stands on its own (it also closes the
+holes for the stock six months) and is the precondition for section (3), which makes the history short.
+
+**What.** `AppRepository.cleanupDatabase` (`database/impl`) deletes rows with `timestamp < than`. For four tables
+the time to delete before now comes from the new `database/impl/.../kusi/KusiCleanupProtection`, at four call sites
+marked `// KUSI: history-protection` (plus one line that reads the clock). The stock conditions around them are
+unchanged.
+
+| table | stock AAPS 4.0.0 (cited from `cleanupDatabase`) | hole | kusi: delete before the earliest of the cutoff and the start of ... |
+| --- | --- | --- | --- |
+| effective profile switch | `if (...getEffectiveProfileSwitchDataFromTime(than + 1).any { it.originalDuration == 0L }) deleteOlderThan(than)`: all rows stay until a permanent one starts inside the window | then the one that was in force from the cutoff until that newer one goes too: no profile for that stretch | the one in force at the cutoff |
+| profile switch | `if (...getProfileSwitchDataFromTime(than + 1).any { it.duration == 0L }) deleteOlderThan(than)` | a permanent one dated in the future counts as "inside the window" and lets the one in force now be deleted; a temporary one in force that started before the cutoff is deleted | the permanent and the temporary one in force now, and those in force at the cutoff |
+| running mode | `if (...getRunningModeDataFromTime(than + 1).any { it.duration == 0L }) deleteOlderThan(than)` | "loop disabled" is stored with `Int.MAX_VALUE` minutes, not with 0. When a permanent mode starts inside the window, a "disabled" older than the cutoff is deleted: **the loop would run again** | the permanent and the temporary one in force now, and those in force at the cutoff |
+| temporary target | `deleteOlderThan(than)`, no condition | one still running that started before the cutoff is deleted (a scene without an end stores `Long.MAX_VALUE`) | the oldest one still running now |
+
+The kusi 3.4 build had this rule for the effective profile switch (in force at the cutoff), the profile switch and
+the running mode (in force now); commit 94e5736dbe, audit row 8. The temporary target and "at the cutoff" for
+profile switch and running mode are new here, because AAPS 4 has open-ended temporary records that 3.4 did not have.
+
+**Why it matters for dosing.** `ProfileFunctionImpl.getProfile(time)` reads the effective profile switch in force
+at `time` and returns null when there is none. `IobCobCalculatorPlugin` then leaves the record out:
+`val profile = profileFunction.getProfile(t.timestamp) ?: continue` for every temporary basal in the DIA window
+(`calculateIobToTimeFromTempBasalsIncludingConvertedExtended`, `getCalculationToTimeTempBasals`). So after a
+cleanup that deleted the profile of "before the last profile switch", the basal IOB of all temporary basals that
+started before that switch is missing until they are older than DIA: IOB too low after high temps (more insulin
+than intended), too high after zero temps. `TddCalculatorImpl.sumInterval` returns null for such a day
+(`allowMissingData = false`), so the 7 day TDD of dynamic ISF is missing.
+
+When it happens: the previous effective profile switch is older than the kept history, a new permanent one is made
+(a profile switch, also with a percentage or time shift, or the end of a temporary one), and the daily cleanup runs
+while temporary basals from before the switch are still inside DIA (6 h for the owner), or within the 8 days the
+TDD looks back. With six months of history that needs a profile unchanged for six months; with the 14 days of the
+3.4 build or the 16 days of section (3) it needs one unchanged for about two weeks, which is the normal case. The
+profile cache of `ProfileFunctionImpl` hides it for times already looked up, until the cache is cleared or the app
+restarts.
+
+**Effect, numbers.** Rows kept in addition: at most one effective profile switch, and the few profile switches,
+running modes and temporary targets between the oldest protected start and the cutoff. No effect on any other
+table. For the owner today, with nothing in force older than the cutoff apart from what stock already keeps: no row
+more, no dose different. The difference appears only in the situations of the table, and there the loop gets the
+input it had before the cleanup ran.
+
+`cleanupDatabase` has three callers: the daily automatic pass (`PeriodicMaintenance`), the "cleanup" button of the
+maintenance screen (93 days, fixed) and the full-sync cleanup of the NSClient screen. All three get the protection.
+
+**Checked and left as it is.**
+
+- Boluses, temporary basals, extended boluses, carbs, glucose values, APS results, steps and heart rate have no
+  "in force" form that outlives a short history: a temporary basal lasts at most hours, the others are points in
+  time. Their lookbacks are listed in section (3).
+- The "in force now" queries use the phone's clock (`Clock.System`), as the device status rule of the same function
+  does. With a clock that jumped forward a temporary record can look expired; the clock-jump limit of
+  `PeriodicMaintenance` (the cutoff moves at most 2 days per pass) still applies, and the "at the cutoff" queries
+  do not depend on the clock.
+- Invalidated rows are not protected (the queries ask for `isValid = 1`); they are not in force.
+
+**Tests.**
+
+| test | before | after |
+| --- | --- | --- |
+| `:database:impl` jvmTest `KusiCleanupProtectionDbTest` (9, real SQLite file, through `AppRepository.cleanupDatabase` with a 14 day cutoff): in-force profile switch 40 days old survives (alone: stock rule; with a future-dated one; a temporary one), every time inside the window keeps its profile, a loop disabled 20 days ago stays disabled, a temporary target without an end survives, expired ones are deleted | 5 fail, the 4 marked "stock" and "expired" pass | pass |
+| `:database:impl` `KusiCleanupProtectionTest` (6, androidHostTest, queries mocked): the rule alone, and that the result is never later than the cutoff | new | pass |
+
+`jvmTest` of `:database:impl` is the only place where the cleanup SQL runs against a real SQLite (the module's own
+comment calls them "desktop tests"; they are plain JVM unit tests of this one module, no desktop app is built).
+
+**Revert.** `git revert` the commit: the four call sites go back to `deleteOlderThan(than)`. Do not revert it while
+section (3) is in and the history is set below six months.

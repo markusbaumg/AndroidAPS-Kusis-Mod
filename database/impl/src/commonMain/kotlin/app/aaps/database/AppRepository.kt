@@ -26,6 +26,7 @@ import app.aaps.database.entities.UserEntry
 import app.aaps.database.entities.data.NewEntries
 import app.aaps.database.entities.embedments.InterfaceIDs
 import app.aaps.database.entities.interfaces.DBEntry
+import app.aaps.database.kusi.KusiCleanupProtection
 import app.aaps.database.transactions.Transaction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -200,6 +201,7 @@ class AppRepository internal constructor(
      */
     suspend fun cleanupDatabase(than: Long, deleteTrackedChanges: Boolean): String {
         database.useWriterConnection { connection -> connection.usePrepared("PRAGMA optimize") { it.step() } }
+        val kusiNow = Clock.System.now().toEpochMilliseconds() // KUSI: history-protection, see KusiCleanupProtection
         val removed = mutableListOf<Pair<String, Int>>()
         removed.add(Pair("APSResult", database.apsResultDao.deleteOlderThan(than)))
         removed.add(Pair("GlucoseValue", database.glucoseValueDao.deleteOlderThan(than)))
@@ -209,14 +211,14 @@ class AppRepository internal constructor(
         removed.add(Pair("Bolus", database.bolusDao.deleteOlderThan(than)))
         removed.add(Pair("TotalDailyDose", database.totalDailyDoseDao.deleteOlderThan(than)))
         removed.add(Pair("Carbs", database.carbsDao.deleteOlderThan(than)))
-        removed.add(Pair("TemporaryTarget", database.temporaryTargetDao.deleteOlderThan(than)))
+        removed.add(Pair("TemporaryTarget", database.temporaryTargetDao.deleteOlderThan(KusiCleanupProtection.temporaryTargetCutoff(database.temporaryTargetDao, than, kusiNow)))) // KUSI: history-protection
         removed.add(Pair("BolusCalculatorResult", database.bolusCalculatorResultDao.deleteOlderThan(than)))
         // keep at least one permanent EPS (don't delete if only expired temporaries exist within window)
         if (database.effectiveProfileSwitchDao.getEffectiveProfileSwitchDataFromTime(than + 1).any { it.originalDuration == 0L })
-            removed.add(Pair("EffectiveProfileSwitch", database.effectiveProfileSwitchDao.deleteOlderThan(than)))
+            removed.add(Pair("EffectiveProfileSwitch", database.effectiveProfileSwitchDao.deleteOlderThan(KusiCleanupProtection.effectiveProfileSwitchCutoff(database.effectiveProfileSwitchDao, than)))) // KUSI: history-protection
         // keep at least one permanent PS
         if (database.profileSwitchDao.getProfileSwitchDataFromTime(than + 1).any { it.duration == 0L })
-            removed.add(Pair("ProfileSwitch", database.profileSwitchDao.deleteOlderThan(than)))
+            removed.add(Pair("ProfileSwitch", database.profileSwitchDao.deleteOlderThan(KusiCleanupProtection.profileSwitchCutoff(database.profileSwitchDao, than, kusiNow)))) // KUSI: history-protection
         removed.add(Pair("ApsResult", database.apsResultDao.deleteOlderThan(than)))
         // keep version history database.versionChangeDao.deleteOlderThan(than)
         removed.add(Pair("UserEntry", database.userEntryDao.deleteOlderThan(than)))
@@ -230,7 +232,7 @@ class AppRepository internal constructor(
         removed.add(Pair("DeviceStatus", database.deviceStatusDao.deleteOlderThan(deviceStatusThan)))
         // keep at least one permanent RM (don't delete if only expired temporaries exist within window)
         if (database.runningModeDao.getRunningModeDataFromTime(than + 1).any { it.duration == 0L })
-            removed.add(Pair("RunningMode", database.runningModeDao.deleteOlderThan(than)))
+            removed.add(Pair("RunningMode", database.runningModeDao.deleteOlderThan(KusiCleanupProtection.runningModeCutoff(database.runningModeDao, than, kusiNow)))) // KUSI: history-protection
         removed.add(Pair("HeartRate", database.heartRateDao.deleteOlderThan(than)))
         removed.add(Pair("StepsCount", database.stepsCountDao.deleteOlderThan(than)))
 
