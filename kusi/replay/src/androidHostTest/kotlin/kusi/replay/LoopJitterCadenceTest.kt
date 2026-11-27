@@ -19,6 +19,7 @@ import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.workflow.PostCalculationData
 import app.aaps.workflow.PostCalculationRunner
 import app.aaps.workflow.WorkflowChainData
+import app.aaps.workflow.kusi.LoopTriggerSmbRule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
@@ -94,6 +95,17 @@ class LoopJitterCadenceTest : TestBaseWithProfile() {
 
     enum class Version { PORT, V34 }
 
+    /**
+     * Which SMB rule the port's trigger uses. [REAL] is the production `PostCalculationRunner`. The others run a copy
+     * of `isLoopRunDue` in this test ([copyOfTrigger]) that differs only in its last statement, the SMB rule:
+     * [COPY_CURRENT] the production rule (`LoopTriggerSmbRule`; it must give exactly what [REAL] gives, which checks
+     * the copy of the rest), [BEFORE_FIX] the rule before the round 2 `DOSING:` commit 0431e0736c (full SMB interval,
+     * no tolerance), [OPTION_A] owner option (a) of `DOSING_REVIEW_R2.md` (1): left out only while the gate refuses
+     * an SMB now and the full interval ends within the window (the old upper edge), [NO_SMB_SKIP] owner option (b):
+     * no SMB skip at loop interval 1. Only [REAL] is in production.
+     */
+    enum class PortRule(val label: String) { REAL("after"), COPY_CURRENT("after (copy)"), BEFORE_FIX("before"), OPTION_A("(a)"), NO_SMB_SKIP("(b)") }
+
     data class Run(val gate: Long, val reading: Long, val smbPossible: Boolean, val byNewBg: Boolean)
 
     class Outcome(val runs: List<Run>, val lost: Int, val log: List<String>)
@@ -124,7 +136,37 @@ class LoopJitterCadenceTest : TestBaseWithProfile() {
 
     private class Running(val start: Long, val gate: Long, val newest: Long?, val newBg: Boolean)
 
-    private fun simulate(s: Scenario, c: Cfg, v: Version): Outcome {
+    /**
+     * `PostCalculationRunner.invokeLoop` / `isLoopRunDue` at loop interval 1, with the SMB rule of [rule]. True when the
+     * loop runs for [newest]. Kept line by line with the production code; [COPY_CURRENT][PortRule.COPY_CURRENT] is
+     * compared with the real runner in every scenario (`the copy of the trigger gives what the real trigger gives`).
+     */
+    private fun copyOfTrigger(rule: PortRule, newest: Long?, lastRun: Long, lastBolus: Long?, now: Long, c: Cfg): Boolean {
+        newest ?: return false
+        val sinceLastRun = newest - lastRun
+        if (sinceLastRun <= 0) return false
+        val loopInterval = T.mins(1).msecs()
+        if (sinceLastRun < loopInterval - READING_JITTER_MS) return false
+        if (sinceLastRun >= T.mins(5).msecs() - READING_JITTER_MS) return true
+        if (!c.smb) return true
+        val lastBolusTime = lastBolus ?: 0L
+        val window = loopInterval - READING_JITTER_MS
+        val fullInterval = T.mins(c.smbInterval.toLong()).msecs()
+        return when (rule) {
+            PortRule.REAL         -> error("REAL runs the production runner")
+            PortRule.COPY_CURRENT -> !LoopTriggerSmbRule.waitForNextRun(lastBolusTime, c.smbInterval, now, window)
+            // 0431e0736c^: the four lines the DOSING commit replaced
+            PortRule.BEFORE_FIX   -> {
+                val smbFreeAt = lastBolusTime + fullInterval
+                if (smbFreeAt <= now) true else smbFreeAt >= now + window
+            }
+
+            PortRule.OPTION_A     -> !(SmbIntervalGate.tooSoon(lastBolusTime, c.smbInterval, now) && lastBolusTime + fullInterval < now + window)
+            PortRule.NO_SMB_SKIP  -> true
+        }
+    }
+
+    private fun simulate(s: Scenario, c: Cfg, v: Version, rule: PortRule = PortRule.REAL): Outcome {
         val arrivals = ArrayDeque(s.readings.sortedWith(compareBy({ it.arrival }, { it.ts })))
         val others = ArrayDeque(s.otherChanges.sorted())
         val bolusRecords = PriorityQueue<Long>()
@@ -191,10 +233,15 @@ class LoopJitterCadenceTest : TestBaseWithProfile() {
                         Version.PORT -> {
                             smbPossible = c.smb && !inFlight && (lastBolus == null || !SmbIntervalGate.tooSoon(lastBolus, c.smbInterval, gate))
                             val unused = newest != null && newest > portLast
-                            newestForRunner = newest
-                            val before = portLast
-                            runBlocking { runner().run(job = "main", generation = 1L, isStopped = { false }) }
-                            ran = portLast != before
+                            if (rule == PortRule.REAL) {
+                                newestForRunner = newest
+                                val before = portLast
+                                runBlocking { runner().run(job = "main", generation = 1L, isStopped = { false }) }
+                                ran = portLast != before
+                            } else {
+                                ran = copyOfTrigger(rule, newest, portLast, lastBolus, gate, c)
+                                if (ran) portLast = newest!!
+                            }
                             if (!ran && unused && smbPossible) lost++
                         }
 
@@ -415,6 +462,168 @@ class LoopJitterCadenceTest : TestBaseWithProfile() {
         if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
     }
 
+    /** The copy used for the rule variants must be the production trigger apart from the SMB rule: same runs in every case. */
+    @Test
+    fun `the copy of the trigger gives what the real trigger gives`() {
+        val problems = ArrayList<String>()
+        for (s in scenarios) for (c in cfgs) {
+            val real = simulate(s, c, Version.PORT, PortRule.REAL)
+            val copy = simulate(s, c, Version.PORT, PortRule.COPY_CURRENT)
+            if (real.runs != copy.runs || real.lost != copy.lost)
+                problems += "${s.name} | ${c.text}: real ${real.runs.size} runs, x ${real.lost}; copy ${copy.runs.size} runs, x ${copy.lost}"
+        }
+        if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
+    }
+
+    private val variantRules = listOf(PortRule.BEFORE_FIX, PortRule.REAL, PortRule.OPTION_A, PortRule.NO_SMB_SKIP)
+
+    /** Oldest reading (s at its trigger) that an SMB-capable run used: 20 s when every such run comes with its own reading. */
+    private fun oldestSmbReadingSec(runs: List<Run>): Long = runs.filter { it.smbPossible }.maxOfOrNull { (it.gate - it.reading) / 1000 } ?: 0
+
+    /** runs, S, x, runs not started by a reading, longest gap (s), oldest reading of an S run (s); x is "-" for 3.4. */
+    private fun summary(o: Outcome, withX: Boolean = true): String =
+        listOf(o.runs.size, o.runs.count { it.smbPossible }, if (withX) o.lost else "-", o.runs.count { !it.byNewBg }, longestGapSec(o.runs), oldestSmbReadingSec(o.runs))
+            .joinToString(" ")
+
+    /**
+     * Expected per scenario and setting, for the trigger before the round 2 fix, after it (production), owner option
+     * (a), owner option (b), and 3.4.2.6: "runs S x n gap age" (see [summary]).
+     */
+    private val expectedRules: Map<String, String> = linkedMapOf(
+        "every-60s | SMB 1 min, bolus +3.5 s" to "before: 31 31 30 0 120 20 | after: 61 61 0 0 60 20 | (a): 61 61 0 0 60 20 | (b): 61 61 0 0 60 20 | 3.4: 61 61 - 0 60 20",
+        "every-60s | SMB 1 min, bolus +10.5 s" to "before: 31 31 0 0 120 20 | after: 31 31 0 0 120 20 | (a): 31 31 0 0 120 20 | (b): 61 31 0 0 60 20 | 3.4: 61 31 - 0 60 20",
+        "every-60s | SMB 1 min, bolus +20.5 s" to "before: 31 31 0 0 120 20 | after: 31 31 0 0 120 20 | (a): 31 31 0 0 120 20 | (b): 61 31 0 0 60 20 | 3.4: 61 31 - 0 60 20",
+        "every-60s | SMB 1 min, bolus +30.5 s" to "before: 31 31 0 0 120 20 | after: 31 31 0 0 120 20 | (a): 31 31 0 0 120 20 | (b): 61 31 0 0 70 20 | 3.4: 61 31 - 0 70 20",
+        "every-60s | SMB 3 min, bolus +3.5 s" to "before: 46 16 15 0 120 20 | after: 61 21 0 0 60 20 | (a): 61 21 0 0 60 20 | (b): 61 21 0 0 60 20 | 3.4: 61 21 - 0 60 20",
+        "every-60s | SMB 3 min, bolus +20.5 s" to "before: 46 16 0 0 120 20 | after: 46 16 0 0 120 20 | (a): 46 16 0 0 120 20 | (b): 61 16 0 0 60 20 | 3.4: 61 16 - 0 60 20",
+        "every-60s | SMB off" to "before: 61 0 0 0 60 0 | after: 61 0 0 0 60 0 | (a): 61 0 0 0 60 0 | (b): 61 0 0 0 60 0 | 3.4: 61 0 - 0 60 0",
+        "alternating-50-70s | SMB 1 min, bolus +3.5 s" to "before: 31 31 0 0 120 20 | after: 31 31 0 0 120 20 | (a): 31 31 0 0 120 20 | (b): 61 31 0 0 70 20 | 3.4: 61 31 - 0 70 20",
+        "alternating-50-70s | SMB 1 min, bolus +10.5 s" to "before: 31 31 0 0 120 20 | after: 31 31 0 0 120 20 | (a): 31 31 0 0 120 20 | (b): 61 31 0 0 69 20 | 3.4: 61 31 - 0 69 20",
+        "alternating-50-70s | SMB 1 min, bolus +20.5 s" to "before: 31 31 0 0 120 20 | after: 31 31 0 0 120 20 | (a): 31 31 0 0 120 20 | (b): 61 31 0 0 60 20 | 3.4: 61 31 - 0 60 20",
+        "alternating-50-70s | SMB 1 min, bolus +30.5 s" to "before: 61 31 0 0 70 20 | after: 61 31 0 0 70 20 | (a): 61 31 0 0 70 20 | (b): 61 31 0 0 70 20 | 3.4: 61 31 - 0 70 20",
+        "alternating-50-70s | SMB 3 min, bolus +3.5 s" to "before: 46 16 0 0 120 20 | after: 46 16 0 0 120 20 | (a): 46 16 0 0 120 20 | (b): 61 16 0 0 70 20 | 3.4: 61 16 - 0 70 20",
+        "alternating-50-70s | SMB 3 min, bolus +20.5 s" to "before: 61 16 0 0 70 20 | after: 46 16 0 0 120 20 | (a): 61 16 0 0 70 20 | (b): 61 16 0 0 70 20 | 3.4: 61 16 - 0 70 20",
+        "alternating-50-70s | SMB off" to "before: 61 0 0 0 70 0 | after: 61 0 0 0 70 0 | (a): 61 0 0 0 70 0 | (b): 61 0 0 0 70 0 | 3.4: 61 0 - 0 70 0",
+        "random-50-70s | SMB 1 min, bolus +3.5 s" to "before: 35 35 12 0 133 20 | after: 44 44 0 0 122 20 | (a): 44 44 0 0 122 20 | (b): 61 44 0 0 70 20 | 3.4: 61 44 - 0 70 20",
+        "random-50-70s | SMB 1 min, bolus +10.5 s" to "before: 31 31 10 0 140 20 | after: 35 35 0 0 133 20 | (a): 35 35 0 0 133 20 | (b): 61 35 0 0 70 20 | 3.4: 61 35 - 0 70 20",
+        "random-50-70s | SMB 1 min, bolus +20.5 s" to "before: 31 31 0 0 140 20 | after: 31 31 0 0 140 20 | (a): 31 31 0 0 140 20 | (b): 61 31 0 0 70 20 | 3.4: 61 31 - 0 70 20",
+        "random-50-70s | SMB 1 min, bolus +30.5 s" to "before: 37 31 0 0 140 20 | after: 37 31 0 0 140 20 | (a): 37 31 0 0 140 20 | (b): 61 31 0 0 70 20 | 3.4: 61 31 - 0 70 20",
+        "random-50-70s | SMB 3 min, bolus +3.5 s" to "before: 50 17 4 0 129 20 | after: 51 17 0 0 124 20 | (a): 51 17 0 0 124 20 | (b): 61 17 0 0 70 20 | 3.4: 61 17 - 0 70 20",
+        "random-50-70s | SMB 3 min, bolus +20.5 s" to "before: 49 16 0 0 140 20 | after: 46 16 0 0 140 20 | (a): 49 16 0 0 140 20 | (b): 61 16 0 0 70 20 | 3.4: 61 16 - 0 70 20",
+        "random-50-70s | SMB off" to "before: 61 0 0 0 70 0 | after: 61 0 0 0 70 0 | (a): 61 0 0 0 70 0 | (b): 61 0 0 0 70 0 | 3.4: 61 0 - 0 70 0",
+        "arrival-lag-0-20s | SMB 1 min, bolus +3.5 s" to "before: 35 35 11 0 130 39 | after: 42 42 0 0 128 39 | (a): 42 42 0 0 128 39 | (b): 61 42 0 0 77 39 | 3.4: 61 42 - 0 77 39",
+        "arrival-lag-0-20s | SMB 1 min, bolus +10.5 s" to "before: 32 32 3 0 132 39 | after: 34 34 0 0 132 39 | (a): 34 34 0 0 132 39 | (b): 61 34 0 0 72 39 | 3.4: 61 34 - 0 72 39",
+        "arrival-lag-0-20s | SMB 1 min, bolus +20.5 s" to "before: 32 31 1 0 136 38 | after: 31 31 0 0 133 39 | (a): 31 31 0 0 133 39 | (b): 61 31 0 0 78 39 | 3.4: 61 31 - 0 78 39",
+        "arrival-lag-0-20s | SMB 1 min, bolus +30.5 s" to "before: 41 31 0 0 136 38 | after: 40 31 0 0 136 38 | (a): 41 31 0 0 136 38 | (b): 61 31 0 0 78 38 | 3.4: 61 31 - 0 78 38",
+        "arrival-lag-0-20s | SMB 3 min, bolus +3.5 s" to "before: 51 17 2 0 131 38 | after: 54 18 0 0 134 39 | (a): 54 18 0 0 134 39 | (b): 61 18 0 0 78 39 | 3.4: 61 18 - 0 78 39",
+        "arrival-lag-0-20s | SMB 3 min, bolus +20.5 s" to "before: 48 16 0 0 134 38 | after: 47 16 0 0 134 38 | (a): 48 16 0 0 134 38 | (b): 61 16 0 0 78 38 | 3.4: 61 16 - 0 78 38",
+        "arrival-lag-0-20s | SMB off" to "before: 61 0 0 0 78 0 | after: 61 0 0 0 78 0 | (a): 61 0 0 0 78 0 | (b): 61 0 0 0 78 0 | 3.4: 61 0 - 0 78 0",
+        "pair-8s | SMB 1 min, bolus +3.5 s" to "before: 35 35 26 0 120 32 | after: 61 61 0 0 60 20 | (a): 61 61 0 0 60 20 | (b): 61 61 0 0 60 20 | 3.4: 70 61 - 0 60 20",
+        "pair-8s | SMB 1 min, bolus +10.5 s" to "before: 35 35 0 0 120 32 | after: 35 35 0 0 120 32 | (a): 35 35 0 0 120 32 | (b): 61 31 5 0 60 20 | 3.4: 70 35 - 0 60 32",
+        "pair-8s | SMB 1 min, bolus +20.5 s" to "before: 44 35 0 0 120 32 | after: 44 35 0 0 120 32 | (a): 44 35 0 0 120 32 | (b): 61 31 5 0 60 20 | 3.4: 70 35 - 0 60 32",
+        "pair-8s | SMB 1 min, bolus +30.5 s" to "before: 31 31 0 0 120 20 | after: 31 31 0 0 120 20 | (a): 31 31 0 0 120 20 | (b): 61 31 0 0 70 20 | 3.4: 65 31 - 0 70 20",
+        "pair-8s | SMB 3 min, bolus +3.5 s" to "before: 53 18 9 0 120 32 | after: 61 21 0 0 60 20 | (a): 61 21 0 0 60 20 | (b): 61 21 0 0 60 20 | 3.4: 70 21 - 0 60 20",
+        "pair-8s | SMB 3 min, bolus +20.5 s" to "before: 46 16 3 0 120 20 | after: 61 18 0 0 80 32 | (a): 61 18 0 0 80 32 | (b): 61 16 3 0 60 20 | 3.4: 70 18 - 0 60 32",
+        "pair-8s | SMB off" to "before: 61 0 0 0 60 0 | after: 61 0 0 0 60 0 | (a): 61 0 0 0 60 0 | (b): 61 0 0 0 60 0 | 3.4: 70 0 - 0 60 0",
+        "pair-3s | SMB 1 min, bolus +3.5 s" to "before: 31 31 30 0 120 20 | after: 61 61 0 0 60 20 | (a): 61 61 0 0 60 20 | (b): 61 61 0 0 60 20 | 3.4: 61 61 - 0 60 20",
+        "pair-3s | SMB 1 min, bolus +10.5 s" to "before: 31 31 0 0 120 20 | after: 31 31 0 0 120 20 | (a): 31 31 0 0 120 20 | (b): 61 31 0 0 60 20 | 3.4: 61 31 - 0 60 20",
+        "pair-3s | SMB 1 min, bolus +20.5 s" to "before: 31 31 0 0 120 20 | after: 31 31 0 0 120 20 | (a): 31 31 0 0 120 20 | (b): 61 31 0 0 60 20 | 3.4: 61 31 - 0 60 20",
+        "pair-3s | SMB 1 min, bolus +30.5 s" to "before: 31 31 0 0 120 20 | after: 31 31 0 0 120 20 | (a): 31 31 0 0 120 20 | (b): 61 31 0 0 70 20 | 3.4: 61 31 - 0 70 20",
+        "pair-3s | SMB 3 min, bolus +3.5 s" to "before: 46 16 15 0 120 20 | after: 61 21 0 0 60 20 | (a): 61 21 0 0 60 20 | (b): 61 21 0 0 60 20 | 3.4: 61 21 - 0 60 20",
+        "pair-3s | SMB 3 min, bolus +20.5 s" to "before: 46 16 0 0 120 20 | after: 46 16 0 0 120 20 | (a): 46 16 0 0 120 20 | (b): 61 16 0 0 60 20 | 3.4: 61 16 - 0 60 20",
+        "pair-3s | SMB off" to "before: 61 0 0 0 60 0 | after: 61 0 0 0 60 0 | (a): 61 0 0 0 60 0 | (b): 61 0 0 0 60 0 | 3.4: 61 0 - 0 60 0",
+        "early-extra-10s | SMB 1 min, bolus +3.5 s" to "before: 35 35 26 0 120 20 | after: 53 53 0 0 110 30 | (a): 53 53 0 0 110 30 | (b): 61 52 9 0 70 20 | 3.4: 70 53 - 0 60 30",
+        "early-extra-10s | SMB 1 min, bolus +10.5 s" to "before: 35 35 1 0 130 30 | after: 35 35 0 0 120 20 | (a): 35 35 0 0 120 20 | (b): 61 35 0 0 70 20 | 3.4: 70 35 - 0 60 20",
+        "early-extra-10s | SMB 1 min, bolus +20.5 s" to "before: 31 31 0 0 130 20 | after: 31 31 0 0 130 20 | (a): 31 31 0 0 130 20 | (b): 61 31 0 0 70 20 | 3.4: 66 31 - 0 60 20",
+        "early-extra-10s | SMB 1 min, bolus +30.5 s" to "before: 35 31 0 0 130 20 | after: 35 31 0 0 130 20 | (a): 35 31 0 0 130 20 | (b): 61 31 0 0 70 20 | 3.4: 70 31 - 0 70 20",
+        "early-extra-10s | SMB 3 min, bolus +3.5 s" to "before: 52 18 9 0 110 20 | after: 55 19 0 0 120 30 | (a): 55 19 0 0 120 30 | (b): 61 18 7 0 70 20 | 3.4: 70 19 - 0 60 30",
+        "early-extra-10s | SMB 3 min, bolus +20.5 s" to "before: 48 16 0 0 130 20 | after: 46 16 0 0 130 20 | (a): 48 16 0 0 130 20 | (b): 61 16 0 0 70 20 | 3.4: 68 16 - 0 60 20",
+        "early-extra-10s | SMB off" to "before: 61 0 0 0 70 0 | after: 61 0 0 0 70 0 | (a): 61 0 0 0 70 0 | (b): 61 0 0 0 70 0 | 3.4: 70 0 - 0 60 0",
+        "gap-6min | SMB 1 min, bolus +3.5 s" to "before: 29 29 27 0 360 20 | after: 56 56 0 0 360 20 | (a): 56 56 0 0 360 20 | (b): 56 56 0 0 360 20 | 3.4: 56 56 - 0 360 20",
+        "gap-6min | SMB 1 min, bolus +10.5 s" to "before: 29 29 0 0 360 20 | after: 29 29 0 0 360 20 | (a): 29 29 0 0 360 20 | (b): 56 29 0 0 360 20 | 3.4: 56 29 - 0 360 20",
+        "gap-6min | SMB 1 min, bolus +20.5 s" to "before: 29 29 0 0 360 20 | after: 29 29 0 0 360 20 | (a): 29 29 0 0 360 20 | (b): 56 29 0 0 360 20 | 3.4: 56 29 - 0 360 20",
+        "gap-6min | SMB 1 min, bolus +30.5 s" to "before: 29 29 0 0 360 20 | after: 29 29 0 0 360 20 | (a): 29 29 0 0 360 20 | (b): 56 29 0 0 360 20 | 3.4: 56 29 - 0 360 20",
+        "gap-6min | SMB 3 min, bolus +3.5 s" to "before: 43 15 13 0 360 20 | after: 56 19 0 0 360 20 | (a): 56 19 0 0 360 20 | (b): 56 19 0 0 360 20 | 3.4: 56 19 - 0 360 20",
+        "gap-6min | SMB 3 min, bolus +20.5 s" to "before: 43 15 0 0 360 20 | after: 43 15 0 0 360 20 | (a): 43 15 0 0 360 20 | (b): 56 15 0 0 360 20 | 3.4: 56 15 - 0 360 20",
+        "gap-6min | SMB off" to "before: 56 0 0 0 360 0 | after: 56 0 0 0 360 0 | (a): 56 0 0 0 360 0 | (b): 56 0 0 0 360 0 | 3.4: 56 0 - 0 360 0",
+        "gap-12min | SMB 1 min, bolus +3.5 s" to "before: 26 26 24 0 720 20 | after: 50 50 0 0 720 20 | (a): 50 50 0 0 720 20 | (b): 50 50 0 0 720 20 | 3.4: 50 50 - 0 720 20",
+        "gap-12min | SMB 1 min, bolus +10.5 s" to "before: 26 26 0 0 720 20 | after: 26 26 0 0 720 20 | (a): 26 26 0 0 720 20 | (b): 50 26 0 0 720 20 | 3.4: 50 26 - 0 720 20",
+        "gap-12min | SMB 1 min, bolus +20.5 s" to "before: 26 26 0 0 720 20 | after: 26 26 0 0 720 20 | (a): 26 26 0 0 720 20 | (b): 50 26 0 0 720 20 | 3.4: 50 26 - 0 720 20",
+        "gap-12min | SMB 1 min, bolus +30.5 s" to "before: 26 26 0 0 720 20 | after: 26 26 0 0 720 20 | (a): 26 26 0 0 720 20 | (b): 50 26 0 0 720 20 | 3.4: 50 26 - 0 720 20",
+        "gap-12min | SMB 3 min, bolus +3.5 s" to "before: 38 14 12 0 720 20 | after: 50 17 0 0 720 20 | (a): 50 17 0 0 720 20 | (b): 50 17 0 0 720 20 | 3.4: 50 17 - 0 720 20",
+        "gap-12min | SMB 3 min, bolus +20.5 s" to "before: 38 14 0 0 720 20 | after: 38 14 0 0 720 20 | (a): 38 14 0 0 720 20 | (b): 50 14 0 0 720 20 | 3.4: 50 14 - 0 720 20",
+        "gap-12min | SMB off" to "before: 50 0 0 0 720 0 | after: 50 0 0 0 720 0 | (a): 50 0 0 0 720 0 | (b): 50 0 0 0 720 0 | 3.4: 50 0 - 0 720 0",
+        "gap-12min-backfill | SMB 1 min, bolus +3.5 s" to "before: 26 26 24 0 721 21 | after: 50 50 0 0 721 21 | (a): 50 50 0 0 721 21 | (b): 50 50 0 0 721 21 | 3.4: 50 50 - 0 721 21",
+        "gap-12min-backfill | SMB 1 min, bolus +10.5 s" to "before: 26 26 0 0 721 21 | after: 26 26 0 0 721 21 | (a): 26 26 0 0 721 21 | (b): 50 26 0 0 721 21 | 3.4: 50 26 - 0 721 21",
+        "gap-12min-backfill | SMB 1 min, bolus +20.5 s" to "before: 26 26 0 0 721 21 | after: 26 26 0 0 721 21 | (a): 26 26 0 0 721 21 | (b): 50 26 0 0 721 21 | 3.4: 50 26 - 0 721 21",
+        "gap-12min-backfill | SMB 1 min, bolus +30.5 s" to "before: 26 26 0 0 721 21 | after: 26 26 0 0 721 21 | (a): 26 26 0 0 721 21 | (b): 50 26 0 0 721 21 | 3.4: 50 26 - 0 721 21",
+        "gap-12min-backfill | SMB 3 min, bolus +3.5 s" to "before: 38 14 12 0 721 21 | after: 50 17 0 0 721 21 | (a): 50 17 0 0 721 21 | (b): 50 17 0 0 721 21 | 3.4: 50 17 - 0 721 21",
+        "gap-12min-backfill | SMB 3 min, bolus +20.5 s" to "before: 38 14 0 0 721 21 | after: 38 14 0 0 721 21 | (a): 38 14 0 0 721 21 | (b): 50 14 0 0 721 21 | 3.4: 50 14 - 0 721 21",
+        "gap-12min-backfill | SMB off" to "before: 50 0 0 0 721 0 | after: 50 0 0 0 721 0 | (a): 50 0 0 0 721 0 | (b): 50 0 0 0 721 0 | 3.4: 50 0 - 0 721 0",
+        "long-calculation | SMB 1 min, bolus +3.5 s" to "before: 57 57 0 0 65 110 | after: 57 57 0 0 65 110 | (a): 57 57 0 0 65 110 | (b): 57 57 0 0 65 110 | 3.4: 57 57 - 0 65 110",
+        "long-calculation | SMB 1 min, bolus +10.5 s" to "before: 29 29 28 0 130 105 | after: 57 57 0 0 65 110 | (a): 57 57 0 0 65 110 | (b): 57 57 0 0 65 110 | 3.4: 57 57 - 0 65 110",
+        "long-calculation | SMB 1 min, bolus +20.5 s" to "before: 29 29 0 0 130 105 | after: 29 29 0 0 130 105 | (a): 29 29 0 0 130 105 | (b): 57 29 0 0 65 105 | 3.4: 57 29 - 0 65 105",
+        "long-calculation | SMB 1 min, bolus +30.5 s" to "before: 29 29 0 0 130 105 | after: 29 29 0 0 130 105 | (a): 29 29 0 0 130 105 | (b): 57 29 0 0 65 105 | 3.4: 57 29 - 0 65 105",
+        "long-calculation | SMB 3 min, bolus +3.5 s" to "before: 57 19 0 0 65 100 | after: 57 19 0 0 65 100 | (a): 57 19 0 0 65 100 | (b): 57 19 0 0 65 100 | 3.4: 57 19 - 0 65 100",
+        "long-calculation | SMB 3 min, bolus +20.5 s" to "before: 43 15 14 0 130 95 | after: 57 19 0 0 65 100 | (a): 57 19 0 0 65 100 | (b): 57 19 0 0 65 100 | 3.4: 57 19 - 0 65 100",
+        "long-calculation | SMB off" to "before: 57 0 0 0 65 0 | after: 57 0 0 0 65 0 | (a): 57 0 0 0 65 0 | (b): 57 0 0 0 65 0 | 3.4: 57 0 - 0 65 0",
+        "other-change-25s | SMB 1 min, bolus +3.5 s" to "before: 61 49 12 36 85 52 | after: 61 61 0 0 60 20 | (a): 61 61 0 0 60 20 | (b): 61 61 0 0 60 20 | 3.4: 61 61 - 0 60 20",
+        "other-change-25s | SMB 1 min, bolus +10.5 s" to "before: 61 41 20 20 85 45 | after: 61 46 0 15 80 45 | (a): 61 46 0 15 80 45 | (b): 61 41 0 0 65 25 | 3.4: 61 41 - 0 65 25",
+        "other-change-25s | SMB 1 min, bolus +20.5 s" to "before: 61 41 0 20 85 45 | after: 61 41 0 20 85 45 | (a): 61 41 0 20 85 45 | (b): 61 31 0 0 65 20 | 3.4: 61 31 - 0 65 20",
+        "other-change-25s | SMB 1 min, bolus +30.5 s" to "before: 61 37 12 24 90 50 | after: 61 41 0 20 90 50 | (a): 61 41 0 20 90 50 | (b): 61 31 0 0 70 20 | 3.4: 61 31 - 0 70 20",
+        "other-change-25s | SMB 3 min, bolus +3.5 s" to "before: 53 18 17 9 120 45 | after: 61 21 0 0 60 20 | (a): 61 21 0 0 60 20 | (b): 61 21 0 0 60 20 | 3.4: 61 21 - 0 60 20",
+        "other-change-25s | SMB 3 min, bolus +20.5 s" to "before: 61 18 0 9 85 45 | after: 61 18 0 9 85 45 | (a): 61 18 0 9 85 45 | (b): 61 16 0 0 65 20 | 3.4: 61 16 - 0 65 20",
+        "other-change-25s | SMB off" to "before: 61 0 0 0 60 0 | after: 61 0 0 0 60 0 | (a): 61 0 0 0 60 0 | (b): 61 0 0 0 60 0 | 3.4: 61 0 - 0 60 0",
+        "other-change-40s | SMB 1 min, bolus +3.5 s" to "before: 61 53 0 8 86 60 | after: 61 53 0 8 86 60 | (a): 61 53 0 8 86 60 | (b): 61 51 0 0 63 34 | 3.4: 61 51 - 0 63 34",
+        "other-change-40s | SMB 1 min, bolus +10.5 s" to "before: 61 46 0 15 89 60 | after: 61 46 0 15 89 60 | (a): 61 46 0 15 89 60 | (b): 61 41 0 0 70 30 | 3.4: 61 41 - 0 70 30",
+        "other-change-40s | SMB 1 min, bolus +20.5 s" to "before: 61 41 0 20 100 60 | after: 61 41 0 20 100 60 | (a): 61 41 0 20 100 60 | (b): 61 31 0 0 60 20 | 3.4: 61 31 - 0 60 20",
+        "other-change-40s | SMB 1 min, bolus +30.5 s" to "before: 61 31 0 0 60 20 | after: 61 37 0 12 100 60 | (a): 61 31 0 0 60 20 | (b): 61 31 0 0 60 20 | 3.4: 61 31 - 0 60 20",
+        "other-change-40s | SMB 3 min, bolus +3.5 s" to "before: 61 18 9 9 100 60 | after: 61 21 0 0 63 20 | (a): 61 21 0 0 63 20 | (b): 61 21 0 0 63 20 | 3.4: 61 21 - 0 63 20",
+        "other-change-40s | SMB 3 min, bolus +20.5 s" to "before: 61 16 14 15 100 60 | after: 61 18 0 9 100 60 | (a): 61 18 0 9 100 60 | (b): 61 16 0 0 60 20 | 3.4: 61 16 - 0 60 20",
+        "other-change-40s | SMB off" to "before: 61 0 0 0 60 0 | after: 61 0 0 0 60 0 | (a): 61 0 0 0 60 0 | (b): 61 0 0 0 60 0 | 3.4: 61 0 - 0 60 0"
+    )
+
+    /**
+     * What the round 2 `DOSING:` commit (0431e0736c) does at reading jitter, and what the owner options would do: the
+     * same scenarios with the trigger's SMB rule before the fix, after it, option (a) and option (b), against 3.4.
+     * Analysis only; production has the "after" rule.
+     */
+    @Test
+    fun `loop runs at reading jitter, trigger before and after the fix and the owner options`() {
+        val rows = ArrayList<List<String>>()
+        val measured = LinkedHashMap<String, String>()
+        for (s in scenarios) for (c in cfgs) {
+            val port = variantRules.map { simulate(s, c, Version.PORT, it) }
+            val v34 = simulate(s, c, Version.V34)
+            val all = port + v34
+            fun cell(f: (Outcome) -> Any) = all.joinToString(" / ") { f(it).toString() }
+            fun portCell(f: (Outcome) -> Any) = port.joinToString(" / ") { f(it).toString() }
+            rows += listOf(
+                s.name, c.text,
+                cell { it.runs.size }, cell { o -> o.runs.count { it.smbPossible } }, portCell { it.lost }, portCell { o -> o.runs.count { !it.byNewBg } },
+                cell { longestGapSec(it.runs) }, cell { oldestSmbReadingSec(it.runs) }
+            )
+            measured["${s.name} | ${c.text}"] =
+                variantRules.zip(port).joinToString(" | ") { (r, o) -> "${r.label}: ${summary(o)}" } + " | 3.4: ${summary(v34, withX = false)}"
+        }
+        ReplayReport.write(
+            "loop-jitter-rules", "Loop interval 1 at reading jitter, 60 min: trigger before / after the round 2 fix, option (a), option (b), 3.4.2.6",
+            listOf(
+                "readings", "setting", "runs before / after / (a) / (b) / 3.4", "S before / after / (a) / (b) / 3.4", "x before / after / (a) / (b)",
+                "runs not started by a reading before / after / (a) / (b)", "longest gap (s) before / after / (a) / (b) / 3.4",
+                "oldest reading of an S run (s) before / after / (a) / (b) / 3.4"
+            ),
+            rows,
+            "Same model as `loop-jitter`. before = rule of 0431e0736c^ (full SMB interval), after = production (`LoopTriggerSmbRule`), " +
+                "(a) = gate now, full interval for the window end, (b) = no SMB skip at loop interval 1. Scenario names: see `loop-jitter`."
+        )
+        File(ReplayReport.dir, "loop-jitter-rules-measured.txt").writeText(measured.entries.joinToString(",\n") { "        \"${it.key}\" to \"${it.value}\"" } + "\n")
+        val problems = ArrayList<String>()
+        if (measured.keys != expectedRules.keys) problems += "cases differ: expected ${expectedRules.keys.size}, measured ${measured.keys.size}"
+        for ((k, m) in measured) if (expectedRules[k] != m) problems += "$k: expected '${expectedRules[k]}', measured '$m'"
+        if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
+    }
+
     companion object {
 
         private val T0 = T.hours(10).msecs()
@@ -423,5 +632,8 @@ class LoopJitterCadenceTest : TestBaseWithProfile() {
         private const val PREPARE_MS = 15_000L
         private const val POST_MS = 5_000L
         private val BG_MAX_AGE_MS = T.mins(9).msecs()
+
+        /** `PostCalculationRunner.READING_JITTER` (private there). */
+        private val READING_JITTER_MS = T.secs(30).msecs()
     }
 }
