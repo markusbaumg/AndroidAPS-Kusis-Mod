@@ -104,8 +104,10 @@ object LockWidgetRenderer {
 
     fun build(
         ctx: Context, model: Model, tier: Tier, palette: Palette, texts: Texts,
-        scrimAlpha: Int, fontScale: Float, click: PendingIntent
+        scrimAlpha: Int, systemFontScale: Float, click: PendingIntent
     ): RemoteViews {
+        // smaller than the system's only where even S would be cut (LockWidgetLogic.fit)
+        val fontScale = model.fontScale ?: systemFontScale
         val views = RemoteViews(ctx.packageName, layout(tier, palette.kind))
         val spec = LockWidgetLogic.spec(tier)
         val density = ctx.resources.displayMetrics.density

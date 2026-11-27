@@ -522,6 +522,46 @@ class LockWidgetLogicTest {
     }
 
     @Test
+    fun `the owner's 192 x 99 slot keeps the system font size`() {
+        // the shrink of the last resort never touches the One UI LockStar slot at the normal font size
+        for (s in allStates.flatMap { s -> loopVariants.map { it(s) } }) for (pal in listOf(LIGHT, INK)) {
+            val (_, m) = LockWidgetLogic.fit(s, 192f, 99f, 1f, pal)
+            assertWithMessage("$s").that(m.fontScale).isNull()
+        }
+    }
+
+    @Test
+    fun `the last resort shrinks the font until S fits`() {
+        // a big system font in the smallest slot: S at 1.3 is about 81 dp tall, the slot 72 dp
+        for (s in allStates.flatMap { s -> loopVariants.map { it(s) } }) for (fs in listOf(1.15f, 1.3f, 2f)) {
+            val (tier, m) = LockWidgetLogic.fit(s, 160f, 72f, fs, p)
+            assertThat(tier).isEqualTo(Tier.S)
+            val drawn = m.fontScale ?: fs
+            assertWithMessage("$fs $s").that(drawn).isAtLeast(LockWidgetLogic.MIN_FIT_FONT_SCALE)
+            assertWithMessage("$fs $s").that(LockWidgetLogic.fitsAsLastResort(m, 160f, 72f, drawn)).isTrue()
+        }
+        // the shrink is a last resort only: where S fits at the system font, it stays
+        assertThat(LockWidgetLogic.fit(inRange, 160f, 72f, 1f, p).second.fontScale).isNull()
+        // and it starts below the clamp (1.3 and 2 draw the same, so they shrink to the same size)
+        assertThat(LockWidgetLogic.fit(inRange, 160f, 72f, 2f, p).second.fontScale)
+            .isEqualTo(LockWidgetLogic.fit(inRange, 160f, 72f, 1.3f, p).second.fontScale)
+    }
+
+    @Test
+    fun `an item wider than the whole line is left out, not broken inside`() {
+        val en = LockWidgetLogic.Texts(pillNoData = "NO DATA", since = "since %1\$s", lastIn = "last in range", iobLabel = "IOB")
+        val yesterday = noData.copy(bgTimestamp = now - 24 * 60 * min, lastLoopRun = now - 24 * 60 * min, since = "yesterday 11:39 PM")
+        val (tier, m) = LockWidgetLogic.fit(yesterday, 160f, 72f, 1f, p, en)
+        assertThat(tier).isEqualTo(Tier.S)
+        // the pill word moved into the line; "since yesterday 11:39 PM" alone is wider than 160 dp, so the line ends before it
+        assertThat(m.pillInMeta).isTrue()
+        assertThat(m.meta.str()).isEqualTo("NO DATA")
+        // at 192 dp the pill stays and "since …" is the first item: it fits there
+        val (_, wide) = LockWidgetLogic.fit(yesterday, 192f, 99f, 1f, p, en)
+        assertThat(wide.meta.str()).startsWith("since yesterday 11:39 PM")
+    }
+
+    @Test
     fun `width estimate errs wide`() {
         // Roboto: digits 0.56 em, comma 0.2 em; "12,4" at 64 dp is about 120 dp
         assertThat(LockWidgetLogic.textWidthDp("12,4", 64f)).isAtLeast(120f)
