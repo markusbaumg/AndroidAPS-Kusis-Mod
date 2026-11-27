@@ -612,6 +612,8 @@ sealed class EventData : Event() {
         // Optional wizard calculation breakdown: populated for bolus-wizard and quick-wizard prepares, null for all
         // other actions. The watch shows an extra "Calculations" page before the confirm page when present.
         val wizardDetail: WizardDetail? = null,
+        // KUSI: watch confirm screen. Display-only values for the watch's estimates and warnings; the confirm still sends returnCommand alone.
+        val kusiConfirm: KusiConfirmInputs? = null,
     ) : EventData()
 
     /**
