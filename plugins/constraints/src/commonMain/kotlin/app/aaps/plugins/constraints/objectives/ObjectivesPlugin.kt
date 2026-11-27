@@ -26,6 +26,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.icons.IcPluginObjectives
 import app.aaps.plugins.constraints.ConstraintsStrings
+import app.aaps.plugins.constraints.objectives.kusi.KusiObjectives // KUSI: objectives-off
 import app.aaps.plugins.constraints.objectives.compose.ObjectivesComposeContent
 import app.aaps.plugins.constraints.objectives.keys.ObjectivesBooleanComposedKey
 import app.aaps.plugins.constraints.objectives.keys.ObjectivesLongComposedKey
@@ -95,7 +96,7 @@ class ObjectivesPlugin(
      */
     override fun isLoopInvocationAllowed(value: Constraint<Boolean>): Constraint<Boolean> {
         // Check if initialized
-        if (objectives.isEmpty()) return value
+        if (objectives.isEmpty() || KusiObjectives.restrictionsOff) return value // KUSI: objectives-off
         if (!objectives[FIRST_OBJECTIVE].isStarted)
             value.set(false, rh.gs(ConstraintsStrings.objectivenotstarted, FIRST_OBJECTIVE + 1), this)
         return value
@@ -103,7 +104,7 @@ class ObjectivesPlugin(
 
     override fun isLgsForced(value: Constraint<Boolean>): Constraint<Boolean> {
         // Check if initialized
-        if (objectives.isEmpty()) return value
+        if (objectives.isEmpty() || KusiObjectives.restrictionsOff) return value // KUSI: objectives-off
         if (objectives[LGS_OBJECTIVE].isStarted && !objectives[LGS_OBJECTIVE].isAccomplished)
             value.set(true, rh.gs(ConstraintsStrings.objectivenotfinished, LGS_OBJECTIVE + 1), this)
         return value
@@ -111,7 +112,7 @@ class ObjectivesPlugin(
 
     override suspend fun isClosedLoopAllowed(value: Constraint<Boolean>): Constraint<Boolean> {
         // Check if initialized
-        if (objectives.isEmpty()) return value
+        if (objectives.isEmpty() || KusiObjectives.restrictionsOff) return value // KUSI: objectives-off
         if (!objectives[CLOSED_LOOP_OBJECTIVE].isStarted)
             value.set(false, rh.gs(ConstraintsStrings.objectivenotstarted, CLOSED_LOOP_OBJECTIVE + 1), this)
         return value
@@ -119,7 +120,7 @@ class ObjectivesPlugin(
 
     override fun isAutosensModeEnabled(value: Constraint<Boolean>): Constraint<Boolean> {
         // Check if initialized
-        if (objectives.isEmpty()) return value
+        if (objectives.isEmpty() || KusiObjectives.restrictionsOff) return value // KUSI: objectives-off
         if (!objectives[AUTOSENS_OBJECTIVE].isStarted)
             value.set(false, rh.gs(ConstraintsStrings.objectivenotstarted, AUTOSENS_OBJECTIVE + 1), this)
         return value
@@ -127,7 +128,7 @@ class ObjectivesPlugin(
 
     override suspend fun isSMBModeEnabled(value: Constraint<Boolean>): Constraint<Boolean> {
         // Check if initialized
-        if (objectives.isEmpty()) return value
+        if (objectives.isEmpty() || KusiObjectives.restrictionsOff) return value // KUSI: objectives-off
         if (!objectives[SMB_OBJECTIVE].isStarted)
             value.set(false, rh.gs(ConstraintsStrings.objectivenotstarted, SMB_OBJECTIVE + 1), this)
         return value
@@ -135,14 +136,14 @@ class ObjectivesPlugin(
 
     override fun isAutomationEnabled(value: Constraint<Boolean>): Constraint<Boolean> {
         // Check if initialized
-        if (objectives.isEmpty()) return value
+        if (objectives.isEmpty() || KusiObjectives.restrictionsOff) return value // KUSI: objectives-off
         if (!objectives[AUTO_OBJECTIVE].isStarted)
             value.set(false, rh.gs(ConstraintsStrings.objectivenotstarted, AUTO_OBJECTIVE + 1), this)
         return value
     }
 
     override fun isConcentrationEnabled(value: Constraint<Boolean>): Constraint<Boolean> {
-        if (objectives.isEmpty()) return value
+        if (objectives.isEmpty() || KusiObjectives.restrictionsOff) return value // KUSI: objectives-off
         if (!objectives[EXAM_OBJECTIVE].isAccomplished) {
             value.set(false, rh.gs(ConstraintsStrings.objectivenotfinished, EXAM_OBJECTIVE + 1), this)
         }

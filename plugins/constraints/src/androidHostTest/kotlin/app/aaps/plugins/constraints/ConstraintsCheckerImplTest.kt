@@ -106,6 +106,7 @@ class ConstraintsCheckerImplTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun prepare() {
+        app.aaps.plugins.constraints.objectives.kusi.KusiObjectives.restrictionsOff = false // KUSI: objectives-off - this class tests the stock restrictions
         // Mock persistenceLayer for OpenAPSSMBPlugin.onStart()
         runTest {
             whenever(persistenceLayer.getApsResults(any(), any())).thenReturn(emptyList())

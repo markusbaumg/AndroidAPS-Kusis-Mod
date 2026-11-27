@@ -53,6 +53,7 @@ class ObjectivesPluginTest : TestBaseWithProfile() {
 
     @BeforeEach
     fun setupMock() {
+        app.aaps.plugins.constraints.objectives.kusi.KusiObjectives.restrictionsOff = false // KUSI: objectives-off - this class tests the stock restrictions
         val sp = SPImpl(SharedPreferencesMock(), context)
         emulatedPreferences = PreferencesImpl(sp, { profileUtilMock }, { profileFunctionMock }, { hardLimitsMock }, persistenceLayer, config, dateUtil)
 
@@ -109,5 +110,40 @@ class ObjectivesPluginTest : TestBaseWithProfile() {
         val c = objectivesPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger))
         assertThat(c.getReasons()).contains("Objective 9 not started")
         assertThat(c.value()).isFalse()
+    }
+
+    // KUSI: objectives-off. With the switch on (the build default) no Objectives constraint limits anything,
+    // even on a fresh install where no objective was ever started.
+    @Test fun kusiSwitchOnLeavesEveryConstraintUntouchedOnAFreshInstall() = runTest {
+        app.aaps.plugins.constraints.objectives.kusi.KusiObjectives.restrictionsOff = true
+        try {
+            objectivesPlugin.objectives.forEach { it.startedOn = 0; it.accomplishedOn = 0 }
+            val allowed = listOf(
+                objectivesPlugin.isLoopInvocationAllowed(ConstraintObject(true, aapsLogger)),
+                objectivesPlugin.isClosedLoopAllowed(ConstraintObject(true, aapsLogger)),
+                objectivesPlugin.isAutosensModeEnabled(ConstraintObject(true, aapsLogger)),
+                objectivesPlugin.isSMBModeEnabled(ConstraintObject(true, aapsLogger)),
+                objectivesPlugin.isAutomationEnabled(ConstraintObject(true, aapsLogger)),
+                objectivesPlugin.isConcentrationEnabled(ConstraintObject(true, aapsLogger)),
+            )
+            allowed.forEach {
+                assertThat(it.value()).isTrue()
+                assertThat(it.getReasons()).isEmpty()
+            }
+            // LGS is not forced by an objective that is started but not finished.
+            objectivesPlugin.objectives[Objectives.LGS_OBJECTIVE].startedOn = 1
+            val lgs = objectivesPlugin.isLgsForced(ConstraintObject(false, aapsLogger))
+            assertThat(lgs.value()).isFalse()
+            // An input that is already limited by another plugin stays limited: the switch never widens anything.
+            assertThat(objectivesPlugin.isSMBModeEnabled(ConstraintObject(false, aapsLogger)).value()).isFalse()
+        } finally {
+            app.aaps.plugins.constraints.objectives.kusi.KusiObjectives.restrictionsOff = false
+        }
+    }
+
+    @Test fun kusiSwitchIsOnByDefaultInThisBuild() {
+        // Read from the source, because setupMock() turns the switch off for the stock tests above.
+        val src = java.io.File("src/commonMain/kotlin/app/aaps/plugins/constraints/objectives/kusi/KusiObjectives.kt").readText()
+        assertThat(src).contains("var restrictionsOff: Boolean = true")
     }
 }
