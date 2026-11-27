@@ -409,3 +409,26 @@ Note for a port update: plan risk R15 asked for no kusi hooks on the files of th
 and `PostCalculationRunner` is one of them. This hook is the exception the owner approved for loop timing. On a
 rebase that rewrites `isLoopRunDue`, re-apply the rule (both SMB questions to `SmbIntervalGate`) and run the two
 guarding tests; if the new trigger has no SMB skip any more, drop the hook and `LoopTriggerSmbRule`.
+<!-- from track r2-dash-fixes -->
+
+# KUSI patches: track r2-dash-fixes (round 2)
+
+Branch `kusi/4.0.0-r2-dash-fixes`. Pump-command changes for Omnipod Dash that the round 2 brief lists as approved, each a
+`DOSING:` commit with its section in `DOSING_REVIEW_R2.md`; the owner reviews each before it is merged. The production
+change is upstream code, byte-equal to dec98d6397, so it carries no `// KUSI:` marker (the `(cherry picked from
+commit ...)` line is the marker, as in track upstream-fixes). This supersedes the note at the top of this file (track
+upstream-fixes) that `pump/omnipod` is equal to the base.
+
+Provenance, unlike track upstream-fixes: d396447f84 is not a plain cherry-pick. It holds the upstream change, the kusi
+test and the doc lines in one commit, and its author is the owner, not the upstream author (Milos Kozak
+<m.kozak@sysop.cz>); the upstream author was not kept. `git log --author` and `git blame` therefore do not show the
+upstream origin; the cherry-pick line and this file do. The patch-id of the two upstream files equals upstream's, the
+patch-id of the whole commit does not, so a rebase onto a release that has dec98d6397 does not skip the commit: its
+two upstream files then merge as no-ops (checked with `git merge-tree`) and the kusi test and docs stay. To get the
+round 1 form, split the commit before merging (`DOSING_REVIEW_R2.md` section 1, "Provenance").
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `pump/omnipod/common/src/main/kotlin/app/aaps/pump/omnipod/common/bledriver/pod/command/ProgramBolusCommand.kt` | `Builder.setNumberOfUnits` | upstream backport, byte-equal to dec98d6397; `DOSING:` (pump command) | A bolus of 16.15 U was refused (float tail cut by `toInt()`) | `ProgramBolusCommandTest` (upstream, 2 new tests), `KusiProgramBolusPulsesTest` |
+| `pump/omnipod/dash/src/test/kotlin/app/aaps/pump/omnipod/common/bledriver/pod/command/ProgramBolusCommandTest.kt` | 2 new tests | upstream backport, byte-equal to dec98d6397 | Test of the fix | itself |
+| `pump/omnipod/dash/src/test/kotlin/app/aaps/pump/omnipod/common/bledriver/pod/command/kusi/KusiProgramBolusPulsesTest.kt` (new) | - | **kusi test, new file** | Pulse count and command bytes before and after for every 0.05 U step to 30 U, against a frozen copy of the old lines | itself |
