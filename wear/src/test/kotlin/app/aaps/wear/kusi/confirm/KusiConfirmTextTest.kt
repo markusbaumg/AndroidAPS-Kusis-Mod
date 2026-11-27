@@ -53,6 +53,17 @@ class KusiConfirmTextTest {
         assertThat(text.effectRows(d.copy(carbsCovered = 39.0))[0].value).isEqualTo("≈ 39 von 45 g")
     }
 
+    @Test fun `the wizard shows no IOB row of its own, the stock page has New IOB`() {
+        // basal IOB excluded from the wizard: stock "New IOB" = bolus IOB + dose, ours would be bolus + basal IOB + dose
+        val wizard = KusiConfirmDetails(
+            kind = KusiConfirmInputs.KIND_WIZARD, insulin = 2.0, carbs = 30, unitsMgdl = false,
+            bgEffectMgdl = -90.0, carbsCovered = 26.0, iobNow = 0.4, iobAfter = 2.4, cobNow = 5.0, cobAfter = 35.0
+        )
+        assertThat(text.effectRows(wizard).map { it.label }).containsExactly("Deckt KH", "Insulin allein", "COB").inOrder()
+        // a plain bolus keeps it
+        assertThat(text.effectRows(wizard.copy(kind = KusiConfirmInputs.KIND_BOLUS)).map { it.label }).containsExactly("Deckt KH", "IOB", "Insulin allein", "COB").inOrder()
+    }
+
     @Test fun `the wizard's covered carbs are never compared with its carbs`() {
         // the wizard's dose nets correction, IOB, COB, trend and %: "≈ 29 von 45 g" would read as too little and invite a top-up
         val d = KusiConfirmDetails(kind = KusiConfirmInputs.KIND_WIZARD, insulin = 2.25, carbs = 45, unitsMgdl = false, carbsCovered = 29.25, bgEffectMgdl = -101.25)

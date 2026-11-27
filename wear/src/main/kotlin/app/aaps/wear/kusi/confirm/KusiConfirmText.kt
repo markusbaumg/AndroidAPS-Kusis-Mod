@@ -62,7 +62,11 @@ class KusiConfirmText(private val context: Context) {
                 else                                            -> context.getString(R.string.kusi_confirm_covers_for, grams(c), d.carbs.toString())
             }
         }
-        val iob = d.iobNow?.let { now -> d.iobAfter?.let { after -> context.getString(R.string.kusi_confirm_change, iob(now), iob(after)) + " U" } }
+        // Not for the wizard: its page (WizardDetailPage) shows the stock "New IOB", counted from the IOB terms the wizard
+        // included (bolus and/or basal) plus the dose; ours counts both always, so with basal IOB excluded or negative the
+        // page would show two different "IOB after" values.
+        val iob = if (d.kind == app.aaps.core.interfaces.rx.weardata.KusiConfirmInputs.KIND_WIZARD) null
+        else d.iobNow?.let { now -> d.iobAfter?.let { after -> context.getString(R.string.kusi_confirm_change, iob(now), iob(after)) + " U" } }
         val cob = d.cobNow?.let { now -> d.cobAfter?.let { after -> context.getString(R.string.kusi_confirm_change, grams(now), grams(after)) + " g" } }
         when {
             withCarbs -> {
