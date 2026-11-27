@@ -6,13 +6,13 @@ import org.junit.jupiter.api.Test
 
 class LoopRunTimeTest {
 
-    private fun status(openApsStatus: Long) = EventData.Status(
+    private fun status(openApsStatus: Long, lastLoopRunAt: Long = 0L) = EventData.Status(
         dataset = 0, externalStatus = "ok", iobSum = "1.00", iobDetail = "", cob = "", currentBasal = "", battery = "80",
         rigBattery = "", openApsStatus = openApsStatus, bgi = "", batteryLevel = 1, tempTarget = "", tempTargetLevel = 0,
-        reservoirString = "", reservoir = 0.0, reservoirLevel = 0
+        reservoirString = "", reservoir = 0.0, reservoirLevel = 0, lastLoopRunAt = lastLoopRunAt
     )
 
-    // The rule itself (a real loop run time wins over the last enact) is kept for a contract that carries one.
+    // A real loop run time (Status.lastLoopRunAt from the kusi phone) wins over the last enact.
     @Test fun realRunTimeWinsOverEnact() {
         assertThat(LoopRunTime.of(lastLoopRunAt = 9_000L, openApsStatus = 1_000L)).isEqualTo(9_000L)
     }
@@ -21,12 +21,17 @@ class LoopRunTimeTest {
         assertThat(LoopRunTime.of(lastLoopRunAt = 9_000L, openApsStatus = -1L)).isEqualTo(9_000L)
     }
 
-    // AAPS 4.x stock contract: Status has no loop run time, so every status takes the documented fallback.
-    @Test fun stock4xStatusHasNoLoopRunTime() {
+    @Test fun statusWithLoopRunTimeUsesIt() {
+        assertThat(LoopRunTime.of(status(openApsStatus = -1L, lastLoopRunAt = 9_000L))).isEqualTo(9_000L)
+        assertThat(LoopRunTime.of(status(openApsStatus = 1_000L, lastLoopRunAt = 9_000L))).isEqualTo(9_000L)
+    }
+
+    // A phone app without the field sends 0 (the default): the documented fallback.
+    @Test fun statusWithoutLoopRunTimeDefaultsToZero() {
         assertThat(status(openApsStatus = 1_000L).lastLoopRunAt).isEqualTo(0L)
     }
 
-    @Test fun stock4xStatusFallsBackToOpenApsStatus() {
+    @Test fun statusWithoutLoopRunTimeFallsBackToOpenApsStatus() {
         assertThat(LoopRunTime.of(status(openApsStatus = 1_000L))).isEqualTo(1_000L)
         assertThat(LoopRunTime.of(status(openApsStatus = -1L))).isEqualTo(-1L)
     }

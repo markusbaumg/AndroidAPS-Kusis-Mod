@@ -46,7 +46,6 @@ import app.aaps.wear.interaction.menus.MainMenuActivity
 import app.aaps.wear.watchfaces.common.MonoAod
 import app.aaps.wear.watchfaces.common.BolusRequestGuard
 import app.aaps.wear.watchfaces.common.Contract4x
-import app.aaps.wear.watchfaces.common.lastLoopRunAt
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.Reason
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.State
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.TapResult

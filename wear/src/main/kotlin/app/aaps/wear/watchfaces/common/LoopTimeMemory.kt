@@ -6,8 +6,9 @@ import kotlin.math.max
 /**
  * KUSI: watch faces. The loop time of the Halo, Glass and Orbit faces across status updates and face recreation.
  *
- * Why a memory is needed with the stock 4.x phone: the faces get the loop time from [LoopRunTime], which has only
- * `Status.openApsStatus` (4.x has no `lastLoopRunAt`, see [Contract4x]). The phone fills it from
+ * Why a memory is needed: the faces get the loop time from [LoopRunTime]. The kusi phone sends the real run time
+ * (`Status.lastLoopRunAt`), but a phone app without that field, or one that has not run the loop since it started, sends
+ * 0 there, and then only `Status.openApsStatus` is left. The phone fills that from
  * `loop.lastRun.lastTBREnact` and sends -1 when that is 0. `LoopPlugin.invoke` resets `lastTBREnact` to 0 at the
  * start of EVERY loop run and sets it again only when the run asks for a change (temp basal or SMB) and the temp
  * basal step of it succeeds. So in a normal closed loop every run that changes nothing sends -1, and after the phone app

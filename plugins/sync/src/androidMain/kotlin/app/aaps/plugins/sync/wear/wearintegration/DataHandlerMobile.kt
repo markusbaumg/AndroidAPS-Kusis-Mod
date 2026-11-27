@@ -113,6 +113,7 @@ import app.aaps.core.ui.compose.LightGeneralColors
 import app.aaps.core.ui.extensions.generateCOBString
 import app.aaps.core.ui.extensions.toStringShort
 import app.aaps.plugins.sync.SyncStrings
+import app.aaps.plugins.sync.wear.wearintegration.kusi.KusiWearLoopRunAt // KUSI: wear loop run time
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -1676,7 +1677,8 @@ class DataHandlerMobile(
                 modeEndTime = runningModeRecord.endTimeForWatch(),
                 modeFromScene = runningModeRecord.id == activeSceneSync.getActiveState()?.scopedRecords?.rmId,
                 eatReminderStartedAt = eatReminderState?.startedAt,
-                eatReminderEndsAt = eatReminderState?.endsAt
+                eatReminderEndsAt = eatReminderState?.endsAt,
+                lastLoopRunAt = KusiWearLoopRunAt.of(config.APS, loop.lastRun) { processedDeviceStatusData.openApsTimestamp } // KUSI: wear loop run time
             )
         )
     }

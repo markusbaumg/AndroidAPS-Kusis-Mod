@@ -458,7 +458,11 @@ sealed class EventData : Event() {
         // The "time to eat" timer: when it was started and when it rings. Null when none runs, or from an older sender.
         // The watch draws the end in its BG graph and rings itself at that time.
         val eatReminderStartedAt: Long? = null,
-        val eatReminderEndsAt: Long? = null
+        val eatReminderEndsAt: Long? = null,
+        // KUSI: wear loop run time. When the loop last ran (the APS decision, Loop.lastRun.lastAPSRun; on AAPSClient
+        // the master's last suggestion time), also when it enacted nothing. [openApsStatus] only moves on an enact, so
+        // a loop that runs but changes nothing looks stale by it. 0 = unknown: an older phone, or no run yet.
+        val lastLoopRunAt: Long = 0L
     ) : EventData(), EventDataSet
 
     @Serializable
