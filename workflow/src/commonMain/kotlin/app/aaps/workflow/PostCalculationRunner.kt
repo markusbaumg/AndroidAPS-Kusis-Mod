@@ -29,6 +29,7 @@ import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.workflow.WorkOutcome
+import app.aaps.workflow.kusi.LoopTriggerSmbRule
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.LocalDateTime
@@ -159,13 +160,10 @@ class PostCalculationRunner(
         if (sinceLastRun < loopInterval - READING_JITTER) return false
         if (sinceLastRun >= T.mins(5).msecs() - READING_JITTER) return true
         if (!constraintChecker.isSMBModeEnabled().value()) return true
-        val smbInterval = T.mins(preferences.get(IntKey.ApsMaxSmbFrequency).toLong()).msecs()
         val lastBolusTime = persistenceLayer.getNewestBolus()?.timestamp ?: 0L
-        val now = dateUtil.now()
-        val smbFreeAt = lastBolusTime + smbInterval
-        if (smbFreeAt <= now) return true
-        // Blocked now: wait only when the SMB interval ends before the next normal run would come
-        return smbFreeAt >= now + loopInterval - READING_JITTER
+        // KUSI: loop-timing. Blocked now: wait only when the SMB interval ends before the next normal run
+        // would come, both counted as SmbIntervalGate counts them (6 s tolerance), see LoopTriggerSmbRule.
+        return !LoopTriggerSmbRule.waitForNextRun(lastBolusTime, preferences.get(IntKey.ApsMaxSmbFrequency), dateUtil.now(), loopInterval - READING_JITTER)
     }
 
     /**

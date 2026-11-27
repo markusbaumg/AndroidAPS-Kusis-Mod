@@ -283,3 +283,24 @@ discarding the prepared bolus (SMB pause released) and cancelling an open prompt
 entry; the `BOLUS_ERROR` alarm on a failed delivery. One stock `ProtectionCheck` behaviour stays: it holds one
 pending prompt per kind, so a widget prompt cancels a prompt the main activity had open at that moment (the main
 activity then shows its "authorization failed" dialog). No bolus can follow from that.
+
+
+---
+
+<!-- from track loop-timing (round 2) -->
+
+# KUSI patches: track loop-timing (round 2)
+
+Every touch of a core (non-kusi) file in branch `kusi/4.0.0-r2-loop-timing`. Each is a `DOSING:` commit with its
+section in `DOSING_REVIEW_R2.md`. New code lives in `kusi` packages.
+
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `workflow/src/commonMain/kotlin/app/aaps/workflow/PostCalculationRunner.kt` | `isLoopRunDue`, last statement (plus one import) | hook, `// KUSI: loop-timing`: the four lines that computed `smbFreeAt = lastBolusTime + smbInterval` become one call to `LoopTriggerSmbRule.waitForNextRun` | loop timing (owner-approved): the trigger counted the SMB interval without `SmbIntervalGate`'s 6 s tolerance and dropped runs in which an SMB was allowed (finding of track replay-harness, row above). Now both of its SMB questions go to `SmbIntervalGate.tooSoon`. Loop interval 5 and above: no effect (the rule is not reached). DOSING_REVIEW_R2.md (1) | `LoopTriggerSmbGateAgreementTest` (4), `LoopCadenceTableTest` (2), `PostCalculationRunnerTest` |
+
+New code (no core touch): `workflow/src/commonMain/kotlin/app/aaps/workflow/kusi/LoopTriggerSmbRule.kt`.
+
+Note for a port update: plan risk R15 asked for no kusi hooks on the files of the port's BG path (#5148 proposal),
+and `PostCalculationRunner` is one of them. This hook is the exception the owner approved for loop timing. On a
+rebase that rewrites `isLoopRunDue`, re-apply the rule (both SMB questions to `SmbIntervalGate`) and run the two
+guarding tests; if the new trigger has no SMB skip any more, drop the hook and `LoopTriggerSmbRule`.

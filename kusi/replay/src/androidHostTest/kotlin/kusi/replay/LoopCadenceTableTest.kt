@@ -48,10 +48,13 @@ import kotlin.test.fail
  * 3.4 side it is the 3.2.1 determine_basal rule `lastBolusAge > SMB interval - 6 s` (kusi 3.4
  * `SmbInterval.isTooSoon` is the same).
  *
- * Measured gate rule (port code unchanged here): `isLoopRunDue` compares `lastBolus + SMB interval` with
- * `now` without the 6 s tolerance of `SmbIntervalGate`. A bolus recorded 1 to 6 s after the gate of a run
- * therefore makes the gate drop the next run although `SmbIntervalGate` would allow an SMB in it (mark "x").
- * See [bolusDelaySweep].
+ * Gate rule since the "DOSING:" commit of track loop-timing: `isLoopRunDue` asks `SmbIntervalGate` itself
+ * (`LoopTriggerSmbRule`), so it leaves out only a run in which the gate refuses an SMB but allows one within
+ * the next loop interval - 30 s. Before, it compared `lastBolus + SMB interval` without the 6 s tolerance, and a
+ * bolus recorded 1 to 6 s after the gate of a run made it drop the next run although `SmbIntervalGate` allowed
+ * an SMB in it (mark "x"; tables before and after in DOSING_REVIEW_R2.md). The same change moved the end of the
+ * skip window by 6 s: a bolus recorded 30 to 35 s after the gate now leaves out the next run, in which no SMB is
+ * possible (R becomes -). See [bolusDelaySweep].
  *
  * Not modelled: a chain cancelled and replaced by a chain not started by a new BG (3.4 then skips that BG,
  * issue #5066); readings that come early or late; a calculation delay that varies from run to run; the
@@ -198,27 +201,38 @@ class LoopCadenceTableTest : TestBaseWithProfile() {
         Config(1, 1, Event.SMB) to ("S S S S S S S S S S S S S" to "S S S S S S S S S S S S S"),
         Config(1, 2, Event.SMB) to ("S R S S S S S S S S S S S" to "S R S S S S S S S S S S S"),
         Config(1, 3, Event.SMB) to ("S R R S S S S S S S S S S" to "S R R S S S S S S S S S S"),
-        Config(1, 1, Event.SMB, 3) to ("S x S S S S S S S S S S S" to "S S S S S S S S S S S S S"),
-        Config(1, 2, Event.SMB, 3) to ("S R x S S S S S S S S S S" to "S R S S S S S S S S S S S"),
-        Config(1, 3, Event.SMB, 3) to ("S R R x S S S S S S S S S" to "S R R S S S S S S S S S S"),
+        Config(1, 1, Event.SMB, 3) to ("S S S S S S S S S S S S S" to "S S S S S S S S S S S S S"),
+        Config(1, 2, Event.SMB, 3) to ("S R S S S S S S S S S S S" to "S R S S S S S S S S S S S"),
+        Config(1, 3, Event.SMB, 3) to ("S R R S S S S S S S S S S" to "S R R S S S S S S S S S S"),
         Config(1, 1, Event.SMB, 10) to ("S - S S S S S S S S S S S" to "S R S S S S S S S S S S S"),
         Config(1, 2, Event.SMB, 10) to ("S R - S S S S S S S S S S" to "S R R S S S S S S S S S S"),
         Config(1, 3, Event.SMB, 10) to ("S R R - S S S S S S S S S" to "S R R R S S S S S S S S S"),
         Config(1, 1, Event.SMB_EVERY_RUN) to ("S S S S S S S S S S S S S" to "S S S S S S S S S S S S S"),
-        Config(1, 1, Event.SMB_EVERY_RUN, 3) to ("S x S x S x S x S x S x S" to "S S S S S S S S S S S S S"),
-        Config(1, 2, Event.SMB_EVERY_RUN, 3) to ("S R x S R x S R x S R x S" to "S R S R S R S R S R S R S"),
-        Config(1, 3, Event.SMB_EVERY_RUN, 3) to ("S R R x S R R x S R R x S" to "S R R S R R S R R S R R S"),
+        Config(1, 1, Event.SMB_EVERY_RUN, 3) to ("S S S S S S S S S S S S S" to "S S S S S S S S S S S S S"),
+        Config(1, 2, Event.SMB_EVERY_RUN, 3) to ("S R S R S R S R S R S R S" to "S R S R S R S R S R S R S"),
+        Config(1, 3, Event.SMB_EVERY_RUN, 3) to ("S R R S R R S R R S R R S" to "S R R S R R S R R S R R S"),
         Config(1, 1, Event.SMB_EVERY_RUN, 10) to ("S - S - S - S - S - S - S" to "S R S R S R S R S R S R S"),
         Config(1, 2, Event.SMB_EVERY_RUN, 10) to ("S R - S R - S R - S R - S" to "S R R S R R S R R S R R S"),
         Config(1, 3, Event.SMB_EVERY_RUN, 10) to ("S R R - S R R - S R R - S" to "S R R R S R R R S R R R S"),
-        Config(1, 1, Event.MANUAL_BOLUS, 23) to ("S x S S S S S S S S S S S" to "S S S S S S S S S S S S S"),
-        Config(1, 3, Event.MANUAL_BOLUS, 23) to ("S R R x S S S S S S S S S" to "S R R S S S S S S S S S S"),
+        Config(1, 1, Event.MANUAL_BOLUS, 23) to ("S S S S S S S S S S S S S" to "S S S S S S S S S S S S S"),
+        Config(1, 3, Event.MANUAL_BOLUS, 23) to ("S R R S S S S S S S S S S" to "S R R S S S S S S S S S S"),
         Config(1, 1, Event.MANUAL_BOLUS, 30) to ("S - S S S S S S S S S S S" to "S R S S S S S S S S S S S"),
         Config(1, 2, Event.MANUAL_BOLUS, 30) to ("S R - S S S S S S S S S S" to "S R R S S S S S S S S S S"),
         Config(1, 3, Event.MANUAL_BOLUS, 30) to ("S R R - S S S S S S S S S" to "S R R R S S S S S S S S S"),
-        Config(1, 1, Event.MANUAL_BOLUS, 55) to ("S R S S S S S S S S S S S" to "S R S S S S S S S S S S S"),
-        Config(1, 3, Event.MANUAL_BOLUS, 55) to ("S R R R S S S S S S S S S" to "S R R R S S S S S S S S S"),
-        // loop interval 5: the x come from the loop interval itself
+        // 35 s after the run at 0:20: the gate opens 29 s after the next run, inside the 30 s window (was R before the fix)
+        Config(1, 1, Event.MANUAL_BOLUS, 55) to ("S - S S S S S S S S S S S" to "S R S S S S S S S S S S S"),
+        Config(1, 3, Event.MANUAL_BOLUS, 55) to ("S R R - S S S S S S S S S" to "S R R R S S S S S S S S S"),
+        // 36 s after the run: the gate opens 30 s after the next run, outside the window
+        Config(1, 1, Event.MANUAL_BOLUS, 56) to ("S R S S S S S S S S S S S" to "S R S S S S S S S S S S S"),
+        Config(1, 3, Event.MANUAL_BOLUS, 56) to ("S R R R S S S S S S S S S" to "S R R R S S S S S S S S S"),
+        // loop interval 2: the x come from the loop interval itself; the SMB rule decides at the 2nd reading
+        Config(2, 1, Event.SMB) to ("S x S x S x S x S x S x S" to "S S S S S S S S S S S S S"),
+        Config(2, 3, Event.SMB) to ("S - - S x S x S x S x S x" to "S R R S S S S S S S S S S"),
+        Config(2, 2, Event.SMB_EVERY_RUN, 3) to ("S - S - S - S - S - S - S" to "S R S R S R S R S R S R S"),
+        Config(2, 3, Event.SMB_EVERY_RUN, 3) to ("S - - S - - S - - S - - S" to "S R R S R R S R R S R R S"),
+        Config(2, 3, Event.SMB_EVERY_RUN, 10) to ("S - - - S - - - S - - - S" to "S R R R S R R R S R R R S"),
+        Config(2, 3, Event.MANUAL_BOLUS, 55) to ("S - - - S x S x S x S x S" to "S R R R S S S S S S S S S"),
+        // loop interval 5: the x come from the loop interval itself; the SMB rule is never reached
         Config(5, 1, Event.SMB) to ("S x x x x S x x x x S x x" to "S S S S S S S S S S S S S"),
         Config(5, 3, Event.SMB) to ("S - - x x S x x x x S x x" to "S R R S S S S S S S S S S"),
         Config(5, 3, Event.SMB_EVERY_RUN, 10) to ("S - - - x S - - - x S - -" to "S R R R S R R R S R R R S"),
@@ -251,32 +265,34 @@ class LoopCadenceTableTest : TestBaseWithProfile() {
     /**
      * Expected marks for loop interval 1 and SMB on every possible run, port to 3.4, by SMB interval and the
      * delay from the gate of a run to the record of its SMB. Derived by hand:
-     * - port: the gate skips the next possible run when `lastBolus + interval` is after `now` but less than
-     *   30 s after it, that is for a delay of 1 to 29 s. `SmbIntervalGate` allows an SMB in that run for a delay
-     *   of up to 6 s (bolus age at least interval - 6 s), so 1 to 6 s gives "x";
-     * - 3.4: every reading runs; the SMB is possible for a delay below 6 s (age more than interval - 6 s).
+     * - port: at the next possible run the gate (`SmbIntervalGate`) allows the SMB for a delay of up to 6 s
+     *   (bolus age at least interval - 6 s), so it runs (S). From 7 s on the gate refuses it and opens
+     *   (delay - 6) s after that run; the trigger leaves the run out while that is less than 30 s, so for a
+     *   delay of 7 to 35 s (-), and runs from 36 s on (R);
+     * - 3.4: every reading runs; the SMB is possible for a delay below 6 s (age more than interval - 6 s). At
+     *   exactly 6 s the port allows it and 3.4 does not (the tie of `>=` against `>`).
      */
     private val sweepExpected: Map<Int, Map<String, Pair<String, String>>> = mapOf(
         1 to mapOf(
             "0" to ("S S S S S S S S S S S S S" to "S S S S S S S S S S S S S"),
-            "1-5" to ("S x S x S x S x S x S x S" to "S S S S S S S S S S S S S"),
-            "6" to ("S x S x S x S x S x S x S" to "S R S R S R S R S R S R S"),
-            "7-29" to ("S - S - S - S - S - S - S" to "S R S R S R S R S R S R S"),
-            "30" to ("S R S R S R S R S R S R S" to "S R S R S R S R S R S R S"),
+            "1-5" to ("S S S S S S S S S S S S S" to "S S S S S S S S S S S S S"),
+            "6" to ("S S S S S S S S S S S S S" to "S R S R S R S R S R S R S"),
+            "7-35" to ("S - S - S - S - S - S - S" to "S R S R S R S R S R S R S"),
+            "36" to ("S R S R S R S R S R S R S" to "S R S R S R S R S R S R S"),
         ),
         2 to mapOf(
             "0" to ("S R S R S R S R S R S R S" to "S R S R S R S R S R S R S"),
-            "1-5" to ("S R x S R x S R x S R x S" to "S R S R S R S R S R S R S"),
-            "6" to ("S R x S R x S R x S R x S" to "S R R S R R S R R S R R S"),
-            "7-29" to ("S R - S R - S R - S R - S" to "S R R S R R S R R S R R S"),
-            "30" to ("S R R S R R S R R S R R S" to "S R R S R R S R R S R R S"),
+            "1-5" to ("S R S R S R S R S R S R S" to "S R S R S R S R S R S R S"),
+            "6" to ("S R S R S R S R S R S R S" to "S R R S R R S R R S R R S"),
+            "7-35" to ("S R - S R - S R - S R - S" to "S R R S R R S R R S R R S"),
+            "36" to ("S R R S R R S R R S R R S" to "S R R S R R S R R S R R S"),
         ),
         3 to mapOf(
             "0" to ("S R R S R R S R R S R R S" to "S R R S R R S R R S R R S"),
-            "1-5" to ("S R R x S R R x S R R x S" to "S R R S R R S R R S R R S"),
-            "6" to ("S R R x S R R x S R R x S" to "S R R R S R R R S R R R S"),
-            "7-29" to ("S R R - S R R - S R R - S" to "S R R R S R R R S R R R S"),
-            "30" to ("S R R R S R R R S R R R S" to "S R R R S R R R S R R R S"),
+            "1-5" to ("S R R S R R S R R S R R S" to "S R R S R R S R R S R R S"),
+            "6" to ("S R R S R R S R R S R R S" to "S R R R S R R R S R R R S"),
+            "7-35" to ("S R R - S R R - S R R - S" to "S R R R S R R R S R R R S"),
+            "36" to ("S R R R S R R R S R R R S" to "S R R R S R R R S R R R S"),
         ),
     )
 
@@ -284,17 +300,17 @@ class LoopCadenceTableTest : TestBaseWithProfile() {
         0L -> "0"
         in 1L..5L -> "1-5"
         6L -> "6"
-        in 7L..29L -> "7-29"
-        else -> "30"
+        in 7L..35L -> "7-35"
+        else -> "36"
     }
 
     /**
-     * The window in which the port's gate drops a run that `SmbIntervalGate` would let deliver an SMB: loop
-     * interval 1, SMB on every possible run, the SMB recorded 0 to 30 s after the gate of its run.
+     * Loop interval 1, SMB on every possible run, the SMB recorded 0 to 36 s after the gate of its run: no
+     * delay makes the trigger drop a run that `SmbIntervalGate` would let deliver an SMB (no x).
      */
     @Test
     fun bolusDelaySweep() {
-        val delays = listOf(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 10L, 20L, 29L, 30L)
+        val delays = listOf(0L, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 10L, 20L, 29L, 30L, 35L, 36L)
         val rows = ArrayList<List<String>>()
         val problems = ArrayList<String>()
         for (smbInterval in 1..3) for (delay in delays) {
@@ -308,7 +324,7 @@ class LoopCadenceTableTest : TestBaseWithProfile() {
         ReplayReport.write(
             "loop-cadence-bolus-delay", "Loop interval 1, SMB on every possible run: delay from the gate of a run to the record of its SMB, minutes 0 to 12",
             listOf("SMB interval", "SMB recorded after the run (s)", "port", "3.4.2.6", "S port / 3.4", "x port"), rows,
-            "Same marks as the table above. A delay of 1 to 6 s gives x: the gate waits for lastBolus + interval, SmbIntervalGate allows from lastBolus + interval - 6 s."
+            "Same marks as the table above. The trigger asks SmbIntervalGate (allowed from lastBolus + interval - 6 s): up to 6 s S, 7 to 35 s - (gate opens within 30 s), from 36 s R."
         )
         if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
     }
