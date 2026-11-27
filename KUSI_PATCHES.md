@@ -283,3 +283,18 @@ discarding the prepared bolus (SMB pause released) and cancelling an open prompt
 entry; the `BOLUS_ERROR` alarm on a failed delivery. One stock `ProtectionCheck` behaviour stays: it holds one
 pending prompt per kind, so a widget prompt cancels a prompt the main activity had open at that moment (the main
 activity then shows its "authorization failed" dialog). No bolus can follow from that.
+
+# KUSI patches: track phone-battery
+
+Every touch of a core (non-kusi) file in branch `kusi/4.0.0-r2-phone-battery` (round 2). New code lives in `kusi`
+packages; the core files only get the hooks below, each marked `// KUSI: <topic>`. Ported from the kusi 3.4.2.6
+build. The items that change loop inputs or loop timing are `DOSING:` commits with a section in
+`DOSING_REVIEW_R2.md`; the others change neither.
+
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `plugins/sync/src/androidMain/.../nsclientV3/services/NSClientV3Service.kt` | field `kusiWakeLock`, `onCreate` (`NsSocketWakeLock(wakeLock, permanent = config.AAPSCLIENT).also { it.start() }` in place of `wakeLock?.acquire()`), the two `nsSocketFactory.create(...)?.let { kusiWakeLock.wakeful(it) }` | `// KUSI: ns-wakelock`, one import; one changed core line (the acquire) | `ns-wakelock` (`DOSING:`, review section 1): the NSClient partial wake lock only around socket work (30 s connection work and `settings` frames, 5 s other frames) instead of for the life of the service; AAPSClient keeps the permanent lock | `NsWakeLockHookTest` (fails on the stock service), `NsSocketWakeLockTest`, `NSClientV3ServiceTest` |
+
+Note on the "Held back: `ns-wakelock`" text of track phone-safety above: it proposes adding `"settings"` to the
+event switch of `timeoutFor`. `settings` is not a socket event; it is the `colName` of a `create`/`update` frame, so
+this track checks the payload instead (`NsSocketWakeLock.isSettingsFrame`).
