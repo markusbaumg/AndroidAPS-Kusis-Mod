@@ -492,9 +492,10 @@ change that is not a reading 25 or 40 s after each reading. Round 2 differed fro
 2. An extra reading 10 s before the regular one (every 7th): the port loops the extra one and not the regular
    one 10 s later; 3.4 loops both. 61 against 66 to 70 runs, longest gap 70 against 60 s. With an SMB recorded
    3.5 s after the trigger the regular reading would have been SMB-capable: x = 9 per hour at SMB interval 1 (52
-   against 53 SMB-capable runs), x = 7 at SMB interval 3 (18 against 19).
+   against 53 SMB-capable runs), x = 7 at SMB interval 3 (18 against 19). Round 2 had 53 and 19 there.
 
-In both cases the port is on the careful side (fewer SMB-capable runs than 3.4, never more), and the SMB that
+In both cases the port is on the careful side (fewer SMB-capable runs than 3.4, never more; in the rows named
+above also fewer than round 2, which is the one case where round 3 gives an SMB later than round 2), and the SMB that
 was possible in the left-out reading is possible in the next one, about 50 to 60 s later. The owner's 7 days of
 logs have no two readings less than 56.2 s apart, so neither case occurred there. Whether to drop the 30 s rule
 at loop interval 1 as well is an owner decision (`DOSING_REVIEW_R3.md` (1), "Not changed").

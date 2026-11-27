@@ -634,12 +634,16 @@ with its section in `DOSING_REVIEW_R3.md` (1).
 New code (no core touch): `LoopTriggerSmbRule.runsOnEveryReading` and `EVERY_READING_LOOP_INTERVAL_MS` in the kusi file
 `workflow/src/commonMain/kotlin/app/aaps/workflow/kusi/LoopTriggerSmbRule.kt`. New kusi tests:
 `workflow/src/androidHostTest/kotlin/app/aaps/workflow/kusi/EveryReadingTriggerTest.kt`,
-`kusi/replay/src/androidHostTest/kotlin/kusi/replay/EveryReadingSmbGateTest.kt`.
+`kusi/replay/src/androidHostTest/kotlin/kusi/replay/EveryReadingSmbGateTest.kt`,
+`kusi/replay/src/androidHostTest/kotlin/kusi/replay/EveryReadingTempBasalTest.kt` (what a run with the SMB gate
+closed does with the temp basal; no production code behind it changed).
 
 Known stale comment in a core file, not edited: the KDoc of `isLoopRunDue` keeps the round 2 sentence
 ("KUSI: loop-timing. With a loop interval of 1 minute this is not a run on every new value ...", second row of the
 round 2 table above). Since this track it is wrong for loop interval 1; the hook comment under it says so. It can
-only be corrected in the core file.
+only be corrected in the core file. The sentence is kusi's own text (that row), so correcting it changes an
+existing touch and adds none; the proposed wording is in `DOSING_REVIEW_R3.md` (1) "Not done" and waits for the
+owner's yes. Until then: do not take the KDoc as the rule, `EveryReadingTriggerTest` is.
 
 Note for a port update: the hook sits on `PostCalculationRunner`, like the round 2 hook (plan risk R15). On a rebase
 that rewrites `isLoopRunDue`: at loop interval 1 the function must return true for every `sinceLastRun` of at least
