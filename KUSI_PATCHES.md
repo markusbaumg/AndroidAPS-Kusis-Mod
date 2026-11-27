@@ -704,3 +704,31 @@ Branch `kusi/4.0.0-r6-widget`. No core file is touched: every change is inside `
 A widget that is already placed keeps its rows (seen on the Pixel launcher): after the update it has to be removed
 and placed again ("AAPS kusi"). Whether One UI then gives 5 x 2 has to be read off the phone; also try to drag it
 down to 1 row there (it should not be possible; if it is, raise `minResizeHeight`).
+
+<!-- from track r7-display-settings -->
+
+# KUSI patches: track r7-display-settings (27 Nov, display settings of 3.4 carried over)
+
+Branch `kusi/4.0.0-r7-display-settings`. Display only: no dosing, loop, limit, target, pump or CGM setting is read
+or written. Of the owner's display settings of 3.4 only the overview graph setup had no reader in 4.x and a real
+counterpart; it is converted once. The rest is carried by 4.x under the same names, has no counterpart, or already
+matches 4.x (list in the track report).
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `implementation/src/commonMain/.../maintenance/migration/PreferenceMigrations.kt` | `migrate`: one call appended | hook, marked `// KUSI: graph-config`; logic in the new `.../migration/kusi/KusiGraphConfigMigration.kt` | the graph setup of AutoISF 3.2.1 on 3.4 (`graphconfig`, 21 flags per graph) is read by nothing in 4.x: after the update the AutoISF graphs were gone and a COB graph was shown. Converted once to `compose_graphconfig`; a setup made in 4.x wins; what is not a 21-flag setup is not read | `KusiGraphConfigMigrationTest` (`:implementation`, 26 tests), `KusiGraphConfigFormatTest` (`:app`: the port's `GraphConfigRepositoryImpl` reads back what the migration writes, and its own `toJson` writes the same text) |
+| `app/src/testFull/.../keys/RawPreferenceStoreScanTest.kt` | `allowed`: one entry | guard list entry, marked `// KUSI: graph-config migration` | the migration takes the raw store, like the other migrations | itself |
+
+New files (no core touch): `implementation/.../migration/kusi/KusiGraphConfigMigration.kt`,
+`implementation/src/androidHostTest/.../migration/kusi/KusiGraphConfigMigrationTest.kt`,
+`app/src/testFull/kotlin/app/aaps/kusi/KusiGraphConfigFormatTest.kt`. No new key: `compose_graphconfig`
+(`StringNonKey.ComposeGraphConfig`) is the port's own, registered and exported.
+
+Merge notes for this track:
+- `PreferenceMigrations.migrate`: the call is appended after the `KusiHistoryDaysMigration` line; order does not
+  matter, the keys differ.
+- Port update: `KusiGraphConfigMigration.toJson` copies the format of `GraphConfigRepositoryImpl.toJson`, which
+  `:implementation` cannot reach. A format change upstream fails `KusiGraphConfigFormatTest`; adapt the copy. A new
+  `SeriesType` needs nothing here. If upstream ever migrates `graphconfig` itself, drop this file and the hook.
+- The 3.4 name is removed when the migration has run; the old SharedPreferences file that the port keeps for one
+  release still has it.
