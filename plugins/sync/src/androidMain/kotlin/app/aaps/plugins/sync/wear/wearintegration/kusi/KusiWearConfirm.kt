@@ -86,7 +86,9 @@ internal class KusiWearConfirm(
     private suspend fun measured(t: KusiConfirmInputs, now: Long): KusiConfirmInputs {
         val units = orNull { profileFunction.getUnits() } ?: GlucoseUnit.MGDL
         val profile = orNull { profileFunction.getProfile() }
-        val lastBg = orNull { iobCobCalculator.ads.lastBg() }
+        // The newest reading, as the watch face, the overview and the loop's glucose status use it. ads.lastBg() is the
+        // newest bucket of the fixed 5-minute grid and can be up to about 4.5 minutes older on a 1-minute CGM.
+        val lastBg = orNull { iobCobCalculator.ads.getStatusDataCopy()?.firstOrNull() } ?: orNull { iobCobCalculator.ads.lastBg() }
         val glucoseStatus = orNull { glucoseStatusProvider.glucoseStatusData }
         val lastBolus = orNull { persistenceLayer.getNewestBolusOfType(BS.Type.NORMAL) }?.takeIf { it.isValid }
         val concentration = orNull { profile?.iCfg?.concentration }?.takeIf { it > 0.0 } ?: 1.0

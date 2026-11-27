@@ -326,4 +326,24 @@ class KusiWearConfirmTest {
             "kusiRequest = BatchAction.Bolus(insulin = command.insulin, carbs = command.carbs, carbsTimeOffsetMinutes = 0, carbsDurationHours = 0, recordOnly = false, notes = \"\", timestamp = 0L, iCfg = null) // KUSI"
         )
     }
+
+    @Test
+    fun `the confirm shows the newest reading, not the older 5-minute grid value`() = runTest {
+        stubMeasurements()
+        // grid value (mock above): 115 mg/dL, 2 minutes old. Newest reading: 131 mg/dL, 20 seconds old.
+        whenever(ads.getStatusDataCopy()).thenReturn(
+            mutableListOf(InMemoryGlucoseValue(timestamp = now - 20_000L, value = 131.0), InMemoryGlucoseValue(timestamp = now - 80_000L, value = 128.0))
+        )
+        val i = sut().inputs(ActionProgress.Prepared(42L), EventData.ActionBolusConfirmed(42L), bolus(insulin = 6.0, carbs = 20))!!
+        assertThat(i.bgMgdl).isEqualTo(131.0)
+        assertThat(i.bgTimestamp).isEqualTo(now - 20_000L)
+    }
+
+    @Test
+    fun `without a newest-reading list the confirm falls back to the grid value`() = runTest {
+        stubMeasurements()
+        whenever(ads.getStatusDataCopy()).thenReturn(null)
+        val i = sut().inputs(ActionProgress.Prepared(42L), EventData.ActionBolusConfirmed(42L), bolus(insulin = 6.0, carbs = 20))!!
+        assertThat(i.bgMgdl).isEqualTo(115.0)
+    }
 }
