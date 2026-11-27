@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- KUSI: test app -->
+    <string name="kusi4test_channel">AAPS 4 Test</string>
+    <string name="kusi4test_banner_title">TEST - virtual pump</string>
+    <string name="kusi4test_banner_text">AAPS 4 Test. Only the virtual pump: no insulin is given. Nightscout, SMS and the watch are off. Dose with the real AAPS.</string>
+    <color name="kusi4test_icon_background">#E65100</color>
+</resources>

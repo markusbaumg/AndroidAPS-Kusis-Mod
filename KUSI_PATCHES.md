@@ -552,3 +552,70 @@ Review fixes (round 2 review, 27 Nov): non-finite confirm values (`c6aab71a61`),
 minute rule instead of the 5-min bound (`fc5968da8e`), debounce counts only sendable requests (`dc68897bbb`), tile
 Insulin + 2 as 3.4 (`b3b5c3984b`), no kusi IOB row on the wizard page (`523538c7cf`), smoke tests read the composed
 texts (`c49e89d088`), unused `kusi_confirm_kind_*` strings removed (`416ed722b2`).
+
+# KUSI patches: track testapp (round 2)
+
+"AAPS 4 Test" (`info.nightscout.androidaps.kusi4test`), the 4.x app with the virtual pump only, to run next to the
+real AAPS on the loop phone. See `kusi/testapp/README.md`.
+
+## Core touches
+
+None in source or build files. The real build is unchanged: `:kusi:testapp` is not in `settings.gradle` and no core
+file names it. Only `kusi/testapp/kusi4test.init.gradle` (passed by `make build-test`) includes it.
+
+- `Makefile`: new targets `build-test`, `verify-test`, `install-test` (and `GRADLEW ?= ./gradlew`). The existing
+  targets are unchanged.
+
+## What the init script changes in the test build only (full variants of `:app`)
+
+- applicationId, `app_name` resValue, `appIcon`/`appIconRound` placeholders, versionName suffix `-kusi4test`.
+- Removes every `:pump:*` project from `fullImplementation` except `:pump:virtual` (fails if it finds none, so a
+  changed `app/build.gradle.kts` is noticed) and adds `:kusi:testapp`.
+- Overlay manifest `kusi/testapp/app-overlay/AndroidManifest.xml` (`tools:node="remove"`): Bluetooth and SMS
+  permissions, `app.aaps.weardata.permission`, `SmsReceiver`, `DataLayerListenerServiceMobile`, `WearDataReceiver`,
+  `OHLoginActivity`, `RedirectUriReceiverActivity`, `AuthFlowIn`, `IQGarminBindingService`; Firebase collection
+  meta-data off; every widget receiver (`KusiWidget`, `LockWidget`, the five stock widgets) and the activities
+  `KusiWidgetConfigureActivity`, `WidgetConfigureActivity`, `WidgetBolusActivity`, `WidgetWizardActivity`. If a
+  component is renamed upstream, the merge does not fail, but `make verify-test` does (no `android.appwidget.provider`,
+  no widget class name in the manifest).
+- Asset `logback.xml` generated from `app/src/main/assets/logback.xml` with `EXT_FILES_DIR`
+  `/storage/emulated/0/Documents/aapsLogs_kusi4test` (fails if the old path is not found; `verify-test` checks it).
+- `processFull*GoogleServices` reads the dummy `kusi/testapp/google-services.json`.
+- `:app` build directory `app/build/kusi4test`; `kusi/testapp/app-test` joins the full debug unit tests.
+- In `testFull*UnitTest` it excludes six `:app` test classes that check the real build's pump driver wiring
+  (`PumpDriverBucketTest`, `PumpViewModelsTest`, `PumpEntryPointInjectorsTest`, `GraphScopeStabilityTest`,
+  `PluginLifetimeWorkScanTest`, `PreferenceKeySnapshotTest`; the last would rewrite the tracked `prefs-schema.txt`).
+  The real build runs them.
+
+## Core behaviour replaced through DI (test build only)
+
+- `ConfigBuilder`: `KusiTestConfigBuilder` (`replaces = [ConfigBuilderImpl::class]`) runs `KusiTestInterlock` before
+  `initialize()` and `applyConfiguration()`, then delegates. It refuses `performPluginSwitch`, `requestPluginSwitch`
+  and `confirmPumpPluginSwitch` with `enabled = true` for the forbidden plugins and for any pump but the virtual one
+  (the enforcement alone does not stop `PluginBase.setPluginEnabled` from running `onStart`). The interlock adds an
+  `EnforcedState.Disabled` enforcement to NSClientV3, SmsCommunicator, Tidepool, OpenHumansUploader, Xdrip, Tizen,
+  Garmin and Wear plugins (mutating their public `PluginDescription.enforcements`), writes their
+  `ConfigBuilder_Enabled_*` keys false, and writes NS upload, client control, SMS remote commands/numbers, Firebase,
+  the four cloud export switches off and the cloud storage type `local`. A pump plugin other than
+  `VirtualPumpPlugin` makes it throw (app start fails, closed).
+- `ImportExportPrefs`: `KusiTestImportExportPrefs` (`replaces = [ImportExportPrefsImpl::class]`) filters the
+  imported values in decrypt, preview and execute (`KusiTestRules.filterImport`; it also drops `aaps_directory` and
+  the `google_drive_*` keys and sets the virtual pump type to Omnipod Dash when the export selects the Dash). Before
+  every export (manual, unattended, CSV) and after every destination change it writes the cloud switches off and
+  local on, so the stock code never reaches the cloud provider; it lists no cloud import files.
+- `CloudDirectoryManager`: `KusiTestCloudDirectoryManager` (`replaces = [CloudDirectoryManagerImpl::class]`) refuses
+  the Google Drive sign-in, connection test and setup; `enableAllCloudExport` resets the export to local.
+- `FileListProvider` and `PrefsFileInfo`: `KusiTestFileListProvider` (`replaces = [FileListProviderImpl::class]`)
+  writes only when the AAPS directory's name contains "test" (exports, temp, extra, watch faces), names settings
+  exports `<date>_<flavor>_kusi4test.json`, and moves the APS result dumps to `Documents/AAPS_kusi4test/results`.
+  Reading the settings exports of any folder is delegated.
+- `KusiTestEarlyInit` (content provider) sets the `disableFirebase` system property before `MainApp.onCreate`.
+
+## Port updates
+
+If upstream renames one of the plugins above or a replaced binding, `KusiTestAppGraphTest` fails (the names must be in
+the graph, the four bindings must be the test build's). If the pump driver wiring in `app/build.gradle.kts` or the log
+path in `logback.xml` changes, the init script fails the build. The decorators delegate with `by`, so a method
+upstream adds to `ConfigBuilder`, `ImportExportPrefs`, `FileListProvider` or `CloudDirectoryManager` would pass to
+the stock code unchecked: `KusiTestDecoratorsTest` pins the reviewed method names of the four interfaces, so a new
+one fails there and gets a decision.

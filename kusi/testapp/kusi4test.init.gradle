@@ -1,0 +1,114 @@
+// KUSI: test app. Turns the `full` flavor of :app into "AAPS 4 Test", a second app that runs next to the real AAPS on
+// the same phone with the virtual pump only. No core build file is edited; `make build-test` passes this script:
+//
+//   gradle-locked.sh -I kusi/testapp/kusi4test.init.gradle :app:assembleFullRelease
+//
+// What it does, all for :app's full variants only:
+//  - applicationId info.nightscout.androidaps.kusi4test, name "AAPS 4 Test", orange launcher icon, versionName -kusi4test
+//  - leaves out every :pump:* driver module (only :pump:virtual stays) and adds :kusi:testapp with the interlocks
+//  - overlay manifest (kusi/testapp/app-overlay): no Bluetooth, no SMS, no wear service, no fixed login callbacks,
+//    no widgets
+//  - logback.xml with its own log folder Documents/aapsLogs_kusi4test
+//  - a dummy google-services.json for the test package (nothing can be delivered to the real Firebase project)
+//  - :app builds into app/build/kusi4test, so a test APK never lies where `make build` picks up the real one
+//  - the app graph test of the test build (kusi/testapp/app-test) joins the full debug unit tests, and the :app tests
+//    that check the pump driver wiring of the real build are left out (TEST_BUILD_EXCLUDED_TESTS)
+// Without this script the build is the real AAPS, unchanged.
+
+def TEST_ID = 'info.nightscout.androidaps.kusi4test'
+def TEST_NAME = 'AAPS 4 Test'
+def REAL_LOG_DIR = '/storage/emulated/0/Documents/aapsLogs'
+def TEST_LOG_DIR = '/storage/emulated/0/Documents/aapsLogs_kusi4test'
+// :app tests about the pump drivers of the real build. They cannot pass without the drivers, and the snapshot test
+// would rewrite the tracked app/src/testFull/resources/prefs-schema.txt without the driver keys. The real build runs them.
+def TEST_BUILD_EXCLUDED_TESTS = [
+    'app.aaps.di.metro.PumpDriverBucketTest',        // the drivers compiled into the build: none here
+    'app.aaps.di.metro.PumpViewModelsTest',          // the pump view models: none here
+    'app.aaps.di.metro.PumpEntryPointInjectorsTest', // the pump entry points: none here
+    'app.aaps.di.metro.GraphScopeStabilityTest',     // snapshot of the graph accessors: the empty driver map is new
+    'app.aaps.lifecycle.PluginLifetimeWorkScanTest', // waivers for driver classes that are not on the classpath
+    'app.aaps.keys.PreferenceKeySnapshotTest',       // key snapshot without the driver keys: rewrites the tracked file
+]
+
+gradle.settingsEvaluated { settings ->
+    // Init scripts also run for buildSrc and included builds; only the main build has the module
+    if (new File(settings.rootDir, 'kusi/testapp/build.gradle.kts').exists()) settings.include(':kusi:testapp')
+}
+
+abstract class KusiTestLogbackTask extends DefaultTask {
+    @InputFile abstract RegularFileProperty getSource()
+    @Input abstract Property<String> getFrom()
+    @Input abstract Property<String> getTo()
+    @OutputDirectory abstract DirectoryProperty getOutputDir()
+
+    @TaskAction
+    void generate() {
+        def text = source.get().asFile.getText('UTF-8')
+        def needle = "value=\"${from.get()}\""
+        if (!text.contains(needle)) throw new GradleException("kusi4test: ${needle} not found in ${source.get().asFile}; logback.xml changed, update kusi4test.init.gradle")
+        def out = outputDir.get().asFile
+        out.deleteDir()
+        out.mkdirs()
+        new File(out, 'logback.xml').setText(text.replace(needle, "value=\"${to.get()}\""), 'UTF-8')
+    }
+}
+
+gradle.beforeProject { p ->
+    if (p.path != ':app') return
+    def kusiDir = new File(p.rootDir, 'kusi/testapp')
+
+    p.layout.buildDirectory.set(p.layout.projectDirectory.dir('build/kusi4test'))
+
+    // Registered before the build script runs, so it runs before AGP creates the variants (also in afterEvaluate)
+    p.afterEvaluate {
+        def impl = p.configurations.getByName('fullImplementation')
+        def drivers = impl.dependencies.findAll { it instanceof ProjectDependency && it.path.startsWith(':pump:') && it.path != ':pump:virtual' }
+        if (drivers.isEmpty()) throw new GradleException('kusi4test: no :pump:* driver on fullImplementation; app/build.gradle.kts changed, update kusi4test.init.gradle')
+        impl.dependencies.removeAll(drivers)
+        p.dependencies.add('fullImplementation', p.project(':kusi:testapp'))
+        p.logger.lifecycle("kusi4test: ${drivers.size()} pump driver modules left out: ${drivers*.path.sort().join(' ')}")
+    }
+
+    def logback = p.tasks.register('kusi4testLogback', KusiTestLogbackTask) {
+        it.source.set(p.layout.projectDirectory.file('src/main/assets/logback.xml'))
+        it.from.set(REAL_LOG_DIR)
+        it.to.set(TEST_LOG_DIR)
+        it.outputDir.set(p.layout.buildDirectory.dir('generated/kusi4test/assets'))
+    }
+
+    p.plugins.withId('com.android.application') {
+        def components = p.extensions.getByName('androidComponents')
+        components.onVariants(components.selector().all()) { variant ->
+            if (variant.flavorName != 'full') return
+            def loader = variant.getClass().classLoader
+            def resValue = loader.loadClass('com.android.build.api.variant.ResValue').getConstructor(String, String)
+
+            variant.applicationId.set(TEST_ID)
+            variant.resValues.put(variant.makeResValueKey('string', 'app_name'), resValue.newInstance(TEST_NAME, 'KUSI: test app'))
+            variant.manifestPlaceholders.put('appIcon', '@mipmap/ic_kusi4test')
+            variant.manifestPlaceholders.put('appIconRound', '@mipmap/ic_kusi4test')
+            variant.outputs.each { out ->
+                def name = out.versionName.getOrNull()
+                out.versionName.set((name ?: '') + '-kusi4test')
+            }
+            variant.sources.manifests.addStaticManifestFile(new File(kusiDir, 'app-overlay/AndroidManifest.xml').path)
+            variant.sources.assets.addGeneratedSourceDirectory(logback, { it.outputDir })
+            if (variant.buildType == 'debug' && variant.unitTest != null) {
+                variant.unitTest.sources.kotlin.addStaticSourceDirectory(new File(kusiDir, 'app-test/kotlin').path)
+            }
+        }
+    }
+
+    p.tasks.withType(Test).configureEach { t ->
+        if (t.name ==~ /testFull(Debug|Release)UnitTest/) TEST_BUILD_EXCLUDED_TESTS.each { t.filter.excludeTestsMatching(it) }
+    }
+
+    // The real google-services.json has no client for the test package. Set when the task graph is known, so the
+    // order of configuration actions does not matter.
+    p.gradle.taskGraph.whenReady { graph ->
+        graph.allTasks.findAll { it.project == p && it.name ==~ /processFull(Debug|Release)GoogleServices/ }.each { t ->
+            t.googleServicesJsonFiles.set([new File(kusiDir, 'google-services.json')])
+            t.applicationId.set(TEST_ID)
+        }
+    }
+}
