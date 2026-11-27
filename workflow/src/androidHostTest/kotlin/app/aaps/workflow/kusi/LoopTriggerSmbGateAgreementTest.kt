@@ -144,6 +144,24 @@ class LoopTriggerSmbGateAgreementTest : TestBaseWithProfile() {
         }
     }
 
+    /**
+     * The limit of "agree": the trigger asks the gate at its own moment, the APS decides later (`LoopPlugin.invoke`
+     * waits for `invokeMutex`, `runningModePreCheck` and an empty queue, which it polls every second for up to 2 min
+     * while a pump command runs). When the gate opens in between, the trigger has left out a run in which the APS would
+     * have allowed the SMB. With the APS d s after the trigger that is offsets 7 to 6 + d s (a window as wide as the
+     * delay); before the round 2 fix it was offsets 1 to 6 + d. Pinned so that the limit is known, not as wanted
+     * behaviour.
+     */
+    @Test
+    fun `loop interval 1 - an APS that decides later than the trigger can lose an SMB-capable run`() {
+        for (apsDelaySec in listOf(0, 2, 5, 10, 20)) for (smbInterval in smbIntervals) {
+            val lostAtAps = decisions(1, T.mins(1).msecs())
+                .filter { it.smbInterval == smbInterval && !it.runs && !SmbIntervalGate.tooSoon(it.lastBolusTime, smbInterval, it.now + apsDelaySec * 1000L) }
+                .map { it.offset }
+            assertEquals((7..6 + apsDelaySec).toList(), lostAtAps, "SMB interval $smbInterval, APS $apsDelaySec s after the trigger")
+        }
+    }
+
     @Test
     fun `loop interval 5 - the SMB interval decides nothing`() {
         val problems = ArrayList<String>()
