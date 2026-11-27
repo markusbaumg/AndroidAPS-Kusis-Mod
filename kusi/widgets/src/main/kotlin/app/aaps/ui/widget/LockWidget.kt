@@ -32,6 +32,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.objects.extensions.convertedToAbsolute
 import app.aaps.core.objects.extensions.round
+import app.aaps.kusi.widget.KusiWidgetLanguage
 import app.aaps.kusi.widget.KusiWidgets
 import app.aaps.kusi.widget.LockWidgetLogic
 import app.aaps.kusi.widget.LockWidgetLogic.PaletteKind
@@ -106,6 +107,9 @@ class LockWidget : AppWidgetProvider() {
 
     private lateinit var appContext: Context
 
+    /** [appContext] in the phone's language, for the texts: the same language as the home widget, see [KusiWidgetLanguage] */
+    private val textContext: Context by lazy { KusiWidgetLanguage.context(appContext) }
+
     override fun onReceive(context: Context, intent: Intent?) {
         try {
             context.injectMetroMembers(this)
@@ -154,7 +158,7 @@ class LockWidget : AppWidgetProvider() {
                 val colors = wallpaper(ctx)
                 val palette = LockWidgetLogic.palette(colors.first)
                 val scrim = colors.second
-                val texts = LockWidgetRenderer.texts(ctx)
+                val texts = LockWidgetRenderer.texts(textContext)
                 val fontScale = ctx.resources.configuration.fontScale
                 val click = PendingIntent.getActivity(
                     ctx, 1, Intent(ctx, uiInteraction.mainActivity.java).also { it.action = "OpenAppLock" },
@@ -247,11 +251,11 @@ class LockWidget : AppWidgetProvider() {
 
     /** "17:16", "gestern 23:40", older: "23.10. 23:40" (system 12 / 24 h setting; date and time apart, no comma) */
     private fun sinceText(timestamp: Long, now: Long): String {
-        val locale = appContext.resources.configuration.locales[0]
+        val locale = textContext.resources.configuration.locales[0]
         val time = if (DateFormat.is24HourFormat(appContext)) "HHmm" else "hmma"
         return when (LockWidgetLogic.sinceDays(timestamp, now)) {
             0L   -> SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, time), locale).format(Date(timestamp))
-            1L   -> appContext.getString(
+            1L   -> textContext.getString(
                 R.string.kusi_lock_widget_yesterday,
                 SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, time), locale).format(Date(timestamp))
             )

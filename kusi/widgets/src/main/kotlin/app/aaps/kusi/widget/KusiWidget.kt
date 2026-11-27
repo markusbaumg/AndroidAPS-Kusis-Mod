@@ -139,7 +139,7 @@ class KusiWidget : AppWidgetProvider() {
 
     private val intentAction = "OpenApp"
 
-    /** Application context for the widget texts, see [gs] */
+    /** Application context (colours, sizes); the texts come from [textContext], see [gs] */
     private lateinit var appContext: Context
 
     /** BG text size relative to the fresh size (stale / no data smaller), set by [updateBg], used by [applySize] */
@@ -185,10 +185,16 @@ class KusiWidget : AppWidgetProvider() {
     private fun color(id: Int) = appContext.getColor(id)
 
     /**
-     * Widget texts in the system language, like the labels the launcher resolves from widget_layout.xml ("KH", "7 T").
-     * rh.gs() follows the AAPS language setting instead, which mixed English ("Target", "now") into a German widget.
+     * [appContext] in the phone's language, see [KusiWidgetLanguage]. In 4.x the application context itself follows
+     * the AAPS language setting.
      */
-    private fun gs(id: Int, vararg args: Any?): String = appContext.getString(id, *args)
+    private val textContext: Context by lazy { KusiWidgetLanguage.context(appContext) }
+
+    /**
+     * Widget texts in the system language, like the labels the launcher resolves from kusi_widget_layout.xml ("KH",
+     * "Ø Glukose"). The AAPS language setting mixed English ("now", "7 d") into a German widget.
+     */
+    private fun gs(id: Int, vararg args: Any?): String = textContext.getString(id, *args)
 
     /** Glass recipe "auto tier": a wallpaper that supports dark text is bright and needs the denser tint. No permission needed. */
     private fun brightWallpaper(context: Context): Boolean =
@@ -550,7 +556,7 @@ class KusiWidget : AppWidgetProvider() {
 
     /** "01:18" (system 12 / 24 h setting); older than a day with the date */
     private fun timeOfDay(timestamp: Long, now: Long): String {
-        val locale = appContext.resources.configuration.locales[0]
+        val locale = textContext.resources.configuration.locales[0]
         val skeleton = (if (now - timestamp >= 20 * 60 * 60 * 1000L) "dM" else "") + if (DateFormat.is24HourFormat(appContext)) "HHmm" else "hmma"
         return SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(Date(timestamp))
     }
