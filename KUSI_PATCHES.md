@@ -297,6 +297,7 @@ build. The items that change loop inputs or loop timing are `DOSING:` commits wi
 | `plugins/smoothing/src/commonMain/.../UnscentedKalmanFilterPlugin.kt` | import, field `kusiSaveThrottle`, `savePersistedParameters` (`kusiSaveThrottle.saved()` and its KDoc line), `onStop` (save when unsaved), `smoothInternal` (`if (kusiSaveThrottle.afterPass(...)) savePersistedParameters()` in place of the unconditional save) | `// KUSI: ukf-save-throttle`; one changed core line (the save call) and one changed KDoc line | `ukf-save-throttle` (`DOSING:`, review section 2): write the learned state every 50 new readings (always in the first 5 of a session, after a reset, on stop) instead of after every pass | `UkfSaveThrottleTest` (4 of 8 fail on the stock plugin), `UnscentedKalmanFilterPluginTest` |
 | `app/src/main/kotlin/app/aaps/ActivityMonitoringRegistrar.kt` | constructor (`kusiPhoneSensors`), `registerIfPermitted` body replaced by `kusiPhoneSensors.sync(context)`, KDoc note; the stock step counter registration and its imports removed | `// KUSI: phone-sensors`; replaced body | `phone-sensors` (`DOSING:`, review section 3): both phone sensors are registered by `app/.../kusi/sensors/KusiPhoneSensors.kt`, only while the activity monitor settings need them | `KusiPhoneSensorsTest` (the source scan fails on the stock code) |
 | `app/src/main/kotlin/app/aaps/MainApp.kt` | `doInit`: the unconditional accelerometer registration block removed, a `// KUSI: phone-sensors` comment on the `registerIfPermitted` call; four imports dropped (`Context`, `Sensor`, `SensorManager`, `PhoneMovementDetector`, used only there) | `// KUSI: phone-sensors`; removed block | same | `KusiPhoneSensorsTest` |
+| `plugins/sync/src/androidMain/.../xdrip/XdripPlugin.kt` | import, field `kusiStatusLineDedup`, `sendStatusLine` (`if (!kusiStatusLineDedup.shouldSend(status, dateUtil.now())) return` before the broadcast; `} else kusiStatusLineDedup.reset()` when sending is off), `onStop` (`reset()`) | `// KUSI: xdrip-status-dedup`; one changed core line (the closing brace gets the `else`) | `xdrip-status-dedup` (not dosing): an unchanged status line is broadcast again only after 5 min (`plugins/sync/.../kusi/StatusLineDedup.kt`); each broadcast starts xDrip+'s ExternalStatusService in the foreground | `StatusLineDedupTest` (its hook test fails on the stock plugin) |
 
 Note on the "Held back: `ns-wakelock`" text of track phone-safety above: it proposes adding `"settings"` to the
 event switch of `timeoutFor`. `settings` is not a socket event; it is the `colName` of a `create`/`update` frame, so
@@ -317,3 +318,11 @@ this track checks the payload instead (`NsSocketWakeLock.isSettingsFrame`).
   is a store put plus a flow value; no bus event). Porting the rest means rewriting the ten walk loops of
   `DataSyncSelectorV3` (a core file) with the full-sync generation lock of 53955413a9; that is not a thin hook,
   so it is left as an owner decision. The real save time on the phone (and so the factor) is not measured.
+- `automation-charging-runs` (the run-reduction half of kusi 3.4 93fd158743). The other half, no write of the
+  rules after every run, is already in 4.x (`AutomationRuntime.processActions`: "No persist here"). 4.x still runs
+  every automation on each `chargingStatusFlow` value, and `ChargingStatus` holds the battery level, so while
+  charging every 1 % runs all rules (3.4 counted about 54 extra runs an hour while charging); no 4.x trigger reads
+  the phone's charging state or battery level (`TriggerPumpBatteryLevel` reads the pump). The same for
+  `networkStatusFlow`, which `TriggerWifiSsid` does read. Not ported here: it changes when rules that set temp
+  targets or profiles are evaluated (at the next calculation or the 150 s timer instead, so at most one BG
+  interval later), which is loop timing and was not one of the marked `DOSING:` items. Owner decision.
