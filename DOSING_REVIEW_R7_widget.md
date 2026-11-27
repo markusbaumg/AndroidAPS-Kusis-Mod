@@ -39,5 +39,12 @@ widgets, precedence of a widget's own value, delete, once only, no old file, out
 default (also when the kusi file itself holds one), the old file is only read. `WidgetBolusFlowTest` and
 `KusiWidgetPortTest` (quick-bolus defaults, `INVALID_AMOUNT` above 3.0 U) unchanged and green.
 
-**Revert.** Remove the `init` block in `KusiWidgetPrefs` (nothing is inherited any more), or set the amounts in the
-widget's configuration screen.
+**Revert.** In code: revert the commit "DOSING: Start a new kusi widget with the 3.4 widget's tint and quick-bolus
+amounts". That removes `KusiWidgetInheritance`, the `init` block in `KusiWidgetPrefs` and the `inherited_*` fallbacks
+in `opacity`, `useBlack` and `fallbackBolusCu`, so every widget without its own value gets the plain 4.x defaults
+again. Removing only the `init` block is not enough once the inheritance has run: the `inherited_*` keys it stored
+stay in the `kusi_widgets` file, and the fallbacks keep returning them. (Deleting those keys from the file would also
+work, but the release build gives no way to do that short of clearing the app data, which must not be done.)
+Without a new build: move the amount sliders in the widget's configuration screen (long-press the widget > widget
+settings). A value set there is stored for that widget and wins over the inherited one. The sliders are only shown
+when the quick bolus is built in; without it the amounts are not used at all.
