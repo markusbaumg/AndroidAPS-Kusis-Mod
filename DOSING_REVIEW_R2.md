@@ -14,7 +14,7 @@ Commit subject: `DOSING: hold the NSClient wake lock only around socket work`
 
 **What.** `NSClientV3Service` took its partial wake lock in `onCreate` without a timeout and held it for the life
 of the service. On an APS build with Nightscout websockets on, that is all the time: the CPU never suspends. Now
-(`plugins/sync/.../kusi/NsSocketWakeLock.kt`, three hook lines in the service) the lock is not reference counted
+(`plugins/sync/.../kusi/NsSocketWakeLock.kt`; in the service a field, the `onCreate` line and the two socket wraps) the lock is not reference counted
 and is taken with a timeout:
 
 | socket work | hold |
