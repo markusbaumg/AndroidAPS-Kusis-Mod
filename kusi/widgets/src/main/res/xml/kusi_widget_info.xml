@@ -1,14 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- KUSI: phone widgets. The kusi glass home widget (R2 "Luft"), next to the stock AAPS widgets -->
+<!-- KUSI: phone widgets. The kusi glass home widget (R2 "Luft"), next to the stock AAPS widgets.
+     minHeight / minResizeHeight stay at the stock 110 dp although the layout is drawn for 170 dp and more: launchers
+     turn them into rows with the SHORTEST cell they know (Launcher3: also the landscape grid), and only use
+     targetCellHeight while it is not below the rows of minResizeHeight. Measured on the Pixel launcher (Android 15,
+     4 x 5 grid, 104 dp cells): 170 dp and 140 dp give 3 rows that cannot be made smaller, 110 dp gives the wanted
+     2 rows; previewImage or previewLayout makes no difference. On the S24 (One UI, 5 columns) 170 dp gave 5 x 3
+     (321 dp high, not resizable to 2 rows); the 3.4 widget sits at 5 x 2 (207 dp) because it was placed while 3.4
+     still declared 110 dp. Two rows are 207 dp there and 224 dp on the Pixel, so the layout always has its 170 dp.
+     Pinned by KusiWidgetLayoutTest. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="app.aaps.kusi.widget.KusiWidgetConfigureActivity"
     android:description="@string/kusi_widget_description"
     android:initialKeyguardLayout="@layout/kusi_widget_layout"
     android:initialLayout="@layout/kusi_widget_layout"
     android:minWidth="360dp"
-    android:minHeight="170dp"
+    android:minHeight="110dp"
     android:minResizeWidth="360dp"
-    android:minResizeHeight="170dp"
+    android:minResizeHeight="110dp"
     android:previewLayout="@layout/kusi_widget_layout"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
