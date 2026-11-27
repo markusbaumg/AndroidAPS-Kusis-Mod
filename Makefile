@@ -110,9 +110,15 @@ TEST_INIT  := kusi/testapp/kusi4test.init.gradle
 TEST_DIST  := build/kusi4test-dist
 TEST_APK   := $(TEST_DIST)/aaps4test-full-release.apk
 TEST_OUT   := app/build/kusi4test/outputs/apk/full/release/app-full-release.apk
-# Must not be in the test APK: what reaches the pod, SMS, the watch, Tidepool, Open Humans or Garmin
+# Must not be in the test APK: what reaches the pod, SMS, the watch, Tidepool, Open Humans or Garmin, and every widget
+# (a placed test widget looks like the real one: its bolus is virtual, its IOB is the virtual pump's)
 TEST_FORBIDDEN := android.permission.BLUETOOTH_CONNECT android.permission.BLUETOOTH_SCAN android.permission.SEND_SMS \
-	android.permission.RECEIVE_SMS app.aaps.weardata.permission app.aaps.widgetbolus app.aaps.widgetwizard
+	android.permission.RECEIVE_SMS app.aaps.weardata.permission app.aaps.widgetbolus app.aaps.widgetwizard \
+	SmsReceiver DataLayerListenerServiceMobile WearDataReceiver OHLoginActivity RedirectUriReceiverActivity AuthFlowIn \
+	IQGarminBindingService android.appwidget.provider app.aaps.kusi.widget.KusiWidget app.aaps.ui.widget.LockWidget \
+	app.aaps.kusi.widget.WidgetBolusActivity app.aaps.kusi.widget.WidgetWizardActivity app.aaps.ui.widget.BgGraphWidget \
+	app.aaps.ui.widget.CompactBgWidget app.aaps.ui.widget.GlucoseCircleWidget app.aaps.ui.widget.SmallWidget \
+	'"app.aaps.ui.widget.Widget"'
 
 .PHONY: build-test verify-test install-test
 
@@ -126,7 +132,10 @@ build-test:
 	cp $(TEST_OUT) $(TEST_APK)
 	@$(MAKE) --no-print-directory verify-test
 
-# Fails unless the APK is the test package with our certificate and none of the forbidden parts.
+# Fails unless the APK is the test package with our certificate, its own log folder and none of the forbidden parts.
+# Driver check: any class under app/aaps/pump/ other than the virtual pump, and anything under info/nightscout/
+# (comboctl and the combo driver) fails. The real 4.x APK has 17 such packages (common and utils of the drivers
+# included), the test APK only app/aaps/pump/virtual.
 verify-test:
 	@a=$(TEST_APK); \
 		c=$$($(APKSIGNER) verify --print-certs $$a | sed -n 's/.*certificate SHA-256 digest: //p' | head -1); \
@@ -138,28 +147,40 @@ verify-test:
 		case "$$b" in "$(TEST_PKG) code=$(VERSION_CODE) "*-kusi4test) ;; *) echo "  UNEXPECTED PACKAGE, VERSION CODE OR NAME"; exit 1;; esac; \
 		[ "$$l" = "AAPS 4 Test" ] || { echo "  UNEXPECTED APP NAME"; exit 1; }; \
 		m=$$($(AAPT2) dump xmltree --file AndroidManifest.xml $$a); \
-		for f in $(TEST_FORBIDDEN) SmsReceiver DataLayerListenerServiceMobile WearDataReceiver OHLoginActivity \
-			RedirectUriReceiverActivity AuthFlowIn IQGarminBindingService; do \
-			if echo "$$m" | grep -q "$$f"; then echo "  FORBIDDEN IN MANIFEST: $$f"; exit 1; fi; done; \
+		for f in $(TEST_FORBIDDEN); do \
+			if echo "$$m" | grep -q -F "$$f"; then echo "  FORBIDDEN IN MANIFEST: $$f"; exit 1; fi; done; \
 		echo "$$m" | grep -q 'kusi4test.early' || { echo "  KusiTestEarlyInit missing"; exit 1; }; \
+		g=$$(unzip -p $$a assets/logback.xml); \
+		echo "$$g" | grep -q 'Documents/aapsLogs_kusi4test"' || { echo "  LOG FOLDER IS NOT aapsLogs_kusi4test"; exit 1; }; \
+		if echo "$$g" | grep -q 'Documents/aapsLogs"'; then echo "  LOGS GO TO THE REAL APP'S FOLDER"; exit 1; fi; \
 		d=$$(unzip -Z1 $$a 'classes*.dex' | tr '\n' ' '); \
-		for p in app/aaps/pump/omnipod app/aaps/pump/dana app/aaps/pump/medtrum app/aaps/pump/insight app/aaps/pump/equil \
-			app/aaps/pump/medtronic app/aaps/pump/eopatch app/aaps/pump/diaconn app/aaps/pump/carelevo info/nightscout/pump/combov2; do \
-			for x in $$d; do if unzip -p $$a $$x | LC_ALL=C grep -a -q "L$$p/"; then echo "  PUMP DRIVER CLASSES IN APK: $$p"; exit 1; fi; done; done; \
+		p=$$(for x in $$d; do unzip -p $$a $$x | LC_ALL=C grep -a -o -E 'L(app/aaps/pump|info/nightscout)/[A-Za-z0-9_]+/'; done | sort -u | grep -v -x 'Lapp/aaps/pump/virtual/' | tr '\n' ' '); \
+		[ -z "$$p" ] || { echo "  PUMP DRIVER CLASSES IN APK: $$p"; exit 1; }; \
 		for x in $$d; do unzip -p $$a $$x | LC_ALL=C grep -a -q 'Lapp/aaps/kusi/testapp/KusiTestInterlock;' && ok=1; done; \
 		[ -n "$$ok" ] || { echo "  KusiTestInterlock missing"; exit 1; }; \
-		echo "  test package, no pump driver, no Bluetooth, SMS or wear parts: OK"
+		echo "  test package, own log folder, no pump driver, no Bluetooth, SMS, wear parts or widgets: OK"
 
-# The test app goes next to the real AAPS (own package, nothing replaced). The loop phone needs LOOP_PHONE=yes.
+# The test app goes next to the real AAPS (own package, nothing replaced). A phone that is the loop phone (its serial,
+# however adb names it: USB serial, ip:port or adb-<serial>-xxxx._adb-tls-connect._tcp) or that has the real AAPS
+# installed needs LOOP_PHONE=yes. Fails closed: a device whose serial cannot be read is refused.
 install-test:
 	@test -n "$(DEVICE)" || { echo "Give DEVICE=<adb serial>"; exit 1; }
 	@if [ "$(DEVICE)" = "$(LOOP_SERIAL)" ] && [ "$(LOOP_PHONE)" != "yes" ]; then \
 		echo "$(DEVICE) is the loop phone. Refused without LOOP_PHONE=yes (owner go-ahead)."; exit 1; fi
+	@s=$$($(ADB) -s $(DEVICE) shell getprop ro.serialno 2>/dev/null | tr -d '\r'); \
+		r=$$($(ADB) -s $(DEVICE) shell pm list packages $(PKG) 2>/dev/null | tr -d '\r' | grep -x "package:$(PKG)"); \
+		[ -n "$$s" ] || { echo "Cannot read the serial of $(DEVICE). Refused."; exit 1; }; \
+		if { [ "$$s" = "$(LOOP_SERIAL)" ] || [ -n "$$r" ]; } && [ "$(LOOP_PHONE)" != "yes" ]; then \
+			echo "$(DEVICE) (serial $$s) is the loop phone or has the real AAPS installed. Refused without LOOP_PHONE=yes (owner go-ahead)."; exit 1; fi; \
+		if [ -n "$$r" ]; then h=installed; else h="not installed"; fi; \
+		echo "$(DEVICE): serial $$s, real AAPS $$h"
 	@$(MAKE) --no-print-directory verify-test
 	@echo "real AAPS on $(DEVICE): $$($(ADB) -s $(DEVICE) shell dumpsys package $(PKG) | grep -m2 -E 'versionCode|versionName' | tr -s ' ' | tr '\n' ' ')"
 	@echo "test app on $(DEVICE):  $$($(ADB) -s $(DEVICE) shell dumpsys package $(TEST_PKG) | grep -m2 -E 'versionCode|versionName' | tr -s ' ' | tr '\n' ' ')"
-	$(ADB) -s $(DEVICE) install -r $(TEST_APK)
-	@$(ADB) -s $(DEVICE) shell pm list packages | grep -x "package:$(PKG)" > /dev/null && echo "real AAPS still installed: OK" || { echo "REAL AAPS NOT FOUND on $(DEVICE)"; exit 1; }
+	@r=$$($(ADB) -s $(DEVICE) shell pm list packages $(PKG) | tr -d '\r' | grep -x "package:$(PKG)"); \
+		$(ADB) -s $(DEVICE) install -r $(TEST_APK) || exit 1; \
+		[ -z "$$r" ] && exit 0; \
+		$(ADB) -s $(DEVICE) shell pm list packages $(PKG) | tr -d '\r' | grep -q -x "package:$(PKG)" && echo "real AAPS still installed: OK" || { echo "REAL AAPS NOT FOUND on $(DEVICE)"; exit 1; }
 
 upstream-status:
 	@echo "AutoISF port (blaqone):"
