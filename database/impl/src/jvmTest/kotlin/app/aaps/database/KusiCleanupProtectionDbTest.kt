@@ -25,7 +25,13 @@ import kotlin.time.Duration.Companion.minutes
  * `KusiCleanupProtection` and DOSING_REVIEW_R3.md section 2.
  *
  * Tests marked "stock" pass without the kusi protection too (the rule of AAPS 4: all rows of a type stay as
- * long as no permanent one starts inside the window). The others fail without it.
+ * long as no permanent one starts after the cutoff). The others fail without it.
+ *
+ * Profile switch and running mode are asserted through [AppRepository.getProfileSwitchActiveAt] and
+ * [AppRepository.getRunningModeActiveAt], which is what the app reads: of the permanent and the temporary row
+ * the one that started later. A permanent row inside the window therefore already is the one in force, and
+ * stock deleting an older temporary row changes nothing. The hole in stock is a permanent row dated in the
+ * future (it counts as "after the cutoff" but is not in force yet).
  */
 class KusiCleanupProtectionDbTest {
 
@@ -70,21 +76,38 @@ class KusiCleanupProtectionDbTest {
     }
 
     @Test
-    fun `an in-force temporary profile switch older than 14 days survives, replaced ones before it go`() = runTest {
+    fun `the temporary profile switch in force older than 14 days stays in force with a permanent one dated in the future`() = runTest {
         val replaced = database.profileSwitchDao.insert(profileSwitch(daysAgo(60), "replaced"))
         val base = database.profileSwitchDao.insert(profileSwitch(daysAgo(40), "base"))
         val temporary = database.profileSwitchDao.insert(profileSwitch(daysAgo(20), "temporary", duration = 30.days.inWholeMilliseconds))
-        database.profileSwitchDao.insert(profileSwitch(daysAgo(50), "expired temporary", duration = 1.hours.inWholeMilliseconds))
-        // a permanent one inside the window makes stock delete everything before the cutoff
-        database.profileSwitchDao.insert(profileSwitch(daysAgo(3), "new base"))
+        // the only permanent one after the cutoff is not in force yet: stock deletes everything before the cutoff
+        database.profileSwitchDao.insert(profileSwitch(now + 2.hours.inWholeMilliseconds, "planned"))
+        // what the app reads (later start of permanent and temporary wins)
+        assertThat(repository.getProfileSwitchActiveAt(now)?.profileName).isEqualTo("temporary")
 
         cleanup()
 
+        assertThat(repository.getProfileSwitchActiveAt(now)?.profileName).isEqualTo("temporary")
         assertThat(database.profileSwitchDao.findById(temporary)).isNotNull()
-        assertThat(database.profileSwitchDao.getTemporaryProfileSwitchActiveAt(now)?.profileName).isEqualTo("temporary")
-        assertThat(database.profileSwitchDao.getPermanentProfileSwitchActiveAt(now)?.profileName).isEqualTo("new base")
-        // "base" was the permanent one in force at the cutoff: kept. What came before it is deleted.
+        // "base" is what comes back when the temporary one ends, and was in force at the cutoff: kept
+        assertThat(repository.getPermanentProfileSwitchActiveAt(now)?.profileName).isEqualTo("base")
         assertThat(database.profileSwitchDao.findById(base)).isNotNull()
+        assertThat(database.profileSwitchDao.findById(replaced)).isNull()
+    }
+
+    @Test
+    fun `stock - a permanent profile switch inside the 14 days is in force before and after, an older temporary one never was`() = runTest {
+        val replaced = database.profileSwitchDao.insert(profileSwitch(daysAgo(60), "replaced"))
+        database.profileSwitchDao.insert(profileSwitch(daysAgo(40), "base"))
+        // still running by its duration, but started before "new base": not what the app reads
+        database.profileSwitchDao.insert(profileSwitch(daysAgo(20), "temporary", duration = 30.days.inWholeMilliseconds))
+        database.profileSwitchDao.insert(profileSwitch(daysAgo(3), "new base"))
+        assertThat(repository.getProfileSwitchActiveAt(now)?.profileName).isEqualTo("new base")
+
+        cleanup()
+
+        // the same with and without the kusi rule (which keeps the old temporary row, stock deletes it): no difference in what is read
+        assertThat(repository.getProfileSwitchActiveAt(now)?.profileName).isEqualTo("new base")
         assertThat(database.profileSwitchDao.findById(replaced)).isNull()
     }
 
@@ -132,21 +155,52 @@ class KusiCleanupProtectionDbTest {
     }
 
     @Test
-    fun `a loop disabled more than 14 days ago stays disabled`() = runTest {
+    fun `an open-ended forced mode older than 14 days stays in force with a permanent mode dated in the future`() = runTest {
         val replaced = database.runningModeDao.insert(RunningMode(timestamp = daysAgo(60), mode = RunningMode.Mode.OPEN_LOOP, duration = 0))
-        database.runningModeDao.insert(RunningMode(timestamp = daysAgo(40), mode = RunningMode.Mode.CLOSED_LOOP, duration = 0))
-        // "loop disabled" has no end: stored with Int.MAX_VALUE minutes, not with duration 0
-        val disabled = database.runningModeDao.insert(
-            RunningMode(timestamp = daysAgo(20), mode = RunningMode.Mode.DISABLED_LOOP, duration = Int.MAX_VALUE.minutes.inWholeMilliseconds)
+        val base = database.runningModeDao.insert(RunningMode(timestamp = daysAgo(40), mode = RunningMode.Mode.CLOSED_LOOP, duration = 0))
+        // as LoopPlugin stores a mode forced by a constraint: no end (a loop disabled by the user is permanent, duration 0)
+        val forced = database.runningModeDao.insert(
+            RunningMode(timestamp = daysAgo(20), mode = RunningMode.Mode.CLOSED_LOOP_LGS, duration = Long.MAX_VALUE, autoForced = true)
         )
-        // a permanent mode inside the window makes stock delete everything before the cutoff
-        database.runningModeDao.insert(RunningMode(timestamp = daysAgo(3), mode = RunningMode.Mode.CLOSED_LOOP_LGS, duration = 0))
+        // the only permanent one after the cutoff is not in force yet: stock deletes everything before the cutoff
+        database.runningModeDao.insert(RunningMode(timestamp = now + 2.hours.inWholeMilliseconds, mode = RunningMode.Mode.CLOSED_LOOP, duration = 0))
+        // what the loop reads (later start of permanent and temporary wins)
+        assertThat(repository.getRunningModeActiveAt(now)?.mode).isEqualTo(RunningMode.Mode.CLOSED_LOOP_LGS)
 
         cleanup()
 
-        assertThat(database.runningModeDao.findById(disabled)).isNotNull()
-        assertThat(database.runningModeDao.getTemporaryRunningModeActiveAt(now)?.mode).isEqualTo(RunningMode.Mode.DISABLED_LOOP)
+        assertThat(repository.getRunningModeActiveAt(now)?.mode).isEqualTo(RunningMode.Mode.CLOSED_LOOP_LGS)
+        assertThat(database.runningModeDao.findById(forced)).isNotNull()
+        assertThat(database.runningModeDao.findById(base)).isNotNull()
         assertThat(database.runningModeDao.findById(replaced)).isNull()
+    }
+
+    @Test
+    fun `the permanent running mode in force older than 14 days stays in force with a permanent mode dated in the future`() = runTest {
+        // a mode chosen by the user is a permanent row (duration 0), "loop disabled" too
+        val inForce = database.runningModeDao.insert(RunningMode(timestamp = daysAgo(20), mode = RunningMode.Mode.CLOSED_LOOP_LGS, duration = 0))
+        database.runningModeDao.insert(RunningMode(timestamp = now + 2.hours.inWholeMilliseconds, mode = RunningMode.Mode.CLOSED_LOOP, duration = 0))
+
+        cleanup()
+
+        // without the kusi rule no row is left for now, and the app falls back to its default mode (loop disabled)
+        assertThat(repository.getRunningModeActiveAt(now)?.mode).isEqualTo(RunningMode.Mode.CLOSED_LOOP_LGS)
+        assertThat(database.runningModeDao.findById(inForce)).isNotNull()
+    }
+
+    @Test
+    fun `stock - a permanent mode inside the 14 days is in force before and after, an older open-ended one never was`() = runTest {
+        database.runningModeDao.insert(RunningMode(timestamp = daysAgo(40), mode = RunningMode.Mode.CLOSED_LOOP, duration = 0))
+        database.runningModeDao.insert(
+            RunningMode(timestamp = daysAgo(20), mode = RunningMode.Mode.DISABLED_LOOP, duration = Long.MAX_VALUE, autoForced = true)
+        )
+        database.runningModeDao.insert(RunningMode(timestamp = daysAgo(3), mode = RunningMode.Mode.CLOSED_LOOP_LGS, duration = 0))
+        assertThat(repository.getRunningModeActiveAt(now)?.mode).isEqualTo(RunningMode.Mode.CLOSED_LOOP_LGS)
+
+        cleanup()
+
+        // the same with and without the kusi rule (which keeps the old open-ended row, stock deletes it): no difference in what is read
+        assertThat(repository.getRunningModeActiveAt(now)?.mode).isEqualTo(RunningMode.Mode.CLOSED_LOOP_LGS)
     }
 
     // ----- temporary target -----

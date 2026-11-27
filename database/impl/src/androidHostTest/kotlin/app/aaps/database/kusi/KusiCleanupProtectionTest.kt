@@ -85,13 +85,13 @@ class KusiCleanupProtectionTest {
     }
 
     @Test
-    fun `the running mode in force now, also a loop disabled without an end, moves the cutoff back`() = runTest {
+    fun `the running modes running now, permanent and open-ended temporary, move the cutoff back`() = runTest {
         val dao = mock<RunningModeDao>()
         given(rm(now - 3 * day)) { dao.getPermanentRunningModeActiveAt(now) }
         given(rm(now - 20 * day)) { dao.getTemporaryRunningModeActiveAt(now) }
         given(rm(now - 40 * day)) { dao.getPermanentRunningModeActiveAt(than) }
         given(rm(now - 20 * day)) { dao.getTemporaryRunningModeActiveAt(than) }
-        // the permanent mode under the "disabled" at the cutoff is kept too
+        // the permanent mode under the open-ended temporary one at the cutoff is kept too
         assertThat(KusiCleanupProtection.runningModeCutoff(dao, than, now)).isEqualTo(now - 40 * day)
     }
 

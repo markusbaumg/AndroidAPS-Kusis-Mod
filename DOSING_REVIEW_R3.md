@@ -95,8 +95,13 @@ Commit subject: `DOSING: history cleanup keeps the records still in force (profi
 
 No dosing formula, limit or timing changes. It is listed here because the rows concerned are loop inputs: the
 profile of a past moment (IOB of temporary basals, TDD), the running mode and the temporary target. The commit only
-ever keeps rows that stock deletes; it never deletes a row stock keeps. It stands on its own (it also closes the
-holes for the stock six months) and is the precondition for section (3), which makes the history short.
+ever keeps rows that stock deletes; it never deletes a row stock keeps. It is the precondition for section (3),
+which makes the history short: the first hole of the table (effective profile switch) needs a profile unchanged for
+longer than the kept history, which is rare with six months and normal with 16 days.
+
+*Corrected after review (27 Nov 2026).* The first version of this section said that a "loop disabled" older than the
+cutoff is deleted and the loop would run again, and that a temporary profile switch in force is deleted. Both were
+wrong; see "What is not a hole" below. The code is unchanged, the text and two tests were corrected.
 
 **What.** `AppRepository.cleanupDatabase` (`database/impl`) deletes rows with `timestamp < than`. For four tables
 the time to delete before now comes from the new `database/impl/.../kusi/KusiCleanupProtection`, at four call sites
@@ -105,14 +110,33 @@ unchanged.
 
 | table | stock AAPS 4.0.0 (cited from `cleanupDatabase`) | hole | kusi: delete before the earliest of the cutoff and the start of ... |
 | --- | --- | --- | --- |
-| effective profile switch | `if (...getEffectiveProfileSwitchDataFromTime(than + 1).any { it.originalDuration == 0L }) deleteOlderThan(than)`: all rows stay until a permanent one starts inside the window | then the one that was in force from the cutoff until that newer one goes too: no profile for that stretch | the one in force at the cutoff |
-| profile switch | `if (...getProfileSwitchDataFromTime(than + 1).any { it.duration == 0L }) deleteOlderThan(than)` | a permanent one dated in the future counts as "inside the window" and lets the one in force now be deleted; a temporary one in force that started before the cutoff is deleted | the permanent and the temporary one in force now, and those in force at the cutoff |
-| running mode | `if (...getRunningModeDataFromTime(than + 1).any { it.duration == 0L }) deleteOlderThan(than)` | "loop disabled" is stored with `Int.MAX_VALUE` minutes, not with 0. When a permanent mode starts inside the window, a "disabled" older than the cutoff is deleted: **the loop would run again** | the permanent and the temporary one in force now, and those in force at the cutoff |
-| temporary target | `deleteOlderThan(than)`, no condition | one still running that started before the cutoff is deleted (a scene without an end stores `Long.MAX_VALUE`) | the oldest one still running now |
+| effective profile switch | `if (...getEffectiveProfileSwitchDataFromTime(than + 1).any { it.originalDuration == 0L }) deleteOlderThan(than)`: all rows stay until a permanent one starts after the cutoff | then the one that was in force from the cutoff until that newer one goes too: no profile for that stretch. **The real hole with a short history.** | the one in force at the cutoff |
+| profile switch | `if (...getProfileSwitchDataFromTime(than + 1).any { it.duration == 0L }) deleteOlderThan(than)` | only when the permanent one after the cutoff is dated in the future: it is not in force yet, and the ones in force now (permanent, or a temporary one over it) are deleted | the permanent and the temporary one running now, and those at the cutoff |
+| running mode | `if (...getRunningModeDataFromTime(than + 1).any { it.duration == 0L }) deleteOlderThan(than)` | the same, only with a permanent mode dated in the future: the mode in force now is deleted, no row is left for now and the app falls back to its default, "loop disabled" (`RM.DEFAULT_MODE`, `PersistenceLayerImpl.getRunningModeActiveAt`): the loop stops, it does not start | the permanent and the temporary one running now, and those at the cutoff |
+| temporary target | `deleteOlderThan(than)`, no condition | one still running that started before the cutoff is deleted (a scene without an end stores `Long.MAX_VALUE`, `SceneExecutor`); the target falls back to the profile target | the oldest one still running now |
+
+**What is not a hole (stock is right there).** The app reads, of the permanent and the temporary row, the one that
+started later (`AppRepository.getProfileSwitchActiveAt` and `getRunningModeActiveAt`). Stock deletes only when a
+permanent row starts after the cutoff. When that row is in force (not dated in the future) it started later than
+every row older than the cutoff, so it already is what the app reads, before and after the cleanup; deleting an older
+temporary row, also an open-ended one, changes nothing. In particular:
+
+- A loop disabled by the user is a permanent row: `MasterActionExecutorImpl` calls `handleRunningModeChange`
+  for `DISABLED_LOOP` without a duration (default 0) and `LoopPlugin` stores `T.mins(0)`. It is covered by the stock
+  rule like any permanent mode. Open-ended temporary rows are only the modes forced by a constraint (`LoopPlugin`,
+  `duration = Long.MAX_VALUE`) and "suspended by pump" (`Int.MAX_VALUE` minutes).
+- **No stock cleanup can turn a disabled loop back on**, at any history length. Where stock loses the row in force
+  (future-dated case), the result is "loop disabled".
+- In these cases the kusi rule still keeps the old temporary row (it is "running" by its duration). That is a kept
+  row without effect, shown by the two tests named "stock - a permanent ... inside the 14 days".
+
+A permanent row dated in the future is not something the app's screens create in normal use; it needs a wrong phone
+clock at the time of the entry or a record synced from another device. For the profile switch and the running mode
+the kusi rule is therefore a guard for a rare case, not a fix of something the owner would meet.
 
 The kusi 3.4 build had this rule for the effective profile switch (in force at the cutoff), the profile switch and
 the running mode (in force now); commit 94e5736dbe, audit row 8. The temporary target and "at the cutoff" for
-profile switch and running mode are new here, because AAPS 4 has open-ended temporary records that 3.4 did not have.
+profile switch and running mode are new here.
 
 **Why it matters for dosing.** `ProfileFunctionImpl.getProfile(time)` reads the effective profile switch in force
 at `time` and returns null when there is none. `IobCobCalculatorPlugin` then leaves the record out:
@@ -136,7 +160,8 @@ restarts.
 running modes and temporary targets between the oldest protected start and the cutoff. No effect on any other
 table. For the owner today, with nothing in force older than the cutoff apart from what stock already keeps: no row
 more, no dose different. The difference appears only in the situations of the table, and there the loop gets the
-input it had before the cleanup ran.
+input it had before the cleanup ran. The one the owner would really meet is the effective profile switch: a profile
+switch after more than 16 days without one, then the daily cleanup.
 
 `cleanupDatabase` has three callers: the daily automatic pass (`PeriodicMaintenance`), the "cleanup" button of the
 maintenance screen (93 days, fixed) and the full-sync cleanup of the NSClient screen. All three get the protection.
@@ -150,13 +175,17 @@ maintenance screen (93 days, fixed) and the full-sync cleanup of the NSClient sc
   does. With a clock that jumped forward a temporary record can look expired; the clock-jump limit of
   `PeriodicMaintenance` (the cutoff moves at most 2 days per pass) still applies, and the "at the cutoff" queries
   do not depend on the clock.
+- Not covered: a therapy event without an end (a scene without a duration stores one with `Long.MAX_VALUE`,
+  `SceneExecutor`). It is deleted after the kept days like any therapy event. Whether the scene banner or the end of
+  the scene needs that row was not traced. Only relevant for a scene without an end that runs longer than the
+  history (16 days).
 - Invalidated rows are not protected (the queries ask for `isValid = 1`); they are not in force.
 
 **Tests.**
 
 | test | before | after |
 | --- | --- | --- |
-| `:database:impl` jvmTest `KusiCleanupProtectionDbTest` (9, real SQLite file, through `AppRepository.cleanupDatabase` with a 14 day cutoff): in-force profile switch 40 days old survives (alone: stock rule; with a future-dated one; a temporary one), every time inside the window keeps its profile, a loop disabled 20 days ago stays disabled, a temporary target without an end survives, expired ones are deleted | 5 fail, the 4 marked "stock" and "expired" pass | pass |
+| `:database:impl` jvmTest `KusiCleanupProtectionDbTest` (12, real SQLite file, through `AppRepository.cleanupDatabase` with a 14 day cutoff). Profile switch and running mode are asserted through `AppRepository.getProfileSwitchActiveAt` / `getRunningModeActiveAt` (what the app reads). Fail on stock: every time inside the window keeps its profile; with a permanent row dated in the future the 40 day old profile switch, the temporary profile switch over it, the permanent running mode and an open-ended forced mode stay in force; a temporary target without an end survives. Pass on stock too: the four in-force-and-nothing-newer cases and expired targets, and the two cases "permanent row inside the 14 days, older temporary one" where the row read is the same before and after | 6 fail, 6 pass (run with the four hooks taken out) | 12 pass |
 | `:database:impl` `KusiCleanupProtectionTest` (6, androidHostTest, queries mocked): the rule alone, and that the result is never later than the cutoff | new | pass |
 
 `jvmTest` of `:database:impl` is the only place where the cleanup SQL runs against a real SQLite (the module's own
@@ -191,6 +220,14 @@ owner's short history effective on the update, and history is loop input. Needs 
   the setting was lowered since the last pass, the cutoff may also move by the number of days it was lowered, once
   (`KusiHistoryKeep.loweredByMs`). Without it, lowering 186 to 16 would take about 170 days to take effect. A clock
   jump on top is still held back (`KusiHistoryKeepTest`).
+- **The margin of that limit shrinks with the history.** The limit slows a wrong clock down, it does not stop it:
+  while the phone clock stays ahead, each daily pass moves the cutoff 2 days, one more than a real day. With 186
+  days about 184 passes go by before the cutoff reaches the 30 hours of boluses and temporary basals the IOB needs.
+  With 16 days: the first pass after the jump already cuts to 14 real days (the first two of the 14 statistics days
+  are gone, the argument for the floor of 16 no longer holds), and after about 14 days of a wrong clock the cutoff
+  reaches the loop inputs. The 3.4 build has no limit at all and deletes everything in the first pass; the round 2
+  build (186 days) has the long margin. No code change was made for it; it needs a phone
+  clock that is far ahead and stays so for two weeks. What the loop does meanwhile with such a clock was not traced.
 
 **Why 16 and not the owner's 14 (or the 10 of the 3.4 build).** The loop needs much less (below). Two things the
 owner looks at need more than 14 days:

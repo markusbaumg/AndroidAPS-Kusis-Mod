@@ -13,16 +13,20 @@ import app.aaps.database.daos.TemporaryTargetDao
  * `AppRepository.cleanupDatabase` deletes every row with `timestamp < than`. For the four record types that
  * stay in force after their start that is wrong for the row that is still in force. Stock AAPS 4 only keeps
  * all rows of a type as long as no permanent one (duration 0) starts inside the kept window. That leaves these
- * holes, harmless as long as six months are kept, real with a short history (`KusiHistoryKeep`):
+ * holes; the first one is harmless as long as six months are kept and real with a short history (`KusiHistoryKeep`):
  *
  * - **Effective profile switch.** As soon as a permanent one starts inside the window, the older ones go,
  *   also the one that was in force from the cutoff until that newer one. `ProfileFunction.getProfile(time)` is
  *   then null for that stretch, and the IOB of every temporary basal that started in it is left out
  *   (`IobCobCalculatorPlugin`: `getProfile(t.timestamp) ?: continue`), the TDD of those days too. The one in
  *   force at the cutoff is kept, so every time inside the window has its profile.
- * - **Profile switch.** A permanent one dated in the future lets the one in force now be deleted.
- * - **Running mode.** "Loop disabled" is stored with a very long duration, not with 0. As soon as a permanent
- *   mode starts inside the window, a "disabled" older than the cutoff goes, and the loop would run again.
+ * - **Profile switch, running mode.** The app reads, of the permanent and the temporary row, the one that
+ *   started later (`AppRepository.getProfileSwitchActiveAt`, `getRunningModeActiveAt`). Stock deletes only when
+ *   a permanent row starts after the cutoff; when that row is in force it is the newest, and deleting the older
+ *   ones changes nothing. The hole is a permanent row dated in the future (wrong clock when it was written, a
+ *   record synced from another device): it lets the rows in force now be deleted. A loop disabled by the user is
+ *   a permanent row (duration 0); open-ended temporary rows are the modes forced by a constraint and
+ *   "suspended by pump".
  * - **Temporary target.** No protection at all in stock; a scene without an end stores one without an end.
  *
  * Each function gives the time to delete before: the cutoff, or the start of the oldest record that has to
@@ -45,7 +49,7 @@ internal object KusiCleanupProtection {
             dao.getTemporaryProfileSwitchActiveAt(than)?.timestamp
         )
 
-    /** Keeps the running modes in force now and at the cutoff, permanent and temporary ("loop disabled" is a temporary one). */
+    /** Keeps the running modes in force now and at the cutoff, permanent and temporary. */
     suspend fun runningModeCutoff(dao: RunningModeDao, than: Long, now: Long): Long =
         earliest(
             than,
