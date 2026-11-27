@@ -46,6 +46,9 @@ class RawPreferenceStoreScanTest {
      * stale entry rather than silently continuing to allow something.
      */
     private val allowed: Map<String, String> = mapOf(
+        // KUSI: phone widgets
+        "kusi/widgets/src/main/kotlin/app/aaps/kusi/widget/KusiWidgetPrefs.kt" to
+            "the kusi widgets keep their look and bolus amounts in an own file (kusi_widgets), outside the AAPS settings and their export",
         // --- It IS the store ---
         "shared/impl/src/androidMain/kotlin/app/aaps/shared/impl/sharedPreferences/SPImpl.kt" to "the Android store implementation",
         "shared/impl/src/commonMain/kotlin/app/aaps/shared/impl/sharedPreferences/EncryptedKeyValueStore.kt" to "the encrypted store implementation (phone, desktop and iOS)",
