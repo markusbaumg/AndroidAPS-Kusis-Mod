@@ -148,6 +148,7 @@ abstract class BaseWatchFace : WatchFace() {
     var reservoirWarningColor = Color.YELLOW
     private var bolusColor = Color.MAGENTA
     private var lowResMode = false
+    private val kusiChartGate = app.aaps.wear.kusi.KusiChartGate() // KUSI: wear battery. Chart rebuilt only for a change (kusiSetupChartsIfChanged).
     private var layoutSet = false
     var bIsRound = false
     var dividerMatchesBg = false
@@ -245,7 +246,7 @@ abstract class BaseWatchFace : WatchFace() {
                 complicationData = data
                 // Only update if binding is initialized
                 if (::binding.isInitialized && (!simpleUi.isEnabled(currentWatchMode) || !needUpdate())) {
-                    setupCharts()
+                    kusiSetupChartsIfChanged() // KUSI: wear battery
                     setDataFields()
                 }
                 invalidate()
@@ -884,6 +885,13 @@ abstract class BaseWatchFace : WatchFace() {
             // Attempt endTime recover missing data
             rxBus.send(EventWearToMobile(ActionResendData("BaseWatchFace:missedReadingAlert")))
         }
+    }
+
+    // KUSI: wear battery. setupCharts() only when the chart's data, mode or style changed or the minute moved on
+    // (KusiChartGate). The stock faces' setColorDark(), which ends every setDataFields(), calls this in place of
+    // setupCharts(). A render-only instance builds as stock.
+    protected fun kusiSetupChartsIfChanged() {
+        if (isRenderOnly || kusiChartGate.shouldRebuild(complicationData, lowResMode, simpleUi.isEnabled(currentWatchMode), app.aaps.wear.kusi.KusiChartGate.style(sp, pointSize, highColor, lowColor, midColor, gridColor, basalBackgroundColor, basalCenterColor, bolusColor, carbColor))) setupCharts()
     }
 
     fun setupCharts() {

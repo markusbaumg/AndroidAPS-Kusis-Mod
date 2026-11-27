@@ -881,7 +881,7 @@ class CustomWatchface : BaseWatchFace(), CwfRenderTarget {
                 else -> binding.loopExt2.setBackgroundResource(R.drawable.loop_red_25)
             }
         //******************************
-        setupCharts()
+        kusiSetupChartsIfChanged() // KUSI: wear battery (was setupCharts(); this runs at the end of every setDataFields())
     }
 
     override fun setColorBright() {

@@ -113,6 +113,8 @@ import app.aaps.core.ui.compose.LightGeneralColors
 import app.aaps.core.ui.extensions.generateCOBString
 import app.aaps.core.ui.extensions.toStringShort
 import app.aaps.plugins.sync.SyncStrings
+import app.aaps.plugins.sync.wear.wearintegration.kusi.KusiWearConfirm // KUSI: watch confirm screen
+import app.aaps.plugins.sync.wear.wearintegration.kusi.KusiWearLoopRunAt // KUSI: wear loop run time
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -192,6 +194,7 @@ class DataHandlerMobile(
     // never tears down. Dispatchers.IO because that is what the io scheduler gave these handlers, and
     // they do database and broadcast work - the Default pool would be the wrong one.
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val kusiWearConfirm = KusiWearConfirm(aapsLogger, config, dateUtil, profileFunction, profileUtil, preferences, iobCobCalculator, glucoseStatusProvider, trendCalculator, persistenceLayer, constraintChecker, activePlugin) // KUSI: watch confirm screen
 
     /**
      * Registers a serialized suspend [handler] for one [EventData] subtype arriving from Wear.
@@ -923,7 +926,8 @@ class DataHandlerMobile(
                 ),
                 Sources.Wear, rh.gs(CoreUiStrings.overview_treatment_label)
             ),
-            rh.gs(CoreUiStrings.overview_treatment_label)
+            rh.gs(CoreUiStrings.overview_treatment_label),
+            kusiRequest = BatchAction.Bolus(insulin = command.insulin, carbs = command.carbs, carbsTimeOffsetMinutes = 0, carbsDurationHours = 0, recordOnly = false, notes = "", timestamp = 0L, iCfg = null) // KUSI: watch confirm screen
         ) { EventData.ActionBolusConfirmed(it) }
     }
 
@@ -948,7 +952,7 @@ class DataHandlerMobile(
         returnCommand: (bolusId: Long) -> EventData
     ) {
         contacting()
-        shipPrepared(batchExecutor.prepare(listOf(bolus), Sources.Wear, label), label, returnCommand)
+        shipPrepared(batchExecutor.prepare(listOf(bolus), Sources.Wear, label), label, kusiRequest = bolus, returnCommand) // KUSI: watch confirm screen (kusiRequest)
     }
 
     /** Show the watch's transient "Contacting master…" spinner while a CLIENT→master round-trip is in flight (no-op on a master). */
@@ -962,7 +966,7 @@ class DataHandlerMobile(
      * failure becomes a [sendError]. [title] is the watch's curved header. On a CLIENT the confirm is marked
      * [EventData.ConfirmAction.deferConfirm] so the watch waits for the master's real commit terminal (no false "sent").
      */
-    private fun shipPrepared(progress: ActionProgress, title: String, returnCommand: (bolusId: Long) -> EventData) {
+    private suspend fun shipPrepared(progress: ActionProgress, title: String, kusiRequest: BatchAction.Bolus? = null, returnCommand: (bolusId: Long) -> EventData) { // KUSI: watch confirm screen (suspend, kusiRequest)
         when (progress) {
             is ActionProgress.Prepared -> sendToWear(
                 EventData.ConfirmAction(
@@ -971,6 +975,7 @@ class DataHandlerMobile(
                     lines = progress.lines.map { EventData.ConfirmActionLine(it.role.name, it.text) },
                     deferConfirm = config.AAPSCLIENT,
                     wizardDetail = progress.wizardDetail,
+                    kusiConfirm = kusiWearConfirm.inputs(progress, returnCommand(progress.id), kusiRequest), // KUSI: watch confirm screen
                 )
             )
 
@@ -1676,7 +1681,8 @@ class DataHandlerMobile(
                 modeEndTime = runningModeRecord.endTimeForWatch(),
                 modeFromScene = runningModeRecord.id == activeSceneSync.getActiveState()?.scopedRecords?.rmId,
                 eatReminderStartedAt = eatReminderState?.startedAt,
-                eatReminderEndsAt = eatReminderState?.endsAt
+                eatReminderEndsAt = eatReminderState?.endsAt,
+                lastLoopRunAt = KusiWearLoopRunAt.of(config.APS, loop.lastRun) { processedDeviceStatusData.openApsTimestamp } // KUSI: wear loop run time
             )
         )
     }

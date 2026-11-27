@@ -152,6 +152,7 @@ class DataHandlerWear(
                         it.wizardDetail?.let { d ->
                             bundle.putString(DataLayerListenerServiceWear.KEY_WIZARD_DETAIL, Json.encodeToString(EventData.WizardDetail.serializer(), d))
                         }
+                        it.kusiConfirm?.let { k -> bundle.putString(app.aaps.wear.kusi.confirm.KusiConfirm.KEY_INPUTS, app.aaps.wear.kusi.confirm.KusiConfirm.encode(k)) } // KUSI: watch confirm screen
                     }
                 )
             })

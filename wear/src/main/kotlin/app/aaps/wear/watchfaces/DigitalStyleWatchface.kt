@@ -49,7 +49,7 @@ class DigitalStyleWatchface : BaseWatchFace() {
         basalBackgroundColor = ContextCompat.getColor(this, R.color.basal_dark)
         basalCenterColor = ContextCompat.getColor(this, R.color.basal_light)
         pointSize = 1
-        setupCharts()
+        kusiSetupChartsIfChanged() // KUSI: wear battery (was setupCharts(); this runs at the end of every setDataFields())
         setWatchfaceStyle()
 
     }

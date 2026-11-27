@@ -77,7 +77,7 @@ class TreatmentActivity : WearMetroActivity() {
             MaterialTheme {
                 var insulin by remember { mutableStateOf(0.0) }
                 var carbs by remember { mutableStateOf(0.0) }
-                val pagerState = rememberPagerState(pageCount = { 3 })
+                val pagerState = rememberPagerState(pageCount = { app.aaps.wear.kusi.KusiInsulinOnly.TREATMENT_PAGES }) // KUSI: insulin-only input (stock: 3)
                 // Mirror the phone Carbs dialog (issue #4637): a negative entry may remove at most the carbs
                 // currently on board, taken from the last Status pushed by the phone (unknown → 0, no removal).
                 // The master re-clamps on prepare, so a stale value here is only cosmetic.
@@ -88,7 +88,7 @@ class TreatmentActivity : WearMetroActivity() {
                     HorizontalPager(
                         state = pagerState,
                     ) { page ->
-                        when (page) {
+                        when (app.aaps.wear.kusi.KusiInsulinOnly.treatmentPage(page)) { // KUSI: insulin-only input (no carbs page)
                             0 -> PlusMinusInputScreen(
                                 value = insulin,
                                 onValueChange = { insulin = it },

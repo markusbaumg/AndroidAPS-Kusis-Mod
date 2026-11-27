@@ -41,7 +41,8 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /**
- * The loop display of the REAL Halo, Glass and Orbit faces with the input the stock 4.x phone sends: openApsStatus =
+ * The loop display of the REAL Halo, Glass and Orbit faces with the input a phone without Status.lastLoopRunAt sends
+ * (and the kusi phone before its first loop run, see [realRunSequence] for the run time): openApsStatus =
  * the enact time after a loop run that changed something, -1 after every run that changed nothing (and on every later
  * status when the loop then stops). Each face must keep the last valid time: OK while the loop runs, WARN from 13′,
  * BAD (red, "Loop 20′" in the status slot) from 20′ after the last enact, and never the grey "never looped" state once
@@ -159,7 +160,8 @@ class KusiLoopAgeFaceTest {
 
     /** What the phone sends at [at]: a fresh BG (1′ old) and openApsStatus as the 4.x phone fills it. */
     private fun data(
-        at: Long, openApsStatus: Long, mode: LoopStatusData.LoopMode = LoopStatusData.LoopMode.CLOSED, external: String = ""
+        at: Long, openApsStatus: Long, mode: LoopStatusData.LoopMode = LoopStatusData.LoopMode.CLOSED, external: String = "",
+        lastLoopRunAt: Long = 0L
     ): ComplicationData {
         val bg = EventData.SingleBg(
             dataset = 0, timeStamp = at - min, sgvString = "6,4", glucoseUnits = "mmol", slopeArrow = "→", delta = "+0,1",
@@ -169,7 +171,8 @@ class KusiLoopAgeFaceTest {
         val st = EventData.Status(
             dataset = 0, externalStatus = external, iobSum = "1,25", iobDetail = "", cob = "0g", currentBasal = "0,85 U/h", battery = "78",
             rigBattery = "", openApsStatus = openApsStatus, bgi = "", batteryLevel = 1, patientName = "", tempTarget = "",
-            tempTargetLevel = 0, reservoirString = "142U", reservoir = 142.0, reservoirLevel = 0, loopMode = mode
+            tempTargetLevel = 0, reservoirString = "142U", reservoir = 142.0, reservoirLevel = 0, loopMode = mode,
+            lastLoopRunAt = lastLoopRunAt
         )
         return ComplicationData(bgData = bg, statusData = st, lastUpdateTimestamp = at)
     }
@@ -201,6 +204,31 @@ class KusiLoopAgeFaceTest {
         assertThat(recreated.shown(at(33))).isEqualTo(Shown(LoopHealth.OK, false))
     }
 
+    /**
+     * KUSI: wear loop run time. The kusi phone sends the time of every loop run (Status.lastLoopRunAt), also of the
+     * runs that change nothing (openApsStatus -1). A running loop stays OK however long nothing is enacted, and a
+     * stalled one ages with the real-run limits: WARN from 6′, BAD from 15′ after the last run.
+     */
+    private fun realRunSequence(make: () -> Face) {
+        val face = make()
+        // runs every 5′ that change nothing, for 30′: the legacy enact time would be WARN from 13′
+        face.receive(data(at(0), openApsStatus = at(0), lastLoopRunAt = at(0)))
+        for (minute in 1..30) {
+            if (minute % 5 == 0) face.receive(data(at(minute), openApsStatus = -1L, lastLoopRunAt = at(minute)))
+            assertThat(face.shown(at(minute))).isEqualTo(Shown(LoopHealth.OK, false))
+        }
+        // the loop stops after the run at +30; the phone keeps sending that run's time
+        for (minute in 31..50) {
+            if (minute % 5 == 0) face.receive(data(at(minute), openApsStatus = -1L, lastLoopRunAt = at(30)))
+            val expected = when {
+                minute < 36 -> Shown(LoopHealth.OK, false)
+                minute < 45 -> Shown(LoopHealth.WARN, false)
+                else        -> Shown(LoopHealth.BAD, true)
+            }
+            assertThat(face.shown(at(minute))).isEqualTo(expected)
+        }
+    }
+
     /** Open loop: the phone enacts nothing by itself, so every status carries -1; the growing age is no alarm. */
     private fun openLoop(make: () -> Face) {
         val face = make()
@@ -230,6 +258,10 @@ class KusiLoopAgeFaceTest {
     @Test fun haloAgesAStalledLoopToRed() = stallSequence(::halo)
     @Test fun glassAgesAStalledLoopToRed() = stallSequence(::glass)
     @Test fun orbitAgesAStalledLoopToRed() = stallSequence(::orbit)
+
+    @Test fun haloUsesTheRealLoopRunTime() = realRunSequence(::halo)
+    @Test fun glassUsesTheRealLoopRunTime() = realRunSequence(::glass)
+    @Test fun orbitUsesTheRealLoopRunTime() = realRunSequence(::orbit)
 
     @Test fun haloOpenLoopIsNoAlarm() = openLoop(::halo)
     @Test fun glassOpenLoopIsNoAlarm() = openLoop(::glass)
