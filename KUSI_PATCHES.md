@@ -619,3 +619,9 @@ path in `logback.xml` changes, the init script fails the build. The decorators d
 upstream adds to `ConfigBuilder`, `ImportExportPrefs`, `FileListProvider` or `CloudDirectoryManager` would pass to
 the stock code unchecked: `KusiTestDecoratorsTest` pins the reviewed method names of the four interfaces, so a new
 one fails there and gets a decision.
+
+## Track loop-default (round 3)
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `core/keys/.../IntKey.kt` | `ApsLoopInterval.defaultValue` 5 -> 1 | changed default, marked `// KUSI: loop-interval-default` | 3.4 has no such key; an in-place update would otherwise loop on every 5th reading | `KusiLoopIntervalDefaultTest` |
