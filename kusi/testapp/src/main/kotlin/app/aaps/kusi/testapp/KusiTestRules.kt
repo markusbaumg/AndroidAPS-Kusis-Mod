@@ -1,5 +1,6 @@
 package app.aaps.kusi.testapp
 
+import app.aaps.core.data.pump.defs.PumpType
 import java.io.File
 
 /**
@@ -7,7 +8,7 @@ import java.io.File
  * unit test (KusiTestRulesTest).
  *
  * The test build runs on the loop phone next to the real AAPS. It must never reach the pod, never send anything to
- * Nightscout, SMS numbers, the watch or other apps, and never take over the real app's files or names.
+ * Nightscout, SMS numbers, the watch, the cloud or other apps, and never take over the real app's files or names.
  */
 object KusiTestRules {
 
@@ -32,7 +33,7 @@ object KusiTestRules {
         "WearPlugin"
     )
 
-    /** Keys removed from an imported settings file because they carry a secret or a contact. */
+    /** Keys removed from an imported settings file because they carry a secret, a contact or the real app's folder. */
     val STRIPPED_KEYS = setOf(
         // Nightscout connection (a 3.4 export holds the URL, the API secret and the token)
         "nsclientinternal_url",
@@ -43,14 +44,17 @@ object KusiTestRules {
         "smscommunicator_allowednumbers",
         "smscommunicator_otp_password",
         "smscommunicator_otp_secret",
-        "smscommunicator_remotecommandsallowed"
+        "smscommunicator_remotecommandsallowed",
+        // The real app's AAPS directory (a content URI of its own folder, Documents/AAPS)
+        "aaps_directory"
     )
 
     /**
-     * Key prefixes removed from an import: Tidepool and Open Humans logins, NS remote-control pairing, and the pump-sync
-     * queue of unconfirmed pod events ("pump_sync_storage_bolus" in 3.4, "pump_sync_storage_bolus_json" in 4.x).
+     * Key prefixes removed from an import: Tidepool and Open Humans logins, NS remote-control pairing, the pump-sync
+     * queue of unconfirmed pod events ("pump_sync_storage_bolus" in 3.4, "pump_sync_storage_bolus_json" in 4.x) and the
+     * Google Drive login and folder of the real app.
      */
-    val STRIPPED_PREFIXES = listOf("tidepool_", "openhumans_", "nsclient_control_", "pump_sync_storage_")
+    val STRIPPED_PREFIXES = listOf("tidepool_", "openhumans_", "nsclient_control_", "pump_sync_storage_", "google_drive_")
 
     /**
      * Words that mark a pump driver key (case ignored): the pod state with its pairing keys ("AAPS.OmnipodDash.pod_state"),
@@ -65,25 +69,51 @@ object KusiTestRules {
     /** ConfigBuilder stores the plugin selection as ConfigBuilder_Enabled_<TYPE>_<ClassName>. */
     const val CONFIG_BUILDER_PREFIX = "ConfigBuilder_Enabled_"
 
-    /** Written over whatever the import says, and again at every start (see KusiTestInterlock). */
+    const val VIRTUAL_PUMP_TYPE_KEY = "virtualpump_type"
+
+    /**
+     * The virtual pump type that behaves like the real pump an export selects (bolus and TBR steps, limits), so the test
+     * app rounds SMBs and TBRs as the real loop does. Only the pump of the loop phone.
+     */
+    val VIRTUAL_PUMP_TYPE_FOR = mapOf("OmnipodDashPumpPlugin" to PumpType.OMNIPOD_DASH.description)
+
+    /**
+     * Written over whatever the import says, and again at every start (see KusiTestInterlock). Never stripped: they are
+     * overwritten anyway. No cloud anywhere: the Google Drive folders are the real app's too.
+     */
     val FORCED_VALUES = mapOf(
         "ns_upload" to "false",
         "ns_allow_client_control" to "false",
         "enable_fabric2" to "false",
         "export_settings_cloud_enabled" to "false",
-        "export_all_cloud_enabled" to "false"
+        "export_all_cloud_enabled" to "false",
+        "export_log_cloud_enabled" to "false",
+        "export_csv_cloud_enabled" to "false",
+        "google_drive_storage_type" to "local"
     )
 
     class ImportFilterResult(val values: Map<String, String>, val removed: List<String>)
 
-    /** The imported values without pump selection, pump driver keys, secrets and the forbidden plugins' switches. */
+    /**
+     * The imported values without pump selection, pump driver keys, secrets, the real app's folder and the forbidden
+     * plugins' switches; with the forced values, and with the virtual pump type that matches the export's real pump.
+     */
     fun filterImport(values: Map<String, String>): ImportFilterResult {
         val removed = values.keys.filter { isStrippedOnImport(it) }.sorted()
-        val kept = values.filterKeys { it !in removed.toSet() } + FORCED_VALUES
+        val removedSet = removed.toSet()
+        val pumpType = selectedPumpPlugin(values)?.let { VIRTUAL_PUMP_TYPE_FOR[it] }
+        val kept = values.filterKeys { it !in removedSet } + FORCED_VALUES +
+            (if (pumpType != null) mapOf(VIRTUAL_PUMP_TYPE_KEY to pumpType) else emptyMap())
         return ImportFilterResult(kept, removed)
     }
 
+    /** The class name of the pump the export selects, if any. */
+    fun selectedPumpPlugin(values: Map<String, String>): String? =
+        values.entries.firstOrNull { it.key.startsWith(CONFIG_BUILDER_PREFIX + "PUMP_") && it.value.equals("true", ignoreCase = true) }
+            ?.key?.removePrefix(CONFIG_BUILDER_PREFIX + "PUMP_")
+
     fun isStrippedOnImport(key: String): Boolean {
+        if (key in FORCED_VALUES) return false
         if (key in STRIPPED_KEYS) return true
         if (STRIPPED_PREFIXES.any { key.startsWith(it) }) return true
         if (key.startsWith(CONFIG_BUILDER_PREFIX)) {

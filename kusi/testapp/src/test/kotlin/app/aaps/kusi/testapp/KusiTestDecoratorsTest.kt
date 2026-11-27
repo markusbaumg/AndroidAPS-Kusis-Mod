@@ -8,6 +8,8 @@ import app.aaps.core.interfaces.maintenance.ImportExportPrefs
 import app.aaps.core.interfaces.maintenance.PrefMetadataMap
 import app.aaps.core.interfaces.maintenance.Prefs
 import app.aaps.core.interfaces.maintenance.PrefsFile
+import app.aaps.core.keys.BooleanNonKey
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.implementation.maintenance.ImportExportPrefsImpl
 import app.aaps.plugins.configuration.configBuilder.ConfigBuilderImpl
 import com.google.common.truth.Truth.assertThat
@@ -26,6 +28,7 @@ import org.mockito.kotlin.whenever
 class KusiTestDecoratorsTest {
 
     private val logger = mock<AAPSLogger>()
+    private val preferences = mock<Preferences>()
 
     private val imported = mapOf(
         "ConfigBuilder_Enabled_PUMP_OmnipodDashPumpPlugin" to "true",
@@ -46,10 +49,10 @@ class KusiTestDecoratorsTest {
     }
 
     @Test
-    fun `the import applies the filtered settings only`() = runBlocking {
+    fun `the import applies the filtered settings only`(): Unit = runBlocking {
         val stock = mock<ImportExportPrefsImpl>()
         whenever(stock.executeImport(any(), any())).thenReturn(ImportExportPrefs.ImportOutcome(changed = 1))
-        val outcome = KusiTestImportExportPrefs(stock, logger).executeImport(prefs, keepPumpSettings = false)
+        val outcome = KusiTestImportExportPrefs(stock, preferences, logger).executeImport(prefs, keepPumpSettings = false)
 
         val captor = argumentCaptor<Prefs>()
         verify(stock).executeImport(captor.capture(), eq(false))
@@ -64,7 +67,7 @@ class KusiTestDecoratorsTest {
         whenever(stock.previewImport(any(), any())).thenReturn(ImportExportPrefs.ImportOutcome())
         val file = mock<PrefsFile>()
         whenever(stock.decryptImportFile(file, "pw")).thenReturn(ImportDecryptResult.Success(prefs, importOk = true, importPossible = true))
-        val decorator = KusiTestImportExportPrefs(stock, logger)
+        val decorator = KusiTestImportExportPrefs(stock, preferences, logger)
 
         decorator.previewImport(prefs, keepPumpSettings = true)
         val captor = argumentCaptor<Prefs>()
@@ -81,24 +84,50 @@ class KusiTestDecoratorsTest {
         val file = mock<PrefsFile>()
         whenever(stock.decryptImportFile(file, "bad")).thenReturn(ImportDecryptResult.WrongPassword)
 
-        assertThat(KusiTestImportExportPrefs(stock, logger).decryptImportFile(file, "bad")).isEqualTo(ImportDecryptResult.WrongPassword)
+        assertThat(KusiTestImportExportPrefs(stock, preferences, logger).decryptImportFile(file, "bad")).isEqualTo(ImportDecryptResult.WrongPassword)
     }
 
     @Test
-    fun `the settings export never goes to the cloud`() {
+    fun `the export screen shows no cloud and every destination change keeps the cloud off`() {
         val stock = mock<ImportExportPrefsImpl>()
         whenever(stock.getExportConfig()).thenReturn(
             ExportConfig(
-                isCloudActive = true, isCloudError = false, hasCloudCredentials = true, settingsLocal = true, settingsCloud = true,
-                logEmail = false, logCloud = false, csvLocal = true, csvCloud = false, cloudDisplayName = "Drive"
+                isCloudActive = true, isCloudError = false, hasCloudCredentials = true, settingsLocal = false, settingsCloud = true,
+                logEmail = false, logCloud = true, csvLocal = true, csvCloud = true, cloudDisplayName = "Drive"
             )
         )
-        val decorator = KusiTestImportExportPrefs(stock, logger)
+        val decorator = KusiTestImportExportPrefs(stock, preferences, logger)
+
+        val config = decorator.getExportConfig()
+        assertThat(config.isCloudActive).isFalse()
+        assertThat(config.settingsCloud).isFalse()
+        assertThat(config.logCloud).isFalse()
+        assertThat(config.csvCloud).isFalse()
+        assertThat(config.settingsLocal).isTrue()
 
         decorator.setSettingsCloudEnabled(true)
         verify(stock).setSettingsCloudEnabled(false)
-        assertThat(decorator.getExportConfig().settingsCloud).isFalse()
-        assertThat(decorator.getExportConfig().settingsLocal).isTrue()
+        decorator.setLogCloudEnabled(true)
+        verify(stock).setLogCloudEnabled(false)
+        decorator.setCsvCloudEnabled(true)
+        verify(stock).setCsvCloudEnabled(false)
+        // "local off" makes the stock code turn the cloud on (at least one destination); the decorator turns it off again
+        decorator.setSettingsLocalEnabled(false)
+        inOrder(stock, preferences) {
+            verify(stock).setSettingsLocalEnabled(false)
+            verify(preferences).put(BooleanNonKey.ExportSettingsCloudEnabled, false)
+            verify(preferences).put(BooleanNonKey.ExportSettingsLocalEnabled, true)
+        }
+    }
+
+    @Test
+    fun `no settings file is listed from the cloud`(): Unit = runBlocking {
+        val stock = mock<ImportExportPrefsImpl>()
+        val decorator = KusiTestImportExportPrefs(stock, preferences, logger)
+
+        assertThat(decorator.getCloudImportFiles(null).first).isEmpty()
+        assertThat(decorator.getCloudImportFileCount()).isEqualTo(0)
+        verifyNoInteractions(stock)
     }
 
     @Test
@@ -152,7 +181,7 @@ class KusiTestDecoratorsTest {
     }
 
     @Test
-    fun `the interlock runs again before an import is applied`() = runBlocking {
+    fun `the interlock runs again before an import is applied`(): Unit = runBlocking {
         val stock = mock<ConfigBuilderImpl>()
         val interlock = mock<KusiTestInterlock>()
 
@@ -174,5 +203,39 @@ class KusiTestDecoratorsTest {
 
         assertThat(thrown).isInstanceOf(IllegalStateException::class.java)
         verifyNoInteractions(stock)
+    }
+
+    /**
+     * The decorators delegate with `by`, so a method upstream adds to one of these interfaces would go to the stock
+     * code unchecked. This list is what was reviewed (round 2); a new name fails here and needs a decision: refuse,
+     * guard or pass through.
+     */
+    @Test
+    fun `the decorated interfaces have only the methods that were reviewed`() {
+        // "...$default" is the static helper for default arguments, not a method of its own
+        fun names(c: Class<*>) = c.methods.map { it.name.removeSuffix("\$default") }.toSortedSet()
+
+        assertThat(names(app.aaps.core.interfaces.configuration.ConfigBuilder::class.java)).containsExactly(
+            "getSyncedSelectionTypes", "getActiveSelectionChanges", "initialize", "applyConfiguration", "storeSettings",
+            "performPluginSwitch", "requestPluginSwitch", "confirmPumpPluginSwitch", "processOnEnabledCategoryChanged", "exitApp"
+        )
+        assertThat(names(ImportExportPrefs::class.java)).containsExactly(
+            "exportCustomWatchface", "exportSharedPreferencesNonInteractive", "exportUserEntriesCsv", "executeCsvExport",
+            "exportApsResult", "isMasterPasswordSet", "isMasterPasswordCorrect", "prepareExport", "executeExport",
+            "cacheExportPassword", "getExportConfig", "setSettingsLocalEnabled", "setSettingsCloudEnabled", "setLogEmailEnabled",
+            "setLogCloudEnabled", "setCsvLocalEnabled", "setCsvCloudEnabled", "getLocalImportFiles", "getCloudImportFiles",
+            "getCloudImportFileCount", "decryptImportFile", "executeImport", "previewImport", "prepareImportedSettings"
+        )
+        assertThat(names(app.aaps.core.interfaces.maintenance.FileListProvider::class.java)).containsExactly(
+            "getResultPath", "ensurePreferenceDirExists", "ensureExportDirExists", "ensureTempDirExists", "ensureExtraDirExists",
+            "newPreferenceFile", "newExportCsvFile", "newCwfFile", "ensureResultDirExists", "newResultFile",
+            "listCustomWatchfaceFiles", "checkMetadata", "formatExportedAgo", "listPreferenceFiles", "isDirectoryAccessGranted",
+            "directoryPath"
+        )
+        assertThat(names(app.aaps.core.interfaces.maintenance.CloudDirectoryManager::class.java)).containsExactly(
+            "getCloudDirectoryInfo", "clearCloudSettings", "deauthorizeAndClearCloudSettings", "resetExportToLocal",
+            "enableAllCloudExport", "enableLocalStorage", "testConnection", "startAuth", "waitForAuthCode", "completeAuth",
+            "setupCloudStorage"
+        )
     }
 }

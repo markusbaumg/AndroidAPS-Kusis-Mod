@@ -27,4 +27,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(project(":shared:tests"))
+    // DataInbox: a constructor type of the stock ImportExportPrefsImpl that KusiTestNoCloudTest builds
+    testImplementation(project(":core:utils"))
 }

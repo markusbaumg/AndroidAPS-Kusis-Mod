@@ -1,5 +1,6 @@
 package app.aaps.kusi.testapp
 
+import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.DoubleKey
@@ -10,6 +11,7 @@ import app.aaps.core.keys.LongNonKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.UnitDoubleKey
+import app.aaps.implementation.maintenance.cloud.StorageTypes
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import java.io.File
@@ -47,7 +49,11 @@ class KusiTestRulesTest {
         "openhumans_access_token" to "token",
         "aps_mode" to "CLOSED",
         "openapsma_max_iob" to "6.0",
-        "virtualpump_type" to "Omnipod Dash",
+        "virtualpump_type" to "Generic AAPS",
+        "aaps_directory" to "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FAAPS",
+        "google_drive_storage_type" to "google_drive",
+        "google_drive_refresh_token" to "1//refresh",
+        "google_drive_folder_id" to "folder",
         "xdripstatus_detailediob" to "true",
         "master_password" to "hash"
     )
@@ -68,6 +74,9 @@ class KusiTestRulesTest {
             "ConfigBuilder_Enabled_SYNC_WearPlugin",
             "ConfigBuilder_Enabled_SYNC_XdripPlugin",
             "OmnipodDashPodActivated",
+            "aaps_directory",
+            "google_drive_folder_id",
+            "google_drive_refresh_token",
             "nsclient_token",
             "nsclientinternal_api_secret",
             "nsclientinternal_url",
@@ -90,13 +99,12 @@ class KusiTestRulesTest {
         assertThat(values).containsEntry("ConfigBuilder_Enabled_BGSOURCE_XdripSourcePlugin", "true")
         assertThat(values).containsEntry("aps_mode", "CLOSED")
         assertThat(values).containsEntry("openapsma_max_iob", "6.0")
-        assertThat(values).containsEntry("virtualpump_type", "Omnipod Dash")
         assertThat(values).containsEntry("xdripstatus_detailediob", "true")
         assertThat(values).containsEntry("master_password", "hash")
     }
 
     @Test
-    fun `upload, client control, Firebase and cloud export are written off even when the file has no such key`() {
+    fun `upload, client control, Firebase and every cloud export are written off even when the file has no such key`() {
         for (input in listOf(export34, emptyMap())) {
             val values = KusiTestRules.filterImport(input).values
             assertThat(values).containsEntry("ns_upload", "false")
@@ -104,9 +112,28 @@ class KusiTestRulesTest {
             assertThat(values).containsEntry("enable_fabric2", "false")
             assertThat(values).containsEntry("export_settings_cloud_enabled", "false")
             assertThat(values).containsEntry("export_all_cloud_enabled", "false")
+            assertThat(values).containsEntry("export_log_cloud_enabled", "false")
+            assertThat(values).containsEntry("export_csv_cloud_enabled", "false")
+            assertThat(values).containsEntry("google_drive_storage_type", "local")
         }
     }
 
+    @Test
+    fun `a Dash export gives the virtual pump the Dash type, so SMB and TBR steps match the real loop`() {
+        assertThat(KusiTestRules.filterImport(export34).values).containsEntry("virtualpump_type", PumpType.OMNIPOD_DASH.description)
+        assertThat(PumpType.getByDescription(KusiTestRules.VIRTUAL_PUMP_TYPE_FOR.getValue("OmnipodDashPumpPlugin"))).isEqualTo(PumpType.OMNIPOD_DASH)
+    }
+
+    @Test
+    fun `without a Dash selection the virtual pump type of the file is kept`() {
+        val virtualOnly = mapOf("ConfigBuilder_Enabled_PUMP_VirtualPumpPlugin" to "true", "virtualpump_type" to "Accu-Chek Combo")
+        assertThat(KusiTestRules.filterImport(virtualOnly).values).containsEntry("virtualpump_type", "Accu-Chek Combo")
+        val dashOff = mapOf("ConfigBuilder_Enabled_PUMP_OmnipodDashPumpPlugin" to "false", "virtualpump_type" to "Generic AAPS")
+        assertThat(KusiTestRules.filterImport(dashOff).values).containsEntry("virtualpump_type", "Generic AAPS")
+        assertThat(KusiTestRules.filterImport(emptyMap()).values).doesNotContainKey("virtualpump_type")
+    }
+
+    @Suppress("DEPRECATION") // GoogleDriveStorageType
     @Test
     fun `the forced values use the real key names`() {
         assertThat(KusiTestRules.FORCED_VALUES.keys).containsExactly(
@@ -114,13 +141,18 @@ class KusiTestRulesTest {
             BooleanKey.HardenedMode.key,
             BooleanKey.MaintenanceEnableFabric.key,
             BooleanNonKey.ExportSettingsCloudEnabled.key,
-            BooleanNonKey.ExportAllCloudEnabled.key
+            BooleanNonKey.ExportAllCloudEnabled.key,
+            BooleanNonKey.ExportLogCloudEnabled.key,
+            BooleanNonKey.ExportCsvCloudEnabled.key,
+            StringNonKey.GoogleDriveStorageType.key
         )
+        assertThat(KusiTestRules.FORCED_VALUES).containsEntry(StringNonKey.GoogleDriveStorageType.key, StorageTypes.LOCAL)
         assertThat(KusiTestRules.STRIPPED_KEYS).containsAtLeast(
             StringKey.NsClientUrl.key, StringKey.NsClientApiSecret.key, StringKey.NsClientAccessToken.key,
             StringKey.SmsAllowedNumbers.key, StringKey.SmsOtpPassword.key, StringNonKey.SmsOtpSecret.key,
-            BooleanKey.SmsAllowRemoteCommands.key
+            BooleanKey.SmsAllowRemoteCommands.key, StringKey.AapsDirectoryUri.key
         )
+        assertThat(KusiTestRules.VIRTUAL_PUMP_TYPE_KEY).isEqualTo(StringKey.VirtualPumpType.key)
     }
 
     /** Over-stripping would silently lose settings: of all core keys only secrets, SMS, pairing and the pump queue go. */
@@ -132,7 +164,8 @@ class KusiTestRulesTest {
             UnitDoubleKey.entries.map { it.key }
         val stripped = coreKeys.filter { KusiTestRules.isStrippedOnImport(it) }
         val unexpected = stripped.filterNot {
-            it in KusiTestRules.STRIPPED_KEYS || it.startsWith("nsclient_control_") || it.startsWith("pump_sync_storage_")
+            it in KusiTestRules.STRIPPED_KEYS || it.startsWith("nsclient_control_") || it.startsWith("pump_sync_storage_") ||
+                it.startsWith("google_drive_")
         }
         assertThat(unexpected).isEmpty()
         assertThat(stripped).contains(StringKey.NsClientAccessToken.key)

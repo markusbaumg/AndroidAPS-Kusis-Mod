@@ -55,8 +55,10 @@ class KusiTestAppGraphTest {
     }
 
     @Test
-    fun `ConfigBuilder and the settings import are the test build's`() {
+    fun `the test build's bindings replace the stock ones`() {
         assertThat(root.configBuilder).isInstanceOf(KusiTestConfigBuilder::class.java)
         assertThat(root.importExportPrefs).isInstanceOf(KusiTestImportExportPrefs::class.java)
+        assertThat(root.fileListProvider).isInstanceOf(KusiTestFileListProvider::class.java)
+        assertThat(root.cloudDirectoryManager).isInstanceOf(KusiTestCloudDirectoryManager::class.java)
     }
 }

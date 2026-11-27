@@ -12,7 +12,9 @@ import app.aaps.core.keys.BooleanComposedKey
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.StringKey
+import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.implementation.maintenance.cloud.StorageTypes
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -131,8 +133,9 @@ class KusiTestInterlockTest {
         }
     }
 
+    @Suppress("DEPRECATION") // GoogleDriveStorageType
     @Test
-    fun `upload, client control, SMS, Firebase and cloud export are written off`() {
+    fun `upload, client control, SMS, Firebase and every cloud export are written off`() {
         interlock(*allPlugins()).apply()
 
         verify(preferences).put(BooleanKey.NsClientUploadData, false)
@@ -142,6 +145,9 @@ class KusiTestInterlockTest {
         verify(preferences).put(BooleanKey.MaintenanceEnableFabric, false)
         verify(preferences).put(BooleanNonKey.ExportSettingsCloudEnabled, false)
         verify(preferences).put(BooleanNonKey.ExportAllCloudEnabled, false)
+        verify(preferences).put(BooleanNonKey.ExportLogCloudEnabled, false)
+        verify(preferences).put(BooleanNonKey.ExportCsvCloudEnabled, false)
+        verify(preferences).put(StringNonKey.GoogleDriveStorageType, StorageTypes.LOCAL)
     }
 
     @Test
