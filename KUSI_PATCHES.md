@@ -283,3 +283,54 @@ discarding the prepared bolus (SMB pause released) and cancelling an open prompt
 entry; the `BOLUS_ERROR` alarm on a failed delivery. One stock `ProtectionCheck` behaviour stays: it holds one
 pending prompt per kind, so a widget prompt cancels a prompt the main activity had open at that moment (the main
 activity then shows its "authorization failed" dialog). No bolus can follow from that.
+
+---
+
+<!-- from track wear2 -->
+
+# KUSI patches: track wear2 (round 2: loop run time, battery, insulin tile, confirm screen)
+
+Branch `kusi/4.0.0-r2-wear2`. Every hook is marked `// KUSI: <topic>`. Phone and watch share the weardata contract:
+install them as a matched pair (an older side decodes the newer messages and ignores the new fields; tested).
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `core/interfaces/src/commonMain/.../rx/weardata/EventData.kt` | `Status.lastLoopRunAt: Long = 0L` (last field) | new trailing field | KUSI: wear loop run time. The phone's real loop run time (`loop.lastRun.lastAPSRun`, the client's `openApsTimestamp`), so the faces age the loop with the 3.4 limits 6′ / 15′ instead of the legacy enact fallback 13′ / 20′. 0 = unknown | `core:interfaces` `KusiStatusLastLoopRunAtTest` (last field, both wire formats, old↔new) |
+| same file | `ConfirmAction.kusiConfirm: KusiConfirmInputs? = null` (last field) | new trailing field | KUSI: watch confirm screen. Display-only values for the watch's estimates and warnings (class in the new file `KusiConfirmInputs.kt`). The confirm still sends `returnCommand` alone | `core:interfaces` `KusiConfirmInputsWireTest` |
+| `plugins/sync/src/androidMain/.../wear/wearintegration/DataHandlerMobile.kt` | imports `KusiWearLoopRunAt`, `KusiWearConfirm`; `sendStatus` `Status(... lastLoopRunAt = ...)` | 2 imports + 1 argument | KUSI: wear loop run time | `plugins:sync` `KusiWearLoopRunAtTest` (incl. source scan) |
+| same file | field `kusiWearConfirm`; `shipPrepared` (now `suspend`, new param `kusiRequest: BatchAction.Bolus? = null`, argument `kusiConfirm = kusiWearConfirm.inputs(...)`); `handleBolusPreCheck` and `sendBatchPreCheck` pass `kusiRequest` | 1 field, 1 signature, 1 argument, 2 call arguments | KUSI: watch confirm screen. The values are read after the master's prepare; a client sends none. The stock fields of the ConfirmAction (returnCommand, lines, deferConfirm, wizardDetail) are unchanged | `plugins:sync` `KusiWearConfirmTest` (incl. source scan), stock `DataHandlerMobileWearBolusTest` (34, unchanged, green) |
+| `wear/src/main/kotlin/app/aaps/wear/data/ComplicationDataRepository.kt` | `dataStore` | wrapped in `KusiChangeOnlyStore.wrap(...)` | KUSI: wear battery. A sync that changes nothing is not written to flash and does not wake the collectors (faces, complications); content compared by ProtoBuf bytes because `SingleBg.equals` compares only timestamp and colour. `lastUpdateTimestamp` alone is refreshed at most once a minute | `KusiChangeOnlyStoreTest`, `KusiBatteryWiringTest` |
+| `wear/src/main/kotlin/app/aaps/wear/watchfaces/utils/BaseWatchFace.kt` | field `kusiChartGate`; data collector and `onWatchModeChanged` call `setupCharts()` only when `kusiChartGate.shouldRebuild(...)` | 1 field + 2 conditions | KUSI: wear battery. The stock faces rebuild the chart only when graph or treatments changed, the low-res mode changed, or every 5 min (the time window moves); never while the simple UI hides it | `KusiChartGateTest`, `KusiBatteryWiringTest` |
+| `wear/src/main/kotlin/app/aaps/wear/comm/DataLayerListenerServiceWear.kt` | field `kusiResendDebounce`; Wear→phone message collector | 1 field + 1 condition | KUSI: wear battery. At most one `ActionResendData` per 3 s reaches the phone (each one makes the phone send everything); every other message passes untouched | `KusiResendDebounceTest`, `KusiBatteryWiringTest` |
+| `wear/src/main/kotlin/app/aaps/wear/tile/source/UserActionSource.kt` | `getSelectedActions()` return, `getResourceReferences()` | 2 lines | KUSI: insulin-only input. The user-action tile starts with an "Insulin" button (opens stock `BolusActivity`), then at most 3 user actions, without the "User Action Requested" toast | `KusiInsulinOnlyTest` (incl. source scan), stock `UserActionSourceTest` (adapted, marked KUSI) |
+| `wear/src/test/kotlin/app/aaps/wear/tile/source/UserActionSourceTest.kt` | expectations | stock test adapted | KUSI: insulin-only input. Insulin button first, cap Insulin + 3, no toast message | itself |
+| `wear/src/main/kotlin/app/aaps/wear/interaction/actions/TreatmentActivity.kt` | `rememberPagerState(pageCount = ...)`, `when (...)` page mapping | 2 lines | KUSI: insulin-only input. No carbs page: insulin, then confirm; the confirm sends the stock `ActionBolusPreCheck(insulin, carbs = 0)` | `KusiInsulinOnlyTest` |
+| `wear/src/main/kotlin/app/aaps/wear/comm/DataHandlerWear.kt` | `ConfirmAction` handler | 1 line | KUSI: watch confirm screen. Puts `kusiConfirm` as JSON into the extra `KusiConfirm.KEY_INPUTS` | `KusiConfirmMatchTest` (source scan) |
+| `wear/src/main/kotlin/app/aaps/wear/interaction/actions/AcceptActivity.kt` | `onCreate` (`val kusi = KusiConfirm.matching(...)`); lines page (sections under the lines); `WizardDetailPage` (new slot `kusiExtra`, called at the end of its column, call site passes it); `WizardConfirmPage` (new param `kusiTop`: title text, colour and size, tick tint) | 1 + 1 + 3 + 5 lines | KUSI: watch confirm screen. Shown only when the values' bolusId and kind match the returnCommand (wizard: also its result). `confirm()` is unchanged: it sends the stock actionKey or `ActionWizardConfirmed(bolusId, correctionU)` | `KusiConfirmMatchTest` (hooks, `confirm()` free of kusi code), `KusiAcceptActivitySmokeTest`, `KusiConfirmBuilderTest`, `KusiConfirmTextTest` |
+
+New files (no core touch): `core/interfaces/.../rx/weardata/KusiConfirmInputs.kt`;
+`plugins/sync/.../wear/wearintegration/kusi/KusiWearLoopRunAt.kt`, `KusiWearConfirm.kt`;
+`wear/.../kusi/KusiChangeOnlyStore.kt`, `KusiChartGate.kt`, `KusiResendDebounce.kt`, `KusiInsulinOnly.kt`,
+`wear/.../kusi/confirm/KusiConfirmDetails.kt`, `KusiConfirmText.kt`, `KusiConfirmUi.kt`;
+`wear/src/main/res/values{,-de}/strings_kusi_confirm.xml` (names `kusi_confirm_*`).
+
+Changed kusi files of round 1 (not core): `watchfaces/common/Contract4x.kt` (its `Status.lastLoopRunAt` extension is
+deleted, the member replaces it), `LoopRunTime.kt` and `LoopTimeMemory.kt` (docs), `HaloWatchface.kt`,
+`glass/GlassWatchface.kt`, `orbit/OrbitWatchface.kt` (the extension import removed).
+
+Supersedes, for this branch, two statements of the round-1 section "core touches of the kusi 4.x line" above (not
+rewritten there): `EventData.Status` now HAS `lastLoopRunAt`, and the faces age the loop with it (6′ / 15′); the
+`openApsStatus` / `LoopTimeMemory` fallback with 13′ / 20′ applies only to a status from a phone without the field
+(value 0).
+
+Behaviour notes:
+- Confirm values on the phone: the batch amount is capped with the same constraint calls as the master's
+  `prepareBatch` (`applyBolusConstraints`, `applyCarbsConstraints`, the negative-carbs clamp) right after the prepare,
+  so the estimate is for the offered dose; what the watch names as delivered stays the master's lines. ISF is
+  `getProfileIsfMgdl()` (never `getIsfMgdl`, which runs AutoISF and writes its cache). Delivery speed: Omnipod and
+  Medtronic 40 s/U (per pump unit, divided by the insulin concentration).
+- Fill/prime confirms carry no values (they do not go through `shipPrepared`; the 3.4 fill details are not ported).
+- Not ported from 3.4 battery work: the complication gating per sync (4.x refreshes once per Status and round 1 asks
+  only bound sources), the loop-states tile rotation (4.x keeps the running-mode list token while the modes are
+  unchanged), payload logging, `INTENT_NEW_DATA` (no receivers in 4.x), the Circle face history filter, and the CWF
+  JSON parse / `setColorDark` chart rebuild (left stock).
