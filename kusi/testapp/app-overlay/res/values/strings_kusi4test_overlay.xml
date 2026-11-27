@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- KUSI: test app. Widget names in the widget picker, so a test widget is never taken for the real one. The stock
+         widgets carry the app name ("AAPS 4 Test"). -->
+    <string name="kusi_widget_name">TEST AAPS 4 kusi</string>
+    <string name="kusi_lock_widget_name">TEST AAPS 4 lock screen</string>
+</resources>
