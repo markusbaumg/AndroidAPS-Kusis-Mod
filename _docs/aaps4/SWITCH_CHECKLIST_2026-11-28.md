@@ -6,9 +6,10 @@ Nothing in this list is done without the owner's go at that step.
 
 ## When
 
-At the pod change. The current pod reaches 72 h at 18:40 (alerts 00:40 and 01:40, hard stop Sunday 02:40).
-Best window: afternoon, at home on Wi-Fi, phone charged, BG stable, no bolus in the last hours if possible,
-three quiet hours afterwards. Pen and a spare pod at hand.
+Saturday afternoon, with the current pod still running (owner decision 27 Nov: keep the old pod if it survives).
+The pod reaches 72 h at 18:40 (alerts Sunday 00:40 and 01:40, hard stop 02:40), so the update should be done well
+before 18:40. At home on Wi-Fi, phone charged, BG stable, no bolus in the last hours if possible, three quiet hours
+afterwards. Pen and a spare pod at hand.
 
 ## Before the day (owner)
 
@@ -30,7 +31,8 @@ three quiet hours afterwards. Pen and a spare pod at hand.
    The app starts itself right after the install, so this must be done before it.
 2. **Notes.** Screenshot of the 3.4 overview: IOB, COB, temp basal, last bolus, profile, target.
 3. **Fresh export** in 3.4 (Maintenance, export). Claude copies it to the Mac. This file is the rollback.
-4. **Deactivate the old pod** in 3.4 (normal pod change, do not activate the new one yet).
+4. **The pod stays on.** Do NOT deactivate it. With the loop disabled and no temp basal running it delivers the
+   profile basal on its own during the update.
 5. **Install phone**: `make install-phone DEVICE=<serial> LOOP_PHONE=yes`. Charger on, screen on, do not close the app.
    First start takes 10 s to 2 min ("Optimizing database").
 6. **Install watch** right away: `make install-watch DEVICE=<watch>`. Until then the wrist shows no data.
@@ -45,7 +47,12 @@ three quiet hours afterwards. Pen and a spare pod at hand.
 8. **Settings check** (preferences): simple mode off; max IOB 7.0; SMB minutes 240 (both); SMB delivery ratio 0.2;
    loop interval 1; SMB interval 1; iobTH 80 %; history days 16; activity monitor step source = phone.
 9. **Permissions**: notifications as wanted, battery optimisation off for AAPS, exact alarms, nearby devices (Bluetooth).
-10. **Activate the new pod** in version 4. First real pump contact of this build: watch it.
+10. **First contact with the old pod** (first real pump contact of this build, watch it):
+    - Dash tab: refresh the pod status. It must show the same pod (reservoir, time active) without an error.
+    - Set a temp basal by hand for 30 min and cancel it. Both must be confirmed by the pod.
+    - If both work: the pod survived. Keep it until its normal end and change it in version 4 as usual.
+    - If version 4 cannot talk to the pod (no status, errors, "no active pod"): do not retry for long. Remove the pod,
+      discard the pod in the app if it still shows one, and activate a new pod in version 4.
 11. **Watch**: select Halo, check BG, loop age, IOB. One test bolus request from the wrist, cancelled on the confirm screen.
 12. **Close the loop.** Watch the first runs: a run on every reading, temp basal accepted by the pod, SMB delivered and recorded.
 13. **Widgets**: place "AAPS kusi" on the home screen (the old one became the stock widget), lock widget if used.
