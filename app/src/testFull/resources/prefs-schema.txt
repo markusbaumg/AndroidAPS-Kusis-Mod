@@ -275,6 +275,7 @@ key_reset_boluswizard_percentage_time|IntKey|true
 key_usersuperbolus|BooleanKey|true
 kusi_history_keep_days|KusiHistoryIntKey|true
 kusi_history_last_keep_days|KusiHistoryIntNonKey|false
+kusi_quick_launch_migrated|KusiQuickLaunchBooleanNonKey|true
 language|StringKey|true
 last_bolus_amount|MedtrumDoubleNonKey|true
 last_bolus_time|MedtrumLongNonKey|true
