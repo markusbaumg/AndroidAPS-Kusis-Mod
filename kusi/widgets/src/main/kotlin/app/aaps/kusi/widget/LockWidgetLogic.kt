@@ -457,6 +457,12 @@ object LockWidgetLogic {
     const val LINE4_MARGIN_DP = 4f
     const val PILL_LETTER_SPACING = 0.06
 
+    /**
+     * Start padding of the text lines (lock_meta / lock_line3 / lock_line4): room inside the view for a glyph that
+     * reaches left of its origin (the hook of the "j" in "jetzt"), which the view would otherwise cut off.
+     */
+    const val LINE_PAD_START_DP = 3f
+
     /** Line height of Roboto without font padding (ascent + descent = 1.17 em), rounded up */
     const val LINE_HEIGHT_EM = 1.2
 
@@ -494,7 +500,7 @@ object LockWidgetLogic {
     }
 
     fun lineWidthDp(runs: List<Run>, sp: Float, fontScale: Float): Float =
-        COLUMN_PAD_H_DP + runs.sumOf { textWidthDp(it.text, secondarySizeDp(sp, fontScale), bold = it.weight == Weight.MEDIUM).toDouble() }.toFloat()
+        COLUMN_PAD_H_DP + LINE_PAD_START_DP + runs.sumOf { textWidthDp(it.text, secondarySizeDp(sp, fontScale), bold = it.weight == Weight.MEDIUM).toDouble() }.toFloat()
 
     /** Height the column needs: top padding + hero row + every shown line with its top margin */
     fun heightDp(m: Model, tier: Tier, fontScale: Float): Float {

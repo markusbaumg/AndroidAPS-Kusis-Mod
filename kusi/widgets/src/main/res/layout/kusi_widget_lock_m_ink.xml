@@ -7,6 +7,10 @@
     android:layout_height="match_parent"
     android:background="@android:color/transparent">
 
+    <!-- KUSI: text lines start 3dp in (LockWidgetLogic.LINE_PAD_START_DP) and the texts carry a shadow (transparent where
+         the palette has none): TextView clips its text to its padded box widened by the shadow, so a glyph reaching
+         past its origin (the hook of the "j" in "jetzt", the last letter of a bold pill word) is drawn whole.
+         The transparent shadow is #00FFFFFF, not #00000000: TextView ignores a shadow whose colour is 0. -->
     <LinearLayout
         android:id="@+id/lock_column"
         android:layout_width="wrap_content"
@@ -39,6 +43,8 @@
                 android:paddingTop="3dp"
                 android:paddingEnd="9dp"
                 android:paddingBottom="3dp"
+                android:shadowColor="#00FFFFFF"
+                android:shadowRadius="8"
                 android:textColor="#FFFFFF"
                 android:textSize="13sp"
                 android:textStyle="bold"
@@ -82,6 +88,9 @@
             android:fontFamily="sans-serif"
             android:gravity="end"
             android:includeFontPadding="false"
+            android:paddingStart="3dp"
+            android:shadowColor="#00FFFFFF"
+            android:shadowRadius="8"
             android:maxLines="1"
             android:textColor="#14181F"
             android:textSize="16sp"
@@ -96,6 +105,9 @@
             android:fontFamily="sans-serif"
             android:gravity="end"
             android:includeFontPadding="false"
+            android:paddingStart="3dp"
+            android:shadowColor="#00FFFFFF"
+            android:shadowRadius="8"
             android:maxLines="1"
             android:textColor="#14181F"
             android:textSize="15sp"
@@ -110,6 +122,9 @@
             android:fontFamily="sans-serif"
             android:gravity="end"
             android:includeFontPadding="false"
+            android:paddingStart="3dp"
+            android:shadowColor="#00FFFFFF"
+            android:shadowRadius="8"
             android:maxLines="1"
             android:textColor="#14181F"
             android:textSize="15sp"
