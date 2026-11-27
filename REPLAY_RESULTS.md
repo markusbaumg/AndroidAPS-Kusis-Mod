@@ -29,8 +29,8 @@ called directly. No production code is changed by this branch (see KUSI_PATCHES.
 | activity monitor | equal for phone steps; the port also takes watch steps (new) |
 | activity in the sensitivity ratio | differs when autosens and activity disagree (`activitySensitivityRatio`): inactivity 1.3 with autosens 0.7 gives ISF 59.5 (port) against 32.1 (3.2.1) |
 | exercise and resistance mode | equal |
-| loop cadence, loop interval 1 | since the round 2 fix (`DOSING_REVIEW_R2.md` (1)) the port drops no run in which an SMB is allowed at the moment of its trigger (the APS decides later; with the APS d s after the trigger a bolus window d s wide is lost, `LoopTriggerSmbGateAgreementTest`) (round 1: a bolus recorded 1 to 6 s after the gate of a run cost the next SMB-capable run, 7 against 13 SMB-capable runs). It still leaves out runs in which no SMB is allowed when the gate opens within 30 s (bolus recorded 7 to 35 s after the gate), and readings less than 30 s after the last run. See section 4 |
-| loop cadence at reading jitter, loop interval 1 | the port leaves out more readings in which no SMB is allowed than 3.4 (readings 50 to 70 s apart or arriving late: up to 30 of 61 per hour), never one in which an SMB is allowed at the trigger; readings less than 30 s after a looped one are never looped. With database changes between readings the port has up to a third more SMB-capable runs than 3.4 (41 against 31 per hour); in 4 of those 12 rows the round 2 fix creates or enlarges the excess (for example 31 -> 37 against 31). See section 4b and `DOSING_REVIEW_R2.md` (1) |
+| loop cadence, loop interval 1 | since round 3 (`DOSING_REVIEW_R3.md` (1)) every reading at least 30 s after the last looped one runs the loop, as in 3.4.2.6; the SMB interval is enforced by `SmbIntervalGate` in the APS, the loop and the queue only. SMB-capable runs equal to 3.4 except the 1 ms tie at exactly SMB interval - 6 s (section 4). Round 2 left out the run after a bolus recorded 7 to 35 s after its trigger; round 1 also dropped SMB-capable runs |
+| loop cadence at reading jitter, loop interval 1 | equal to 3.4 in 77 of 91 modelled rows (runs, SMB-capable runs, longest gap). The 14 others have two readings less than 30 s apart: the port loops one of them, 3.4 both, which costs the port up to 9 SMB-capable readings per hour there and never adds one (section 4b). No such readings in the owner's 7 days of logs (smallest gap 56.2 s) |
 | loop cadence, loop interval 5 | the port runs on every 5th 1 minute reading; 3.4.2.6 ran on every reading |
 | determine_basal, mg/dL profile | on 2898 grid inputs only the inverted smbLowTempReq changes a decision (277 decisions, largest -0.47 U over 30 min) |
 | determine_basal, special cases | TT of exactly 100 mg/dL with "SMB with high TT" off: no SMB in the port (-0.5 U here); last bolus exactly SMB interval - 6 s ago: SMB in the port only |
@@ -236,10 +236,10 @@ version's own rule: port `SmbIntervalGate` (last bolus at least SMB interval - 6
 determine_basal rule (more than SMB interval - 6 s ago). "run + n s" = the SMB is recorded n seconds after
 the gate of the run that decided it. Test: `LoopCadenceTableTest`.
 
-Updated in round 2 (track loop-timing): the tables below are measured with the `DOSING:` fix of
-`DOSING_REVIEW_R2.md` (1), which makes the gate ask `SmbIntervalGate` itself. The round 1 tables (without the
-fix) and the before/after comparison are in that section. Rows for loop interval 2 and the bolus delays 35 and
-36 s were added.
+Updated in round 3 (track every-reading): the tables below are measured with the `DOSING:` commit of
+`DOSING_REVIEW_R3.md` (1). At loop interval 1 the trigger has no SMB rule any more, so every reading runs the
+loop, as in 3.4.2.6. The rows of loop interval 2 and 5 are unchanged from round 2 (`DOSING_REVIEW_R2.md` (1),
+which made the trigger ask `SmbIntervalGate` itself); the round 2 tables of loop interval 1 are in that section.
 
 | loop interval | SMB interval | event | bolus | port | 3.4.2.6 | runs port / 3.4 | S port / 3.4 | x port |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -249,23 +249,23 @@ fix) and the before/after comparison are in that section. Rows for loop interval
 | 1 | 1 | one SMB, by the run at minute 0 | run + 3 s | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 13 / 13 | 0 |
 | 1 | 2 | one SMB, by the run at minute 0 | run + 3 s | `S R S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 13 / 13 | 12 / 12 | 0 |
 | 1 | 3 | one SMB, by the run at minute 0 | run + 3 s | `S R R S S S S S S S S S S` | `S R R S S S S S S S S S S` | 13 / 13 | 11 / 11 | 0 |
-| 1 | 1 | one SMB, by the run at minute 0 | run + 10 s | `S - S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 12 / 13 | 12 / 12 | 0 |
-| 1 | 2 | one SMB, by the run at minute 0 | run + 10 s | `S R - S S S S S S S S S S` | `S R R S S S S S S S S S S` | 12 / 13 | 11 / 11 | 0 |
-| 1 | 3 | one SMB, by the run at minute 0 | run + 10 s | `S R R - S S S S S S S S S` | `S R R R S S S S S S S S S` | 12 / 13 | 10 / 10 | 0 |
+| 1 | 1 | one SMB, by the run at minute 0 | run + 10 s | `S R S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 13 / 13 | 12 / 12 | 0 |
+| 1 | 2 | one SMB, by the run at minute 0 | run + 10 s | `S R R S S S S S S S S S S` | `S R R S S S S S S S S S S` | 13 / 13 | 11 / 11 | 0 |
+| 1 | 3 | one SMB, by the run at minute 0 | run + 10 s | `S R R R S S S S S S S S S` | `S R R R S S S S S S S S S` | 13 / 13 | 10 / 10 | 0 |
 | 1 | 1 | SMB on every possible run | run + 0 s | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 13 / 13 | 0 |
 | 1 | 1 | SMB on every possible run | run + 3 s | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 13 / 13 | 0 |
 | 1 | 2 | SMB on every possible run | run + 3 s | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 13 / 13 | 7 / 7 | 0 |
 | 1 | 3 | SMB on every possible run | run + 3 s | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 13 / 13 | 5 / 5 | 0 |
-| 1 | 1 | SMB on every possible run | run + 10 s | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 13 | 7 / 7 | 0 |
-| 1 | 2 | SMB on every possible run | run + 10 s | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 9 / 13 | 5 / 5 | 0 |
-| 1 | 3 | SMB on every possible run | run + 10 s | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 10 / 13 | 4 / 4 | 0 |
+| 1 | 1 | SMB on every possible run | run + 10 s | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 13 / 13 | 7 / 7 | 0 |
+| 1 | 2 | SMB on every possible run | run + 10 s | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 13 / 13 | 5 / 5 | 0 |
+| 1 | 3 | SMB on every possible run | run + 10 s | `S R R R S R R R S R R R S` | `S R R R S R R R S R R R S` | 13 / 13 | 4 / 4 | 0 |
 | 1 | 1 | one manual bolus in minute 0, no SMB | at 0:23 | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 13 / 13 | 0 |
 | 1 | 3 | one manual bolus in minute 0, no SMB | at 0:23 | `S R R S S S S S S S S S S` | `S R R S S S S S S S S S S` | 13 / 13 | 11 / 11 | 0 |
-| 1 | 1 | one manual bolus in minute 0, no SMB | at 0:30 | `S - S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 12 / 13 | 12 / 12 | 0 |
-| 1 | 2 | one manual bolus in minute 0, no SMB | at 0:30 | `S R - S S S S S S S S S S` | `S R R S S S S S S S S S S` | 12 / 13 | 11 / 11 | 0 |
-| 1 | 3 | one manual bolus in minute 0, no SMB | at 0:30 | `S R R - S S S S S S S S S` | `S R R R S S S S S S S S S` | 12 / 13 | 10 / 10 | 0 |
-| 1 | 1 | one manual bolus in minute 0, no SMB | at 0:55 | `S - S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 12 / 13 | 12 / 12 | 0 |
-| 1 | 3 | one manual bolus in minute 0, no SMB | at 0:55 | `S R R - S S S S S S S S S` | `S R R R S S S S S S S S S` | 12 / 13 | 10 / 10 | 0 |
+| 1 | 1 | one manual bolus in minute 0, no SMB | at 0:30 | `S R S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 13 / 13 | 12 / 12 | 0 |
+| 1 | 2 | one manual bolus in minute 0, no SMB | at 0:30 | `S R R S S S S S S S S S S` | `S R R S S S S S S S S S S` | 13 / 13 | 11 / 11 | 0 |
+| 1 | 3 | one manual bolus in minute 0, no SMB | at 0:30 | `S R R R S S S S S S S S S` | `S R R R S S S S S S S S S` | 13 / 13 | 10 / 10 | 0 |
+| 1 | 1 | one manual bolus in minute 0, no SMB | at 0:55 | `S R S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 13 / 13 | 12 / 12 | 0 |
+| 1 | 3 | one manual bolus in minute 0, no SMB | at 0:55 | `S R R R S S S S S S S S S` | `S R R R S S S S S S S S S` | 13 / 13 | 10 / 10 | 0 |
 | 1 | 1 | one manual bolus in minute 0, no SMB | at 0:56 | `S R S S S S S S S S S S S` | `S R S S S S S S S S S S S` | 13 / 13 | 12 / 12 | 0 |
 | 1 | 3 | one manual bolus in minute 0, no SMB | at 0:56 | `S R R R S S S S S S S S S` | `S R R R S S S S S S S S S` | 13 / 13 | 10 / 10 | 0 |
 | 2 | 1 | one SMB, by the run at minute 0 | run + 0 s | `S x S x S x S x S x S x S` | `S S S S S S S S S S S S S` | 7 / 13 | 7 / 13 | 6 |
@@ -291,13 +291,13 @@ fix) and the before/after comparison are in that section. Rows for loop interval
 | 1 | 4 | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 0 |
 | 1 | 5 | `S S S S S S S S S S S S S` | `S S S S S S S S S S S S S` | 13 / 13 | 0 |
 | 1 | 6 | `S S S S S S S S S S S S S` | `S R S R S R S R S R S R S` | 13 / 7 | 0 |
-| 1 | 7 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
-| 1 | 8 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
-| 1 | 10 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
-| 1 | 20 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
-| 1 | 29 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
-| 1 | 30 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
-| 1 | 35 | `S - S - S - S - S - S - S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 7 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 8 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 10 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 20 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 29 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 30 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
+| 1 | 35 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
 | 1 | 36 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
 | 2 | 0 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
 | 2 | 1 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
@@ -306,13 +306,13 @@ fix) and the before/after comparison are in that section. Rows for loop interval
 | 2 | 4 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
 | 2 | 5 | `S R S R S R S R S R S R S` | `S R S R S R S R S R S R S` | 7 / 7 | 0 |
 | 2 | 6 | `S R S R S R S R S R S R S` | `S R R S R R S R R S R R S` | 7 / 5 | 0 |
-| 2 | 7 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
-| 2 | 8 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
-| 2 | 10 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
-| 2 | 20 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
-| 2 | 29 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
-| 2 | 30 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
-| 2 | 35 | `S R - S R - S R - S R - S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 7 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 8 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 10 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 20 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 29 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 30 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
+| 2 | 35 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
 | 2 | 36 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
 | 3 | 0 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
 | 3 | 1 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
@@ -321,47 +321,49 @@ fix) and the before/after comparison are in that section. Rows for loop interval
 | 3 | 4 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
 | 3 | 5 | `S R R S R R S R R S R R S` | `S R R S R R S R R S R R S` | 5 / 5 | 0 |
 | 3 | 6 | `S R R S R R S R R S R R S` | `S R R R S R R R S R R R S` | 5 / 4 | 0 |
-| 3 | 7 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
-| 3 | 8 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
-| 3 | 10 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
-| 3 | 20 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
-| 3 | 29 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
-| 3 | 30 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
-| 3 | 35 | `S R R - S R R - S R R - S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 7 | `S R R R S R R R S R R R S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 8 | `S R R R S R R R S R R R S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 10 | `S R R R S R R R S R R R S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 20 | `S R R R S R R R S R R R S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 29 | `S R R R S R R R S R R R S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 30 | `S R R R S R R R S R R R S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
+| 3 | 35 | `S R R R S R R R S R R R S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
 | 3 | 36 | `S R R R S R R R S R R R S` | `S R R R S R R R S R R R S` | 4 / 4 | 0 |
 
 What the two tables show, loop interval 1:
 
-- No delay makes the port drop a run in which `SmbIntervalGate` allows an SMB at the trigger's moment: column "x
-  port" is 0 in every loop interval 1 row (the APS decides a few seconds later, see section 4b, "Limits of the
-  model"). For a delay of 0 to 5 s the port has as many SMB-capable runs as 3.4.
-- At exactly 6 s the port allows the SMB and 3.4 does not (`>=` against `>`, the gate's own rule), so the port has
-  more SMB-capable runs there (13 against 7 with SMB interval 1). In real time this tie is 1 ms wide.
-- A bolus recorded 7 to 35 s after the gate: the port leaves out the next run, in which no SMB is allowed (the
-  gate opens within 30 s after it); 3.4 runs it (R). From 36 s on the port runs it too. Before the fix the window
-  was 1 to 29 s (and 1 to 6 s of it were x).
-- A left-out run also sets no temp basal.
+- Every reading runs the loop: 13 runs for 13 readings in every row, no "-" and no "x". Round 2 left out the
+  run after a bolus recorded 7 to 35 s after the gate of its run (6 of 13 runs with SMB interval 1 and an SMB on
+  every possible run).
+- The runs in which an SMB is possible (S) are the same as in round 2 and as in 3.4.2.6: the run that round 2
+  left out is an R, a run in which `SmbIntervalGate` refuses the SMB. It calculates and can set a temp basal;
+  it delivers no SMB.
+- The one difference to 3.4 left: at exactly 6 s the port allows the SMB and 3.4 does not (`>=` against `>`, the
+  gate's own rule, as in round 2): 13 against 7 SMB-capable runs with SMB interval 1. In real time this tie is
+  1 ms wide.
+- Taken at the trigger's moment. The APS decides a few seconds later; what that changes against round 2 is in
+  `DOSING_REVIEW_R3.md` (1), "Effect on SMB timing".
 
-With loop interval 2 the x come from the loop interval itself (a reading 1 min after a run never runs). With loop
-interval 5 the port runs on every 5th reading; the SMB rule of the gate is not reached (tables unchanged by the
-fix).
+With loop interval 2 the x come from the loop interval itself (a reading 1 min after a run never runs), and the
+SMB rule of round 2 still decides between the normal runs. With loop interval 5 the port runs on every 5th
+reading; the SMB rule is not reached. Both are pinned against round 2 for every second of the bolus offset by
+`EveryReadingTriggerTest` (`:workflow`).
 
-### Finding of round 1, fixed in round 2
+### History: round 1 finding, round 2 fix, round 3
 
 `isLoopRunDue` (`workflow/src/commonMain/kotlin/app/aaps/workflow/PostCalculationRunner.kt`) left a run out when
 `smbFreeAt = lastBolusTime + smbInterval` was after `now` and less than `loopInterval - 30 s` after it, without
 the 6 s tolerance of `SmbIntervalGate.tooSoon`. The gate is from the community port (`blaqone/aaps4-autoisf`);
-the 4.0.0 tag and `nightscout/dev` have no loop interval gate. Fixed by the `DOSING:` commit of track loop-timing
-(`LoopTriggerSmbRule`, `DOSING_REVIEW_R2.md` (1)); `LoopTriggerSmbGateAgreementTest` pins that the gate and
-`SmbIntervalGate` agree for every second.
+the 4.0.0 tag and `nightscout/dev` have no loop interval gate. Round 2 (track loop-timing, `LoopTriggerSmbRule`,
+`DOSING_REVIEW_R2.md` (1)) made the trigger ask `SmbIntervalGate`; `LoopTriggerSmbGateAgreementTest` pins that for
+every second. Round 3 (track every-reading, `LoopTriggerSmbRule.runsOnEveryReading`, `DOSING_REVIEW_R3.md` (1))
+takes the SMB rule out of the trigger at loop interval 1; `EveryReadingTriggerTest` pins that, and that loop
+interval 2 to 10 decide as in round 2.
 
-How often a real run falls into each window depends on the time from the gate to the bolus record (for
-Omnipod DASH the driver's history entry, created after determine_basal and the temp basal command of the
-same run) minus the change in calculation delay between the two runs. That time was not measured here.
+## 4b. Loop cadence at reading jitter, loop interval 1 (round 2, updated in round 3)
 
-## 4b. Loop cadence at reading jitter, loop interval 1 (round 2)
-
-The port's real trigger (`PostCalculationRunner`, with the round 2 fix) against the 3.4.2.6 kusi trigger
+The port's real trigger (`PostCalculationRunner`, since round 3 a run on every reading that is at least 30 s
+newer than the last looped one) against the 3.4.2.6 kusi trigger
 (`InvokeLoopWorker`: a calculation started by a new reading loops when the newest reading is newer than the last
 looped one and less than 9 min old), 60 minutes per scenario. Both builds share the scheduling of calculations
 (`HistoryChangeScheduler`: 5 s debounce, changes merged while waiting, a calculation waits for the running one),
@@ -369,7 +371,7 @@ so it is modelled once: the trigger comes 15 s after a calculation starts, the c
 Database changes: readings, SMB records (`bolus +n s` after the trigger of the run that decided the SMB), and in
 two scenarios a change that is not a reading. SMB in every run in which the build's own rule allows one; a run
 whose trigger comes while an earlier SMB is decided but not recorded yet allows none in either build. Test:
-`LoopJitterCadenceTest` (analysis only, no production change); one log per scenario and setting in
+`LoopJitterCadenceTest` (analysis only); one log per scenario and setting in
 `kusi/replay/build/replay-results/steps/loop-jitter/`.
 
 Columns: runs, S = runs in which an SMB is allowed, x = calculations in which the port left out an unused reading
@@ -379,189 +381,139 @@ by one build only, longest time between two runs.
 | readings | setting | n | runs port / 3.4 | S port / 3.4 | x port | port runs not started by a reading | readings looped by 3.4 only | by the port only | longest gap between runs (s) port / 3.4 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a reading every 60 s (control) | SMB 1 min, bolus +3.5 s | 61 | 61 / 61 | 61 / 61 | 0 | 0 | 0 | 0 | 60 / 60 |
-| a reading every 60 s (control) | SMB 1 min, bolus +10.5 s | 61 | 31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 60 |
-| a reading every 60 s (control) | SMB 1 min, bolus +20.5 s | 61 | 31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 60 |
-| a reading every 60 s (control) | SMB 1 min, bolus +30.5 s | 61 | 31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 70 |
+| a reading every 60 s (control) | SMB 1 min, bolus +10.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 60 / 60 |
+| a reading every 60 s (control) | SMB 1 min, bolus +20.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 60 / 60 |
+| a reading every 60 s (control) | SMB 1 min, bolus +30.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 70 / 70 |
 | a reading every 60 s (control) | SMB 3 min, bolus +3.5 s | 61 | 61 / 61 | 21 / 21 | 0 | 0 | 0 | 0 | 60 / 60 |
-| a reading every 60 s (control) | SMB 3 min, bolus +20.5 s | 61 | 46 / 61 | 16 / 16 | 0 | 0 | 15 | 0 | 120 / 60 |
+| a reading every 60 s (control) | SMB 3 min, bolus +20.5 s | 61 | 61 / 61 | 16 / 16 | 0 | 0 | 0 | 0 | 60 / 60 |
 | a reading every 60 s (control) | SMB off | 61 | 61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 60 / 60 |
-| readings 50 s and 70 s apart, alternating | SMB 1 min, bolus +3.5 s | 61 | 31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 70 |
-| readings 50 s and 70 s apart, alternating | SMB 1 min, bolus +10.5 s | 61 | 31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 69 |
-| readings 50 s and 70 s apart, alternating | SMB 1 min, bolus +20.5 s | 61 | 31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 60 |
+| readings 50 s and 70 s apart, alternating | SMB 1 min, bolus +3.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 70 / 70 |
+| readings 50 s and 70 s apart, alternating | SMB 1 min, bolus +10.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 69 / 69 |
+| readings 50 s and 70 s apart, alternating | SMB 1 min, bolus +20.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 60 / 60 |
 | readings 50 s and 70 s apart, alternating | SMB 1 min, bolus +30.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 70 / 70 |
-| readings 50 s and 70 s apart, alternating | SMB 3 min, bolus +3.5 s | 61 | 46 / 61 | 16 / 16 | 0 | 0 | 15 | 0 | 120 / 70 |
-| readings 50 s and 70 s apart, alternating | SMB 3 min, bolus +20.5 s | 61 | 46 / 61 | 16 / 16 | 0 | 0 | 15 | 0 | 120 / 70 |
+| readings 50 s and 70 s apart, alternating | SMB 3 min, bolus +3.5 s | 61 | 61 / 61 | 16 / 16 | 0 | 0 | 0 | 0 | 70 / 70 |
+| readings 50 s and 70 s apart, alternating | SMB 3 min, bolus +20.5 s | 61 | 61 / 61 | 16 / 16 | 0 | 0 | 0 | 0 | 70 / 70 |
 | readings 50 s and 70 s apart, alternating | SMB off | 61 | 61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 70 / 70 |
-| readings 50 to 70 s apart, random (seed 20261127) | SMB 1 min, bolus +3.5 s | 61 | 44 / 61 | 44 / 44 | 0 | 0 | 17 | 0 | 122 / 70 |
-| readings 50 to 70 s apart, random (seed 20261127) | SMB 1 min, bolus +10.5 s | 61 | 35 / 61 | 35 / 35 | 0 | 0 | 26 | 0 | 133 / 70 |
-| readings 50 to 70 s apart, random (seed 20261127) | SMB 1 min, bolus +20.5 s | 61 | 31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 140 / 70 |
-| readings 50 to 70 s apart, random (seed 20261127) | SMB 1 min, bolus +30.5 s | 61 | 37 / 61 | 31 / 31 | 0 | 0 | 24 | 0 | 140 / 70 |
-| readings 50 to 70 s apart, random (seed 20261127) | SMB 3 min, bolus +3.5 s | 61 | 51 / 61 | 17 / 17 | 0 | 0 | 10 | 0 | 124 / 70 |
-| readings 50 to 70 s apart, random (seed 20261127) | SMB 3 min, bolus +20.5 s | 61 | 46 / 61 | 16 / 16 | 0 | 0 | 15 | 0 | 140 / 70 |
+| readings 50 to 70 s apart, random (seed 20261127) | SMB 1 min, bolus +3.5 s | 61 | 61 / 61 | 44 / 44 | 0 | 0 | 0 | 0 | 70 / 70 |
+| readings 50 to 70 s apart, random (seed 20261127) | SMB 1 min, bolus +10.5 s | 61 | 61 / 61 | 35 / 35 | 0 | 0 | 0 | 0 | 70 / 70 |
+| readings 50 to 70 s apart, random (seed 20261127) | SMB 1 min, bolus +20.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 70 / 70 |
+| readings 50 to 70 s apart, random (seed 20261127) | SMB 1 min, bolus +30.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 70 / 70 |
+| readings 50 to 70 s apart, random (seed 20261127) | SMB 3 min, bolus +3.5 s | 61 | 61 / 61 | 17 / 17 | 0 | 0 | 0 | 0 | 70 / 70 |
+| readings 50 to 70 s apart, random (seed 20261127) | SMB 3 min, bolus +20.5 s | 61 | 61 / 61 | 16 / 16 | 0 | 0 | 0 | 0 | 70 / 70 |
 | readings 50 to 70 s apart, random (seed 20261127) | SMB off | 61 | 61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 70 / 70 |
-| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 1 min, bolus +3.5 s | 61 | 42 / 61 | 42 / 42 | 0 | 0 | 19 | 0 | 128 / 77 |
-| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 1 min, bolus +10.5 s | 61 | 34 / 61 | 34 / 34 | 0 | 0 | 27 | 0 | 132 / 72 |
-| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 1 min, bolus +20.5 s | 61 | 31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 133 / 78 |
-| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 1 min, bolus +30.5 s | 61 | 40 / 61 | 31 / 31 | 0 | 0 | 21 | 0 | 136 / 78 |
-| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 3 min, bolus +3.5 s | 61 | 54 / 61 | 18 / 18 | 0 | 0 | 7 | 0 | 134 / 78 |
-| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 3 min, bolus +20.5 s | 61 | 47 / 61 | 16 / 16 | 0 | 0 | 14 | 0 | 134 / 78 |
+| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 1 min, bolus +3.5 s | 61 | 61 / 61 | 42 / 42 | 0 | 0 | 0 | 0 | 77 / 77 |
+| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 1 min, bolus +10.5 s | 61 | 61 / 61 | 34 / 34 | 0 | 0 | 0 | 0 | 72 / 72 |
+| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 1 min, bolus +20.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 78 / 78 |
+| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 1 min, bolus +30.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 78 / 78 |
+| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 3 min, bolus +3.5 s | 61 | 61 / 61 | 18 / 18 | 0 | 0 | 0 | 0 | 78 / 78 |
+| timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB 3 min, bolus +20.5 s | 61 | 61 / 61 | 16 / 16 | 0 | 0 | 0 | 0 | 78 / 78 |
 | timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42) | SMB off | 61 | 61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 78 / 78 |
 | every 60 s, every 7th reading followed by a second one 8 s later | SMB 1 min, bolus +3.5 s | 70 | 61 / 70 | 61 / 61 | 0 | 0 | 9 | 0 | 60 / 60 |
-| every 60 s, every 7th reading followed by a second one 8 s later | SMB 1 min, bolus +10.5 s | 70 | 35 / 70 | 35 / 35 | 0 | 0 | 35 | 0 | 120 / 60 |
-| every 60 s, every 7th reading followed by a second one 8 s later | SMB 1 min, bolus +20.5 s | 70 | 44 / 70 | 35 / 35 | 0 | 0 | 26 | 0 | 120 / 60 |
-| every 60 s, every 7th reading followed by a second one 8 s later | SMB 1 min, bolus +30.5 s | 70 | 31 / 65 | 31 / 31 | 0 | 0 | 34 | 0 | 120 / 70 |
+| every 60 s, every 7th reading followed by a second one 8 s later | SMB 1 min, bolus +10.5 s | 70 | 61 / 70 | 31 / 35 | 5 | 0 | 9 | 0 | 60 / 60 |
+| every 60 s, every 7th reading followed by a second one 8 s later | SMB 1 min, bolus +20.5 s | 70 | 61 / 70 | 31 / 35 | 5 | 0 | 9 | 0 | 60 / 60 |
+| every 60 s, every 7th reading followed by a second one 8 s later | SMB 1 min, bolus +30.5 s | 70 | 61 / 65 | 31 / 31 | 0 | 0 | 4 | 0 | 70 / 70 |
 | every 60 s, every 7th reading followed by a second one 8 s later | SMB 3 min, bolus +3.5 s | 70 | 61 / 70 | 21 / 21 | 0 | 0 | 9 | 0 | 60 / 60 |
-| every 60 s, every 7th reading followed by a second one 8 s later | SMB 3 min, bolus +20.5 s | 70 | 61 / 70 | 18 / 18 | 0 | 0 | 9 | 0 | 80 / 60 |
+| every 60 s, every 7th reading followed by a second one 8 s later | SMB 3 min, bolus +20.5 s | 70 | 61 / 70 | 16 / 18 | 3 | 0 | 9 | 0 | 60 / 60 |
 | every 60 s, every 7th reading followed by a second one 8 s later | SMB off | 70 | 61 / 70 | 0 / 0 | 0 | 0 | 9 | 0 | 60 / 60 |
 | every 60 s, every 7th reading followed by a second one 3 s later | SMB 1 min, bolus +3.5 s | 70 | 61 / 61 | 61 / 61 | 0 | 0 | 0 | 0 | 60 / 60 |
-| every 60 s, every 7th reading followed by a second one 3 s later | SMB 1 min, bolus +10.5 s | 70 | 31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 60 |
-| every 60 s, every 7th reading followed by a second one 3 s later | SMB 1 min, bolus +20.5 s | 70 | 31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 60 |
-| every 60 s, every 7th reading followed by a second one 3 s later | SMB 1 min, bolus +30.5 s | 70 | 31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 70 |
+| every 60 s, every 7th reading followed by a second one 3 s later | SMB 1 min, bolus +10.5 s | 70 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 60 / 60 |
+| every 60 s, every 7th reading followed by a second one 3 s later | SMB 1 min, bolus +20.5 s | 70 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 60 / 60 |
+| every 60 s, every 7th reading followed by a second one 3 s later | SMB 1 min, bolus +30.5 s | 70 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 70 / 70 |
 | every 60 s, every 7th reading followed by a second one 3 s later | SMB 3 min, bolus +3.5 s | 70 | 61 / 61 | 21 / 21 | 0 | 0 | 0 | 0 | 60 / 60 |
-| every 60 s, every 7th reading followed by a second one 3 s later | SMB 3 min, bolus +20.5 s | 70 | 46 / 61 | 16 / 16 | 0 | 0 | 15 | 0 | 120 / 60 |
+| every 60 s, every 7th reading followed by a second one 3 s later | SMB 3 min, bolus +20.5 s | 70 | 61 / 61 | 16 / 16 | 0 | 0 | 0 | 0 | 60 / 60 |
 | every 60 s, every 7th reading followed by a second one 3 s later | SMB off | 70 | 61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 60 / 60 |
-| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 1 min, bolus +3.5 s | 70 | 53 / 70 | 53 / 53 | 0 | 0 | 17 | 0 | 110 / 60 |
-| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 1 min, bolus +10.5 s | 70 | 35 / 70 | 35 / 35 | 0 | 0 | 35 | 0 | 120 / 60 |
-| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 1 min, bolus +20.5 s | 70 | 31 / 66 | 31 / 31 | 0 | 0 | 35 | 0 | 130 / 60 |
-| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 1 min, bolus +30.5 s | 70 | 35 / 70 | 31 / 31 | 0 | 0 | 35 | 0 | 130 / 70 |
-| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 3 min, bolus +3.5 s | 70 | 55 / 70 | 19 / 19 | 0 | 0 | 15 | 0 | 120 / 60 |
-| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 3 min, bolus +20.5 s | 70 | 46 / 68 | 16 / 16 | 0 | 0 | 22 | 0 | 130 / 60 |
+| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 1 min, bolus +3.5 s | 70 | 61 / 70 | 52 / 53 | 9 | 0 | 9 | 0 | 70 / 60 |
+| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 1 min, bolus +10.5 s | 70 | 61 / 70 | 35 / 35 | 0 | 0 | 9 | 0 | 70 / 60 |
+| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 1 min, bolus +20.5 s | 70 | 61 / 66 | 31 / 31 | 0 | 0 | 5 | 0 | 70 / 60 |
+| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 1 min, bolus +30.5 s | 70 | 61 / 70 | 31 / 31 | 0 | 0 | 9 | 0 | 70 / 70 |
+| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 3 min, bolus +3.5 s | 70 | 61 / 70 | 18 / 19 | 7 | 0 | 9 | 0 | 70 / 60 |
+| every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB 3 min, bolus +20.5 s | 70 | 61 / 68 | 16 / 16 | 0 | 0 | 7 | 0 | 70 / 60 |
 | every 60 s, after every 7th reading an extra one 50 s later (10 s before the next) | SMB off | 70 | 61 / 70 | 0 / 0 | 0 | 0 | 9 | 0 | 70 / 60 |
 | every 60 s, no readings from minute 21 to 25 (6 min gap) | SMB 1 min, bolus +3.5 s | 56 | 56 / 56 | 56 / 56 | 0 | 0 | 0 | 0 | 360 / 360 |
-| every 60 s, no readings from minute 21 to 25 (6 min gap) | SMB 1 min, bolus +10.5 s | 56 | 29 / 56 | 29 / 29 | 0 | 0 | 27 | 0 | 360 / 360 |
-| every 60 s, no readings from minute 21 to 25 (6 min gap) | SMB 1 min, bolus +20.5 s | 56 | 29 / 56 | 29 / 29 | 0 | 0 | 27 | 0 | 360 / 360 |
-| every 60 s, no readings from minute 21 to 25 (6 min gap) | SMB 1 min, bolus +30.5 s | 56 | 29 / 56 | 29 / 29 | 0 | 0 | 27 | 0 | 360 / 360 |
+| every 60 s, no readings from minute 21 to 25 (6 min gap) | SMB 1 min, bolus +10.5 s | 56 | 56 / 56 | 29 / 29 | 0 | 0 | 0 | 0 | 360 / 360 |
+| every 60 s, no readings from minute 21 to 25 (6 min gap) | SMB 1 min, bolus +20.5 s | 56 | 56 / 56 | 29 / 29 | 0 | 0 | 0 | 0 | 360 / 360 |
+| every 60 s, no readings from minute 21 to 25 (6 min gap) | SMB 1 min, bolus +30.5 s | 56 | 56 / 56 | 29 / 29 | 0 | 0 | 0 | 0 | 360 / 360 |
 | every 60 s, no readings from minute 21 to 25 (6 min gap) | SMB 3 min, bolus +3.5 s | 56 | 56 / 56 | 19 / 19 | 0 | 0 | 0 | 0 | 360 / 360 |
-| every 60 s, no readings from minute 21 to 25 (6 min gap) | SMB 3 min, bolus +20.5 s | 56 | 43 / 56 | 15 / 15 | 0 | 0 | 13 | 0 | 360 / 360 |
+| every 60 s, no readings from minute 21 to 25 (6 min gap) | SMB 3 min, bolus +20.5 s | 56 | 56 / 56 | 15 / 15 | 0 | 0 | 0 | 0 | 360 / 360 |
 | every 60 s, no readings from minute 21 to 25 (6 min gap) | SMB off | 56 | 56 / 56 | 0 / 0 | 0 | 0 | 0 | 0 | 360 / 360 |
 | every 60 s, no readings from minute 21 to 31 (12 min gap) | SMB 1 min, bolus +3.5 s | 50 | 50 / 50 | 50 / 50 | 0 | 0 | 0 | 0 | 720 / 720 |
-| every 60 s, no readings from minute 21 to 31 (12 min gap) | SMB 1 min, bolus +10.5 s | 50 | 26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 720 / 720 |
-| every 60 s, no readings from minute 21 to 31 (12 min gap) | SMB 1 min, bolus +20.5 s | 50 | 26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 720 / 720 |
-| every 60 s, no readings from minute 21 to 31 (12 min gap) | SMB 1 min, bolus +30.5 s | 50 | 26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 720 / 720 |
+| every 60 s, no readings from minute 21 to 31 (12 min gap) | SMB 1 min, bolus +10.5 s | 50 | 50 / 50 | 26 / 26 | 0 | 0 | 0 | 0 | 720 / 720 |
+| every 60 s, no readings from minute 21 to 31 (12 min gap) | SMB 1 min, bolus +20.5 s | 50 | 50 / 50 | 26 / 26 | 0 | 0 | 0 | 0 | 720 / 720 |
+| every 60 s, no readings from minute 21 to 31 (12 min gap) | SMB 1 min, bolus +30.5 s | 50 | 50 / 50 | 26 / 26 | 0 | 0 | 0 | 0 | 720 / 720 |
 | every 60 s, no readings from minute 21 to 31 (12 min gap) | SMB 3 min, bolus +3.5 s | 50 | 50 / 50 | 17 / 17 | 0 | 0 | 0 | 0 | 720 / 720 |
-| every 60 s, no readings from minute 21 to 31 (12 min gap) | SMB 3 min, bolus +20.5 s | 50 | 38 / 50 | 14 / 14 | 0 | 0 | 12 | 0 | 720 / 720 |
+| every 60 s, no readings from minute 21 to 31 (12 min gap) | SMB 3 min, bolus +20.5 s | 50 | 50 / 50 | 14 / 14 | 0 | 0 | 0 | 0 | 720 / 720 |
 | every 60 s, no readings from minute 21 to 31 (12 min gap) | SMB off | 50 | 50 / 50 | 0 / 0 | 0 | 0 | 0 | 0 | 720 / 720 |
 | 12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32 | SMB 1 min, bolus +3.5 s | 61 | 50 / 50 | 50 / 50 | 0 | 0 | 0 | 0 | 721 / 721 |
-| 12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32 | SMB 1 min, bolus +10.5 s | 61 | 26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 721 / 721 |
-| 12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32 | SMB 1 min, bolus +20.5 s | 61 | 26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 721 / 721 |
-| 12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32 | SMB 1 min, bolus +30.5 s | 61 | 26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 721 / 721 |
+| 12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32 | SMB 1 min, bolus +10.5 s | 61 | 50 / 50 | 26 / 26 | 0 | 0 | 0 | 0 | 721 / 721 |
+| 12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32 | SMB 1 min, bolus +20.5 s | 61 | 50 / 50 | 26 / 26 | 0 | 0 | 0 | 0 | 721 / 721 |
+| 12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32 | SMB 1 min, bolus +30.5 s | 61 | 50 / 50 | 26 / 26 | 0 | 0 | 0 | 0 | 721 / 721 |
 | 12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32 | SMB 3 min, bolus +3.5 s | 61 | 50 / 50 | 17 / 17 | 0 | 0 | 0 | 0 | 721 / 721 |
-| 12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32 | SMB 3 min, bolus +20.5 s | 61 | 38 / 50 | 14 / 14 | 0 | 0 | 12 | 0 | 721 / 721 |
+| 12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32 | SMB 3 min, bolus +20.5 s | 61 | 50 / 50 | 14 / 14 | 0 | 0 | 0 | 0 | 721 / 721 |
 | 12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32 | SMB off | 61 | 50 / 50 | 0 / 0 | 0 | 0 | 0 | 0 | 721 / 721 |
 | every 60 s, a calculation takes 65 s (trigger 50 s after start, end 15 s later) | SMB 1 min, bolus +3.5 s | 61 | 57 / 57 | 57 / 57 | 0 | 0 | 0 | 0 | 65 / 65 |
 | every 60 s, a calculation takes 65 s (trigger 50 s after start, end 15 s later) | SMB 1 min, bolus +10.5 s | 61 | 57 / 57 | 57 / 57 | 0 | 0 | 0 | 0 | 65 / 65 |
-| every 60 s, a calculation takes 65 s (trigger 50 s after start, end 15 s later) | SMB 1 min, bolus +20.5 s | 61 | 29 / 57 | 29 / 29 | 0 | 0 | 28 | 0 | 130 / 65 |
-| every 60 s, a calculation takes 65 s (trigger 50 s after start, end 15 s later) | SMB 1 min, bolus +30.5 s | 61 | 29 / 57 | 29 / 29 | 0 | 0 | 28 | 0 | 130 / 65 |
+| every 60 s, a calculation takes 65 s (trigger 50 s after start, end 15 s later) | SMB 1 min, bolus +20.5 s | 61 | 57 / 57 | 29 / 29 | 0 | 0 | 0 | 0 | 65 / 65 |
+| every 60 s, a calculation takes 65 s (trigger 50 s after start, end 15 s later) | SMB 1 min, bolus +30.5 s | 61 | 57 / 57 | 29 / 29 | 0 | 0 | 0 | 0 | 65 / 65 |
 | every 60 s, a calculation takes 65 s (trigger 50 s after start, end 15 s later) | SMB 3 min, bolus +3.5 s | 61 | 57 / 57 | 19 / 19 | 0 | 0 | 0 | 0 | 65 / 65 |
 | every 60 s, a calculation takes 65 s (trigger 50 s after start, end 15 s later) | SMB 3 min, bolus +20.5 s | 61 | 57 / 57 | 19 / 19 | 0 | 0 | 0 | 0 | 65 / 65 |
 | every 60 s, a calculation takes 65 s (trigger 50 s after start, end 15 s later) | SMB off | 61 | 57 / 57 | 0 / 0 | 0 | 0 | 0 | 0 | 65 / 65 |
 | every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger) | SMB 1 min, bolus +3.5 s | 61 | 61 / 61 | 61 / 61 | 0 | 0 | 0 | 0 | 60 / 60 |
-| every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger) | SMB 1 min, bolus +10.5 s | 61 | 61 / 61 | 46 / 41 | 0 | 15 | 0 | 0 | 80 / 65 |
-| every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger) | SMB 1 min, bolus +20.5 s | 61 | 61 / 61 | 41 / 31 | 0 | 20 | 0 | 0 | 85 / 65 |
-| every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger) | SMB 1 min, bolus +30.5 s | 61 | 61 / 61 | 41 / 31 | 0 | 20 | 0 | 0 | 90 / 70 |
+| every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger) | SMB 1 min, bolus +10.5 s | 61 | 61 / 61 | 41 / 41 | 0 | 0 | 0 | 0 | 65 / 65 |
+| every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger) | SMB 1 min, bolus +20.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 65 / 65 |
+| every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger) | SMB 1 min, bolus +30.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 70 / 70 |
 | every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger) | SMB 3 min, bolus +3.5 s | 61 | 61 / 61 | 21 / 21 | 0 | 0 | 0 | 0 | 60 / 60 |
-| every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger) | SMB 3 min, bolus +20.5 s | 61 | 61 / 61 | 18 / 16 | 0 | 9 | 0 | 0 | 85 / 65 |
+| every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger) | SMB 3 min, bolus +20.5 s | 61 | 61 / 61 | 16 / 16 | 0 | 0 | 0 | 0 | 65 / 65 |
 | every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger) | SMB off | 61 | 61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 60 / 60 |
-| every 60 s, a database change that is not a reading 40 s after every reading | SMB 1 min, bolus +3.5 s | 61 | 61 / 61 | 53 / 51 | 0 | 8 | 0 | 0 | 86 / 63 |
-| every 60 s, a database change that is not a reading 40 s after every reading | SMB 1 min, bolus +10.5 s | 61 | 61 / 61 | 46 / 41 | 0 | 15 | 0 | 0 | 89 / 70 |
-| every 60 s, a database change that is not a reading 40 s after every reading | SMB 1 min, bolus +20.5 s | 61 | 61 / 61 | 41 / 31 | 0 | 20 | 0 | 0 | 100 / 60 |
-| every 60 s, a database change that is not a reading 40 s after every reading | SMB 1 min, bolus +30.5 s | 61 | 61 / 61 | 37 / 31 | 0 | 12 | 0 | 0 | 100 / 60 |
+| every 60 s, a database change that is not a reading 40 s after every reading | SMB 1 min, bolus +3.5 s | 61 | 61 / 61 | 51 / 51 | 0 | 0 | 0 | 0 | 63 / 63 |
+| every 60 s, a database change that is not a reading 40 s after every reading | SMB 1 min, bolus +10.5 s | 61 | 61 / 61 | 41 / 41 | 0 | 0 | 0 | 0 | 70 / 70 |
+| every 60 s, a database change that is not a reading 40 s after every reading | SMB 1 min, bolus +20.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 60 / 60 |
+| every 60 s, a database change that is not a reading 40 s after every reading | SMB 1 min, bolus +30.5 s | 61 | 61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 60 / 60 |
 | every 60 s, a database change that is not a reading 40 s after every reading | SMB 3 min, bolus +3.5 s | 61 | 61 / 61 | 21 / 21 | 0 | 0 | 0 | 0 | 63 / 63 |
-| every 60 s, a database change that is not a reading 40 s after every reading | SMB 3 min, bolus +20.5 s | 61 | 61 / 61 | 18 / 16 | 0 | 9 | 0 | 0 | 100 / 60 |
+| every 60 s, a database change that is not a reading 40 s after every reading | SMB 3 min, bolus +20.5 s | 61 | 61 / 61 | 16 / 16 | 0 | 0 | 0 | 0 | 60 / 60 |
 | every 60 s, a database change that is not a reading 40 s after every reading | SMB off | 61 | 61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 60 / 60 |
 
-**Where the port runs less often than 3.4** (in every row the left-out runs are runs in which no SMB is allowed at
-the trigger: x is 0 in all 91 rows, and S is equal in every row without "other change"):
+**Equal to 3.4 in 77 of the 91 rows** (runs, S, longest gap; x = 0; no run from a calculation that no reading
+started): a reading every 60 s, 50 and 70 s apart, random 50 to 70 s, arriving 0 to 20 s late, a second
+reading 3 s later, gaps of 6 and 12 minutes with and without backfill, a calculation of 65 s, and a database
+change that is not a reading 25 or 40 s after each reading. Round 2 differed from 3.4 in 48 of these 77 rows
+(up to 30 of 61 readings per hour without a run, longest time between two runs 120 to 140 s against 60 to
+78 s, and with a database change between readings up to 10 more SMB-capable runs per hour than 3.4: 41 against
+31). Those rows are now the 3.4 numbers; the round 2 numbers are in `DOSING_REVIEW_R2.md` (1) and (2) and in
+`loop-jitter-rules.md` of the test run (columns "r2" and "r3").
 
-1. SMB rule of the trigger (section 4, the "-"): a reading whose trigger finds the SMB interval ending within the
-   next 30 s is left out; 3.4 runs it without an SMB. With a reading every 60 s and SMB interval 1: 30 of 61
-   readings for a bolus recorded 10.5, 20.5 or 30.5 s after the trigger, none at 3.5 s; SMB interval 3, 20.5 s:
-   15 of 61. The longest time between two runs grows from 60 to 120 s. The temp basal decision of that reading
-   comes with the next one.
-2. Readings 50 to 70 s apart: the same rule hits more often, because a reading 50 s after the last run comes
-   before the SMB interval is over. Alternating 50/70 s, SMB interval 1: 30 of 61 readings at 3.5, 10.5 and
-   20.5 s (none at 30.5 s: then the interval ends more than 30 s after the 50 s reading); SMB interval 3: 15.
-   Random 50 to 70 s: 17, 26, 30, 24 of 61 (SMB interval 1, bolus 3.5, 10.5, 20.5, 30.5 s), 10 and 15 (SMB
-   interval 3). Longest time between runs 120 to 140 s against 60 to 70 s. Part of this comes from the round 2
-   fix (upper edge of the skip window, 6 s later): alternating, SMB interval 3, +20.5 s: 15 lost readings with
-   the fix, 0 without it (longest gap 120 against 70 s); random, SMB interval 3, +20.5 s: 15 against 12. Owner
-   option (a) gives the values without the fix there (`DOSING_REVIEW_R2.md` (1)).
-3. Readings that reach the database 0 to 20 s late (random): 19, 27, 30, 21 of 61 (SMB interval 1), 7 and 14
-   (SMB interval 3). The trigger counts the SMB interval in wall time, its 30 s window ahead from its own
-   trigger, so a late reading followed by an on-time one shortens the time between two triggers. Longest time
-   between runs 128 to 136 s against 72 to 78 s. From the fix's upper edge: one reading each at SMB interval 1
-   +30.5 s and SMB interval 3 +20.5 s (21 and 14 lost, against 20 and 13 without the fix).
-4. A second reading 8 s after a reading (every 7th): the port never loops it (less than 30 s after the looped
-   one, `READING_JITTER`), 3.4 does (as a run without SMB): 9 readings in 60 min with SMB off. The port can use
-   it when the first one was left out by the SMB rule (SMB interval 3, 20.5 s: longest gap 80 s, against 120 s
-   with no second readings).
-5. An extra reading 10 s before the regular one (every 7th): the port loops one of the two, 3.4 both. SMB off:
-   61 against 70 runs, longest gap 70 against 60 s. With SMB on, together with case 1: 53 against 70 (SMB
-   interval 1, 3.5 s) and 46 against 68 (SMB interval 3, 20.5 s; 48 without the round 2 fix, its upper edge).
-6. A calculation that takes longer than the reading interval (65 s): 57 of 61 readings are looped in both builds
-   (one calculation picks up two readings now and then); beyond that only case 1 (SMB interval 1, 20.5 and
-   30.5 s: 29 against 57).
+**Where the port still differs from 3.4: only two readings less than 30 s apart** (14 rows, the reading rule
+`READING_JITTER`, which round 3 keeps on purpose and 3.4 does not have):
 
-**Where the port runs more often, or with an SMB where 3.4 has none**
+1. A second reading 8 s after a reading (every 7th): the port never loops it, 3.4 does. 61 against 70 runs
+   (65 where 3.4 itself merges some). With the SMB of the first reading recorded 10.5 or 20.5 s after its
+   trigger, 3.4 gets a run in which an SMB is allowed from some of these second readings: 3.4 has 35
+   SMB-capable runs per hour, the port 31, and x = 5 (SMB interval 3, 20.5 s: 18 against 16, x = 3). Round 2 had
+   35 there, because it left the first reading out and used the second.
+2. An extra reading 10 s before the regular one (every 7th): the port loops the extra one and not the regular
+   one 10 s later; 3.4 loops both. 61 against 66 to 70 runs, longest gap 70 against 60 s. With an SMB recorded
+   3.5 s after the trigger the regular reading would have been SMB-capable: x = 9 per hour at SMB interval 1 (52
+   against 53 SMB-capable runs), x = 7 at SMB interval 3 (18 against 19).
 
-7. A database change that is not a reading (a temp basal record, a treatment or profile from Nightscout) between
-   two readings: when the trigger left a reading out (case 1), the next calculation started by any change loops
-   it, once the SMB interval is over, and with an SMB allowed. 3.4 never loops a calculation that no reading
-   started (issue #5066 in the port). The number of runs is the same (61 against 61), but the run of such a
-   reading comes 25 or 40 s later than 3.4 runs it (the change comes 25 or 40 s after the reading), on a reading
-   up to 45 or 60 s old (3.4: 20 to 34 s), and in it an SMB is allowed. Last two columns: the same rows without
-   the round 2 fix (`0431e0736c^`, `LoopJitterCadenceTest` "trigger before and after the fix"):
+In both cases the port is on the careful side (fewer SMB-capable runs than 3.4, never more), and the SMB that
+was possible in the left-out reading is possible in the next one, about 50 to 60 s later. The owner's 7 days of
+logs have no two readings less than 56.2 s apart, so neither case occurred there. Whether to drop the 30 s rule
+at loop interval 1 as well is an owner decision (`DOSING_REVIEW_R3.md` (1), "Not changed").
 
-   | other change | SMB interval, bolus | S port / 3.4 | runs moved to such a calculation | longest gap (s) port / 3.4 | S port without the round 2 fix | x without the fix |
-   | --- | --- | --- | --- | --- | --- | --- |
-   | 25 s after each reading | 1 min, 10.5 s | 46 / 41 | 15 | 80 / 65 | 41 | 20 |
-   | 25 s after each reading | 1 min, 20.5 s | 41 / 31 | 20 | 85 / 65 | 41 | 0 |
-   | 25 s after each reading | 1 min, 30.5 s | 41 / 31 | 20 | 90 / 70 | 37 | 12 |
-   | 25 s after each reading | 3 min, 20.5 s | 18 / 16 | 9 | 85 / 65 | 18 | 0 |
-   | 40 s after each reading | 1 min, 3.5 s | 53 / 51 | 8 | 86 / 63 | 53 | 0 |
-   | 40 s after each reading | 1 min, 10.5 s | 46 / 41 | 15 | 89 / 70 | 46 | 0 |
-   | 40 s after each reading | 1 min, 20.5 s | 41 / 31 | 20 | 100 / 60 | 41 | 0 |
-   | 40 s after each reading | 1 min, 30.5 s | 37 / 31 | 12 | 100 / 60 | 31 | 0 |
-   | 40 s after each reading | 3 min, 20.5 s | 18 / 16 | 9 | 100 / 60 | 16 | 14 |
+**By code, not in the table** (unchanged from round 2): a calculation started by a reading that is stopped and
+replaced before it loops (profile switch, a settings change): the port loops the reading in the replacing
+calculation, also when the loop step itself was stopped before it stored a decision; 3.4 loses that reading
+until the next one (issue #5066; its loop step, once started, runs to its end). With round 3 this is the only
+way left for a port run to come from a calculation that no reading started: the column is 0 in all 91 rows
+(round 2: 8 to 20 per hour in 9 rows).
 
-   Up to a third more runs in which an SMB is allowed (41 against 31 per hour at SMB interval 1): the port's SMBs
-   come closer to the SMB interval, 3.4's wait for the next reading after the interval. Each SMB is limited as
-   before (maxSMBBasalMinutes, max IOB, delivery ratio, `SmbIntervalGate` in the loop and the queue) and computed
-   with the IOB that includes the previous one; but in a rise the port can give more SMBs per hour than 3.4
-   gave. Whether the owner's phone has such changes between readings (each run's own temp basal record is one)
-   needs the logs; in this model a run's own temp basal record is not included.
-
-   **Part caused by the round 2 `DOSING:` commit.** In 5 of these 9 rows the excess is the same without the fix:
-   port behaviour (#5066 runs plus the SMB skip). In 4 rows the fix creates or enlarges it: 40 s, SMB 1, +30.5 s:
-   31 -> 37 (3.4: 31) through the upper edge of the skip window (it moved 6 s later; owner option (a) gives 31);
-   25 s, SMB 1, +10.5 s: 41 -> 46 (3.4: 41), 25 s, SMB 1, +30.5 s: 37 -> 41 (3.4: 31) and 40 s, SMB 3, +20.5 s:
-   16 -> 18 (3.4: 16) through the lower edge: without the fix these rows reached or approached 3.4 only by
-   leaving out 20, 12 and 14 SMB-capable readings per hour (option (a) keeps 46, 41, 18). Owner decision:
-   `DOSING_REVIEW_R2.md` (1), "Owner decision before merging".
-8. By code, not in the table: a calculation started by a reading that is stopped and replaced before it loops
-   (profile switch, a settings change): the port loops the reading in the replacing calculation, also when the
-   loop step itself was stopped before it stored a decision; 3.4 loses that reading until the next one
-   (issue #5066; its loop step, once started, runs to its end).
-
-**Equal in both builds**: readings less than 5 s apart (one calculation in both; second reading 3 s later:
-equal apart from case 1), a reading during a running calculation (it waits in both), gaps of 6 and 12 minutes
-(both loop the first reading after the gap; the 9 minute age limit is the same), a burst of backfilled older
-readings after a gap (neither loops them), and every row with SMB off except cases 4 and 5.
-
-**Possible but not seen in these runs**: an x of the port (an SMB-capable reading left out) through the 30 s
-reading rule, when a reading less than 30 s after a looped one gets its trigger more than 30 s after that run
-(late arrival plus a busy calculator) and the SMB interval ends in between. With owner option (b) (no SMB skip at
-loop interval 1) the 30 s reading rule does cost SMB-capable readings in the pair-8s and early-extra-10s rows (x =
-3 to 9 per hour, `DOSING_REVIEW_R2.md` (1)); the production rule avoids that by skipping the first reading.
-
-**Limits of the model**: trigger delay 15 s and calculation end 5 s after it are assumptions (the phone's real
-values, and the time from the trigger to the bolus record on Omnipod DASH, are not measured); the loop's wait
+**Limits of the model**: trigger delay 15 s and calculation end 5 s after it are assumptions; the loop's wait
 for an empty queue is reduced to "no SMB while one is in flight"; temp basal records of the runs are not
 modelled; determine_basal is not run (S = SMB allowed by the interval rule, not an SMB given). S and x are taken
-at the trigger's moment. The APS decides later (`LoopPlugin.invoke`: invoke mutex, running mode check, wait for an
-empty queue, polled every second for up to 2 min while a pump command runs). With the APS d s after the trigger,
-a run the trigger left out would have been allowed an SMB for a bolus d s wide (offsets 7 to 6 + d s at loop
-interval 1, `LoopTriggerSmbGateAgreementTest`), so x = 0 holds for d = 0 only. d on the phone is not measured.
+at the trigger's moment; the APS decides later (`LoopPlugin.invoke`: invoke mutex, running mode check, wait for an
+empty queue, polled every second for up to 2 min while a pump command runs). In round 2 that mattered for the
+trigger (a run left out at the trigger could have been SMB-capable at the APS, offsets 7 to 6 + d s for an APS d s
+late). In round 3 it does not: the trigger leaves no reading out for the SMB interval, and each check asks
+`SmbIntervalGate` at its own moment (`EveryReadingSmbGateTest`, `LoopTriggerSmbGateAgreementTest`).
 
 ## 5. determine_basal end to end
 
@@ -618,5 +570,5 @@ factor differs. The differences above 0.2 U are threshold flips (reasons in `mmo
 - AutoISF factors and determine_basal in one chain (each is compared on its own), iobTH, SMB delivery ratio
   by BG range, and the plugin code that builds `OapsProfileAutoIsf`.
 - Real reading spacing and arrival delays at the loop gate (section 4b models them with assumed timings).
-- The real delay from the loop gate to the bolus record on the owner's pump (decides how often section 4's
+- The real delay from the loop gate to the bolus record on the owner's pump (decided how often round 2's
   window is hit).
