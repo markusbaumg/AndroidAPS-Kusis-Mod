@@ -44,14 +44,17 @@ import kotlin.test.fail
  * the skip window.
  *
  * What "agree" means:
- * - loop interval 1 and 2 (the SMB rule decides between the normal runs): a run the gate would let
+ * - loop interval 2 (the SMB rule decides between the normal runs): a run the gate would let
  *   deliver an SMB is never left out, and a run is left out only when the gate refuses an SMB now but
  *   allows one before the next normal run could come (loop interval - 30 s);
+ * - loop interval 1, since round 3 (KUSI: every-reading, `EveryReadingTriggerTest`): the SMB rule is not
+ *   asked, no run is left out, and so no delay between the trigger and the APS can lose a run;
  * - loop interval 5: the SMB interval decides nothing. A reading less than 4.5 min after the last run
  *   never runs (that is the loop interval), one 5 min after it always runs, whatever the bolus.
  *
- * Before the "DOSING:" fix the trigger left out the run at offsets 1 to 6 s, where the gate allows the
- * SMB, and ran at offsets 30 to 35 s, where the gate refuses it and allows it within 30 s.
+ * Before the round 2 "DOSING:" fix the trigger left out the run at offsets 1 to 6 s, where the gate allows the
+ * SMB, and ran at offsets 30 to 35 s, where the gate refuses it and allows it within 30 s. Between round 2 and
+ * round 3 loop interval 1 left out offsets 7 to 35 s.
  */
 class LoopTriggerSmbGateAgreementTest : TestBaseWithProfile() {
 
@@ -111,9 +114,9 @@ class LoopTriggerSmbGateAgreementTest : TestBaseWithProfile() {
         }
 
     @Test
-    fun `loop interval 1 and 2 - the trigger leaves out only runs in which the gate refuses an SMB`() {
+    fun `loop interval 2 - the trigger leaves out only runs in which the gate refuses an SMB`() {
         val problems = ArrayList<String>()
-        for (loopInterval in listOf(1, 2)) {
+        for (loopInterval in listOf(2)) {
             val sinceLastRun = T.mins(loopInterval.toLong()).msecs()
             // The earliest moment the next normal run could pass the trigger: the loop interval, less the 30 s reading jitter
             val nextRunIn = T.mins(loopInterval.toLong()).msecs() - 30_000L
@@ -131,13 +134,12 @@ class LoopTriggerSmbGateAgreementTest : TestBaseWithProfile() {
     }
 
     /**
-     * The same rule written out as numbers, loop interval 1: the gate allows the SMB up to 6 s short of
-     * the interval (run), refuses it from 7 s on and allows it within 30 s up to 35 s short (left out),
-     * and from 36 s short on the SMB is more than 30 s away (run, no SMB possible in it).
+     * Loop interval 1 as numbers: no offset is left out (KUSI: every-reading, round 3). In round 2 the offsets
+     * 7 to 35 s were (the gate refuses the SMB from 7 s on and allows it within 30 s up to 35 s short).
      */
     @Test
     fun `loop interval 1 - which offsets run, for every SMB interval`() {
-        val expectedSkipped = (7..35).toList()
+        val expectedSkipped = emptyList<Int>()
         for (smbInterval in smbIntervals) {
             val skipped = decisions(1, T.mins(1).msecs()).filter { it.smbInterval == smbInterval && !it.runs }.map { it.offset }
             assertEquals(expectedSkipped, skipped, "SMB interval $smbInterval: offsets left out")
@@ -145,20 +147,19 @@ class LoopTriggerSmbGateAgreementTest : TestBaseWithProfile() {
     }
 
     /**
-     * The limit of "agree": the trigger asks the gate at its own moment, the APS decides later (`LoopPlugin.invoke`
-     * waits for `invokeMutex`, `runningModePreCheck` and an empty queue, which it polls every second for up to 2 min
-     * while a pump command runs). When the gate opens in between, the trigger has left out a run in which the APS would
-     * have allowed the SMB. With the APS d s after the trigger that is offsets 7 to 6 + d s (a window as wide as the
-     * delay); before the round 2 fix it was offsets 1 to 6 + d. Pinned so that the limit is known, not as wanted
-     * behaviour.
+     * The limit of "agree" that round 2 had and round 3 removed: the trigger asked the gate at its own moment, the APS
+     * decides later (`LoopPlugin.invoke` waits for `invokeMutex`, `runningModePreCheck` and an empty queue, which it
+     * polls every second for up to 2 min while a pump command runs). When the gate opened in between, the trigger had
+     * left out a run in which the APS would have allowed the SMB: with the APS d s after the trigger, offsets 7 to
+     * 6 + d s (before the round 2 fix 1 to 6 + d). Now no run is left out, so none is lost for any delay.
      */
     @Test
-    fun `loop interval 1 - an APS that decides later than the trigger can lose an SMB-capable run`() {
+    fun `loop interval 1 - an APS that decides later than the trigger loses no SMB-capable run`() {
         for (apsDelaySec in listOf(0, 2, 5, 10, 20)) for (smbInterval in smbIntervals) {
             val lostAtAps = decisions(1, T.mins(1).msecs())
                 .filter { it.smbInterval == smbInterval && !it.runs && !SmbIntervalGate.tooSoon(it.lastBolusTime, smbInterval, it.now + apsDelaySec * 1000L) }
                 .map { it.offset }
-            assertEquals((7..6 + apsDelaySec).toList(), lostAtAps, "SMB interval $smbInterval, APS $apsDelaySec s after the trigger")
+            assertEquals(emptyList(), lostAtAps, "SMB interval $smbInterval, APS $apsDelaySec s after the trigger")
         }
     }
 

@@ -162,6 +162,9 @@ class PostCalculationRunner(
     private suspend fun isLoopRunDue(sinceLastRun: Long): Boolean {
         val loopInterval = T.mins(preferences.get(IntKey.ApsLoopInterval).toLong()).msecs()
         if (sinceLastRun < loopInterval - READING_JITTER) return false
+        // KUSI: every-reading. Loop interval 1: no SMB rule below, every reading that passed the line above runs
+        // (the "KUSI: loop-timing" KDoc sentence above describes round 2). SmbIntervalGate spaces the SMBs, see LoopTriggerSmbRule.
+        if (LoopTriggerSmbRule.runsOnEveryReading(loopInterval)) return true
         if (sinceLastRun >= T.mins(5).msecs() - READING_JITTER) return true
         if (!constraintChecker.isSMBModeEnabled().value()) return true
         val lastBolusTime = persistenceLayer.getNewestBolus()?.timestamp ?: 0L

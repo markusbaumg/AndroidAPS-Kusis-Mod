@@ -619,3 +619,33 @@ path in `logback.xml` changes, the init script fails the build. The decorators d
 upstream adds to `ConfigBuilder`, `ImportExportPrefs`, `FileListProvider` or `CloudDirectoryManager` would pass to
 the stock code unchecked: `KusiTestDecoratorsTest` pins the reviewed method names of the four interfaces, so a new
 one fails there and gets a decision.
+
+<!-- from track every-reading (round 3) -->
+
+# KUSI patches: track every-reading (round 3)
+
+Every touch of a core (non-kusi) file in branch `kusi/4.0.0-r3-every-reading`. One code hook, a `DOSING:` commit
+with its section in `DOSING_REVIEW_R3.md` (1).
+
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `workflow/src/commonMain/kotlin/app/aaps/workflow/PostCalculationRunner.kt` | `isLoopRunDue`, after the reading rule (first `return false`) | hook, `// KUSI: every-reading`: 2 comment lines and `if (LoopTriggerSmbRule.runsOnEveryReading(loopInterval)) return true` | loop timing (owner-approved): at loop interval 1 the trigger has no SMB rule, every reading at least 30 s after the last looped one runs the loop, as the installed 3.4 build does. The SMB interval stays with `SmbIntervalGate` in the APS, `LoopPlugin` and `CommandSMBBolus` (untouched). Loop interval 2 to 10: no effect (pinned) | `EveryReadingTriggerTest` (6), `LoopTriggerSmbGateAgreementTest` (5), `EveryReadingSmbGateTest` (3), `LoopCadenceTableTest` (2), `LoopJitterCadenceTest` (3), `PostCalculationRunnerTest` |
+
+New code (no core touch): `LoopTriggerSmbRule.runsOnEveryReading` and `EVERY_READING_LOOP_INTERVAL_MS` in the kusi file
+`workflow/src/commonMain/kotlin/app/aaps/workflow/kusi/LoopTriggerSmbRule.kt`. New kusi tests:
+`workflow/src/androidHostTest/kotlin/app/aaps/workflow/kusi/EveryReadingTriggerTest.kt`,
+`kusi/replay/src/androidHostTest/kotlin/kusi/replay/EveryReadingSmbGateTest.kt`,
+`kusi/replay/src/androidHostTest/kotlin/kusi/replay/EveryReadingTempBasalTest.kt` (what a run with the SMB gate
+closed does with the temp basal; no production code behind it changed).
+
+Known stale comment in a core file, not edited: the KDoc of `isLoopRunDue` keeps the round 2 sentence
+("KUSI: loop-timing. With a loop interval of 1 minute this is not a run on every new value ...", second row of the
+round 2 table above). Since this track it is wrong for loop interval 1; the hook comment under it says so. It can
+only be corrected in the core file. The sentence is kusi's own text (that row), so correcting it changes an
+existing touch and adds none; the proposed wording is in `DOSING_REVIEW_R3.md` (1) "Not done" and waits for the
+owner's yes. Until then: do not take the KDoc as the rule, `EveryReadingTriggerTest` is.
+
+Note for a port update: the hook sits on `PostCalculationRunner`, like the round 2 hook (plan risk R15). On a rebase
+that rewrites `isLoopRunDue`: at loop interval 1 the function must return true for every `sinceLastRun` of at least
+`loopInterval - READING_JITTER` before anything reads the last bolus; run `EveryReadingTriggerTest`. If upstream's
+trigger has no SMB skip and no loop interval gate, drop both hooks and `LoopTriggerSmbRule`.
