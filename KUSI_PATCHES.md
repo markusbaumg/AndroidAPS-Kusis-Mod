@@ -619,3 +619,16 @@ path in `logback.xml` changes, the init script fails the build. The decorators d
 upstream adds to `ConfigBuilder`, `ImportExportPrefs`, `FileListProvider` or `CloudDirectoryManager` would pass to
 the stock code unchecked: `KusiTestDecoratorsTest` pins the reviewed method names of the four interfaces, so a new
 one fails there and gets a decision.
+
+
+---
+
+<!-- from track r3-limits-history -->
+
+# KUSI patches: track r3-limits-history
+
+Core touches of branch `kusi/4.0.0-r3-limits-history`. Dosing and history reviews: `DOSING_REVIEW_R3.md`.
+
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `core/keys/src/commonMain/.../IntKey.kt` | `ApsMaxMinutesOfBasalToLimitSmb`, `ApsUamMaxMinutesOfBasalToLimitSmb`: `max` | two literals, 120 -> 600, marked `KUSI: smb-minutes` | the owner's stored 240 minutes (kusi 3.4 limit 600) stay settable; with 120 the first touch of the settings slider stored 120 and halved the SMB cap. Side effect: the row is a value with a typing dialog instead of a slider (more than 200 steps) | `KusiSmbMinutesLimitTest` (`:core:keys`), `KusiSmbMinutesSettingsScreenTest` and `KusiSmbMinutesRowTest` (`:core:ui`), `KusiSmbMinutesUnclampedTest` (`:implementation`), `KusiSmbMinutesMaxBolusTest` (`:plugins:aps`) |
