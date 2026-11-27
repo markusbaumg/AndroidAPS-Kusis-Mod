@@ -21,6 +21,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.plugins.smoothing.keys.UkfDoubleNonKey
 import app.aaps.plugins.smoothing.keys.UkfIntNonKey
 import app.aaps.plugins.smoothing.keys.UkfLongNonKey
+import app.aaps.plugins.smoothing.kusi.UkfSaveThrottle
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -230,6 +231,9 @@ class UnscentedKalmanFilterPlugin(
     // Consecutive outlier counter (currently used only for diagnostics).
     private var consecutiveOutliers = 0
 
+    // KUSI: ukf-save-throttle. When the learned state is written to the preference store.
+    private val kusiSaveThrottle = UkfSaveThrottle()
+
     // Event system.
     private val resetRequested = AtomicBoolean(false)
     private var scope: CoroutineScope? = null
@@ -316,7 +320,8 @@ class UnscentedKalmanFilterPlugin(
     /**
      * Save learned R parameter and session metadata to SharedPreferences.
      *
-     * Called whenever new data has been processed.
+     * Called when [UkfSaveThrottle] says so after new data was processed, after a learning reset and
+     * when the plugin stops. // KUSI: ukf-save-throttle (was: whenever new data has been processed)
      * Q is never saved; it is always the fixed physiological value defined in this class.
      */
     private fun savePersistedParameters() {
@@ -326,6 +331,7 @@ class UnscentedKalmanFilterPlugin(
             preferences.put(UkfLongNonKey.LastProcessedTimestamp, lastProcessedTimestamp)
             preferences.put(UkfDoubleNonKey.LearnedR, learnedR)
             preferences.put(UkfIntNonKey.SessionId, sensorSessionId)
+            kusiSaveThrottle.saved() // KUSI: ukf-save-throttle
 
             aapsLogger.debug(
                 LTag.GLUCOSE,
@@ -426,6 +432,7 @@ class UnscentedKalmanFilterPlugin(
      * Called automatically by the plugin framework.
      */
     override suspend fun onStop() {
+        if (kusiSaveThrottle.unsaved) savePersistedParameters() // KUSI: ukf-save-throttle
         scope?.cancel()
         scope = null
         super.onStop()
@@ -683,7 +690,8 @@ class UnscentedKalmanFilterPlugin(
         }
 
         if (newDataProcessed) {
-            savePersistedParameters()
+            // KUSI: ukf-save-throttle (was: savePersistedParameters() on every pass with new data)
+            if (kusiSaveThrottle.afterPass(data.count { it.timestamp > previousTimestamp }, sessionMeasurementCount)) savePersistedParameters()
         }
 
         return data

@@ -100,3 +100,101 @@ the lock is taken before the listener runs.
 **Needs the phone.** Battery statistics (partial wake lock `AndroidAPS:NSClientService` releasing about 5 s
 after each echo), loop runs and SMBs with the screen off as before, and, with a paired client, a command from
 the client with the master's screen off.
+
+
+## (2) UKF smoother: write the learned state every 50 readings
+
+Commit subject: `DOSING: write the UKF learned state every 50 readings instead of every pass`
+
+**What.** `UnscentedKalmanFilterPlugin` wrote its five state keys (learned R, last processed reading, sensor
+change time, session id, save time) to the preference store after every smoothing pass that had a new reading.
+Now (`plugins/smoothing/.../kusi/UkfSaveThrottle.kt`, five hook lines in the plugin) it writes them:
+- every 50 new readings;
+- on every pass while the sensor session has at most 5 readings (so the state right after a first start or a
+  sensor-change reset is written at once; this also holds for the first passes after every process start,
+  because the session count is not stored);
+- after a learning reset (unchanged, `resetLearning` writes);
+- in `onStop`, when something is unsaved (the plugin is switched off or replaced).
+
+Port of the kusi 3.4.2.6 commit 9426dc3c1e (same constants, same rule). Its save on the app exit (629a1a2d40)
+is not ported: 4.x `ConfigBuilderImpl.exitApp` sends `EventAppExit` and calls `exitProcess` right after it; the
+4.x bus delivers events asynchronously and the encrypted store writes in the background, so a save there would
+usually not reach the disk. The app's own Exit therefore counts as an unplanned end below.
+
+Only active when the UKF is the selected smoothing.
+
+**Why (mechanism of the saving).** Every `preferences.put` changes the store in memory and asks its background
+saver for a save of the whole store: all keys serialised and encrypted (AES-GCM), written to a `.tmp` file,
+synced, moved over the old file (`EncryptedKeyValueStore`, `EncryptedStoreFile`). The five puts of one pass
+come within microseconds, so they give one or two such saves per pass, about one per minute on the owner's
+1-minute CGM. After this commit: one or two per 50 passes. If other keys are written at the same moment, they
+share a save, and the saving is smaller. Not measured on a device; no battery number is claimed.
+
+**Effect while the process runs: none.** The plugin reads the stored keys only when it is created
+(`loadPersistedParameters` in `init`). The filter state in memory, the smoothed values and everything the loop
+gets from them are unchanged. Test: `while the process runs the smoothed values do not depend on the writes`
+(the same 61 passes with a plugin that writes after every pass give identical values).
+
+**Effect after an unplanned end of the process (the worst case).** A crash, Android ending the process, a
+reboot, the app's own Exit, and installing an update all end the process without `onStop`. The next process
+then starts from a state up to 49 passes-with-new-data older than stock 4.x would have. Libre 3 (through
+Juggluco) is in `RAW_OBSERVATION_SOURCES`, so on the owner's phone the smoother gets the 1-minute readings
+themselves and one new reading per pass: at most 49 minutes of learning. Sources that are smoothed on the
+5-minute grid: 49 grid points, about 4 hours. What is older:
+- **learned R** (the measurement noise the filter starts each pass from). Measured with a synthetic day of BG in
+  `UkfSaveThrottleTest` (24 h window, both as 1-minute readings and as the 5-minute grid; noise sd 8 mg/dL on
+  every reading, three meals, a spike every 485 min; the calculation hands the smoother 34 h, so the shorter
+  test window is the harder case). Compared: the first pass after a restart from the 49-readings-old state
+  against the first pass after a restart from the current state, on the newest values of at most one hour (what
+  the glucose status is computed from), as the largest change of a smoothed value and of a 5-minute delta. For
+  comparison, the stock restart itself against no restart (the innovation history is not stored, with or
+  without this commit):
+
+  | data before the restart | 1-min readings: value / delta | 5-min grid: value / delta | stock restart vs none, worst of both |
+  |---|---|---|---|
+  | no gap in the 24 h window | < 0.0001 / < 0.0001 mg/dL | < 0.0001 / < 0.0001 mg/dL | < 0.0001 mg/dL |
+  | 90 min sensor gap, then 3 readings | 0.052 / 0.052 | 0.057 / 0.052 | 0.045 / 0.024 |
+  | 4 readings after the gap | 0.063 / 0.063 | 0.033 / 0.027 | 0.082 / 0.030 |
+  | 6 readings | 0.303 / 0.282 | 0.034 / 0.023 | 0.123 / 0.058 |
+  | 12 readings | 0.227 / 0.174 | 0.205 / 0.142 | 0.087 / 0.067 |
+  | 24 readings | 0.024 / 0.015 | 0.458 / 0.236 | 0.164 / 0.090 |
+  | 48 readings | 0.015 / 0.013 | 0.027 / 0.018 | 0.246 / 0.156 |
+
+  Why the gap matters: a gap over 60 min starts a new segment, the newest segment is filtered first and starts
+  from the learned R, and R adapts only after 12 innovations. Without a gap the 24 h before wash the start
+  value out completely. The learned R in this data: 31.9 at the write and 30.0 to 42.6 at the restart on the
+  5-minute grid, 48.4 and 39.5 to 47.3 with 1-minute readings. Any stale R lies between the filter's limits 16 and
+  225: forcing those gives at most 8.5 mg/dL on a value and 3.7 mg/dL on a delta (5-minute grid, R = 225, 4
+  readings after a gap; 1-minute readings: 4.2 and 3.6), and below 0.0001 without a gap. These are synthetic
+  numbers, not a statement about every sensor; the test fails if a change makes the 49-readings case exceed
+  0.6 mg/dL on a value or 0.3 mg/dL on a delta.
+- **last processed reading**: decides which readings count as new (counters and log only), and the reset rules.
+  It can make a reset happen that stock would not do: a downtime between 24 h minus 49 readings and 24 h looks
+  longer than 24 h, so the learning is reset (R = 25, the first-start value). Measured: R forced to 25 changes
+  the newest values by at most 1.1 mg/dL (delta 1.2, 1-minute readings, 6 after a gap), below 0.0001 without a
+  gap. It can also keep a reset from happening that stock would do: "time went backwards" compares the newest
+  reading with the stored time, and a newest reading between the older stored time and the stock one does not
+  count as backwards. That needs a newest reading older than readings already processed (a clock change,
+  deleted readings); the learned R is then kept instead of set to 25, a difference inside the range above.
+- **sensor change time, session id**: written at once by every reset (unchanged), so not older than stock.
+
+**Effect on dose, rough.** The loop sees a change only in the first passes after such a restart, and only when a
+sensor gap of more than an hour lies in the newest data. 0.46 mg/dL on BG and 0.28 mg/dL on a 5-minute delta are
+small against the CGM noise (sd 8 mg/dL in the test). As an order of magnitude only (the prediction uses the
+deltas in several ways, AutoISF also fits a parabola): if the 0.28 mg/dL delta change carried through 30 min of
+prediction (6 steps), about 1.7 mg/dL of eventual BG, which at ISF 50 mg/dL/U is about 0.03 U of insulin
+requirement, before the SMB ratio. Loop timing is not touched.
+
+**How to revert.** `git revert` this commit: the plugin writes after every pass again. The stored keys and their
+format are unchanged, so nothing needs repair.
+
+**Tests.** `plugins/smoothing/src/androidHostTest/.../kusi/UkfSaveThrottleTest.kt`: the rule (as on 3.4), the
+counter, through the plugin: 120 passes with one new reading write 2 times instead of 120 more, a pass without a
+new reading writes nothing, `onStop` writes what is unsaved and only then, the smoothed values do not depend on
+the writes, and the restore measurements above. Four of its eight tests fail on the stock plugin (checked by
+running them against the unpatched `UnscentedKalmanFilterPlugin.kt`). The stock `UnscentedKalmanFilterPluginTest`
+(11 tests) passes unchanged.
+
+**Needs the phone.** The effect numbers are from synthetic data only. On the phone: after the next install, the
+log line `UKF: Loaded session ... (R=...)` against the last `UKF: Session ..., R=...` line before it (logged every
+100 readings), and loop runs as usual. The saving itself (fewer store saves) is only visible in I/O statistics.
