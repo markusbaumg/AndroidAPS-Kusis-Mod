@@ -29,8 +29,8 @@ called directly. No production code is changed by this branch (see KUSI_PATCHES.
 | activity monitor | equal for phone steps; the port also takes watch steps (new) |
 | activity in the sensitivity ratio | differs when autosens and activity disagree (`activitySensitivityRatio`): inactivity 1.3 with autosens 0.7 gives ISF 59.5 (port) against 32.1 (3.2.1) |
 | exercise and resistance mode | equal |
-| loop cadence, loop interval 1 | since the round 2 fix (`DOSING_REVIEW_R2.md` (1)) the port drops no run in which an SMB is allowed (round 1: a bolus recorded 1 to 6 s after the gate of a run cost the next SMB-capable run, 7 against 13 SMB-capable runs). It still leaves out runs in which no SMB is allowed when the gate opens within 30 s (bolus recorded 7 to 35 s after the gate), and readings less than 30 s after the last run. See section 4 |
-| loop cadence at reading jitter, loop interval 1 | the port leaves out more readings in which no SMB is allowed than 3.4 (readings 50 to 70 s apart or arriving late: up to 30 of 61 per hour), never one in which an SMB is allowed; readings less than 30 s after a looped one are never looped. With database changes between readings the port has up to a third more SMB-capable runs than 3.4 (41 against 31 per hour). See section 4b |
+| loop cadence, loop interval 1 | since the round 2 fix (`DOSING_REVIEW_R2.md` (1)) the port drops no run in which an SMB is allowed at the moment of its trigger (the APS decides later; with the APS d s after the trigger a bolus window d s wide is lost, `LoopTriggerSmbGateAgreementTest`) (round 1: a bolus recorded 1 to 6 s after the gate of a run cost the next SMB-capable run, 7 against 13 SMB-capable runs). It still leaves out runs in which no SMB is allowed when the gate opens within 30 s (bolus recorded 7 to 35 s after the gate), and readings less than 30 s after the last run. See section 4 |
+| loop cadence at reading jitter, loop interval 1 | the port leaves out more readings in which no SMB is allowed than 3.4 (readings 50 to 70 s apart or arriving late: up to 30 of 61 per hour), never one in which an SMB is allowed at the trigger; readings less than 30 s after a looped one are never looped. With database changes between readings the port has up to a third more SMB-capable runs than 3.4 (41 against 31 per hour); in 4 of those 12 rows the round 2 fix creates or enlarges the excess (for example 31 -> 37 against 31). See section 4b and `DOSING_REVIEW_R2.md` (1) |
 | loop cadence, loop interval 5 | the port runs on every 5th 1 minute reading; 3.4.2.6 ran on every reading |
 | determine_basal, mg/dL profile | on 2898 grid inputs only the inverted smbLowTempReq changes a decision (277 decisions, largest -0.47 U over 30 min) |
 | determine_basal, special cases | TT of exactly 100 mg/dL with "SMB with high TT" off: no SMB in the port (-0.5 U here); last bolus exactly SMB interval - 6 s ago: SMB in the port only |
@@ -332,8 +332,9 @@ fix) and the before/after comparison are in that section. Rows for loop interval
 
 What the two tables show, loop interval 1:
 
-- No delay makes the port drop a run in which `SmbIntervalGate` allows an SMB: column "x port" is 0 in every loop
-  interval 1 row. For a delay of 0 to 5 s the port has as many SMB-capable runs as 3.4.
+- No delay makes the port drop a run in which `SmbIntervalGate` allows an SMB at the trigger's moment: column "x
+  port" is 0 in every loop interval 1 row (the APS decides a few seconds later, see section 4b, "Limits of the
+  model"). For a delay of 0 to 5 s the port has as many SMB-capable runs as 3.4.
 - At exactly 6 s the port allows the SMB and 3.4 does not (`>=` against `>`, the gate's own rule), so the port has
   more SMB-capable runs there (13 against 7 with SMB interval 1). In real time this tie is 1 ms wide.
 - A bolus recorded 7 to 35 s after the gate: the port leaves out the next run, in which no SMB is allowed (the
@@ -469,8 +470,8 @@ by one build only, longest time between two runs.
 | every 60 s, a database change that is not a reading 40 s after every reading | SMB 3 min, bolus +20.5 s | 61 | 61 / 61 | 18 / 16 | 0 | 9 | 0 | 0 | 100 / 60 |
 | every 60 s, a database change that is not a reading 40 s after every reading | SMB off | 61 | 61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 60 / 60 |
 
-**Where the port runs less often than 3.4** (in every row the left-out runs are runs in which no SMB is allowed:
-x is 0 in all 91 rows, and S is equal in every row without "other change"):
+**Where the port runs less often than 3.4** (in every row the left-out runs are runs in which no SMB is allowed at
+the trigger: x is 0 in all 91 rows, and S is equal in every row without "other change"):
 
 1. SMB rule of the trigger (section 4, the "-"): a reading whose trigger finds the SMB interval ending within the
    next 30 s is left out; 3.4 runs it without an SMB. With a reading every 60 s and SMB interval 1: 30 of 61
@@ -481,18 +482,22 @@ x is 0 in all 91 rows, and S is equal in every row without "other change"):
    before the SMB interval is over. Alternating 50/70 s, SMB interval 1: 30 of 61 readings at 3.5, 10.5 and
    20.5 s (none at 30.5 s: then the interval ends more than 30 s after the 50 s reading); SMB interval 3: 15.
    Random 50 to 70 s: 17, 26, 30, 24 of 61 (SMB interval 1, bolus 3.5, 10.5, 20.5, 30.5 s), 10 and 15 (SMB
-   interval 3). Longest time between runs 120 to 140 s against 60 to 70 s.
+   interval 3). Longest time between runs 120 to 140 s against 60 to 70 s. Part of this comes from the round 2
+   fix (upper edge of the skip window, 6 s later): alternating, SMB interval 3, +20.5 s: 15 lost readings with
+   the fix, 0 without it (longest gap 120 against 70 s); random, SMB interval 3, +20.5 s: 15 against 12. Owner
+   option (a) gives the values without the fix there (`DOSING_REVIEW_R2.md` (1)).
 3. Readings that reach the database 0 to 20 s late (random): 19, 27, 30, 21 of 61 (SMB interval 1), 7 and 14
    (SMB interval 3). The trigger counts the SMB interval in wall time, its 30 s window ahead from its own
    trigger, so a late reading followed by an on-time one shortens the time between two triggers. Longest time
-   between runs 128 to 136 s against 72 to 78 s.
+   between runs 128 to 136 s against 72 to 78 s. From the fix's upper edge: one reading each at SMB interval 1
+   +30.5 s and SMB interval 3 +20.5 s (21 and 14 lost, against 20 and 13 without the fix).
 4. A second reading 8 s after a reading (every 7th): the port never loops it (less than 30 s after the looped
    one, `READING_JITTER`), 3.4 does (as a run without SMB): 9 readings in 60 min with SMB off. The port can use
    it when the first one was left out by the SMB rule (SMB interval 3, 20.5 s: longest gap 80 s, against 120 s
    with no second readings).
 5. An extra reading 10 s before the regular one (every 7th): the port loops one of the two, 3.4 both. SMB off:
    61 against 70 runs, longest gap 70 against 60 s. With SMB on, together with case 1: 53 against 70 (SMB
-   interval 1, 3.5 s) and 46 against 68 (SMB interval 3, 20.5 s).
+   interval 1, 3.5 s) and 46 against 68 (SMB interval 3, 20.5 s; 48 without the round 2 fix, its upper edge).
 6. A calculation that takes longer than the reading interval (65 s): 57 of 61 readings are looped in both builds
    (one calculation picks up two readings now and then); beyond that only case 1 (SMB interval 1, 20.5 and
    30.5 s: 29 against 57).
@@ -503,19 +508,21 @@ x is 0 in all 91 rows, and S is equal in every row without "other change"):
    two readings: when the trigger left a reading out (case 1), the next calculation started by any change loops
    it, once the SMB interval is over, and with an SMB allowed. 3.4 never loops a calculation that no reading
    started (issue #5066 in the port). The number of runs is the same (61 against 61), but the run of such a
-   reading comes 20 to 40 s later and in it an SMB is allowed:
+   reading comes 25 or 40 s later than 3.4 runs it (the change comes 25 or 40 s after the reading), on a reading
+   up to 45 or 60 s old (3.4: 20 to 34 s), and in it an SMB is allowed. Last two columns: the same rows without
+   the round 2 fix (`0431e0736c^`, `LoopJitterCadenceTest` "trigger before and after the fix"):
 
-   | other change | SMB interval, bolus | S port / 3.4 | runs moved to such a calculation | longest gap (s) port / 3.4 |
-   | --- | --- | --- | --- | --- |
-   | 25 s after each reading | 1 min, 10.5 s | 46 / 41 | 15 | 80 / 65 |
-   | 25 s after each reading | 1 min, 20.5 s | 41 / 31 | 20 | 85 / 65 |
-   | 25 s after each reading | 1 min, 30.5 s | 41 / 31 | 20 | 90 / 70 |
-   | 25 s after each reading | 3 min, 20.5 s | 18 / 16 | 9 | 85 / 65 |
-   | 40 s after each reading | 1 min, 3.5 s | 53 / 51 | 8 | 86 / 63 |
-   | 40 s after each reading | 1 min, 10.5 s | 46 / 41 | 15 | 89 / 70 |
-   | 40 s after each reading | 1 min, 20.5 s | 41 / 31 | 20 | 100 / 60 |
-   | 40 s after each reading | 1 min, 30.5 s | 37 / 31 | 12 | 100 / 60 |
-   | 40 s after each reading | 3 min, 20.5 s | 18 / 16 | 9 | 100 / 60 |
+   | other change | SMB interval, bolus | S port / 3.4 | runs moved to such a calculation | longest gap (s) port / 3.4 | S port without the round 2 fix | x without the fix |
+   | --- | --- | --- | --- | --- | --- | --- |
+   | 25 s after each reading | 1 min, 10.5 s | 46 / 41 | 15 | 80 / 65 | 41 | 20 |
+   | 25 s after each reading | 1 min, 20.5 s | 41 / 31 | 20 | 85 / 65 | 41 | 0 |
+   | 25 s after each reading | 1 min, 30.5 s | 41 / 31 | 20 | 90 / 70 | 37 | 12 |
+   | 25 s after each reading | 3 min, 20.5 s | 18 / 16 | 9 | 85 / 65 | 18 | 0 |
+   | 40 s after each reading | 1 min, 3.5 s | 53 / 51 | 8 | 86 / 63 | 53 | 0 |
+   | 40 s after each reading | 1 min, 10.5 s | 46 / 41 | 15 | 89 / 70 | 46 | 0 |
+   | 40 s after each reading | 1 min, 20.5 s | 41 / 31 | 20 | 100 / 60 | 41 | 0 |
+   | 40 s after each reading | 1 min, 30.5 s | 37 / 31 | 12 | 100 / 60 | 31 | 0 |
+   | 40 s after each reading | 3 min, 20.5 s | 18 / 16 | 9 | 100 / 60 | 16 | 14 |
 
    Up to a third more runs in which an SMB is allowed (41 against 31 per hour at SMB interval 1): the port's SMBs
    come closer to the SMB interval, 3.4's wait for the next reading after the interval. Each SMB is limited as
@@ -523,6 +530,14 @@ x is 0 in all 91 rows, and S is equal in every row without "other change"):
    with the IOB that includes the previous one; but in a rise the port can give more SMBs per hour than 3.4
    gave. Whether the owner's phone has such changes between readings (each run's own temp basal record is one)
    needs the logs; in this model a run's own temp basal record is not included.
+
+   **Part caused by the round 2 `DOSING:` commit.** In 5 of these 9 rows the excess is the same without the fix:
+   port behaviour (#5066 runs plus the SMB skip). In 4 rows the fix creates or enlarges it: 40 s, SMB 1, +30.5 s:
+   31 -> 37 (3.4: 31) through the upper edge of the skip window (it moved 6 s later; owner option (a) gives 31);
+   25 s, SMB 1, +10.5 s: 41 -> 46 (3.4: 41), 25 s, SMB 1, +30.5 s: 37 -> 41 (3.4: 31) and 40 s, SMB 3, +20.5 s:
+   16 -> 18 (3.4: 16) through the lower edge: without the fix these rows reached or approached 3.4 only by
+   leaving out 20, 12 and 14 SMB-capable readings per hour (option (a) keeps 46, 41, 18). Owner decision:
+   `DOSING_REVIEW_R2.md` (1), "Owner decision before merging".
 8. By code, not in the table: a calculation started by a reading that is stopped and replaced before it loops
    (profile switch, a settings change): the port loops the reading in the replacing calculation, also when the
    loop step itself was stopped before it stored a decision; 3.4 loses that reading until the next one
@@ -535,12 +550,18 @@ readings after a gap (neither loops them), and every row with SMB off except cas
 
 **Possible but not seen in these runs**: an x of the port (an SMB-capable reading left out) through the 30 s
 reading rule, when a reading less than 30 s after a looped one gets its trigger more than 30 s after that run
-(late arrival plus a busy calculator) and the SMB interval ends in between.
+(late arrival plus a busy calculator) and the SMB interval ends in between. With owner option (b) (no SMB skip at
+loop interval 1) the 30 s reading rule does cost SMB-capable readings in the pair-8s and early-extra-10s rows (x =
+3 to 9 per hour, `DOSING_REVIEW_R2.md` (1)); the production rule avoids that by skipping the first reading.
 
 **Limits of the model**: trigger delay 15 s and calculation end 5 s after it are assumptions (the phone's real
 values, and the time from the trigger to the bolus record on Omnipod DASH, are not measured); the loop's wait
 for an empty queue is reduced to "no SMB while one is in flight"; temp basal records of the runs are not
-modelled; determine_basal is not run (S = SMB allowed by the interval rule, not an SMB given).
+modelled; determine_basal is not run (S = SMB allowed by the interval rule, not an SMB given). S and x are taken
+at the trigger's moment. The APS decides later (`LoopPlugin.invoke`: invoke mutex, running mode check, wait for an
+empty queue, polled every second for up to 2 min while a pump command runs). With the APS d s after the trigger,
+a run the trigger left out would have been allowed an SMB for a bolus d s wide (offsets 7 to 6 + d s at loop
+interval 1, `LoopTriggerSmbGateAgreementTest`), so x = 0 holds for d = 0 only. d on the phone is not measured.
 
 ## 5. determine_basal end to end
 
