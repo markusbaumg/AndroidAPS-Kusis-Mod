@@ -26,8 +26,21 @@ class KusiBatteryWiringTest {
     fun `the stock faces rebuild the chart through the gate`() {
         val face = source("watchfaces/utils/BaseWatchFace.kt")
         assertThat(face).contains("private val kusiChartGate = app.aaps.wear.kusi.KusiChartGate()")
-        assertThat(face).contains("if (kusiChartGate.shouldRebuild(data, lowResMode, simpleUi.isEnabled(currentWatchMode))) setupCharts() // KUSI: wear battery")
-        assertThat(face).contains("if (kusiChartGate.shouldRebuild(complicationData, lowResMode, false)) setupCharts() // KUSI: wear battery")
+        assertThat(face).contains("                    kusiSetupChartsIfChanged() // KUSI: wear battery\n                    setDataFields()")
+        assertThat(face).contains(
+            "if (isRenderOnly || kusiChartGate.shouldRebuild(complicationData, lowResMode, simpleUi.isEnabled(currentWatchMode), app.aaps.wear.kusi.KusiChartGate.style(sp, pointSize, highColor, lowColor, midColor, gridColor, basalBackgroundColor, basalCenterColor, bolusColor, carbColor))) setupCharts()"
+        )
+        // the colours the style holds are the ones setupCharts hands to BgGraphBuilder
+        val build = face.substringAfter("fun setupCharts() {").substringBefore("\n    }\n")
+        listOf("pointSize", "highColor", "lowColor", "midColor", "gridColor", "basalBackgroundColor", "basalCenterColor", "bolusColor", "carbColor").forEach { assertThat(build).contains(it) }
+        // the stock faces build their chart from setColorDark() (end of every setDataFields()) only through the gate
+        for (path in listOf("watchfaces/DigitalStyleWatchface.kt", "watchfaces/CustomWatchface.kt")) {
+            val src = source(path)
+            assertThat(src).contains("kusiSetupChartsIfChanged() // KUSI: wear battery (was setupCharts(); this runs at the end of every setDataFields())")
+            assertThat(Regex("(?m)^\\s*setupCharts\\(\\)").findAll(src).count()).isEqualTo(0)
+        }
+        // the only ungated setupCharts() calls left: the first layout and the time frame tap
+        assertThat(Regex("(?m)^\\s*setupCharts\\(\\)").findAll(face).count()).isEqualTo(2)
     }
 
     @Test
