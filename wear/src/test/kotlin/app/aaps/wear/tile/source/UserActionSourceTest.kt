@@ -20,8 +20,9 @@ import org.mockito.kotlin.whenever
  * Tests for [UserActionSource] — the tile source that maps up to four user-action entries
  * (deserialized from an [EventData.UserAction] payload stored in [SP]) into tile [app.aaps.wear.tile.Action]s.
  *
- * KUSI: insulin-only input. The kusi tile starts with an "Insulin" button (BolusActivity) and shows at most three user
- * actions after it, without the "User Action Requested" toast (KusiInsulinOnly); the expectations below say so.
+ * KUSI: insulin-only input. The kusi tile starts with an "Insulin" button (BolusActivity) and shows at most two user
+ * actions after it (three buttons, as 3.4.2.6 kusi), without the "User Action Requested" toast (KusiInsulinOnly); the
+ * expectations below say so.
  *
  * Fresh mocks are built (rather than extending WearTestBase) because the class reads
  * [Context.getResources] which the shared base does not stub.
@@ -76,17 +77,16 @@ class UserActionSourceTest {
 
         val actions = source.getSelectedActions().drop(1) // KUSI: after the insulin button
 
-        assertThat(actions).hasSize(3)
-        assertThat(actions.map { it.buttonText }).containsExactly("Alpha", "Bravo", "Charlie").inOrder()
+        assertThat(actions).hasSize(2) // KUSI: stock 3
+        assertThat(actions.map { it.buttonText }).containsExactly("Alpha", "Bravo").inOrder() // KUSI: stock + "Charlie"
         assertThat(actions.map { it.action }).containsExactly(
             EventData.ActionUserActionPreCheck("a", "Alpha"),
-            EventData.ActionUserActionPreCheck("b", "Bravo"),
-            EventData.ActionUserActionPreCheck("c", "Charlie")
-        ).inOrder()
+            EventData.ActionUserActionPreCheck("b", "Bravo")
+        ).inOrder() // KUSI: stock + Charlie
     }
 
     @Test
-    fun getSelectedActionsCapsAtFour() { // KUSI: four buttons = insulin + three user actions
+    fun getSelectedActionsCapsAtFour() { // KUSI: three buttons = insulin + two user actions (stock: four user actions)
         stubEntries(
             UserActionEntry(timeStamp = 1L, id = "1", title = "One"),
             UserActionEntry(timeStamp = 2L, id = "2", title = "Two"),
@@ -98,8 +98,8 @@ class UserActionSourceTest {
 
         val actions = source.getSelectedActions()
 
-        assertThat(actions).hasSize(4)
-        assertThat(actions.map { it.buttonText }).containsExactly("Insulin", "One", "Two", "Three").inOrder()
+        assertThat(actions).hasSize(3) // KUSI: stock 4
+        assertThat(actions.map { it.buttonText }).containsExactly("Insulin", "One", "Two").inOrder() // KUSI: stock One..Four
     }
 
     @Test
@@ -113,7 +113,7 @@ class UserActionSourceTest {
 
         val actions = source.getSelectedActions()
 
-        assertThat(actions).hasSize(4)
+        assertThat(actions).hasSize(3) // KUSI: insulin + two user actions (stock 4)
     }
 
     @Test

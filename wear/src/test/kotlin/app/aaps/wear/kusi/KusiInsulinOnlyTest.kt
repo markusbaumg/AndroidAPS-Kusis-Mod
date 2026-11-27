@@ -23,9 +23,11 @@ class KusiInsulinOnlyTest {
     )
 
     @Test
-    fun `the tile starts with the insulin input and keeps three user actions`() {
+    fun `the tile starts with the insulin input and keeps two user actions, as 3_4`() {
         val tile = KusiInsulinOnly.userActionTile(resources, (1..4).map(::user))
-        assertThat(tile.map { it.buttonText }).containsExactly("Insulin", "U1", "U2", "U3").inOrder()
+        // 3.4.2.6 kusi UserActionSource: Insulin first, then user actions while userList.size < 3
+        assertThat(tile.map { it.buttonText }).containsExactly("Insulin", "U1", "U2").inOrder()
+        assertThat(KusiInsulinOnly.userActionTile(resources, (1..2).map(::user)).map { it.buttonText }).containsExactly("Insulin", "U1", "U2").inOrder()
         val insulin = tile[0]
         assertThat(insulin.activityClass).isEqualTo(BolusActivity::class.java.name)
         assertThat(insulin.iconRes).isEqualTo(R.drawable.ic_bolus)

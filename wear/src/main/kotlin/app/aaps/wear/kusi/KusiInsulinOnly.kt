@@ -20,8 +20,11 @@ import app.aaps.wear.tile.source.StaticTileSource.StaticAction
  */
 object KusiInsulinOnly {
 
-    /** User actions after the insulin button; the tile has four slots. */
-    const val MAX_USER_ACTIONS = 3
+    /**
+     * User actions after the insulin button: three buttons in all, as 3.4.2.6 kusi (`userList.size < 3` after adding
+     * Insulin). Stock 4.x shows up to four user actions.
+     */
+    const val MAX_USER_ACTIONS = 2
 
     /** Pages of the treatment screen: insulin and confirm. */
     const val TREATMENT_PAGES = 2
