@@ -216,10 +216,16 @@
                     tools:text="vor 23 Min." />
             </LinearLayout>
 
+            <!-- match_parent like bg_block: a wrap_content row takes the height of its tallest child only while every
+                 child is match_parent (LinearLayout ignores match_parent children next to a wrap_content one). With
+                 wrap_content here this column alone set the row height: without the two long-term rows (young
+                 database, low widget) it is 51 dp, and the BG digits lost their lower part and the decimal comma,
+                 the stale state its age line. Its rows stay centred through the gravity. -->
             <LinearLayout
                 android:id="@+id/history_block"
                 android:layout_width="142dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
                 android:orientation="vertical">
 
             <LinearLayout

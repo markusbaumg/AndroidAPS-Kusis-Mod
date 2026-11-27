@@ -688,3 +688,18 @@ Revert: set the initial value in `objectives/kusi/KusiObjectives.kt` to `false`.
 | File | Symbol | Kind | Why | Guarding test |
 |---|---|---|---|---|
 | `core/keys/.../IntKey.kt` | `ApsLoopInterval.defaultValue` 5 -> 1 | changed default, marked `// KUSI: loop-interval-default` | 3.4 has no such key; an in-place update would otherwise loop on every 5th reading | `KusiLoopIntervalDefaultTest` |
+
+<!-- from track r6-widget -->
+
+# KUSI patches: track r6-widget (27 Nov, home widget on the S24)
+
+Branch `kusi/4.0.0-r6-widget`. No core file is touched: every change is inside `kusi/widgets`.
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `kusi/widgets/src/main/res/layout/kusi_widget_layout.xml` | `history_block`: `layout_height` `wrap_content` -> `match_parent`, `gravity="center_vertical"` | The BG row is `wrap_content` and `bg_block` is `match_parent`; LinearLayout ignores a `match_parent` child for the row height while a sibling is `wrap_content`, so the history column alone set it. Without the 14 day mean / HbA1c rows (database younger than 7 days, or a widget lower than 179 dp) that is 51 dp: the 64 dp BG lost its lower part and the decimal comma ("7 3" on the S24 at 5 x 3), the stale state its age line, the no-data state its second line. With both children `match_parent` the row takes the taller one. With all five history rows nothing moves (same pixel positions before and after) | `KusiWidgetLayoutTest` (real `KusiWidget` RemoteViews laid out by the framework code at 406 x 207, 406 x 321 and 360 x 170 dp; 5 of its cases fail on the old layout) |
+| `kusi/widgets/src/main/res/xml/kusi_widget_info.xml` | `minHeight` and `minResizeHeight` 170 dp -> 110 dp (the stock value, and what 3.4 declared until 24 Oct) | 170 dp made launchers place the widget 3 rows high with no way down to 2 rows. Measured on the Pixel launcher with a probe app: 170 dp and 140 dp -> 4 x 3, 110 dp -> 4 x 2, `previewImage` vs `previewLayout` no difference. One UI itself could not be measured; see the comment in the file | `KusiWidgetLayoutTest` (`provider declares the heights that give two rows`) |
+| `kusi/widgets/build.gradle.kts` | `testImplementation(libs.org.robolectric)`, `testRuntimeOnly(libs.org.junit.vintage.engine)` | test only: `KusiWidgetLayoutTest` runs with the Robolectric JUnit4 runner next to the Jupiter tests | `:kusi:widgets:testDebugUnitTest` (134 tests) |
+
+A widget that is already placed keeps its rows: after the update it has to be removed and placed again
+("AAPS kusi") to get 5 x 2.

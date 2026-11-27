@@ -31,4 +31,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(project(":shared:tests"))
+    // KusiWidgetLayoutTest lays the RemoteViews out with the real framework code (JUnit4 runner, hence the vintage engine)
+    testImplementation(libs.org.robolectric)
+    testRuntimeOnly(libs.org.junit.vintage.engine)
 }
