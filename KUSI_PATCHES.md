@@ -284,7 +284,6 @@ entry; the `BOLUS_ERROR` alarm on a failed delivery. One stock `ProtectionCheck`
 pending prompt per kind, so a widget prompt cancels a prompt the main activity had open at that moment (the main
 activity then shows its "authorization failed" dialog). No bolus can follow from that.
 
-
 ---
 
 <!-- from track dosing-guards -->
@@ -432,3 +431,60 @@ round 1 form, split the commit before merging (`DOSING_REVIEW_R2.md` section 1, 
 | `pump/omnipod/common/src/main/kotlin/app/aaps/pump/omnipod/common/bledriver/pod/command/ProgramBolusCommand.kt` | `Builder.setNumberOfUnits` | upstream backport, byte-equal to dec98d6397; `DOSING:` (pump command) | A bolus of 16.15 U was refused (float tail cut by `toInt()`) | `ProgramBolusCommandTest` (upstream, 2 new tests), `KusiProgramBolusPulsesTest` |
 | `pump/omnipod/dash/src/test/kotlin/app/aaps/pump/omnipod/common/bledriver/pod/command/ProgramBolusCommandTest.kt` | 2 new tests | upstream backport, byte-equal to dec98d6397 | Test of the fix | itself |
 | `pump/omnipod/dash/src/test/kotlin/app/aaps/pump/omnipod/common/bledriver/pod/command/kusi/KusiProgramBolusPulsesTest.kt` (new) | - | **kusi test, new file** | Pulse count and command bytes before and after for every 0.05 U step to 30 U, against a frozen copy of the old lines | itself |
+
+---
+
+<!-- from track phone-battery -->
+
+# KUSI patches: track phone-battery
+
+Every touch of a core (non-kusi) file in branch `kusi/4.0.0-r2-phone-battery` (round 2). New code lives in `kusi`
+packages; the core files only get the hooks below, each marked `// KUSI: <topic>`. Ported from the kusi 3.4.2.6
+build. The items that change loop inputs or loop timing are `DOSING:` commits with a section in
+`DOSING_REVIEW_R2.md`; the others change neither.
+
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `plugins/sync/src/androidMain/.../nsclientV3/services/NSClientV3Service.kt` | field `kusiWakeLock`, `onCreate` (`NsSocketWakeLock(wakeLock, permanent = config.AAPSCLIENT).also { it.start() }` in place of `wakeLock?.acquire()`), the two `nsSocketFactory.create(...)?.let { kusiWakeLock.wakeful(it) }` | `// KUSI: ns-wakelock`; three changed core lines (the acquire, the two socket creates), one field, one import | `ns-wakelock` (`DOSING:`, review section 1): the NSClient partial wake lock only around socket work (30 s connection work and `settings` frames, 5 s other frames) instead of for the life of the service; AAPSClient keeps the permanent lock | `NsWakeLockHookTest` (fails on the stock service), `NsSocketWakeLockTest`, `NSClientV3ServiceTest` |
+| `plugins/smoothing/src/commonMain/.../UnscentedKalmanFilterPlugin.kt` | import, field `kusiSaveThrottle`, `savePersistedParameters` (`kusiSaveThrottle.saved()` and its KDoc line), `onStop` (save when unsaved), `smoothInternal` (`if (kusiSaveThrottle.afterPass(...)) savePersistedParameters()` in place of the unconditional save) | `// KUSI: ukf-save-throttle`; one changed core line (the save call) and one changed KDoc line | `ukf-save-throttle` (`DOSING:`, review section 2): write the learned state every 50 new readings (always in the first 5 of a session, after a reset, on stop) instead of after every pass | `UkfSaveThrottleTest` (4 of 8 fail on the stock plugin), `UnscentedKalmanFilterPluginTest` |
+| `app/src/main/kotlin/app/aaps/ActivityMonitoringRegistrar.kt` | constructor (new first parameter `kusiPhoneSensors`), `registerIfPermitted` (new first statement `if (kusiPhoneSensors.sync(context)) return`), KDoc note, one import. The stock body and `registerStepCounter` are kept unchanged and are not run | `// KUSI: phone-sensors`; added lines only (since 2ce823ba34; 1093d0b36e had replaced the body) | `phone-sensors` (`DOSING:`, review section 3): both phone sensors are registered by `app/.../kusi/sensors/KusiPhoneSensors.kt`, only while the activity monitor settings need them | `KusiPhoneSensorsTest` (the two registrar tests and the source scan fail without the guard line) |
+| `app/src/main/kotlin/app/aaps/MainApp.kt` | `doInit`: the accelerometer block's `try {` becomes `if (!KusiPhoneSensors.REGISTERS_PHONE_SENSORS) try {`, with two comment lines above it; one import. The stock block itself is unchanged and skipped | `// KUSI: phone-sensors`; one changed core line (since 2ce823ba34; 1093d0b36e had removed the block and four imports) | same | `KusiPhoneSensorsTest` (source scan: the one accelerometer registration lies inside the guarded block) |
+| `plugins/sync/src/androidMain/.../xdrip/XdripPlugin.kt` | import, field `kusiStatusLineDedup`, `sendStatusLine` (`if (!kusiStatusLineDedup.shouldSend(status, dateUtil.now())) return` before the broadcast; `} else kusiStatusLineDedup.reset()` when sending is off), `onStop` (`reset()`) | `// KUSI: xdrip-status-dedup`; one changed core line (the closing brace gets the `else`) | `xdrip-status-dedup` (not dosing): an unchanged status line is broadcast again only after 5 min (`plugins/sync/.../kusi/StatusLineDedup.kt`); each broadcast starts xDrip+'s ExternalStatusService in the foreground | `StatusLineDedupTest` (its hook test fails on the stock plugin) |
+
+Status of `ns-wakelock`: the phone-safety section above says it is held back and that nothing there changes loop
+timing. With this track merged, that no longer holds: the held-back wake lock change is applied by `1ff99b3d1f`
+(`DOSING:`, `DOSING_REVIEW_R2.md` section 1), on the owner's acceptance of 27 Nov for the case with CGM readings
+arriving; the CGM-gap bounds in that section still need the owner's confirmation.
+
+Note on the "Held back: `ns-wakelock`" text of track phone-safety above: it proposes adding `"settings"` to the
+event switch of `timeoutFor`. `settings` is not a socket event; it is the `colName` of a `create`/`update` frame, so
+this track checks the payload instead (`NsSocketWakeLock.isSettingsFrame`).
+
+## phone-battery: not ported, with the reason
+
+- `ns-pointer-writes` (kusi 3.4 4ae724fb56 + 53955413a9, "write the sync pointer per uploaded record, every 50
+  skipped records otherwise"). Checked what the 4.x store does first: `shared/impl/src/commonTest/.../kusi/StoreWriteCoalescingTest.kt`.
+  A put sends a request into a CONFLATED channel and one saver writes the whole map, so puts that arrive while
+  a save runs give exactly one more save with the last value (1,000 puts during one save: 2 saves), but puts that
+  arrive while no save runs each give their own save (no time debounce: 50 spaced puts, 50 saves). A skip walk
+  that writes faster than a save takes is cut to about walk time / save time saves (1 ms per record against a
+  5 ms save: 200 saves for 1,000 records, in virtual time); a walk with an upload per record saves once per record,
+  which 3.4 kusi kept as well. So 4.x coalesces part of what the 3.4 commit saved, not all. What 4.x does not
+  have at all is the cost that made the 3.4 commit urgent: a `SharedPreferences` commit with a main-thread
+  listener callback and an `EventPreferenceChange` per write (`PreferencesImpl.put` of a `LongNonPreferenceKey`
+  is a store put plus a flow value; no bus event). Porting the rest means rewriting the ten walk loops of
+  `DataSyncSelectorV3` (a core file) with the full-sync generation lock of 53955413a9; that is not a thin hook,
+  so it is left as an owner decision: accept the 4.x partial coalescing, or approve a core change of
+  `DataSyncSelectorV3` as its own track. The real save time of `EncryptedKeyValueStore` on the phone (and so how many
+  saves a "Cleanup databases" full sync still causes) is not measured; it needs the phone.
+- `automation-charging-runs` (the run-reduction half of kusi 3.4 93fd158743). The other half, no write of the
+  rules after every run, is already in 4.x (`AutomationRuntime.processActions`: "No persist here"). Part of the
+  run reduction is in 4.x as well: `chargingStatusFlow` is a `StateFlow` of `ChargingStatus(isCharging,
+  batteryLevel)`, so a battery broadcast where only temperature or voltage changed emits nothing (3.4 ran all
+  rules on every broadcast, about 54 extra runs an hour while charging; how many of those were level changes was
+  not counted). What is left: every 1 % change of the phone's
+  battery level runs all rules, charging or not, although no 4.x trigger reads the phone's charging state or
+  battery level (`TriggerPumpBatteryLevel` reads the pump). `networkStatusFlow` runs all rules on any change of
+  its fields (also VPN, roaming, metered); `TriggerWifiSsid` reads wifi and SSID only. Not ported here: it changes when rules that set temp
+  targets or profiles are evaluated (at the next calculation or the 150 s timer instead, so at most one BG
+  interval later while readings arrive; in a CGM gap later, see `DOSING_REVIEW_R2.md` section 1), which is loop timing and was not one of the marked `DOSING:` items. Owner decision.

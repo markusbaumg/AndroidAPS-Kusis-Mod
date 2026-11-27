@@ -55,6 +55,7 @@ import app.aaps.implementation.receivers.ChargingStateReceiver
 import app.aaps.implementation.receivers.KeepAliveWorker
 import app.aaps.implementation.receivers.NetworkChangeReceiver
 import app.aaps.implementation.receivers.TimeDateOrTZChangeReceiver
+import app.aaps.kusi.sensors.KusiPhoneSensors
 import app.aaps.plugins.aps.openAPSSMB.PhoneMovementDetector
 import app.aaps.settingsstore.AndroidStorage
 import app.aaps.settingsstore.IdleWorkerFactory
@@ -535,7 +536,9 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         activityMonitoringRegistrar.registerIfPermitted(this)
 
         // Register accelerometer so PhoneMovementDetector can tell AutoISF's activity monitor whether the phone is being carried
-        try {
+        // KUSI: phone-sensors. KusiPhoneSensors (through registerIfPermitted above) registers the accelerometer, and only
+        // while the activity monitor uses it, so this stock block is skipped; it is kept unchanged so upstream edits merge.
+        if (!KusiPhoneSensors.REGISTERS_PHONE_SENSORS) try {
             val sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
             val accelerometerSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
             if (accelerometerSensor != null) {

@@ -19,6 +19,7 @@ import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.nssdk.interfaces.RunningConfiguration
 import app.aaps.core.objects.workflow.MetroService
+import app.aaps.plugins.sync.kusi.NsSocketWakeLock
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.OrphanDetector
@@ -62,13 +63,16 @@ class NSClientV3Service : MetroService() {
 
 
     private var wakeLock: PowerManager.WakeLock? = null
+
+    // KUSI: ns-wakelock. Holds the lock only around socket work instead of for the life of the service.
+    private var kusiWakeLock = NsSocketWakeLock(null, permanent = false)
     private val binder: IBinder = LocalBinder(this)
 
     @SuppressLint("WakelockTimeout")
     override fun onCreate() {
         super.onCreate()
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AndroidAPS:NSClientService")
-        wakeLock?.acquire()
+        kusiWakeLock = NsSocketWakeLock(wakeLock, permanent = config.AAPSCLIENT).also { it.start() } // KUSI: ns-wakelock (was: wakeLock?.acquire())
         initializeWebSockets("onCreate")
     }
 
@@ -145,7 +149,7 @@ class NSClientV3Service : MetroService() {
             // socket is orphaned in nsps with our listeners attached and leaks this service for the
             // process lifetime (LeakCanary: reconnect Timer → Manager.nsps →
             // Socket.callbacks["disconnect"] → this service).
-            val storage = nsSocketFactory.create(urlStorage)
+            val storage = nsSocketFactory.create(urlStorage)?.let { kusiWakeLock.wakeful(it) } // KUSI: ns-wakelock
             if (storage == null) {
                 shutdownWebsockets()
                 nsClientRepository.addLog("● WS", "Wrong URL syntax")
@@ -162,7 +166,7 @@ class NSClientV3Service : MetroService() {
             if (preferences.get(BooleanKey.NsClientNotificationsFromAnnouncements) ||
                 preferences.get(BooleanKey.NsClientNotificationsFromAlarms)
             ) {
-                val alarm = nsSocketFactory.create(urlAlarm)
+                val alarm = nsSocketFactory.create(urlAlarm)?.let { kusiWakeLock.wakeful(it) } // KUSI: ns-wakelock
                 if (alarm == null) {
                     shutdownWebsockets()
                     nsClientRepository.addLog("● WS", "Wrong URL syntax")

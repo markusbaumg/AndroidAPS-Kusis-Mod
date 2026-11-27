@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
+import app.aaps.kusi.sensors.KusiPhoneSensors
 import app.aaps.plugins.aps.openAPSSMB.StepService
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -25,16 +26,23 @@ import dev.zacsweers.metro.SingleIn
  * process start - so this is re-tried on every resume ([ComposeMainActivity.refreshOnResume])
  * rather than once in [MainApp.doInit], which would otherwise leave the sensors unregistered until
  * the process happens to restart after the grant.
+ *
+ * KUSI: phone-sensors. [KusiPhoneSensors] registers the step counter and the accelerometer (stock: the step
+ * counter below whenever permitted, the accelerometer unconditionally in MainApp.doInit), and only while the
+ * activity monitor's settings need them. The stock code below is kept unchanged, so upstream edits merge, and
+ * is skipped by the guard line at the top of [registerIfPermitted].
  */
 @Inject
 @SingleIn(AppScope::class)
 class ActivityMonitoringRegistrar(
+    private val kusiPhoneSensors: KusiPhoneSensors, // KUSI: phone-sensors
     private val aapsLogger: AAPSLogger
 ) {
 
     @Volatile private var registered = false
 
     fun registerIfPermitted(context: Context) {
+        if (kusiPhoneSensors.sync(context)) return // KUSI: phone-sensors (registers both phone sensors when needed)
         if (registered) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED

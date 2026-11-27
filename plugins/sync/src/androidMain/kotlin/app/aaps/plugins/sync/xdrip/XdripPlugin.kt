@@ -53,6 +53,7 @@ import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.extensions.generateCOBString
 import app.aaps.core.ui.extensions.toStringShort
 import app.aaps.plugins.sync.SyncStrings
+import app.aaps.plugins.sync.kusi.StatusLineDedup
 import app.aaps.plugins.sync.xdrip.compose.XdripComposeContent
 import app.aaps.plugins.sync.xdrip.compose.XdripMvvmRepository
 import app.aaps.plugins.sync.xdrip.extensions.toJson
@@ -180,6 +181,7 @@ class XdripPlugin(
         handler = null
         eventWorker?.shutdown()
         eventWorker = null
+        kusiStatusLineDedup.reset() // KUSI: xdrip-status-dedup
         // Cancel the collectors, not the scope: onStart can run again and needs it alive. This was
         // missing before - the DB observer below was already started on this scope and never stopped,
         // so a restart stacked a second collector on top of the first.
@@ -190,6 +192,9 @@ class XdripPlugin(
         xdripMvvmRepository.addLog(action, logText)
     }
 
+    // KUSI: xdrip-status-dedup. An unchanged status line is sent again only every 5 min.
+    private val kusiStatusLineDedup = StatusLineDedup()
+
     private fun sendStatusLine() {
         // buildStatusLine below reads the active pump through ProcessedTbrEbData. Until
         // ConfigBuilder.initialize() has run verifySelectionInCategories() there is no pump selected and
@@ -198,13 +203,14 @@ class XdripPlugin(
         if (!config.appInitialized) return
         if (preferences.get(BooleanKey.XdripSendStatus)) {
             val status = runBlocking { profileFunction.getProfile() }?.let { buildStatusLine(it) } ?: ""
+            if (!kusiStatusLineDedup.shouldSend(status, dateUtil.now())) return // KUSI: xdrip-status-dedup
             context.sendBroadcast(
                 Intent(Intents.ACTION_NEW_EXTERNAL_STATUSLINE).also {
                     it.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
                     it.putExtras(Bundle().apply { putString(Intents.EXTRA_STATUSLINE, status) })
                 }
             )
-        }
+        } else kusiStatusLineDedup.reset() // KUSI: xdrip-status-dedup (switched on again: send at once)
     }
 
     private fun executeLoop(origin: String) {
