@@ -200,22 +200,29 @@ Deliberately left stock (no core touch):
   Interface, Graph, Others, the stock faces) the checkbox box stays invisible; their state is still shown as the
   "An"/"Aus" summary (every stock two-state preference there has `summaryOn`/`summaryOff`) and a tap toggles it.
   Changing the stock layout is an owner decision (see the track report).
-- `EventData.Status` (phone-watch contract): no `lastLoopRunAt`. The faces use the stock `openApsStatus` fallback, see
-  below.
+- `EventData.Status` (phone-watch contract): round 1 left it stock. Since round 2 (track wear2, below) it has the
+  kusi trailing field `lastLoopRunAt`, filled by the phone's `KusiWearLoopRunAt`; the `openApsStatus` fallback below
+  is only for a status without it (0).
 
-Data contract fallbacks of the kusi faces (no core touch, but behaviour an AAPS update can change):
-- Loop age: the stock 4.x phone sends `Status.openApsStatus` = `loop.lastRun.lastTBREnact`, and -1 when it is 0.
-  `LoopPlugin` resets it to 0 at the start of every loop run and sets it only when the run asks for a temp basal or
-  SMB (the temp basal step succeeding), so -1 follows every run that changes nothing, every open-loop run, and a phone
-  app start until the first such change. The three faces keep the last valid time in
-  `watchfaces/common/LoopTimeMemory.kt` (persisted, key `halo_last_loop_enact`, shared) and age it with the wider
-  legacy limits (WARN 13′, BAD 20′; the 3.4 kusi `lastLoopRunAt` allowed 6′ / 15′). Consequences: a stalled loop turns
-  red 20′ after the last enact; a long run of loop runs that change nothing can show amber from 13′ while the loop
-  runs; open loop shows "Offen" (no age alarm); a watch that never received a valid time shows grey "--" until the
-  first enact. Guarded by `LoopTimeMemoryTest` and `KusiLoopAgeFaceTest` (real faces, -1 statuses after an enact,
-  loop stop, recreation, open loop). If the contract gets `lastLoopRunAt` (at the END of `Status`), the
-  member takes over from the `Contract4x.kt` extension of that name by itself (a member shadows an extension; then
-  delete the shadowed extension), and the faces switch to the real run time and the 6′ / 15′ limits.
+Data contract of the kusi faces (behaviour an AAPS update can change):
+- Loop age, current state (since round 2): the kusi phone sends `Status.lastLoopRunAt` (last field of `Status`) =
+  `KusiWearLoopRunAt.of(...)`: `loop.lastRun.lastAPSRun`, the time of every loop run that got an APS result, also
+  when nothing is enacted (on AAPSClient the master's suggestion time); 0 when unknown (no run since the phone app
+  started). The faces read it through `watchfaces/common/LoopRunTime.kt` and age the loop with the 3.4 limits
+  (WARN 6′, BAD 15′, `FaceState.LOOP_WARN_MIN` / `LOOP_BAD_MIN`), as the 3.4.2.6 kusi build did. The round-1
+  `Contract4x.kt` extension of that name is deleted (the member replaced it).
+- Loop age fallback, only when `lastLoopRunAt` is 0 (a phone without the field, or no run since the phone app
+  started): the stock `Status.openApsStatus` = `loop.lastRun.lastTBREnact`, -1 when it is 0. `LoopPlugin` resets it
+  to 0 at the start of every loop run and sets it only when the run asks for a temp basal or SMB (the temp basal
+  step succeeding), so -1 follows every run that changes nothing, every open-loop run, and a phone app start until
+  the first such change. The three faces keep the last valid time in `watchfaces/common/LoopTimeMemory.kt`
+  (persisted, key `halo_last_loop_enact`, shared) and age a time from this source with the wider legacy limits
+  (WARN 13′, BAD 20′, `FaceState.LEGACY_LOOP_WARN_MIN` / `LEGACY_LOOP_BAD_MIN`). Consequences, in this fallback
+  only: a stalled loop turns red 20′ after the last enact; a long run of loop runs that change nothing can show
+  amber from 13′ while the loop runs; open loop shows "Offen" (no age alarm); a watch that never received a valid
+  time shows grey "--" until the first one. Guarded by `LoopTimeMemoryTest`, `KusiLoopAgeFaceTest` (real faces, -1
+  statuses after an enact, loop stop, recreation, open loop), `core:interfaces` `KusiStatusLastLoopRunAtTest` and
+  `plugins:sync` `KusiWearLoopRunAtTest`.
 - Loop mode: from `Status.loopMode` (`Contract4x.loopMode`); CLOSED, OPEN, LGS map to themselves, every other mode is
   UNKNOWN; "loop off" comes from `Status.externalStatus` (the phone's "disabled" line ending in a newline).
 
@@ -521,10 +528,10 @@ Changed kusi files of round 1 (not core): `watchfaces/common/Contract4x.kt` (its
 deleted, the member replaces it), `LoopRunTime.kt` and `LoopTimeMemory.kt` (docs), `HaloWatchface.kt`,
 `glass/GlassWatchface.kt`, `orbit/OrbitWatchface.kt` (the extension import removed).
 
-Supersedes, for this branch, two statements of the round-1 section "core touches of the kusi 4.x line" above (not
-rewritten there): `EventData.Status` now HAS `lastLoopRunAt`, and the faces age the loop with it (6′ / 15′); the
-`openApsStatus` / `LoopTimeMemory` fallback with 13′ / 20′ applies only to a status from a phone without the field
-(value 0).
+Supersedes two statements of the round-1 section "core touches of the kusi 4.x line" above (rewritten there in
+the wear-polish round, r8): `EventData.Status` now HAS `lastLoopRunAt`, and the faces age the loop with it
+(6′ / 15′); the `openApsStatus` / `LoopTimeMemory` fallback with 13′ / 20′ applies only to a status from a phone
+without the field (value 0).
 
 Behaviour notes:
 - Confirm values on the phone: the batch amount is capped with the same constraint calls as the master's
