@@ -319,10 +319,13 @@ this track checks the payload instead (`NsSocketWakeLock.isSettingsFrame`).
   `DataSyncSelectorV3` (a core file) with the full-sync generation lock of 53955413a9; that is not a thin hook,
   so it is left as an owner decision. The real save time on the phone (and so the factor) is not measured.
 - `automation-charging-runs` (the run-reduction half of kusi 3.4 93fd158743). The other half, no write of the
-  rules after every run, is already in 4.x (`AutomationRuntime.processActions`: "No persist here"). 4.x still runs
-  every automation on each `chargingStatusFlow` value, and `ChargingStatus` holds the battery level, so while
-  charging every 1 % runs all rules (3.4 counted about 54 extra runs an hour while charging); no 4.x trigger reads
-  the phone's charging state or battery level (`TriggerPumpBatteryLevel` reads the pump). The same for
-  `networkStatusFlow`, which `TriggerWifiSsid` does read. Not ported here: it changes when rules that set temp
+  rules after every run, is already in 4.x (`AutomationRuntime.processActions`: "No persist here"). Part of the
+  run reduction is in 4.x as well: `chargingStatusFlow` is a `StateFlow` of `ChargingStatus(isCharging,
+  batteryLevel)`, so a battery broadcast where only temperature or voltage changed emits nothing (3.4 ran all
+  rules on every broadcast, about 54 extra runs an hour while charging; how many of those were level changes was
+  not counted). What is left: every 1 % change of the phone's
+  battery level runs all rules, charging or not, although no 4.x trigger reads the phone's charging state or
+  battery level (`TriggerPumpBatteryLevel` reads the pump). `networkStatusFlow` runs all rules on any change of
+  its fields (also VPN, roaming, metered); `TriggerWifiSsid` reads wifi and SSID only. Not ported here: it changes when rules that set temp
   targets or profiles are evaluated (at the next calculation or the 150 s timer instead, so at most one BG
   interval later), which is loop timing and was not one of the marked `DOSING:` items. Owner decision.
