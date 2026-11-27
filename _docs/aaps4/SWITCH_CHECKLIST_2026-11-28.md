@@ -46,6 +46,8 @@ afterwards. Pen and a spare pod at hand.
    - loop still disabled
 8. **Settings check** (preferences): simple mode off; max IOB 7.0; SMB minutes 240 (both); SMB delivery ratio 0.2;
    loop interval 1; SMB interval 1; iobTH 80 %; history days 16; activity monitor step source = phone.
+   Also: Manage > Authorized clients must show NO client and remote control (hardened mode) OFF. On a fresh
+   install simple mode switches it on by default; after the in-place update it must be off, because simple mode is off.
 9. **Permissions**: notifications as wanted, battery optimisation off for AAPS, exact alarms, nearby devices (Bluetooth).
 10. **First contact with the old pod** (first real pump contact of this build, watch it):
     - Dash tab: refresh the pod status. It must show the same pod (reservoir, time active) without an error.
