@@ -732,3 +732,43 @@ Merge notes for this track:
   `SeriesType` needs nothing here. If upstream ever migrates `graphconfig` itself, drop this file and the hook.
 - The 3.4 name is removed when the migration has run; the old SharedPreferences file that the port keeps for one
   release still has it.
+
+<!-- from track r8-quicklaunch -->
+
+# KUSI patches: track r8-quicklaunch (28 Nov, 3.4 overview buttons on the 4.x toolbar)
+
+Branch `kusi/4.0.0-r8-quicklaunch` (from `kusi/4.0.0-r7-display-settings`). Display only: a toolbar button opens the
+same dialog as the Treatments sheet; no dialog, bolus, wizard, loop or limit code is touched.
+
+3.4 had one-tap buttons below the graphs, chosen by `show_*_button` (owner: Insulin, Carbs, Wizard on; Treatment,
+CGM, Calibration off). In 4.x the same switches only choose the buttons of the Treatments sheet (left as they are),
+and the overview has the quick-launch toolbar `quick_launch_actions`. Its stock default names the type `wizard`, which
+resolves to nothing (the wizard's type is `bolus_wizard`), so stock 4.x shows only the gear. The default and the type
+are not changed. Instead, once, the switches that were on become toolbar actions in the 3.4 order, gear last. The
+owner gets `[{"type":"insulin"},{"type":"carbs"},{"type":"bolus_wizard"},{"type":"quick_launch_config"}]`
+(Insulin, Carbs, Bolus wizard, gear; 3.4 layout order: treatment, insulin, carbs, wizard, calibration, cgm).
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `implementation/src/commonMain/.../maintenance/migration/PreferenceMigrations.kt` | `migrate`: one call appended | hook, marked `// KUSI: quick-launch`; logic in the new `.../migration/kusi/KusiQuickLaunchMigration.kt` | carries the 3.4 buttons onto the toolbar once. Taken only from a store holding the four switches 3.4 stored together (treatment, insulin, carbs, wizard; 4.x stores them one by one, only when changed), so a fresh 4.x install keeps the stock toolbar and an empty store gains nothing (stock `PreferenceMigrationsTest`). A toolbar already in the store is left as it is. All switches off: nothing written. Never throws (it runs inside `MainApp`'s start); an error is logged and the stock toolbar applies | `KusiQuickLaunchMigrationTest` (`:implementation`, 31 tests), `KusiQuickLaunchFormatTest` (`:app`, 7 tests: the port's `QuickLaunchSerializer.fromJson` reads the written text back as exactly Insulin, Carbs, Wizard, gear; `toJson` of those actions writes the same text; the toolbar's load validation keeps them) |
+| `implementation/src/commonMain/.../sharedPreferences/PreferencesImpl.kt` | `prefsList` seed: `+ KusiQuickLaunchBooleanNonKey.entries` | one line, marked `// KUSI: quick-launch`; key in the new `core/keys/.../kusi/KusiQuickLaunchKeys.kt` | the done flag `kusi_quick_launch_migrated` must be registered to be exported: a settings file of this build carries it, so its import never converts Treatments-sheet switches; a 3.4 file does not, so its import brings the buttons like the update in place | `KusiQuickLaunchMigrationTest` ("the done flag and the toolbar are registered and exported") |
+| `app/src/testFull/.../keys/RawPreferenceStoreScanTest.kt` | `allowed`: one entry | guard list entry, marked `// KUSI: quick-launch migration` | the migration takes the raw store, like the other migrations | itself |
+| `app/src/testFull/resources/prefs-schema.txt` | one line `kusi_quick_launch_migrated\|KusiQuickLaunchBooleanNonKey\|true` | snapshot | the new key, exported | `PreferenceKeySnapshotTest` |
+
+New files (no core touch): `core/keys/.../kusi/KusiQuickLaunchKeys.kt`,
+`implementation/.../migration/kusi/KusiQuickLaunchMigration.kt`,
+`implementation/src/androidHostTest/.../migration/kusi/KusiQuickLaunchMigrationTest.kt`,
+`app/src/testFull/kotlin/app/aaps/kusi/KusiQuickLaunchFormatTest.kt`.
+
+Log line after the update (AAPS log, tag CORE, once):
+`KUSI: quick-launch: 3.4 overview buttons carried over to 'quick_launch_actions' = [{"type":"insulin"},{"type":"carbs"},{"type":"bolus_wizard"},{"type":"quick_launch_config"}]`
+
+Merge notes for this track:
+- `PreferenceMigrations.migrate`: the call is appended after the `KusiGraphConfigMigration` line; order does not
+  matter, the keys differ.
+- Port update: `KusiQuickLaunchMigration.toJson` and the type ids copy `QuickLaunchSerializer` / `QuickLaunchAction`
+  of `:ui`, which `:implementation` cannot reach. A change there fails `KusiQuickLaunchFormatTest`; adapt the copy. If
+  upstream fixes the stock default (`wizard` -> `bolus_wizard`), `the premise - the port's stock default reads as the
+  gear alone` fails: the migration is then still correct for the owner, the test only asks to look again.
+- Not handled: 3.4 simple mode (showed Insulin, Carbs, Wizard whatever was stored); the quick wizard button of 3.4
+  (it showed the active QuickWizard entry, 4.x has one toolbar action per entry, to be added by hand).
