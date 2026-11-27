@@ -41,6 +41,18 @@ class OmnipodDashPumpPlugin : PluginBase(description(PluginType.PUMP), logger, r
 class OpenAPSAutoISFPlugin : PluginBase(description(PluginType.APS), logger, rh, notifications)
 class XdripSourcePlugin : PluginBase(description(PluginType.BGSOURCE), logger, rh, notifications)
 
+object Counting {
+
+    /** Simple name "TidepoolPlugin", like the forbidden plugin (the interlock matches the simple name); counts its starts. */
+    class TidepoolPlugin : PluginBase(description(PluginType.SYNC), logger, rh, notifications) {
+
+        var starts = 0
+        override suspend fun onStart() {
+            starts++
+        }
+    }
+}
+
 class KusiTestInterlockTest {
 
     private val preferences = mock<Preferences>()
@@ -74,14 +86,29 @@ class KusiTestInterlockTest {
     }
 
     @Test
-    fun `a forbidden plugin stays off even when its stored switch turns it on`() {
+    fun `a forbidden plugin reports itself off even after it was switched on`() {
         interlock(*allPlugins()).apply()
-        // What ConfigBuilder.loadPref does for a stored "true"
         val nsClient = forbidden.first()
         nsClient.setPluginEnabledBlocking(PluginType.SYNC, true)
 
         assertThat(nsClient.isEnabled()).isFalse()
         assertThat(nsClient.isEnabled(PluginType.SYNC)).isFalse()
+    }
+
+    /**
+     * The enforcement is not what keeps a forbidden plugin from starting: PluginBase.setPluginEnabled still runs onStart.
+     * That is why the interlock writes the stored switch off (ConfigBuilder then never switches it on, see the next test)
+     * and why KusiTestConfigBuilder refuses switching it on. If this ever fails, core started honouring the enforcement.
+     */
+    @Test
+    fun `the enforcement alone does not stop onStart, so the stored switch and the switch refusal carry the lock`() {
+        val plugin = Counting.TidepoolPlugin()
+        interlock(plugin, virtualPump).apply()
+        assertThat(plugin.enforcedState()).isEqualTo(EnforcedState.Disabled)
+
+        plugin.setPluginEnabledBlocking(PluginType.SYNC, true)
+
+        assertThat(plugin.starts).isEqualTo(1)
     }
 
     @Test

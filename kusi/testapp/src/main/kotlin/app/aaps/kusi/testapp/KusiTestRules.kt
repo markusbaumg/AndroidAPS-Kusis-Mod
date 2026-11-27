@@ -99,6 +99,13 @@ object KusiTestRules {
     fun unexpectedPumps(pumpPluginClassNames: Collection<String>): List<String> =
         pumpPluginClassNames.filter { it !in ALLOWED_PUMP_PLUGINS }.sorted()
 
+    /**
+     * Whether ConfigBuilder must refuse to switch a plugin on: a forbidden plugin, or any pump but the virtual one. The
+     * enforcement on a forbidden plugin only makes it report itself off; switching it on would still run its onStart.
+     */
+    fun isSwitchOnRefused(className: String, type: String): Boolean =
+        className in FORBIDDEN_PLUGINS || (type == "PUMP" && className !in ALLOWED_PUMP_PLUGINS)
+
     /** The ConfigBuilder key of a plugin, as ConfigBuilderImpl.composedKeyFor builds it. */
     fun configBuilderKey(type: String, className: String): String = "${type}_$className"
 }

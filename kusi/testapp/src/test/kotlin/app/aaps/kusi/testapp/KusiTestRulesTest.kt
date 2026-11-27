@@ -157,4 +157,14 @@ class KusiTestRulesTest {
     fun `the ConfigBuilder key is built like ConfigBuilderImpl does`() {
         assertThat(KusiTestRules.configBuilderKey("SYNC", "NSClientV3Plugin")).isEqualTo("SYNC_NSClientV3Plugin")
     }
+
+    @Test
+    fun `switching on a forbidden plugin or a real pump is refused, the loop plugins are not`() {
+        for (name in KusiTestRules.FORBIDDEN_PLUGINS) assertThat(KusiTestRules.isSwitchOnRefused(name, "SYNC")).isTrue()
+        assertThat(KusiTestRules.isSwitchOnRefused("SmsCommunicatorPlugin", "GENERAL")).isTrue()
+        assertThat(KusiTestRules.isSwitchOnRefused("OmnipodDashPumpPlugin", "PUMP")).isTrue()
+        assertThat(KusiTestRules.isSwitchOnRefused("VirtualPumpPlugin", "PUMP")).isFalse()
+        assertThat(KusiTestRules.isSwitchOnRefused("OpenAPSAutoISFPlugin", "APS")).isFalse()
+        assertThat(KusiTestRules.isSwitchOnRefused("XdripSourcePlugin", "BGSOURCE")).isFalse()
+    }
 }

@@ -1,5 +1,6 @@
 package app.aaps.kusi.testapp
 
+import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.maintenance.ExportConfig
 import app.aaps.core.interfaces.maintenance.ImportDecryptResult
@@ -101,6 +102,38 @@ class KusiTestDecoratorsTest {
     }
 
     @Test
+    fun `switching on a forbidden plugin or a real pump is refused before the stock ConfigBuilder`() {
+        val stock = mock<ConfigBuilderImpl>()
+        val builder = KusiTestConfigBuilder(stock, mock(), mock(), logger)
+        val nsClient = NSClientV3Plugin()
+        val dash = OmnipodDashPumpPlugin()
+
+        builder.performPluginSwitch(nsClient, true, PluginType.SYNC)
+        assertThat(builder.requestPluginSwitch(nsClient, true, PluginType.SYNC)).isEqualTo(KusiTestConfigBuilder.REFUSED)
+        builder.confirmPumpPluginSwitch(dash, true, PluginType.PUMP)
+        assertThat(builder.requestPluginSwitch(dash, true, PluginType.PUMP)).isEqualTo(KusiTestConfigBuilder.REFUSED)
+
+        verifyNoInteractions(stock)
+    }
+
+    @Test
+    fun `switching off, and switching the loop plugins and the virtual pump, goes to the stock ConfigBuilder`() {
+        val stock = mock<ConfigBuilderImpl>()
+        val builder = KusiTestConfigBuilder(stock, mock(), mock(), logger)
+        val nsClient = NSClientV3Plugin()
+        val virtual = VirtualPumpPlugin()
+        val bg = XdripSourcePlugin()
+
+        builder.performPluginSwitch(nsClient, false, PluginType.SYNC)
+        builder.requestPluginSwitch(virtual, true, PluginType.PUMP)
+        builder.performPluginSwitch(bg, true, PluginType.BGSOURCE)
+
+        verify(stock).performPluginSwitch(nsClient, false, PluginType.SYNC)
+        verify(stock).requestPluginSwitch(virtual, true, PluginType.PUMP)
+        verify(stock).performPluginSwitch(bg, true, PluginType.BGSOURCE)
+    }
+
+    @Test
     fun `the interlock runs before ConfigBuilder starts the plugins`() {
         val stock = mock<ConfigBuilderImpl>()
         val jobs = listOf(Job())
@@ -108,7 +141,7 @@ class KusiTestDecoratorsTest {
         val interlock = mock<KusiTestInterlock>()
         val banner = mock<KusiTestBanner>()
 
-        val result = KusiTestConfigBuilder(stock, interlock, banner).initialize()
+        val result = KusiTestConfigBuilder(stock, interlock, banner, logger).initialize()
 
         assertThat(result).isSameInstanceAs(jobs)
         inOrder(interlock, banner, stock) {
@@ -123,7 +156,7 @@ class KusiTestDecoratorsTest {
         val stock = mock<ConfigBuilderImpl>()
         val interlock = mock<KusiTestInterlock>()
 
-        KusiTestConfigBuilder(stock, interlock, mock()).applyConfiguration()
+        KusiTestConfigBuilder(stock, interlock, mock(), logger).applyConfiguration()
 
         inOrder(interlock, stock) {
             verify(interlock).apply()
@@ -137,7 +170,7 @@ class KusiTestDecoratorsTest {
         val interlock = mock<KusiTestInterlock>()
         whenever(interlock.apply()).thenThrow(IllegalStateException("real pump"))
 
-        val thrown = runCatching { KusiTestConfigBuilder(stock, interlock, mock()).initialize() }.exceptionOrNull()
+        val thrown = runCatching { KusiTestConfigBuilder(stock, interlock, mock(), logger).initialize() }.exceptionOrNull()
 
         assertThat(thrown).isInstanceOf(IllegalStateException::class.java)
         verifyNoInteractions(stock)
