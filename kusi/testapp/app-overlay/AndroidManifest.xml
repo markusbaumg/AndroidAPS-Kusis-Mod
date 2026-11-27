@@ -57,21 +57,20 @@
         <!-- No widgets at all. A placed widget of the test app looks like the real one (kusi widget with two bolus
              buttons, lock screen widget, stock BG/IOB widgets): a bolus there is only virtual, and its IOB and SMB
              history are the virtual pump's. Taking either for the real app is a dosing decision on wrong data. -->
-        <receiver
-            android:name="app.aaps.kusi.widget.KusiWidget"
-            tools:node="remove" />
-        <activity
-            android:name="app.aaps.kusi.widget.KusiWidgetConfigureActivity"
-            tools:node="remove" />
-        <receiver
-            android:name="app.aaps.ui.widget.LockWidget"
-            tools:node="remove" />
+        <!-- The kusi home widget and its settings screen stay (owner request 27 Nov 2026): it carries an orange "TEST"
+             in front of the profile name (string kusi_widget_badge, set by kusi4test.init.gradle). Its quick bolus is
+             switched off in code and the wizard activity below is removed, so the widget cannot start a treatment. -->
+        <!-- The lock screen widget stays too (owner request): its meta line starts with an orange "TEST". -->
+        <!-- The widget's bolus confirmation and wizard entry stay (owner request): they only reach the virtual pump here. -->
+        <!-- Own task names, so their tasks can never be mixed up with the real app's widget dialogs. -->
         <activity
             android:name="app.aaps.kusi.widget.WidgetBolusActivity"
-            tools:node="remove" />
+            android:taskAffinity="app.aaps.kusi4test.wbolus"
+            tools:replace="android:taskAffinity" />
         <activity
             android:name="app.aaps.kusi.widget.WidgetWizardActivity"
-            tools:node="remove" />
+            android:taskAffinity="app.aaps.kusi4test.wwizard"
+            tools:replace="android:taskAffinity" />
         <receiver
             android:name="app.aaps.ui.widget.Widget"
             tools:node="remove" />

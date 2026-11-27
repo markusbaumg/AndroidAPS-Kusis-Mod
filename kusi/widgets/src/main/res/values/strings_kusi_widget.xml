@@ -86,4 +86,6 @@
     <string name="kusi_widget_use_black">Use black color</string>
     <string name="kusi_widget_name">AAPS kusi</string>
     <string name="kusi_widget_description">AAPS kusi glass widget: glucose, time in range, IOB, quick bolus</string>
+    <!-- KUSI: test app. Empty in the real build; the test build sets it to "TEST" (kusi4test.init.gradle) so a placed test widget cannot be taken for the real one. -->
+    <string name="kusi_widget_badge" translatable="false"></string>
 </resources>
