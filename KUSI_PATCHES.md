@@ -750,7 +750,7 @@ owner gets `[{"type":"insulin"},{"type":"carbs"},{"type":"bolus_wizard"},{"type"
 
 | File | Symbol | Kind | Why | Guarding test |
 |---|---|---|---|---|
-| `implementation/src/commonMain/.../maintenance/migration/PreferenceMigrations.kt` | `migrate`: one call appended | hook, marked `// KUSI: quick-launch`; logic in the new `.../migration/kusi/KusiQuickLaunchMigration.kt` | carries the 3.4 buttons onto the toolbar once. Taken only from a store holding the four switches 3.4 stored together (treatment, insulin, carbs, wizard; 4.x stores them one by one, only when changed), so a fresh 4.x install keeps the stock toolbar and an empty store gains nothing (stock `PreferenceMigrationsTest`). A toolbar already in the store is left as it is. All switches off: nothing written. Never throws (it runs inside `MainApp`'s start); an error is logged and the stock toolbar applies | `KusiQuickLaunchMigrationTest` (`:implementation`, 31 tests), `KusiQuickLaunchFormatTest` (`:app`, 7 tests: the port's `QuickLaunchSerializer.fromJson` reads the written text back as exactly Insulin, Carbs, Wizard, gear; `toJson` of those actions writes the same text; the toolbar's load validation keeps them) |
+| `implementation/src/commonMain/.../maintenance/migration/PreferenceMigrations.kt` | `migrate`: one call appended | hook, marked `// KUSI: quick-launch`; logic in the new `.../migration/kusi/KusiQuickLaunchMigration.kt` | carries the 3.4 buttons onto the toolbar once. Taken only from a store holding the four switches 3.4 stored together (treatment, insulin, carbs, wizard; 4.x stores them one by one, only when changed), so an empty store gains nothing (stock `PreferenceMigrationsTest`) and a fresh 4.x install keeps the stock toolbar while at least one of the four has never been changed (see "Accepted limit" below). A store with some of the switches but not all four gets one debug line naming the missing ones. A toolbar already in the store is left as it is. All switches off: nothing written. Never throws (it runs inside `MainApp`'s start); an error is logged and the stock toolbar applies | `KusiQuickLaunchMigrationTest` (`:implementation`, 34 tests), `KusiQuickLaunchFormatTest` (`:app`, 7 tests: the port's `QuickLaunchSerializer.fromJson` reads the written text back as exactly Insulin, Carbs, Wizard, gear; `toJson` of those actions writes the same text; the toolbar's load validation keeps them) |
 | `implementation/src/commonMain/.../sharedPreferences/PreferencesImpl.kt` | `prefsList` seed: `+ KusiQuickLaunchBooleanNonKey.entries` | one line, marked `// KUSI: quick-launch`; key in the new `core/keys/.../kusi/KusiQuickLaunchKeys.kt` | the done flag `kusi_quick_launch_migrated` must be registered to be exported: a settings file of this build carries it, so its import never converts Treatments-sheet switches; a 3.4 file does not, so its import brings the buttons like the update in place | `KusiQuickLaunchMigrationTest` ("the done flag and the toolbar are registered and exported") |
 | `app/src/testFull/.../keys/RawPreferenceStoreScanTest.kt` | `allowed`: one entry | guard list entry, marked `// KUSI: quick-launch migration` | the migration takes the raw store, like the other migrations | itself |
 | `app/src/testFull/resources/prefs-schema.txt` | one line `kusi_quick_launch_migrated\|KusiQuickLaunchBooleanNonKey\|true` | snapshot | the new key, exported | `PreferenceKeySnapshotTest` |
@@ -762,6 +762,21 @@ New files (no core touch): `core/keys/.../kusi/KusiQuickLaunchKeys.kt`,
 
 Log line after the update (AAPS log, tag CORE, once):
 `KUSI: quick-launch: 3.4 overview buttons carried over to 'quick_launch_actions' = [{"type":"insulin"},{"type":"carbs"},{"type":"bolus_wizard"},{"type":"quick_launch_config"}]`
+If instead the log shows `KUSI: quick-launch: not a 3.4 store (missing ...), the toolbar is left at the port's
+default` (DEBUG, on every start), the store lacked one of the four switches and nothing was carried over.
+
+The premise that the owner's store holds all four switches was checked read-only on 28 Nov in the copy of his phone
+data on emulator-5580 (`shared_prefs/info.nightscout.androidaps_preferences.xml`, the 3.4 file the port moves into its
+store on the first start): all six `show_*_button` stored as booleans (treatment false, insulin true, carbs true,
+wizard true, calibration false, cgm false), no `quick_launch_actions`, `simple_mode` false.
+
+Accepted limit: the 3.4 check is "all four switches stored, no done flag, no toolbar". A fresh 4.x install reaches the
+same state once all four have been changed in the Treatments-sheet settings, because the port never writes the stock
+toolbar (`MainViewModel.refreshQuickLaunch` writes only when its check drops an item). The next start then puts the
+switches that are on onto the toolbar, once, and sets the flag. Display only (the same buttons as the Treatments
+sheet; the toolbar setup changes them), and not the owner's case. Not tightened with a 3.x-only key on purpose: a
+wrong guess there would cost the owner his buttons. Pinned by `accepted limit - a fresh install that has changed all
+four Treatments-sheet switches is taken for a 3_4 store, once`.
 
 Merge notes for this track:
 - `PreferenceMigrations.migrate`: the call is appended after the `KusiGraphConfigMigration` line; order does not
