@@ -299,3 +299,19 @@ build. The items that change loop inputs or loop timing are `DOSING:` commits wi
 Note on the "Held back: `ns-wakelock`" text of track phone-safety above: it proposes adding `"settings"` to the
 event switch of `timeoutFor`. `settings` is not a socket event; it is the `colName` of a `create`/`update` frame, so
 this track checks the payload instead (`NsSocketWakeLock.isSettingsFrame`).
+
+## phone-battery: not ported, with the reason
+
+- `ns-pointer-writes` (kusi 3.4 4ae724fb56 + 53955413a9, "write the sync pointer per uploaded record, every 50
+  skipped records otherwise"). Checked what the 4.x store does first: `shared/impl/src/commonTest/.../kusi/StoreWriteCoalescingTest.kt`.
+  A put sends a request into a CONFLATED channel and one saver writes the whole map, so puts that arrive while
+  a save runs give exactly one more save with the last value (1,000 puts during one save: 2 saves), but puts that
+  arrive while no save runs each give their own save (no time debounce: 50 spaced puts, 50 saves). A skip walk
+  that writes faster than a save takes is cut to about walk time / save time saves (1 ms per record against a
+  5 ms save: 200 saves for 1,000 records, in virtual time); a walk with an upload per record saves once per record,
+  which 3.4 kusi kept as well. So 4.x coalesces part of what the 3.4 commit saved, not all. What 4.x does not
+  have at all is the cost that made the 3.4 commit urgent: a `SharedPreferences` commit with a main-thread
+  listener callback and an `EventPreferenceChange` per write (`PreferencesImpl.put` of a `LongNonPreferenceKey`
+  is a store put plus a flow value; no bus event). Porting the rest means rewriting the ten walk loops of
+  `DataSyncSelectorV3` (a core file) with the full-sync generation lock of 53955413a9; that is not a thin hook,
+  so it is left as an owner decision. The real save time on the phone (and so the factor) is not measured.
