@@ -198,3 +198,80 @@ running them against the unpatched `UnscentedKalmanFilterPlugin.kt`). The stock 
 **Needs the phone.** The effect numbers are from synthetic data only. On the phone: after the next install, the
 log line `UKF: Loaded session ... (R=...)` against the last `UKF: Session ..., R=...` line before it (logged every
 100 readings), and loop runs as usual. The saving itself (fewer store saves) is only visible in I/O statistics.
+
+
+## (3) Phone step counter and accelerometer only when the activity monitor needs them
+
+Commit subject: `DOSING: register the phone step counter and accelerometer only when the activity monitor needs them`
+
+**What.** Stock 4.x registers the accelerometer (`PhoneMovementDetector`, `SENSOR_DELAY_NORMAL`, about 5 Hz) at
+every start in `MainApp.doInit`, unconditionally, and the step counter (`StepService`) at start and on every resume
+of the main screen once `ACTIVITY_RECOGNITION` is granted. Now `app/.../kusi/sensors/KusiPhoneSensors.kt` does
+both (the stock registration code is replaced by one call; MainApp's accelerometer block is gone):
+
+| sensor | registered when | unregistered |
+|---|---|---|
+| step counter | `steps_graph_from_smartphone` on, or `activity_detection` on, or step source not "watch" (and the permission granted) | never in a running process (as stock) |
+| accelerometer | `activity_detection` on and step source not "watch" | when that stops being true |
+
+With the defaults (detection off, steps graph on, source "automatic") the step counter is registered exactly as
+before and the accelerometer is not registered. The settings are read through `Preferences.get` as the AutoISF
+plugin reads them (simple mode included), at start, on every resume, and on a change of any of the three keys or
+of simple mode. Port of the kusi 3.4.2.6 commit 80d734ad9e, adapted: 4.x has the step source setting (3.4 did
+not), and 4.x `StepService` cannot forget its last count (3.4 added `resetBaseline` to it, a core change), so the
+step counter is never unregistered and is needed more widely than on 3.4.
+
+**Why (mechanism of the saving).** An unneeded accelerometer listener keeps the sensor sampling at about 5 Hz,
+and while the CPU is awake every sample is a callback on the main thread (registered without a handler). With
+detection off (the default) that is now gone. The step counter is an on-change, low-rate sensor; it stays
+registered in every case except "graph off, detection off, source watch". Not measured on a device.
+
+**Who reads the sensors** (all in `OpenAPSAutoISFPlugin`, checked by reading every caller of `StepService` and
+`PhoneMovementDetector`):
+- `PhoneMovementDetector.phoneMoved()` decides the dose in one place only: in `activityMonitor`, inside the
+  branch chain after `if (!activityDetection)`, as `else if (!steps.fromWatch && !phoneMoved)` ("phone seems not
+  to be carried": ratio 1.0). With detection off that branch is never reached. With source "watch" the steps
+  are from the watch whenever they exist, so it is not reached either. Otherwise `phone_moved` is only shown:
+  the APS screen (`OpenAPSViewModel`), the profile JSON (`OapsProfileAutoIsf.phone_moved`, not read by
+  `DetermineBasalAutoISF`) and the activity log line.
+- `StepService` (phone steps): the "Smartphone" steps record when the graph setting is on; the steps of the run
+  when the source is phone, or automatic without fresh watch data. Those feed the activity ratio (detection on
+  only), the `query_got_up` automation state while "Sleeping" is "True" (with detection off as well), the log and
+  the APS screen. With the graph off and the source "watch" none of these reads the phone.
+
+**Effect on dose and timing.**
+- Steady state (no setting changed since the app started): none. Every reader that can change the dose sees
+  the same values as stock: the accelerometer is registered whenever `phoneMoved` can decide, the step counter
+  whenever phone steps can be read, and both from the same moment as stock (`doInit`, then every resume).
+- Activity monitor off: nothing changes for the dose, in any case, including after setting changes: the ratio
+  is 1.0 without reading `phoneMoved`, and the step counter runs whenever phone steps can be read. Only the
+  displayed `phone_moved` is now false (no accelerometer), where stock showed whether the phone moved.
+- After switching the accelerometer on while the app runs (detection on, or the source away from "watch", or a
+  simple mode switch): `PhoneMovementDetector` starts from "not moved" (stock: it knew the last 15 min). Until
+  the phone first moves past its threshold, at most 15 min, a run with phone steps reads "phone seems not to be
+  carried" and uses ratio 1.0 where stock might have used the step ratio. The step ratios are
+  `1 - 0.3 x activity_scale_factor` and `1 - 0.15 x ...` (activity, less insulin) and `1 + 0.2 x
+  inactivity_scale_factor` and `1 + 0.1 x ...` (inactivity, more insulin). So for at most 15 min after such a
+  switch the ratio is neutral instead of up to 0.3 x activity_scale_factor lower or 0.2 x inactivity_scale_factor
+  higher. Carrying the phone ends it at once. Not on a restart (both register at start).
+- After the step counter is registered while the app runs, which can only happen from "graph off, detection off,
+  source watch": phone steps count from that moment (stock: from the start). For the phone steps to change the
+  dose, detection must be on and the source not "watch", a second change. If that second change comes within
+  60 min of the first, the phone's last-hour count is short for the rest of that hour: more "inactivity", less
+  "activity" than stock would see. Bound: within 60 min of the first of two setting changes, ratio at most
+  `0.2 x inactivity_scale_factor + 0.3 x activity_scale_factor` apart. The AutoISF "initialising" guard (60 min
+  after the app start) does not cover it, as it does not after a permission grant in stock either.
+- Loop timing: not touched.
+
+**How to revert.** `git revert` this commit: `ActivityMonitoringRegistrar` and the MainApp block come back as they
+were; `KusiPhoneSensors` and its test go with it.
+
+**Tests.** `app/src/test/.../kusi/sensors/KusiPhoneSensorsTest.kt`: the two rules over every combination of the
+three settings, the defaults (step counter as stock, no accelerometer), detection with phone steps (both, as
+stock), all off with the watch (nothing), settings changes (accelerometer on and off, step counter never
+unregistered), a simple mode switch, the permission arriving on a later resume, five resumes register nothing
+twice, a missing sensor, and a source scan that fails on the stock code (MainApp and `ActivityMonitoringRegistrar`
+call `registerListener` themselves there).
+
+**Needs the phone.** `dumpsys sensorservice` with detection off: no AAPS accelerometer connection, the step
+counter connection still there; with detection on: both. The activity monitor's log lines with detection on.
