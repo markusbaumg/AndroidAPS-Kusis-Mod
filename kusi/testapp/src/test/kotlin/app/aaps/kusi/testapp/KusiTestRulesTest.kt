@@ -12,6 +12,7 @@ import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.UnitDoubleKey
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
+import java.io.File
 
 class KusiTestRulesTest {
 
@@ -166,5 +167,25 @@ class KusiTestRulesTest {
         assertThat(KusiTestRules.isSwitchOnRefused("VirtualPumpPlugin", "PUMP")).isFalse()
         assertThat(KusiTestRules.isSwitchOnRefused("OpenAPSAutoISFPlugin", "APS")).isFalse()
         assertThat(KusiTestRules.isSwitchOnRefused("XdripSourcePlugin", "BGSOURCE")).isFalse()
+    }
+
+    @Test
+    fun `only a folder with test in its name is a test folder`() {
+        for (path in listOf("Documents/AAPS4Test", "Documents/aaps_test", "Documents/AAPS/test", "1234-5678:AAPS-TEST", "Documents/AAPS4Test/"))
+            assertThat(KusiTestRules.isTestFolder(path)).isTrue()
+        // the real app's folder, its parents, nothing chosen, and a test folder ABOVE a real one
+        for (path in listOf("Documents/AAPS", "Documents", "/", "", null, "1234-5678:AAPS", "Documents/test/AAPS"))
+            assertThat(KusiTestRules.isTestFolder(path)).isFalse()
+    }
+
+    @Test
+    fun `a test export is named so that any import list shows it as a test file`() {
+        assertThat(KusiTestRules.exportFileName("2026-11-27_140501", "full")).isEqualTo("2026-11-27_140501_full_kusi4test")
+    }
+
+    @Test
+    fun `the APS results go to a test folder next to the real one`() {
+        val real = File("/storage/emulated/0/Documents/AAPS", File.separator + "results")
+        assertThat(KusiTestRules.testResultPath(real).path).isEqualTo("/storage/emulated/0/Documents/AAPS_kusi4test/results")
     }
 }

@@ -1,5 +1,7 @@
 package app.aaps.kusi.testapp
 
+import java.io.File
+
 /**
  * KUSI: test app. The fixed rules of the "AAPS 4 Test" build, as plain data and pure functions so each is proven by a
  * unit test (KusiTestRulesTest).
@@ -108,4 +110,32 @@ object KusiTestRules {
 
     /** The ConfigBuilder key of a plugin, as ConfigBuilderImpl.composedKeyFor builds it. */
     fun configBuilderKey(type: String, className: String): String = "${type}_$className"
+
+    // ---- Files ----
+
+    /** The word the test app's AAPS directory must have in its name before the test app writes anything there. */
+    const val TEST_FOLDER_WORD = "test"
+
+    /** The folder the README tells the owner to pick (any folder with "test" in its name is accepted). */
+    const val SUGGESTED_TEST_FOLDER = "Documents/AAPS4Test"
+
+    /** The end of every settings export file name of the test app ("2026-11-27_140501_full_kusi4test.json"). */
+    const val EXPORT_FILE_SUFFIX = "_kusi4test"
+
+    /**
+     * Whether the AAPS directory of the test app (as FileListProvider.directoryPath shows it: "Documents/AAPS4Test",
+     * "1234-5678:AAPS_test", or a raw URI) is a test folder: its last part has "test" in it, case ignored. The real app's
+     * "Documents/AAPS" is not, so the test app never writes there, even when the owner points it there to import.
+     */
+    fun isTestFolder(directoryPath: String?): Boolean {
+        if (directoryPath.isNullOrBlank()) return false
+        val last = directoryPath.trimEnd('/', ':').split('/', ':').lastOrNull().orEmpty()
+        return last.contains(TEST_FOLDER_WORD, ignoreCase = true)
+    }
+
+    /** The settings export name without extension, as FileListProviderImpl builds it, with [EXPORT_FILE_SUFFIX]. */
+    fun exportFileName(timestamp: String, flavor: String): String = "${timestamp}_$flavor$EXPORT_FILE_SUFFIX"
+
+    /** The engineering-mode APS result folder: Documents/AAPS_kusi4test/results instead of the fixed Documents/AAPS/results. */
+    fun testResultPath(realResultPath: File): File = File(realResultPath.parentFile?.parentFile, "AAPS$EXPORT_FILE_SUFFIX/results")
 }
