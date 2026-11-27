@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: language. German for stock wear strings that the port has no German for yet (they are missing in the stock
+     values-de-rDE/strings.xml), so the German watch shows no English on the wizard and bolus confirm, the wizard input,
+     the loop status, running mode, scene and profile switch screens, the tile settings and the watch's notifications.
+     In values-de (as the other kusi German strings), so de-CH and de-AT get them too; a later stock translation in
+     values-de-rDE wins on de-DE only. Terms as in the phone's German (core/ui values-de-rDE). Strings that read the same
+     in German (formats such as "%1$d g", "COB (%1$.1f g)", "IC: %1$s | ISF: %2$s", "Rate", "SMB") are not repeated
+     here. Not translated on purpose: the names of the complication data sources and the Data Layer channel name (the
+     notification text below names that channel). -->
+<resources>
+    <!-- wizard confirm page (AcceptActivity, calculation card) -->
+    <string name="wizard_result_new_iob">IOB danach: %1$s U</string>
+    <string name="wizard_result_carbs">KH (%1$d g)</string>
+    <string name="wizard_result_subtotal">Zwischensumme</string>
+    <string name="constraint_applied">Beschränkung angewendet!</string>
+
+    <!-- wizard input (WizardActivity) and its settings -->
+    <string name="wizard_carbs_type_bread">Brot</string>
+    <string name="wizard_carb_time">KH-Zeit\n[min]</string>
+    <string name="wizard_set_alarm">Erinnerung stellen</string>
+    <string name="pref_wizard_carbs_type">Rechner Mahlzeitentyp</string>
+    <string name="pref_wizard_carb_time">Rechner KH-Zeitpunkt</string>
+
+    <!-- loop status screen -->
+    <string name="loop_status_error">Status konnte nicht geladen werden</string>
+    <string name="loop_status_tbr_continues">Temporäre Basalrate läuft weiter</string>
+    <string name="loop_status_tbr_cancel">Normale Basalrate wird gesetzt</string>
+    <string name="loop_status_no_last_run">k. A.</string>
+    <string name="loop_status_lgs">Unterbrechung bei Tief (LGS)</string>
+    <string name="loop_status_dst_suspended">Pausiert (Zeitumstellung)</string>
+    <string name="loop_status_last_enact">Letzte Ausführung</string>
+    <string name="loop_status_oaps_reason">OpenAPS-Begründung</string>
+    <string name="loop_status_scene_until_ended">Bis beendet</string>
+    <string name="loop_status_scene_follow_up">Folgeszene</string>
+    <string name="loop_status_profile_returns_to">Zurück zu</string>
+    <string name="loop_status_set_by_scene">Von der aktiven Szene gesetzt</string>
+
+    <!-- running mode, scenes, profile switch -->
+    <string name="running_mode_resume">Loop fortsetzen</string>
+    <string name="action_running_mode_selected">AAPS-Modus angefordert</string>
+    <string name="action_scene_confirmation">Szene angefordert</string>
+    <string name="action_confirm_timeshift">Zeitverschiebung: %1$s</string>
+    <string name="action_timeshift_hours">Verschiebung\n[Std.]</string>
+
+    <!-- menus, tiles, settings -->
+    <string name="menu_bg_graph">BZ-Kurve</string>
+    <string name="pref_complication_bg_graph_hours">BZ-Kurve Zeitraum</string>
+    <string name="pref_tile_settings">Kacheln</string>
+    <string name="tile_settings">Kachel-Einstellungen</string>
+    <string name="tile_tap_action">Aktion beim Tippen</string>
+    <string name="pref_complication_type_priority">Priorität des Komplikationstyps</string>
+    <string name="pref_complication_type_priority_warning">Eine Änderung gilt, wenn du das nächste Mal eine Datenquelle wählst. Dieselbe noch einmal zu wählen reicht nicht: wähle zuerst eine andere Datenquelle, dann die gewünschte.</string>
+    <string name="complication_type_priority_value">Wert oder Anzeige</string>
+    <string name="complication_type_priority_icon">Symbol</string>
+    <string name="cwf_complication_layout_description">Position und Grösse der Komplikationen, aus dem geladenen Custom Watchface.</string>
+
+    <!-- notifications of the watch app -->
+    <string name="contacting_master">Verbinde mit Master…</string>
+    <string name="open_loop_channel_description">Benachrichtigung für Open-Loop-Anfragen</string>
+    <string name="datalayer_notification_text">AAPS läuft im Vordergrund. Benachrichtigung ausblenden: Entwickleroptionen, App-Benachrichtigungen, Zulässige Uhr-Apps, AAPS wählen, Kanal „Data Layer Foreground Service“ ausschalten.</string>
+    <string name="eat_reminder_silence">Stumm</string>
+    <string name="eat_reminder_stop">Stopp</string>
+    <string name="eat_reminder_rings_at">Klingelt um %1$s</string>
+    <string name="eat_reminder_countdown_channel">Zeit zum Essen, läuft</string>
+    <string name="eat_reminder_channel_silent">Zeit zum Essen bei „Nicht stören“</string>
+    <string name="phone_alarm_channel">Alarme vom Telefon</string>
+    <string name="phone_alarm_channel_silent">Alarme vom Telefon bei „Nicht stören“</string>
+    <string name="phone_alarm_silence">Stumm</string>
+    <string name="phone_alarm_mute">%1$d min stumm</string>
+</resources>
