@@ -243,11 +243,12 @@ class KusiWidgetLayoutTest {
     }
 
     /**
-     * The launcher turns these into the default and the smallest number of rows. 170 dp put the widget at 5 x 3 on the
-     * owner's S24 and it could not be made 2 rows high; 110 dp is what 3.4 declared when its 5 x 2 widget was placed.
+     * Pins the provider literals only; it cannot show what a launcher does with them. 170 dp put the widget at 5 x 3
+     * on the owner's S24 and it could not be made 2 rows high. 110 dp is the stock value: measured to give 2 rows on
+     * the Pixel launcher, and what 3.4 declared until 24 Oct. That One UI gives 5 x 2 with it is an assumption.
      */
     @Test
-    fun `provider declares the heights that give two rows`() {
+    fun `provider heights are pinned at the stock 110 dp`() {
         val attrs = HashMap<String, String>()
         val xml = RuntimeEnvironment.getApplication().resources.getXml(R.xml.kusi_widget_info)
         while (xml.next() != org.xmlpull.v1.XmlPullParser.START_TAG) Unit
@@ -262,5 +263,29 @@ class KusiWidgetLayoutTest {
         // horizontal | vertical
         assertThat(xml.getAttributeIntValue("http://schemas.android.com/apk/res/android", "resizeMode", 0)).isEqualTo(3)
         assertThat(attrs.keys).doesNotContain("maxResizeHeight")
+    }
+
+    /**
+     * The provider declares 110 dp, less than the layout is drawn for. Measured here: from 130 dp up nothing is cut;
+     * below that the bottom row (IOB / COB / TDD) leaves the card first, the BG value itself stays whole. Only a
+     * launcher with a 1 row size between 110 and 130 dp could show that (S24: 1 row 93 dp, 2 rows 207 dp).
+     */
+    @Test
+    fun `below the declared rows - everything fits from 130 dp, the BG stays whole at 110 dp`() {
+        for (stats in listOf(young, grown)) for (age in listOf(1L, 17L)) {
+            assertNoTextCut(render(128.0, age, stats, 406, 130), "406x130 age $age")
+            val v = render(128.0, age, stats, 406, 110)
+            val bg = text(v, R.id.bg)
+            assertThat(bg.text.toString()).isEqualTo("7,1")
+            assertThat(bg.height).isAtLeast(bg.layout.height + bg.compoundPaddingTop + bg.compoundPaddingBottom)
+            val own = span(v, bg)
+            var p = bg.parent
+            while (p is View) {
+                val outer = span(v, p)
+                assertWithMessage("bg inside ${p.javaClass.simpleName} at 406x110").that(own.first >= outer.first && own.last <= outer.last).isTrue()
+                if (p === v) break
+                p = p.parent
+            }
+        }
     }
 }
