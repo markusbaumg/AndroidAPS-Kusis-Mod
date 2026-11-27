@@ -38,7 +38,11 @@ class KusiQuickLaunchMigrationTest {
     private val done = KusiQuickLaunchMigration.DONE_KEY
     private val logger = mock<AAPSLogger>()
 
-    /** The six switches as they are in the owner's 3.4 store (shared_prefs of the phone copy, 27 Nov 2026). */
+    /**
+     * The six switches as they are in the owner's 3.4 store: all six stored as booleans in
+     * `shared_prefs/info.nightscout.androidaps_preferences.xml` of the copy of his phone data on emulator-5580 (read
+     * there on 28 Nov 2026; the file the port moves into its own store on the first start), no `quick_launch_actions`.
+     */
     private val ownerFlags: Map<String, Any?> = mapOf(
         "show_treatment_button" to false,
         "show_insulin_button" to true,
@@ -163,10 +167,11 @@ class KusiQuickLaunchMigrationTest {
         assertThat(migrated(mapOf("simple_mode" to true, "units" to "mg/dl")).getAll())
             .containsExactly("simple_mode", true, "units", "mg/dl")
         verify(logger, never()).info(any<LTag>(), any<String>())
+        verify(logger, never()).debug(any<LTag>(), any<String>())
     }
 
-    @Test fun `a fresh install that turns on Treatments-sheet switches later keeps the stock toolbar`() {
-        // 4.x stores a switch only when it is changed, one by one
+    @Test fun `a fresh install keeps the stock toolbar while one of the four Treatments-sheet switches has never been changed`() {
+        // 4.x stores a switch only when it is changed, one by one; show_treatment_button is never changed here
         val store = migrated(emptyMap())
         store.putBoolean("show_insulin_button", true)
         KusiQuickLaunchMigration.migrate(store, logger)
@@ -176,6 +181,43 @@ class KusiQuickLaunchMigrationTest {
         KusiQuickLaunchMigration.migrate(store, logger)
         assertThat(store.contains(new)).isFalse()
         assertThat(store.contains(done)).isFalse()
+    }
+
+    @Test fun `accepted limit - a fresh install that has changed all four Treatments-sheet switches is taken for a 3_4 store, once`() {
+        // Pins the documented limit (KDoc "Accepted limit", KUSI_PATCHES): the store then looks like a 3.4 store, because
+        // the port never writes the stock toolbar. The switches that are on go onto the toolbar once; after that, the flag
+        // keeps a later change of the toolbar or of the switches from being overwritten.
+        val store = migrated(emptyMap())
+        store.putBoolean("show_treatment_button", true)
+        store.putBoolean("show_insulin_button", false)
+        store.putBoolean("show_carbs_button", true)
+        KusiQuickLaunchMigration.migrate(store, logger)
+        assertThat(store.contains(new)).isFalse()
+        store.putBoolean("show_wizard_button", false)
+        KusiQuickLaunchMigration.migrate(store, logger)
+        assertThat(store.getAll()[new]).isEqualTo("""[{"type":"treatment"},{"type":"carbs"},{"type":"quick_launch_config"}]""")
+        assertThat(store.getAll()[done]).isEqualTo(true)
+        val own = """[{"type":"quick_launch_config"}]"""
+        store.putString(new, own)
+        store.putBoolean("show_wizard_button", true)
+        KusiQuickLaunchMigration.migrate(store, logger)
+        assertThat(store.getAll()[new]).isEqualTo(own)
+    }
+
+    @Test fun `a store with some of the switches but not all four - one debug line naming the missing ones, nothing written`() {
+        val store = migrated(mapOf("show_insulin_button" to true, "show_cgm_button" to false))
+        assertThat(store.getAll()).containsExactly("show_insulin_button", true, "show_cgm_button", false)
+        val line = argumentCaptor<String>()
+        verify(logger, times(1)).debug(eq(LTag.CORE), line.capture())
+        assertThat(line.firstValue).isEqualTo(
+            "KUSI: quick-launch: not a 3.4 store (missing show_treatment_button, show_carbs_button, show_wizard_button), the toolbar is left at the port's default"
+        )
+        verify(logger, never()).info(any<LTag>(), any<String>())
+    }
+
+    @Test fun `a store with all four switches gets no 'not a 3_4 store' line`() {
+        migrated(ownerFlags)
+        verify(logger, never()).debug(any<LTag>(), any<String>())
     }
 
     @Test fun `a 3_4 store of a client (no CGM and calibration switches) is taken`() {

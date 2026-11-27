@@ -36,7 +36,16 @@ import kotlinx.serialization.json.put
  * Treatment, Insulin, Carbs, Wizard; CGM and calibration were hidden on a client) is taken for a 3.4 store. A fresh
  * 4.x install has none, and gets them only one by one. Nothing is written into a store without them, not even
  * [DONE_KEY]: like every migration of the list, this one is guarded by its own data, and an empty store gains nothing
- * (`PreferenceMigrationsTest`).
+ * (`PreferenceMigrationsTest`). A store that holds some of the switches but not all four gets one debug line naming
+ * the missing ones, so the log says why nothing was carried over.
+ *
+ * Accepted limit: a fresh 4.x install keeps the stock toolbar only while at least one of the four has never been
+ * changed in the Treatments-sheet settings. Once all four have been changed (and the toolbar never set, which the
+ * port does not write for the stock default), that store looks like a 3.4 store, and the next start puts the switches
+ * that are on onto the toolbar, once. Display only: the same buttons as the Treatments sheet, and the toolbar setup
+ * changes them. Not the owner's case: his store holds all four from 3.4, so [DONE_KEY] is set at the first start after
+ * the update. Telling the two apart would need a 3.x-only key that every 3.4 store holds, and a wrong guess there would
+ * cost the owner his buttons.
  *
  * ## What this does
  *
@@ -89,7 +98,13 @@ object KusiQuickLaunchMigration {
         try {
             if (sp.contains(DONE_KEY)) return
             val values = sp.getAll()
-            if (SIGNATURE.any { it !in values }) return
+            val missing = SIGNATURE.filter { it !in values }
+            if (missing.isNotEmpty()) {
+                // Says why there is no carry-over line in a store that holds some of the switches; silent on an empty one.
+                if (OLD_BUTTONS.any { it.key in values })
+                    aapsLogger.debug(LTag.CORE, "KUSI: quick-launch: not a 3.4 store (missing ${missing.joinToString()}), the toolbar is left at the port's default")
+                return
+            }
             try {
                 migrateOnce(sp, values, aapsLogger)
             } finally {
