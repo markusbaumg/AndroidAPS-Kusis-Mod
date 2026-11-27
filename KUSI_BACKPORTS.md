@@ -398,3 +398,22 @@ combov2,insight,eopatch,virtual}/`, `app/src/androidTest*`, `.circleci/`, `.gith
 - e433c13454 Fix Node.js warning (set using use Node.js 24)
 - bbfef61eca iOS: send logs through the share sheet instead of refusing
 - a19598b2f0 iOS CI: run the Apple-only tests of three modules that ran on no machine
+
+## Round 2 notes (track r2-dash-fixes, branch `kusi/4.0.0-r2-dash-fixes`)
+
+Appended, the sections above are left as round 1 wrote them. Details in `DOSING_REVIEW_R2.md`.
+
+- **dec98d6397 (section 2) is ported** in round 2 as its own `DOSING:` commit (`git cherry-pick -x`; patch-id of
+  the two upstream files equal to upstream), after the owner's go-ahead, with `KusiProgramBolusPulsesTest`.
+  **Correction** of the analysis in section 2: "for every amount the old code accepted, the pulse count is the same"
+  holds on the 0.05 U grid (re-checked for 3450 accepted amounts in six forms), not off it: the old code also took
+  `[step + 0.0005, step + 0.001)` (e.g. 1.0007 U as 1.00 U), which the new code refuses. No caller sends an off-grid
+  amount (every bolus is floored by `Round.floorTo` in `PumpWithConcentrationImpl.deliverTreatment` first).
+- **PR #5506 (sections 2 and 4)**: the Dash half does **not** need the o5 Dash/O5 split. Its files are byte-equal in
+  4.0.0 and in the PR base dcd7c822da except `BasalProgram.kt`; a discarded dry run applied it, hand-merged
+  `BasalProgram.rateAt`, and the Dash and common module tests passed (dash 152, common 91). Not ported: no part of it
+  restores manual delivery while keeping the DST helper's loop pause; options in `DOSING_REVIEW_R2.md` section 2.
+- **f653737d87 (o5 table)**: "the loop then believes a TBR runs" is true for IOB in 4.0.0 and in the installed 3.4
+  build, but that comes from the PumpSync record written when the command is sent, which f653737d87 does not change.
+  It changes only the result of the same loop run (no SMB attempt, no misleading "SMB delivery status uncertain"
+  alarm). It applies here with offsets only. Not ported; `DOSING_REVIEW_R2.md` section 3.

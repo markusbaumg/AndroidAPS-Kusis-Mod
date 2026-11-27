@@ -78,3 +78,142 @@ the kusi test file stays and still passes.
 
 **Device test.** Not required for the pulse count (the command bytes are compared in the unit test). Not tested on a
 pod. If the owner wants proof on hardware: a 16.15 U bolus into a pod that is **not on the body**.
+
+
+## 2. Dash daylight saving (upstream PR #5506): not implemented, owner decision
+
+No commit. Nothing of #5506 is on this branch; `pump/omnipod` differs from the base only by section 1.
+
+### What 3.4 and 4.0.0 do at a DST change (read on `feature/kusi/3.4.2.6` and in this tree)
+
+- **Both**: Dash `canHandleDST()` is `false` (3.4 `OmnipodDashPumpPlugin.kt:1052`, here `:1095`) and
+  `timezoneOrDSTChanged` only logs. `DstHelperPlugin.dstCheck` runs from KeepAliveWorker about every 5 min; it warns
+  12 h before, and once the DST offset differs from 3 h ago it sets running mode `SUSPENDED_BY_DST` for 180 min (on
+  28 March 2027 in Europe/Zurich: from the first check after 02:00 CET = 03:00 CEST, for 3 h from that check, so
+  until 06:00 to 06:05 CEST). Entering
+  it cancels a running TBR (3.4 `LoopPlugin.suspendLoop`; 4.x `RunningModeReconciler`, bucket `SuspendedNoTbr`). The
+  loop does not run (`pausesLoopExecution`). The pod keeps its old clock, so its basal schedule runs one hour off, until
+  the user presses "Set time" in the Dash tab; after the 3 h the loop runs again with the pod still off if nobody
+  did. "Set time" is suspend + new basal program; the kusi fix e6cd3431a6 (3.4) that ends the suspend TBR and the
+  suspended alert on its confirmation is upstream 1595ccee47 and already in 4.0.0 (`SET_TIME` shares the
+  `SET_BASAL_PROFILE` branch of `handleCommandConfirmation`, covered by `OmnipodDashCommandConfirmationTest`).
+- **The difference** (KUSI_BACKPORTS.md section 4): 3.4 refused the watch, widget and SMS bolus in that window but
+  let the phone's Insulin, Treatment, Wizard, QuickWizard and TempBasal dialogs through (they check only
+  `isPumpSuspended()` / DISCONNECTED_PUMP, and the 3.4 queue has no running-mode gate). 4.0.0 refuses every bolus
+  and every TBR except a cancel in `SUSPENDED_BY_DST`, at the queue (`PumpCommandGate.kt:77`, used by
+  `CommandQueueImplementation` and `RunningModeGuard`) and in the dialogs. The only next mode the user can pick is
+  DISCONNECTED_PUMP (`LoopPlugin.kt:287`), which refuses boluses as well. Extended bolus is not a difference for Dash:
+  the Omnipod capabilities have no `ExtendedBolus` and the driver answers "does not support extended boluses".
+
+### Why nothing was ported
+
+The brief asks for the minimal part of #5506 that restores manual delivery **while keeping the loop's own DST
+safety behaviour**. #5506 has no such part:
+
+- #5506 does not touch `PumpCommandGate` or `DstHelperPlugin`. Manual delivery comes back only as a side effect of
+  `canHandleDST()` becoming `true` once the pod's offset is known: `DstHelperPlugin` then returns at once for Dash
+  (`DstHelperPlugin.kt:68`), so no 12 h warning and no `SUSPENDED_BY_DST` at all. The loop's own DST behaviour is
+  not kept, it is replaced by the driver's.
+- `canHandleDST() = true` is safe only together with the rest of the Dash half: the driver corrects the pod clock by
+  itself (automatic suspend + basal program), and a new loop constraint blocks the loop until that is confirmed.
+  Taking `canHandleDST()` and the constraint without the automatic correction would block the loop from the change
+  until somebody presses "Set time" (on 28 March: from 03:00 at night), and for every time zone change too; that is
+  a kusi invention, not #5506, and no upstream test covers it.
+- So the smallest coherent part is the whole Dash half of #5506. That is not minimal: it is a new automatic pump
+  command flow. Porting it is a separate owner decision (option A below).
+
+**Correction to round 1** (KUSI_BACKPORTS.md section 2 says #5506 is "built on the o5 Dash/O5 split"): the Dash half
+does **not** need the split. The files it changes are byte-equal in 4.0.0 and in the PR's base dcd7c822da, except
+`BasalProgram.kt` (o5 renamed the `segments` field for its Gson state) and `BasalProgramTest.kt` (not in 4.0.0).
+Checked by a dry run on this branch, discarded afterwards (not committed, tree verified clean):
+`git diff dcd7c822da 7e80f7c51b -- pump/omnipod/dash pump/omnipod/common` minus those two files applies with offsets
+only; `BasalProgram.rateAt` and its imports were taken by hand; then
+`gradle-locked.sh :pump:omnipod:common:testDebugUnitTest :pump:omnipod:dash:testDebugUnitTest` compiled and passed:
+dash 152 tests, common 91, 0 failed (new or changed by #5506: `OmnipodDashTimeChangeTest` 11, `OmnipodTimeChangeTest`
+8, `PodTimeChangePersistenceTest` 1, `NeedsBasalCorrectionTest` 22, `OmnipodDashCommandConfirmationTest` 7,
+`OmnipodDashPumpPluginStateTest` 22). Not run in the dry run: `:app:compileFullReleaseKotlin`, any device test.
+
+### What would be needed, per option
+
+**Option A: port the Dash half of #5506** (7ab90a395c + 33875af3af, merge 7e80f7c51b; only on `nightscout/o5`, merged
+there 10 Nov 2026, not in `dev`, not in a release). 15 files, +770 / -55, about 300 of them production code:
+`OmnipodTimeChange.kt` (new, 72 lines), `OmnipodDashPumpPlugin.kt` (120 changed lines),
+`OmnipodDashPodStateManager(Impl).kt` (75),
+`OmnipodDashManagerImpl.kt`, `BasalProgram.kt` (hand-merge), `DashOverviewViewModel.kt`, two strings. One or two
+`DOSING:` commits, a loop-behaviour review, and a device test. What changes:
+1. Delivery: on a pod/phone offset mismatch (checked at start, every 60 s and on Android time events) the driver queues
+   `CommandHandleTimeChange(false)`: status read, `timeChangeInProgress` persisted, then suspend + basal program with the
+   new clock. Not while a bolus runs, a command is unconfirmed, the pod is suspended (unless by its own unfinished
+   correction), an activation runs, or a time change, a suspend or a deactivation is queued. A running TBR is lost
+   (the loop sets a new one). The suspend lasts one BLE exchange (seconds: about 0.003 U of basal at 1 U/h for 10 s).
+   Also on a time zone change while travelling (new: today the pod keeps the old zone until "Set time").
+2. Loop: `OmnipodDashPumpPlugin` becomes a `PluginConstraints` with `isLoopInvocationAllowed` = false while the offsets
+   differ or a correction runs. In 4.x that turns into an auto-forced `DISABLED_LOOP` running mode with the reason
+   "Waiting for the Pod time to update" (`LoopPlugin.kt:461`); the reconciler cancels a TBR on that entry; it reverts
+   by itself once allowed (`LoopPlugin.kt:498`). With the pod in reach the gap is one to a few loop runs. If the
+   correction fails (pod out of reach), the loop stays off and the driver retries every minute; only the first failure
+   sounds (BOLUS_ERROR), then a silent notification. Manual bolus and TBR stay allowed (DISABLED_LOOP passes the gate).
+3. Loop input: `baseBasalRate` (used by the loop, e.g. "basal set correctly") is read with the pod's offset
+   (`BasalProgram.rateAt(date, podOffset)`); identical once the pod clock is right.
+4. TBR records and basal drift (33875af3af): a PUMP_SUSPEND is tracked as a zero rate until delivery resumes, a TBR
+   cancel confirmed while suspended no longer ends that record, a confirmed basal program clears it. By reading (not
+   tested here): in 4.0.0 the expected basal keeps counting the scheduled rate while the pod is suspended, so after a
+   resume `needsBasalCorrection` can see an under-delivery; it corrects only drifts between -0.025 and -0.10 U (1 or 2
+   pulses) and resets larger ones.
+5. Persisted pod state: new Gson fields `timeChangeInProgress`, `basalExpectedUpdatedAt`, `ActiveCommand.basalTimeZone`
+   (old state reads with defaults; a downgrade ignores them). An o5 follow-up (fad05097e0, a 475-line refactor) adds
+   `timeChangeHandler.reset()` when the plugin stops; it would have to be looked at as well.
+Device tests for A (pod not on the body, by changing the phone's time zone): correction within about a minute,
+loop back after it, "delivery suspended" alert not left on, no basal correction bolus after it, failure path with the
+pod out of reach (loop stays off, one alarm, recovers when in reach), app restart in the middle of a correction.
+
+**Option B: a kusi gate patch, not #5506** (restores the 3.4 phone behaviour, keeps `SUSPENDED_BY_DST` and the 3 h
+loop pause). `PumpCommandGate.check`: `SUSPENDED_BY_DST` allows BOLUS and both TBR kinds (and EXTENDED_BOLUS, moot for
+Dash). One `DOSING:` commit in a core file (`core/objects`, a `// KUSI: dst-manual-delivery` hook or a kusi gate the
+check delegates to), with `PumpCommandGateTest` cases. The loop stays paused (`pausesLoopExecution`;
+`applySMBRequest` checks it too) and the reconciler cancels TBRs only when the mode is entered (and at an app start),
+so a manual TBR set in the window runs. Difference to 3.4: the gate cannot tell the phone dialogs from the watch, the
+SMS command or the widgets, so those would be allowed too (3.4 refused them). Not done: outside "#5506".
+
+**Option C: accept.** Once a year, 3 h at night, the phone refuses manual bolus and TBR, as 3.4 already refused the
+watch, widget and SMS bolus; the loop pauses as in 3.4. In every option except A, press "Set time" in the Dash tab
+after the change, as in 3.4. #5506 may reach `dev` or a 4.0.x release before 28 March 2027.
+
+
+## 3. Dash: an unconfirmed temp basal is reported as set (o5 f653737d87): not ported, risk
+
+**What f653737d87 does.** In `OmnipodDashPumpPlugin.setTempBasalAbsolute`, when the pod did not confirm the command
+(`podStateManager.activeCommand` still set afterwards), the result becomes `success = false, enacted = false` with
+"setting temp basal might have failed", instead of success and enacted. 13 lines, no test (upstream found it with an
+emulator scenario that is not in this tree). It would apply here with offsets only (`git apply --check`).
+
+**What this tree (= 4.0.0) does, by reading:** the TBR is written to PumpSync when the command is *sent*
+(`isCommandSent()` = `CommandSent` or `CommandSendNotConfirmed`, `pumpSyncTempBasal` from `setTempBasalAbsolute`), so it
+is in the AAPS database from that moment whether the pod got it or not. The command's error is swallowed
+(`executeProgrammingCommand`, `.onErrorComplete()` at `OmnipodDashPumpPlugin.kt:1361`), so the result is success and
+enacted, and `notifyOnUnconfirmed` posts "setting temp basal might have failed" with the BOLUS_ERROR sound. A status
+read settles the record later: `refreshStatusOnUnacknowledgedCommands` (`:243`) runs every 60 s when the queue is
+empty and idle; a confirmed TBR is kept, one the pod did not get is invalidated (`invalidateTemporaryBasalWithPumpId`).
+The installed 3.4 build does exactly the same (`OmnipodDashPumpPlugin.kt:863-917` on `feature/kusi/3.4.2.6`), so this
+is no regression of the move to 4.x.
+
+**Risk for the owner's Dash, with the evidence:**
+- IOB: between the unconfirmed send and the status read that gets an answer, AAPS counts the TBR. If the pod did not
+  get it, IOB is off by (TBR rate - scheduled rate) x that time: a zero TBR the pod missed at 1.0 U/h scheduled makes
+  IOB about 0.017 U too low per minute, so the loop sees less insulin than there is; a high TBR the pod missed makes it
+  too high. The time is at least until the next 60 s check, longer while the pod stays out of reach. **f653737d87
+  does not change this**: the record is still written at the send.
+- No extra insulin in that time: every further programming command is refused while one is unconfirmed
+  (`observeNoActiveCommand`, "the last command was not confirmed"; only a bolus cancel and a pod deactivation skip
+  that check), with and without f653737d87.
+- What f653737d87 does change is the same loop run. Today the loop takes the success, sets `lastTBREnact` and goes on
+  to the SMB (`LoopPlugin.kt:727-741`). The driver refuses that SMB before it creates a record (nothing delivered),
+  but raises "SMB delivery status uncertain" with BOLUS_ERROR (`OMNIPOD_UNCERTAIN_SMB`, `OmnipodDashPumpPlugin.kt:740`,
+  because the TBR's command is the active one), although no SMB was sent; the loop then schedules the SMB fallback run
+  1 s later, whose TBR is refused the same way. The watch faces count the TBR as a loop enact
+  (`openApsStatus` = `lastTBREnact`). With f653737d87 the TBR is reported failed: no SMB attempt, no misleading SMB
+  alarm, no fallback run.
+- Conclusion: no dose is added or removed by porting it; today's cost is a misleading second alarm and a stale
+  "enacted" state for up to a status read. Worth porting later as its own `DOSING:` commit (it changes the result the
+  loop acts on), with a test that drives `setTempBasalAbsolute` with an unconfirmed command. Not urgent for the switch
+  to 4.x.
