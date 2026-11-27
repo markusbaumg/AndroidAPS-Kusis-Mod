@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test
 import java.io.File
 import java.security.MessageDigest
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.fail
 
@@ -203,6 +204,53 @@ class DetermineBasalAutoIsfGoldenTest : TestBaseWithProfile() {
         if (golden.size != onShared.size) problems += "golden has ${golden.size} lines, measured ${onShared.size}"
         onShared.zip(golden).forEach { (m, g) -> if (m != g) problems += "expected: $g\n measured: $m" }
         if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
+    }
+
+    private fun case(name: String): Case = cases.first { it.name == name }
+
+    /**
+     * KUSI: smb-triangle. `lastSmbOn` and `lastSmbOffReason` (read by the plugin into `AutoIsfFactors`, shown as
+     * the SMB triangle) describe the run that just ended. A run that ends before the SMB decision (the CGM data
+     * checks, the non-finite abort) leaves both null, never the decision of the run before.
+     */
+    @Test
+    fun `a run that ends before the SMB decision leaves no SMB state of the run before`() {
+        val pairs = listOf(
+            "SMB before abort" to "abort, non-finite COB",
+            "SMB before abort with high temp" to "abort, non-finite COB, high temp",
+            "SMB before flat BGs" to "flat BGs",
+            "SMB before flat BGs" to "flat BGs, high temp",
+            "SMB before flat BGs" to "BG 38",
+            "SMB before flat BGs" to "BG 15 min old",
+            "SMB not allowed" to "abort, non-finite COB",
+            "SMB not allowed" to "flat BGs"
+        )
+        val problems = ArrayList<String>()
+        for ((before, early) in pairs) {
+            val sut = newSut()
+            run(sut, case(before))
+            val beforeState = sut.lastSmbOn to sut.lastSmbOffReason
+            if (beforeState.first == null) problems += "$before: no SMB decision"
+            run(sut, case(early))
+            if (sut.lastSmbOn != null || sut.lastSmbOffReason != null)
+                problems += "$early after $before: lastSmbOn ${sut.lastSmbOn}, lastSmbOffReason ${sut.lastSmbOffReason} (the run before had $beforeState)"
+        }
+        if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
+    }
+
+    @Test
+    fun `a run that reaches the SMB decision sets the SMB state`() {
+        val sut = newSut()
+        run(sut, case("SMB before abort"))
+        assertEquals(true, sut.lastSmbOn)
+        assertNull(sut.lastSmbOffReason)
+        run(sut, case("SMB not allowed"))
+        assertEquals(false, sut.lastSmbOn)
+        assertNotNull(sut.lastSmbOffReason)
+        run(sut, case("flat BGs"))
+        run(sut, case("SMB before abort"))
+        assertEquals(true, sut.lastSmbOn)
+        assertNull(sut.lastSmbOffReason)
     }
 
     /** The cases cover what they are meant to: SMBs given, both early returns reached. */

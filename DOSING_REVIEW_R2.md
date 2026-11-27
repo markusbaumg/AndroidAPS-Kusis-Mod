@@ -1,8 +1,9 @@
 # Dosing review, round 2: track loop-timing (kusi on AAPS 4.0.0 + AutoISF 3.2.1)
 
-Every section below belongs to one `DOSING:` commit on branch `kusi/4.0.0-r2-loop-timing` (base
+Sections (1) and (3) each belong to one `DOSING:` commit on branch `kusi/4.0.0-r2-loop-timing` (base
 `integration/kusi-4.0.0-r1`). The two commits are independent of each other: each one can be merged or reverted
-alone. Nothing here is installed or merged before the owner approves it.
+alone. Nothing here is installed or merged before the owner
+approves it.
 
 Each section says: what, why, effect on dose and timing with numbers, how to revert, and which test failed before
 and passes after.
@@ -166,3 +167,45 @@ the change; logs in the track report):
 - `kusi/replay/.../LoopCadenceTableTest.kt` (both tests): new expected patterns above; before the change 13 rows of
   the first table and 24 delay rows of the sweep differed, exactly the rows marked as changed above.
 - Unchanged and passing: `PostCalculationRunnerTest` (all 20), all of `:workflow` (74 tests) and `:kusi:replay` (21).
+
+
+## (3) SMB triangle: the SMB state of a run is cleared at its start (display only)
+
+Commit subject: `DOSING: clear the SMB state at the start of an AutoISF run (display only)`
+
+**What.** `DetermineBasalAutoISF.determine_basal` sets `lastSmbOn = null` and `lastSmbOffReason = null` as its
+first statements (marked `// KUSI: smb-triangle`). Before, both were only written at the SMB decision (line
+"AutoISF fork: the SMB decision of this run"), so a run that returned earlier left the previous run's values: the
+CGM data checks (BG old, flat, noisy, 38) and the two `abortNonFinite` returns (eventualBG or minGuardBG not
+finite).
+
+**Why.** `OpenAPSAutoISFPlugin` copies both into `AutoIsfFactors.smbOn` / `smbOffReason` of every result, and the
+overview's SMB triangle (`OverviewDisplayRules.smbBlocked`, `MainViewModel`) draws "allowed" from it. After an
+aborted run the triangle showed the previous run's "allowed", although the aborted run gives no SMB. The CGM
+data check returns were already caught in the display rule (`stoppedEarly`), the abort was not: it has an eventual
+BG, so it is not "stopped early" and its result is stored.
+
+**Effect on dose: none.** Nothing that computes or delivers insulin reads `lastSmbOn`, `lastSmbOffReason`,
+`AutoIsfFactors.smbOn` or `smbOffReason` (readers: the plugin line that copies them, `MainViewModel` and
+`OverviewDisplayRules`). `determine_basal` never reads them either; the result object it returns does not contain
+them (`autoIsf` is set by the plugin afterwards). Proof: `DetermineBasalAutoIsfGoldenTest` records, for 107 inputs
+(BG 70 to 260 x delta -6 to +8 x IOB 0 to 2.5 with SMB allowed, plus high temp, SMB not allowed, a bolus a minute
+ago, a temp target, carbs, flat BGs, BG 38, BG 15 min old, the non-finite abort with and without a high temp,
+AutoISF mode), the SMB units, temp basal rate and duration, eventual BG, insulinReq, carbsReq and a SHA-256 of the
+whole serialized result. The lines were recorded on the code before this commit (separate test-only commit) and
+are identical after it, both when the cases run one after the other on one instance and each on a new one.
+
+**Effect on display and records.** After a run that ends before the SMB decision, `smbOn` is null instead of the
+previous run's value: the triangle shows "paused" (SMB not given now) instead of a stale "allowed" or a stale
+"disabled" with the old reason; the stored APS result of an aborted run (and its JSON in the device status) carries
+`smbOn` null. Runs that reach the SMB decision are unchanged.
+
+**How to revert.** `git revert` this commit, or delete the two assignments under `// KUSI: smb-triangle` at the
+start of `determine_basal`. Then the new SMB state test fails, the golden test stays green.
+
+**Tests.** `DetermineBasalAutoIsfGoldenTest`: "a run that ends before the SMB decision leaves no SMB state of the
+run before" failed before this change for all 8 pairs (an SMB-allowed or SMB-disabled run, then the abort with and
+without high temp, flat BGs with and without high temp, BG 38, BG 15 min old: `lastSmbOn` stayed true or false
+with the old reason) and passes after; "a run that reaches the SMB decision sets the SMB state" and the golden test
+pass before and after. All 367 tests of `:plugins:aps` pass.
+

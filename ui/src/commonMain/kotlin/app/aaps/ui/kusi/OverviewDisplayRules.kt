@@ -31,9 +31,10 @@ object OverviewDisplayRules {
      * not say "allowed". Only a run of the last 15 minutes that allowed SMBs shows it as allowed.
      *
      * A run that [stoppedEarly] (the CGM data checks: old, flat or noisy BG) did not come to the SMB
-     * decision either, but its [smbOn] is not null: DetermineBasalAutoISF keeps the decision of the
-     * run before in `lastSmbOn` and does not clear it on that return, so it would show the earlier
-     * run's "allowed". Such a run gives no SMB, so it counts as not allowed here.
+     * decision either. Such a run gives no SMB, so it counts as not allowed here. Since round 2
+     * DetermineBasalAutoISF also clears `lastSmbOn` at the start of every run, so [smbOn] is null for
+     * it (and for the non-finite abort); before, it kept the run before's decision and the triangle
+     * could show that run's "allowed". The [stoppedEarly] rule stays as a second guard.
      *
      * Other APS do not report the state at all; there the triangle stays as upstream draws it
      * (never "paused").

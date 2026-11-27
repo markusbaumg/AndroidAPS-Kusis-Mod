@@ -297,8 +297,11 @@ section in `DOSING_REVIEW_R2.md`. New code lives in `kusi` packages.
 | file | symbol | kind | why | guarding test |
 |---|---|---|---|---|
 | `workflow/src/commonMain/kotlin/app/aaps/workflow/PostCalculationRunner.kt` | `isLoopRunDue`, last statement (plus one import) | hook, `// KUSI: loop-timing`: the four lines that computed `smbFreeAt = lastBolusTime + smbInterval` become one call to `LoopTriggerSmbRule.waitForNextRun` | loop timing (owner-approved): the trigger counted the SMB interval without `SmbIntervalGate`'s 6 s tolerance and dropped runs in which an SMB was allowed (finding of track replay-harness, row above). Now both of its SMB questions go to `SmbIntervalGate.tooSoon`. Loop interval 5 and above: no effect (the rule is not reached). DOSING_REVIEW_R2.md (1) | `LoopTriggerSmbGateAgreementTest` (4), `LoopCadenceTableTest` (2), `PostCalculationRunnerTest` |
+| `plugins/aps/src/commonMain/kotlin/app/aaps/plugins/aps/openAPSAutoISF/DetermineBasalAutoISF.kt` | `determine_basal`, first statements | hook, `// KUSI: smb-triangle`: `lastSmbOn = null; lastSmbOffReason = null` | display only: a run that returns before the SMB decision (CGM data checks, `abortNonFinite`) left the previous run's SMB state for the overview's SMB triangle. No dosing output changes. DOSING_REVIEW_R2.md (3) | `DetermineBasalAutoIsfGoldenTest` (4: 107 golden results, SMB state after early returns) |
 
-New code (no core touch): `workflow/src/commonMain/kotlin/app/aaps/workflow/kusi/LoopTriggerSmbRule.kt`.
+New code (no core touch): `workflow/src/commonMain/kotlin/app/aaps/workflow/kusi/LoopTriggerSmbRule.kt`. Kusi file
+updated: the KDoc of `ui/src/commonMain/kotlin/app/aaps/ui/kusi/OverviewDisplayRules.kt` (`smbBlocked`), which
+described the stale `lastSmbOn`; its `stoppedEarly` rule stays as a second guard.
 
 Note for a port update: plan risk R15 asked for no kusi hooks on the files of the port's BG path (#5148 proposal),
 and `PostCalculationRunner` is one of them. This hook is the exception the owner approved for loop timing. On a
