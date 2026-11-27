@@ -751,7 +751,7 @@ class KusiWidget : AppWidgetProvider() {
         if (sizes.isNullOrEmpty()) {
             val w = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
             val h = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
-            // widget_info.xml minimum size when the launcher tells nothing
+            // The smallest size the layout is drawn for when the launcher tells nothing (kusi_widget_info.xml declares less, see there)
             applySize(views, if (w > 0) w.toFloat() else 360f, if (h > 0) h.toFloat() else 170f)
             return views
         }
