@@ -57,9 +57,9 @@ import kotlin.test.fail
  * possible (R becomes -). See [bolusDelaySweep].
  *
  * Not modelled: a chain cancelled and replaced by a chain not started by a new BG (3.4 then skips that BG,
- * issue #5066); readings that come early or late; a calculation delay that varies from run to run; the
- * algorithm's own SMB decision (in "SMB on every possible run" every possible run delivers one, otherwise only
- * the named bolus exists).
+ * issue #5066); readings that come early or late and a calculation delay that varies from run to run (both in
+ * [LoopJitterCadenceTest]); the algorithm's own SMB decision (in "SMB on every possible run" every possible run
+ * delivers one, otherwise only the named bolus exists).
  */
 class LoopCadenceTableTest : TestBaseWithProfile() {
 

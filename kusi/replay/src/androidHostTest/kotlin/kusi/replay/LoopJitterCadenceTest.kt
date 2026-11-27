@@ -1,0 +1,427 @@
+package kusi.replay
+
+import app.aaps.core.data.iob.InMemoryGlucoseValue
+import app.aaps.core.data.model.BS
+import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.aps.AutosensDataStore
+import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.aps.SmbIntervalGate
+import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
+import app.aaps.core.interfaces.overview.OverviewData
+import app.aaps.core.interfaces.overview.graph.OverviewDataCache
+import app.aaps.core.interfaces.scenes.SceneExpiryCheck
+import app.aaps.core.interfaces.widget.WidgetUpdater
+import app.aaps.core.interfaces.workflow.CalculationSignalsEmitter
+import app.aaps.core.keys.IntKey
+import app.aaps.core.objects.constraints.ConstraintObject
+import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.workflow.PostCalculationData
+import app.aaps.workflow.PostCalculationRunner
+import app.aaps.workflow.WorkflowChainData
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.Mock
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
+import java.io.File
+import java.util.PriorityQueue
+import kotlin.math.max
+import kotlin.random.Random
+import kotlin.test.fail
+
+/**
+ * KUSI: loop-timing (round 2). Loop runs at reading jitter, loop interval 1: the port's real trigger
+ * (`PostCalculationRunner`, with the round 2 fix) against the trigger of the installed 3.4.2.6 kusi build
+ * (`InvokeLoopWorker`: a calculation caused by a new BG runs the loop when the newest reading is newer than the
+ * last BG-triggered run and less than 9 min old). Analysis only: nothing in production code is changed by this
+ * test, it measures where the two differ.
+ *
+ * What both builds share, and is modelled once: how a database change becomes a calculation. Both have the same
+ * `HistoryChangeScheduler` (3.4 kusi backported it from upstream, 2b5951228f; only the "new BG" flag is carried
+ * as a timestamp there): a change starts a 5 s debounce; changes in that time, and while the fired change waits
+ * for a running calculation to end, are merged into it (a change older than the waiting one restarts the
+ * debounce); then the calculation starts with the readings that are in the database at that moment. Here a
+ * calculation reaches the loop trigger [PREPARE_MS] after its start and ends [POST_MS] after the trigger (the
+ * same in both builds: the 3.4 kusi build loops right after IOB/COB, the port after its graph preparation; that
+ * difference is a few hundred ms on a phone and is not measured here). Changes: each reading (arrives at
+ * [Reading.arrival]) and each SMB record (an SMB is recorded `bolus +n s` after the trigger of the run that
+ * decided it, and is a database change too), and in two scenarios a database change that is not a reading (a
+ * temp basal record, a treatment or profile from Nightscout) at a fixed time after each reading. Not modelled:
+ * the temp basal records of the runs themselves, a calculation stopped from outside (profile switch, settings),
+ * the loop's own wait for an empty queue, and that the 3.4 build gives a cancelled run's reading no second run.
+ *
+ * SMB policy: an SMB in every run in which the build's SMB interval rule allows one (port `SmbIntervalGate`,
+ * 3.4 the 3.2.1 rule `age > interval - 6 s`). That is the case that stresses the trigger most. A run whose trigger
+ * comes while the SMB of an earlier run is decided but not recorded yet allows no SMB in either build (the loop
+ * waits for the queue, and then sees the new bolus). Bolus delays are whole seconds plus 0.5 s, so no bolus age
+ * is exactly SMB interval - 6 s (the `>=` / `>` tie between the two rules, 1 ms wide in real time, is covered by
+ * `LoopCadenceTableTest`) and no record falls on the same millisecond as a trigger.
+ *
+ * Counted per scenario: loop runs, runs in which an SMB is allowed (S), x = calculations in which the port left
+ * out an unused reading although `SmbIntervalGate` allowed an SMB, port runs from a calculation that no new
+ * reading started (3.4 never runs the loop there), readings that only one build looped, and the longest time
+ * between two loop runs.
+ */
+class LoopJitterCadenceTest : TestBaseWithProfile() {
+
+    @Mock lateinit var workflowChainData: WorkflowChainData
+    @Mock lateinit var loop: Loop
+    @Mock lateinit var widgetUpdater: WidgetUpdater
+    @Mock lateinit var processedDeviceStatusData: ProcessedDeviceStatusData
+    @Mock lateinit var persistenceLayer: PersistenceLayer
+    @Mock lateinit var ads: AutosensDataStore
+    @Mock lateinit var sceneExpiryCheck: SceneExpiryCheck
+
+    /** One CGM reading: its timestamp, and when it reaches the database. */
+    data class Reading(val ts: Long, val arrival: Long = ts)
+
+    class Scenario(
+        val name: String, val text: String, val readings: List<Reading>, val otherChanges: List<Long> = emptyList(),
+        val prepareMs: Long = PREPARE_MS, val postMs: Long = POST_MS
+    )
+
+    /** [bolusDelayMs]: from the trigger of a run to the record of its SMB. Half seconds, so that no age is exactly a whole second. */
+    data class Cfg(val smbInterval: Int, val bolusDelayMs: Long, val smb: Boolean = true) {
+
+        val text: String get() = if (!smb) "SMB off" else "SMB $smbInterval min, bolus +${bolusDelayMs / 1000.0} s"
+    }
+
+    enum class Version { PORT, V34 }
+
+    data class Run(val gate: Long, val reading: Long, val smbPossible: Boolean, val byNewBg: Boolean)
+
+    class Outcome(val runs: List<Run>, val lost: Int, val log: List<String>)
+
+    private class Pending(val fireAt: Long, val oldest: Long, var newBg: Boolean)
+
+    @BeforeEach
+    fun setUpRunner() {
+        whenever(config.APS).thenReturn(false)
+        whenever(iobCobCalculator.ads).thenReturn(ads)
+        val cache = mock<OverviewDataCache>()
+        whenever(cache.timeRangeFlow).thenReturn(MutableStateFlow(null))
+        val data = PostCalculationData(overviewData = mock<OverviewData>(), cache = cache, signals = mock<CalculationSignalsEmitter>(), runLoopAndWidgetPhase = true)
+        whenever(workflowChainData.postFor(anyOrNull(), any())).thenReturn(data)
+    }
+
+    private fun runner() = PostCalculationRunner(
+        aapsLogger, workflowChainData, iobCobCalculator, loop, widgetUpdater, config, processedDeviceStatusData, profileUtil, preferences,
+        persistenceLayer, constraintsChecker, dateUtil, sceneExpiryCheck, mock()
+    )
+
+    private fun newestBolus(boluses: List<Long>, now: Long): Long? = boluses.filter { it <= now }.maxOrNull()
+
+    private fun clock(t: Long): String {
+        val s = (t - T0) / 1000
+        return "%d:%02d".format(s / 60, s % 60)
+    }
+
+    private class Running(val start: Long, val gate: Long, val newest: Long?, val newBg: Boolean)
+
+    private fun simulate(s: Scenario, c: Cfg, v: Version): Outcome {
+        val arrivals = ArrayDeque(s.readings.sortedWith(compareBy({ it.arrival }, { it.ts })))
+        val others = ArrayDeque(s.otherChanges.sorted())
+        val bolusRecords = PriorityQueue<Long>()
+        val boluses = ArrayList<Long>()
+        val inDatabase = ArrayList<Long>()
+        var pending: Pending? = null
+        var running: Running? = null
+        var busyUntil = Long.MIN_VALUE
+        var last34 = 0L
+        var portLast = 0L
+        var wallClock = 0L
+        var newestForRunner: Long? = null
+        val runs = ArrayList<Run>()
+        val log = ArrayList<String>()
+        var lost = 0
+
+        whenever(loop.lastBgTriggeredRun).thenAnswer { portLast }
+        doAnswer { portLast = it.getArgument(0); null }.whenever(loop).lastBgTriggeredRun = any()
+        val bolus = mock<BS>()
+        whenever(bolus.timestamp).thenAnswer { newestBolus(boluses, wallClock) }
+        runBlocking {
+            whenever(constraintsChecker.isSMBModeEnabled()).thenReturn(ConstraintObject(c.smb, aapsLogger))
+            whenever(persistenceLayer.getNewestBolus()).thenAnswer { if (newestBolus(boluses, wallClock) == null) null else bolus }
+        }
+        whenever(dateUtil.now()).thenAnswer { wallClock }
+        whenever(preferences.get(IntKey.ApsMaxSmbFrequency)).thenReturn(c.smbInterval)
+        whenever(preferences.get(IntKey.ApsLoopInterval)).thenReturn(1)
+        whenever(ads.actualStatusBg()).thenAnswer { newestForRunner?.let { InMemoryGlucoseValue(it, 120.0) } }
+
+        // HistoryChangeScheduler.schedule: nothing waiting, or an older change -> (re)start the debounce; else merge
+        fun schedule(t: Long, oldest: Long, newBg: Boolean) {
+            val current = pending
+            if (current == null || oldest < current.oldest) pending = Pending(t + DEBOUNCE_MS, oldest, newBg || current?.newBg == true)
+            else current.newBg = current.newBg || newBg
+        }
+
+        // Events in time order; at the same millisecond: bolus record (a trigger at that moment sees it), trigger,
+        // calculation start, reading, other change
+        while (true) {
+            val gateAt = running?.gate
+            val startAt = if (running == null) pending?.let { max(it.fireAt, busyUntil) } else null
+            val candidates = listOfNotNull(bolusRecords.peek(), gateAt, startAt, arrivals.firstOrNull()?.arrival, others.firstOrNull())
+            val now = candidates.minOrNull() ?: break
+            when (now) {
+                bolusRecords.peek() -> {
+                    val b = bolusRecords.poll()
+                    boluses += b
+                    schedule(b, b, false)
+                }
+
+                gateAt -> {
+                    val chain = running!!
+                    running = null
+                    val gate = chain.gate
+                    wallClock = gate
+                    val newest = chain.newest?.takeIf { gate - it < BG_MAX_AGE_MS }
+                    val lastBolus = newestBolus(boluses, gate)
+                    // An SMB decided by an earlier run and not recorded yet is still in the queue: both builds' loop
+                    // waits for an empty queue and then sees it (age about 0), so no second SMB comes from this run
+                    val inFlight = bolusRecords.isNotEmpty()
+                    val ran: Boolean
+                    val smbPossible: Boolean
+                    when (v) {
+                        Version.PORT -> {
+                            smbPossible = c.smb && !inFlight && (lastBolus == null || !SmbIntervalGate.tooSoon(lastBolus, c.smbInterval, gate))
+                            val unused = newest != null && newest > portLast
+                            newestForRunner = newest
+                            val before = portLast
+                            runBlocking { runner().run(job = "main", generation = 1L, isStopped = { false }) }
+                            ran = portLast != before
+                            if (!ran && unused && smbPossible) lost++
+                        }
+
+                        Version.V34 -> {
+                            ran = chain.newBg && newest != null && newest > last34
+                            if (ran) last34 = newest
+                            smbPossible = c.smb && !inFlight && (lastBolus == null || (gate - lastBolus) / 1000.0 > c.smbInterval * 60.0 - 6.0)
+                        }
+                    }
+                    log += "${clock(chain.start)} calculation (${if (chain.newBg) "new BG" else "other change"}), trigger ${clock(gate)}, newest reading " +
+                        "${newest?.let { clock(it) } ?: "none"}: ${if (!ran) "no run" else if (smbPossible) "run, SMB allowed" else "run, no SMB allowed"}"
+                    if (ran) {
+                        runs += Run(gate, newest!!, smbPossible, chain.newBg)
+                        if (smbPossible) bolusRecords.add(gate + c.bolusDelayMs)
+                    }
+                }
+
+                startAt -> {
+                    // The calculation loads the readings that are in the database when it starts
+                    val chain = pending!!
+                    pending = null
+                    running = Running(now, now + s.prepareMs, inDatabase.maxOrNull(), chain.newBg)
+                    busyUntil = now + s.prepareMs + s.postMs
+                }
+
+                arrivals.firstOrNull()?.arrival -> {
+                    val r = arrivals.removeFirst()
+                    inDatabase += r.ts
+                    schedule(now, r.ts, true)
+                }
+
+                else -> {
+                    others.removeFirst()
+                    schedule(now, now, false)
+                }
+            }
+        }
+        return Outcome(runs, lost, log)
+    }
+
+    // ---------- scenarios ----------
+
+    private fun regular(minutes: Int = MINUTES) = (0..minutes).map { Reading(T0 + it * 60_000L) }
+
+    private fun byIntervals(intervalsSec: List<Long>): List<Reading> {
+        var t = T0
+        return listOf(Reading(t)) + intervalsSec.map { t += it * 1000; Reading(t) }
+    }
+
+    private val scenarios: List<Scenario> by lazy {
+        val random = Random(20261127)
+        val randomIntervals = List(MINUTES) { random.nextLong(50, 71) }
+        val arrivalLag = Random(42)
+        listOf(
+            Scenario("every-60s", "a reading every 60 s (control)", regular()),
+            Scenario("alternating-50-70s", "readings 50 s and 70 s apart, alternating", byIntervals(List(MINUTES) { if (it % 2 == 0) 50L else 70L })),
+            Scenario("random-50-70s", "readings 50 to 70 s apart, random (seed 20261127)", byIntervals(randomIntervals)),
+            Scenario("arrival-lag-0-20s", "timestamps every 60 s, each arrives 0 to 20 s late, random (seed 42)",
+                     regular().map { Reading(it.ts, it.ts + arrivalLag.nextLong(0, 20_001)) }),
+            Scenario("pair-8s", "every 60 s, every 7th reading followed by a second one 8 s later",
+                     (regular() + regular().filterIndexed { i, _ -> i % 7 == 3 }.map { Reading(it.ts + 8_000L) }).sortedBy { it.ts }),
+            Scenario("pair-3s", "every 60 s, every 7th reading followed by a second one 3 s later",
+                     (regular() + regular().filterIndexed { i, _ -> i % 7 == 3 }.map { Reading(it.ts + 3_000L) }).sortedBy { it.ts }),
+            Scenario("early-extra-10s", "every 60 s, after every 7th reading an extra one 50 s later (10 s before the next)",
+                     (regular() + regular().filterIndexed { i, _ -> i % 7 == 3 }.map { Reading(it.ts + 50_000L) }).sortedBy { it.ts }),
+            Scenario("gap-6min", "every 60 s, no readings from minute 21 to 25 (6 min gap)", regular().filterIndexed { i, _ -> i !in 21..25 }),
+            Scenario("gap-12min", "every 60 s, no readings from minute 21 to 31 (12 min gap)", regular().filterIndexed { i, _ -> i !in 21..31 }),
+            Scenario("gap-12min-backfill", "12 min gap; the 11 missed readings arrive 1 s apart after the live one at minute 32",
+                     regular().mapIndexed { i, r -> if (i in 21..31) Reading(r.ts, T0 + 32 * 60_000L + (i - 20) * 1000L) else r }),
+            Scenario("long-calculation", "every 60 s, a calculation takes 65 s (trigger 50 s after start, end 15 s later)", regular(), prepareMs = 50_000L, postMs = 15_000L),
+            Scenario("other-change-25s", "every 60 s, a database change that is not a reading 25 s after every reading (5 s after its trigger)",
+                     regular(), otherChanges = regular().map { it.ts + 25_000L }),
+            Scenario("other-change-40s", "every 60 s, a database change that is not a reading 40 s after every reading",
+                     regular(), otherChanges = regular().map { it.ts + 40_000L }),
+        )
+    }
+
+    private val cfgs = listOf(Cfg(1, 3_500), Cfg(1, 10_500), Cfg(1, 20_500), Cfg(1, 30_500), Cfg(3, 3_500), Cfg(3, 20_500), Cfg(1, 0, smb = false))
+
+    private fun longestGapSec(runs: List<Run>): Long = runs.zipWithNext { a, b -> (b.gate - a.gate) / 1000 }.maxOrNull() ?: 0
+
+    /**
+     * Expected numbers per scenario and setting:
+     * runs port / 3.4, S port / 3.4, x port, port runs from a calculation no new reading started,
+     * readings looped by 3.4 only, readings looped by the port only, longest time between runs (s) port / 3.4.
+     */
+    private val expected: Map<String, String> = linkedMapOf(
+        "every-60s | SMB 1 min, bolus +3.5 s" to "61 / 61 | 61 / 61 | 0 | 0 | 0 | 0 | 60 / 60",
+        "every-60s | SMB 1 min, bolus +10.5 s" to "31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 60",
+        "every-60s | SMB 1 min, bolus +20.5 s" to "31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 60",
+        "every-60s | SMB 1 min, bolus +30.5 s" to "31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 70",
+        "every-60s | SMB 3 min, bolus +3.5 s" to "61 / 61 | 21 / 21 | 0 | 0 | 0 | 0 | 60 / 60",
+        "every-60s | SMB 3 min, bolus +20.5 s" to "46 / 61 | 16 / 16 | 0 | 0 | 15 | 0 | 120 / 60",
+        "every-60s | SMB off" to "61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 60 / 60",
+        "alternating-50-70s | SMB 1 min, bolus +3.5 s" to "31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 70",
+        "alternating-50-70s | SMB 1 min, bolus +10.5 s" to "31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 69",
+        "alternating-50-70s | SMB 1 min, bolus +20.5 s" to "31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 60",
+        "alternating-50-70s | SMB 1 min, bolus +30.5 s" to "61 / 61 | 31 / 31 | 0 | 0 | 0 | 0 | 70 / 70",
+        "alternating-50-70s | SMB 3 min, bolus +3.5 s" to "46 / 61 | 16 / 16 | 0 | 0 | 15 | 0 | 120 / 70",
+        "alternating-50-70s | SMB 3 min, bolus +20.5 s" to "46 / 61 | 16 / 16 | 0 | 0 | 15 | 0 | 120 / 70",
+        "alternating-50-70s | SMB off" to "61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 70 / 70",
+        "random-50-70s | SMB 1 min, bolus +3.5 s" to "44 / 61 | 44 / 44 | 0 | 0 | 17 | 0 | 122 / 70",
+        "random-50-70s | SMB 1 min, bolus +10.5 s" to "35 / 61 | 35 / 35 | 0 | 0 | 26 | 0 | 133 / 70",
+        "random-50-70s | SMB 1 min, bolus +20.5 s" to "31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 140 / 70",
+        "random-50-70s | SMB 1 min, bolus +30.5 s" to "37 / 61 | 31 / 31 | 0 | 0 | 24 | 0 | 140 / 70",
+        "random-50-70s | SMB 3 min, bolus +3.5 s" to "51 / 61 | 17 / 17 | 0 | 0 | 10 | 0 | 124 / 70",
+        "random-50-70s | SMB 3 min, bolus +20.5 s" to "46 / 61 | 16 / 16 | 0 | 0 | 15 | 0 | 140 / 70",
+        "random-50-70s | SMB off" to "61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 70 / 70",
+        "arrival-lag-0-20s | SMB 1 min, bolus +3.5 s" to "42 / 61 | 42 / 42 | 0 | 0 | 19 | 0 | 128 / 77",
+        "arrival-lag-0-20s | SMB 1 min, bolus +10.5 s" to "34 / 61 | 34 / 34 | 0 | 0 | 27 | 0 | 132 / 72",
+        "arrival-lag-0-20s | SMB 1 min, bolus +20.5 s" to "31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 133 / 78",
+        "arrival-lag-0-20s | SMB 1 min, bolus +30.5 s" to "40 / 61 | 31 / 31 | 0 | 0 | 21 | 0 | 136 / 78",
+        "arrival-lag-0-20s | SMB 3 min, bolus +3.5 s" to "54 / 61 | 18 / 18 | 0 | 0 | 7 | 0 | 134 / 78",
+        "arrival-lag-0-20s | SMB 3 min, bolus +20.5 s" to "47 / 61 | 16 / 16 | 0 | 0 | 14 | 0 | 134 / 78",
+        "arrival-lag-0-20s | SMB off" to "61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 78 / 78",
+        "pair-8s | SMB 1 min, bolus +3.5 s" to "61 / 70 | 61 / 61 | 0 | 0 | 9 | 0 | 60 / 60",
+        "pair-8s | SMB 1 min, bolus +10.5 s" to "35 / 70 | 35 / 35 | 0 | 0 | 35 | 0 | 120 / 60",
+        "pair-8s | SMB 1 min, bolus +20.5 s" to "44 / 70 | 35 / 35 | 0 | 0 | 26 | 0 | 120 / 60",
+        "pair-8s | SMB 1 min, bolus +30.5 s" to "31 / 65 | 31 / 31 | 0 | 0 | 34 | 0 | 120 / 70",
+        "pair-8s | SMB 3 min, bolus +3.5 s" to "61 / 70 | 21 / 21 | 0 | 0 | 9 | 0 | 60 / 60",
+        "pair-8s | SMB 3 min, bolus +20.5 s" to "61 / 70 | 18 / 18 | 0 | 0 | 9 | 0 | 80 / 60",
+        "pair-8s | SMB off" to "61 / 70 | 0 / 0 | 0 | 0 | 9 | 0 | 60 / 60",
+        "pair-3s | SMB 1 min, bolus +3.5 s" to "61 / 61 | 61 / 61 | 0 | 0 | 0 | 0 | 60 / 60",
+        "pair-3s | SMB 1 min, bolus +10.5 s" to "31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 60",
+        "pair-3s | SMB 1 min, bolus +20.5 s" to "31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 60",
+        "pair-3s | SMB 1 min, bolus +30.5 s" to "31 / 61 | 31 / 31 | 0 | 0 | 30 | 0 | 120 / 70",
+        "pair-3s | SMB 3 min, bolus +3.5 s" to "61 / 61 | 21 / 21 | 0 | 0 | 0 | 0 | 60 / 60",
+        "pair-3s | SMB 3 min, bolus +20.5 s" to "46 / 61 | 16 / 16 | 0 | 0 | 15 | 0 | 120 / 60",
+        "pair-3s | SMB off" to "61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 60 / 60",
+        "early-extra-10s | SMB 1 min, bolus +3.5 s" to "53 / 70 | 53 / 53 | 0 | 0 | 17 | 0 | 110 / 60",
+        "early-extra-10s | SMB 1 min, bolus +10.5 s" to "35 / 70 | 35 / 35 | 0 | 0 | 35 | 0 | 120 / 60",
+        "early-extra-10s | SMB 1 min, bolus +20.5 s" to "31 / 66 | 31 / 31 | 0 | 0 | 35 | 0 | 130 / 60",
+        "early-extra-10s | SMB 1 min, bolus +30.5 s" to "35 / 70 | 31 / 31 | 0 | 0 | 35 | 0 | 130 / 70",
+        "early-extra-10s | SMB 3 min, bolus +3.5 s" to "55 / 70 | 19 / 19 | 0 | 0 | 15 | 0 | 120 / 60",
+        "early-extra-10s | SMB 3 min, bolus +20.5 s" to "46 / 68 | 16 / 16 | 0 | 0 | 22 | 0 | 130 / 60",
+        "early-extra-10s | SMB off" to "61 / 70 | 0 / 0 | 0 | 0 | 9 | 0 | 70 / 60",
+        "gap-6min | SMB 1 min, bolus +3.5 s" to "56 / 56 | 56 / 56 | 0 | 0 | 0 | 0 | 360 / 360",
+        "gap-6min | SMB 1 min, bolus +10.5 s" to "29 / 56 | 29 / 29 | 0 | 0 | 27 | 0 | 360 / 360",
+        "gap-6min | SMB 1 min, bolus +20.5 s" to "29 / 56 | 29 / 29 | 0 | 0 | 27 | 0 | 360 / 360",
+        "gap-6min | SMB 1 min, bolus +30.5 s" to "29 / 56 | 29 / 29 | 0 | 0 | 27 | 0 | 360 / 360",
+        "gap-6min | SMB 3 min, bolus +3.5 s" to "56 / 56 | 19 / 19 | 0 | 0 | 0 | 0 | 360 / 360",
+        "gap-6min | SMB 3 min, bolus +20.5 s" to "43 / 56 | 15 / 15 | 0 | 0 | 13 | 0 | 360 / 360",
+        "gap-6min | SMB off" to "56 / 56 | 0 / 0 | 0 | 0 | 0 | 0 | 360 / 360",
+        "gap-12min | SMB 1 min, bolus +3.5 s" to "50 / 50 | 50 / 50 | 0 | 0 | 0 | 0 | 720 / 720",
+        "gap-12min | SMB 1 min, bolus +10.5 s" to "26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 720 / 720",
+        "gap-12min | SMB 1 min, bolus +20.5 s" to "26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 720 / 720",
+        "gap-12min | SMB 1 min, bolus +30.5 s" to "26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 720 / 720",
+        "gap-12min | SMB 3 min, bolus +3.5 s" to "50 / 50 | 17 / 17 | 0 | 0 | 0 | 0 | 720 / 720",
+        "gap-12min | SMB 3 min, bolus +20.5 s" to "38 / 50 | 14 / 14 | 0 | 0 | 12 | 0 | 720 / 720",
+        "gap-12min | SMB off" to "50 / 50 | 0 / 0 | 0 | 0 | 0 | 0 | 720 / 720",
+        "gap-12min-backfill | SMB 1 min, bolus +3.5 s" to "50 / 50 | 50 / 50 | 0 | 0 | 0 | 0 | 721 / 721",
+        "gap-12min-backfill | SMB 1 min, bolus +10.5 s" to "26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 721 / 721",
+        "gap-12min-backfill | SMB 1 min, bolus +20.5 s" to "26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 721 / 721",
+        "gap-12min-backfill | SMB 1 min, bolus +30.5 s" to "26 / 50 | 26 / 26 | 0 | 0 | 24 | 0 | 721 / 721",
+        "gap-12min-backfill | SMB 3 min, bolus +3.5 s" to "50 / 50 | 17 / 17 | 0 | 0 | 0 | 0 | 721 / 721",
+        "gap-12min-backfill | SMB 3 min, bolus +20.5 s" to "38 / 50 | 14 / 14 | 0 | 0 | 12 | 0 | 721 / 721",
+        "gap-12min-backfill | SMB off" to "50 / 50 | 0 / 0 | 0 | 0 | 0 | 0 | 721 / 721",
+        "long-calculation | SMB 1 min, bolus +3.5 s" to "57 / 57 | 57 / 57 | 0 | 0 | 0 | 0 | 65 / 65",
+        "long-calculation | SMB 1 min, bolus +10.5 s" to "57 / 57 | 57 / 57 | 0 | 0 | 0 | 0 | 65 / 65",
+        "long-calculation | SMB 1 min, bolus +20.5 s" to "29 / 57 | 29 / 29 | 0 | 0 | 28 | 0 | 130 / 65",
+        "long-calculation | SMB 1 min, bolus +30.5 s" to "29 / 57 | 29 / 29 | 0 | 0 | 28 | 0 | 130 / 65",
+        "long-calculation | SMB 3 min, bolus +3.5 s" to "57 / 57 | 19 / 19 | 0 | 0 | 0 | 0 | 65 / 65",
+        "long-calculation | SMB 3 min, bolus +20.5 s" to "57 / 57 | 19 / 19 | 0 | 0 | 0 | 0 | 65 / 65",
+        "long-calculation | SMB off" to "57 / 57 | 0 / 0 | 0 | 0 | 0 | 0 | 65 / 65",
+        "other-change-25s | SMB 1 min, bolus +3.5 s" to "61 / 61 | 61 / 61 | 0 | 0 | 0 | 0 | 60 / 60",
+        "other-change-25s | SMB 1 min, bolus +10.5 s" to "61 / 61 | 46 / 41 | 0 | 15 | 0 | 0 | 80 / 65",
+        "other-change-25s | SMB 1 min, bolus +20.5 s" to "61 / 61 | 41 / 31 | 0 | 20 | 0 | 0 | 85 / 65",
+        "other-change-25s | SMB 1 min, bolus +30.5 s" to "61 / 61 | 41 / 31 | 0 | 20 | 0 | 0 | 90 / 70",
+        "other-change-25s | SMB 3 min, bolus +3.5 s" to "61 / 61 | 21 / 21 | 0 | 0 | 0 | 0 | 60 / 60",
+        "other-change-25s | SMB 3 min, bolus +20.5 s" to "61 / 61 | 18 / 16 | 0 | 9 | 0 | 0 | 85 / 65",
+        "other-change-25s | SMB off" to "61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 60 / 60",
+        "other-change-40s | SMB 1 min, bolus +3.5 s" to "61 / 61 | 53 / 51 | 0 | 8 | 0 | 0 | 86 / 63",
+        "other-change-40s | SMB 1 min, bolus +10.5 s" to "61 / 61 | 46 / 41 | 0 | 15 | 0 | 0 | 89 / 70",
+        "other-change-40s | SMB 1 min, bolus +20.5 s" to "61 / 61 | 41 / 31 | 0 | 20 | 0 | 0 | 100 / 60",
+        "other-change-40s | SMB 1 min, bolus +30.5 s" to "61 / 61 | 37 / 31 | 0 | 12 | 0 | 0 | 100 / 60",
+        "other-change-40s | SMB 3 min, bolus +3.5 s" to "61 / 61 | 21 / 21 | 0 | 0 | 0 | 0 | 63 / 63",
+        "other-change-40s | SMB 3 min, bolus +20.5 s" to "61 / 61 | 18 / 16 | 0 | 9 | 0 | 0 | 100 / 60",
+        "other-change-40s | SMB off" to "61 / 61 | 0 / 0 | 0 | 0 | 0 | 0 | 60 / 60"
+    )
+
+    @Test
+    fun `loop runs at reading jitter, port against 3_4`() {
+        val rows = ArrayList<List<String>>()
+        val measured = LinkedHashMap<String, String>()
+        val stepDir = File(ReplayReport.dir, "steps/loop-jitter").apply { mkdirs() }
+        for (s in scenarios) for (c in cfgs) {
+            val port = simulate(s, c, Version.PORT)
+            val v34 = simulate(s, c, Version.V34)
+            val portReadings = port.runs.map { it.reading }.toSet()
+            val v34Readings = v34.runs.map { it.reading }.toSet()
+            val cells = listOf(
+                "${port.runs.size} / ${v34.runs.size}",
+                "${port.runs.count { it.smbPossible }} / ${v34.runs.count { it.smbPossible }}",
+                port.lost.toString(),
+                port.runs.count { !it.byNewBg }.toString(),
+                (v34Readings - portReadings).size.toString(),
+                (portReadings - v34Readings).size.toString(),
+                "${longestGapSec(port.runs)} / ${longestGapSec(v34.runs)}"
+            )
+            rows += listOf(s.text, c.text, s.readings.size.toString()) + cells
+            measured["${s.name} | ${c.text}"] = cells.joinToString(" | ")
+            File(stepDir, "${s.name}_${c.text.replace(" ", "").replace(",", "_").replace("+", "").replace(".", "_")}.txt")
+                .writeText("port\n" + port.log.joinToString("\n") + "\n\n3.4.2.6\n" + v34.log.joinToString("\n") + "\n")
+        }
+        ReplayReport.write(
+            "loop-jitter", "Loop interval 1 at reading jitter, 60 min: port (round 2 fix) against 3.4.2.6 kusi",
+            listOf(
+                "readings", "setting", "n", "runs port / 3.4", "S port / 3.4", "x port", "port runs not started by a reading",
+                "readings looped by 3.4 only", "by the port only", "longest gap between runs (s) port / 3.4"
+            ),
+            rows,
+            "Calculation: 5 s debounce, waits for a running one, trigger 15 s after its start, ends 5 s after the trigger (both builds). " +
+                "SMB in every run that allows one, recorded `bolus +n s` after the trigger. Per calculation logs: build/replay-results/steps/loop-jitter/."
+        )
+        val problems = ArrayList<String>()
+        if (measured.keys != expected.keys) problems += "cases differ: expected ${expected.keys}, measured ${measured.keys}"
+        for ((k, m) in measured) if (expected[k] != m) problems += "$k: expected '${expected[k]}', measured '$m'"
+        if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
+    }
+
+    companion object {
+
+        private val T0 = T.hours(10).msecs()
+        private const val MINUTES = 60
+        private const val DEBOUNCE_MS = 5_000L
+        private const val PREPARE_MS = 15_000L
+        private const val POST_MS = 5_000L
+        private val BG_MAX_AGE_MS = T.mins(9).msecs()
+    }
+}
