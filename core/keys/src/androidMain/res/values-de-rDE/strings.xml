@@ -181,7 +181,8 @@
     <string name="inactivity_scale_factor_title">Skalierung Inaktivität</string>
     <string name="inactivity_scale_factor_summary">Standard: 1.0\nWird Inaktivität erkannt, wird ihr Standardanteil von 10 % oder 20 % mit diesem Faktor vergrößert oder verkleinert\n0.0 schaltet den Einfluss der Inaktivität auf die Empfindlichkeit ab</string>
     <string name="activity_monitor_step_source_title">Schritte von</string>
-    <string name="activity_monitor_step_source_summary">Woher der Activity Monitor die Schritte nimmt. Automatisch nimmt die Uhr, wenn sie in den letzten 10 Minuten Schritte geschickt hat, sonst das Handy. Nur Uhr und keine frischen Schritte: Der Monitor ändert nichts.</string>
+    <!-- KUSI: watch steps, the summary names the not-worn and start-up guards of the watch and the automatic rule -->
+    <string name="activity_monitor_step_source_summary">Woher der Activity Monitor die Schritte nimmt. Automatisch nimmt die Uhr, wenn sie in den letzten 10 Minuten Schritte geschickt, in den letzten 15 Minuten Schritte gezählt hat und seit einer Stunde zählt, sonst das Handy. Nur Uhr und keine frischen Schritte: Der Monitor ändert nichts. Eine Uhr ohne Schritte seit 15 Minuten gilt als nicht getragen, und in ihrer ersten Stunde (auch nach einem Neustart) erkennt sie keine Inaktivität.</string>
     <string name="activity_monitor_step_source_phone">Handy</string>
     <string name="activity_monitor_step_source_watch">Uhr (Garmin, Wear OS)</string>
     <string name="activity_monitor_step_source_automatic">Automatisch</string>

@@ -330,7 +330,7 @@ enum class DoubleKey(
     ),
     ApsAutoIsfSmbDeliveryRatio(
         key = "openapsama_smb_delivery_ratio",
-        defaultValue = 0.5,
+        defaultValue = 0.2, // KUSI: SMB delivery ratio default of AutoISF 3.2.1 (the port and AAPS 4.0.0 have 0.5)
         min = 0.1,
         max = 1.0,
         title = KeysStrings.pref_title_smb_delivery_ratio,

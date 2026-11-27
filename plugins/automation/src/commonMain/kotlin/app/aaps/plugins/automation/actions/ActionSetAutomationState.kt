@@ -34,7 +34,8 @@ class ActionSetAutomationState(
     override fun hasDialog(): Boolean = true
 
     override suspend fun doAction(): PumpEnactResult {
-        automationState.setState(inputStateName.value, inputStateValue.value)
+        if (!app.aaps.core.interfaces.automation.kusi.KusiAutomationState.setIfDefined(automationState, inputStateName.value, inputStateValue.value, aapsLogger, app.aaps.core.interfaces.logging.LTag.AUTOMATION)) // KUSI: automation states, set-state fails safe
+            return pumpEnactResultProvider().success(false).comment(CoreUiStrings.invalid) // KUSI: automation states, set-state fails safe
         return pumpEnactResultProvider().success(true).comment(CoreUiStrings.ok)
     }
 
