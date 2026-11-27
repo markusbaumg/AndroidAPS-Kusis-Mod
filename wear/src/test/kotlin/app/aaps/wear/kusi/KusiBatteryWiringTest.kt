@@ -47,6 +47,8 @@ class KusiBatteryWiringTest {
     fun `resend requests to the phone go through the debounce`() {
         val service = source("comm/DataLayerListenerServiceWear.kt")
         assertThat(service).contains("private val kusiResendDebounce = app.aaps.wear.kusi.KusiResendDebounce() // KUSI: wear battery")
-        assertThat(service).contains("if (kusiResendDebounce.skip(it.payload))")
+        assertThat(service).contains("if (kusiResendDebounce.skip(it.payload, nodeKnown = transcriptionNodeId != null))")
+        // sendMessage drops a message without a node: that is what nodeKnown mirrors
+        assertThat(service).contains("} ?: aapsLogger.debug(LTag.WEAR, \"sendMessage: Ignoring message. No node selected.\")")
     }
 }
