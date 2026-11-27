@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import androidx.preference.CheckBoxPreference
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import app.aaps.core.interfaces.sharedPreferences.SP
 import app.aaps.wear.R
@@ -22,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.Locale
 
 /**
  * KUSI: watch faces. The two entry points of the face settings in the stock wear app: the system's face editor
@@ -97,6 +99,41 @@ class KusiFaceSettingsTest {
             for (i in 0 until screen.preferenceCount)
                 assertThat(screen.getPreference(i).layoutResource).isEqualTo(R.layout.kusi_preference_multiline)
         }
+    }
+
+    @Test
+    fun amountEntriesUseTheWatchLocaleAndKeepTheStoredValues() {
+        val values = arrayOf<CharSequence>("0.5", "1.0")
+        assertThat(KusiFaceSettingsFragment.amountEntries(values, Locale.GERMANY, "U").map { it.toString() }).containsExactly("0,5\u00A0U", "1,0\u00A0U").inOrder()
+        assertThat(KusiFaceSettingsFragment.amountEntries(values, Locale.forLanguageTag("de-CH"), "U").map { it.toString() }).containsExactly("0.5\u00A0U", "1.0\u00A0U").inOrder()
+        assertThat(KusiFaceSettingsFragment.amountEntries(values, Locale.ENGLISH, "U").map { it.toString() }).containsExactly("0.5\u00A0U", "1.0\u00A0U").inOrder()
+        assertThat(values.map { it.toString() }).containsExactly("0.5", "1.0").inOrder()
+    }
+
+    @Test
+    @Config(qualifiers = "de-rDE")
+    fun germanWatchShowsGermanAmountsAndCancel() {
+        val previous = Locale.getDefault()
+        Locale.setDefault(Locale.GERMANY)
+        try {
+            val fragment = settingsFragment(KusiFaces.Face.HALO)
+            val amount = fragment.preferenceScreen.findPreference<ListPreference>(BolusRequestPrefs.KEY_AMOUNT)!!
+            assertThat(amount.entries.map { it.toString() }).containsExactly("0,5\u00A0U", "1,0\u00A0U").inOrder()
+            // stored values unchanged: the gesture reads "0.5" / "1.0"
+            assertThat(amount.entryValues.map { it.toString() }).containsExactly("0.5", "1.0").inOrder()
+            assertThat(amount.negativeButtonText.toString()).isEqualTo("Abbrechen")
+            assertThat(fragment.preferenceScreen.findPreference<Preference>(BolusRequestPrefs.KEY_ALLOW_1_5)!!.title.toString()).isEqualTo("1,5 U erlauben")
+            assertThat(fragment.preferenceScreen.findPreference<ListPreference>(BolusRequestPrefs.KEY_MODE)!!.negativeButtonText.toString()).isEqualTo("Abbrechen")
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    private fun settingsFragment(face: KusiFaces.Face): KusiFaceSettingsFragment {
+        val intent = Intent(RuntimeEnvironment.getApplication(), KusiFaceSettingsActivity::class.java)
+            .putExtra(KusiFaceSettingsActivity.EXTRA_FACE, face.name)
+        val activity = Robolectric.buildActivity(KusiFaceSettingsActivity::class.java, intent).setup().get()
+        return activity.supportFragmentManager.findFragmentById(R.id.preference_container) as KusiFaceSettingsFragment
     }
 
     private fun sp(stockOrdinal: Int, kusi: String): SP = mock {
