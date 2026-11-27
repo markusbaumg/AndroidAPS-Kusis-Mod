@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- KUSI: watch confirm screen (port of the 3.4.2.6 kusi strings_confirm.xml). Estimates always carry the approx sign. -->
 <resources>
-    <string name="kusi_confirm_kind_bolus">Bolus</string>
-    <string name="kusi_confirm_kind_bolus_carbs">Bolus + carbs</string>
-    <string name="kusi_confirm_kind_carbs">Carbs</string>
-    <string name="kusi_confirm_kind_wizard">Wizard</string>
-    <string name="kusi_confirm_kind_ecarbs">Extended carbs</string>
     <string name="kusi_confirm_insulin">%1$s&#160;U</string>
     <string name="kusi_confirm_grams">%1$s&#160;g</string>
     <string name="kusi_confirm_section_effect">Effect</string>
