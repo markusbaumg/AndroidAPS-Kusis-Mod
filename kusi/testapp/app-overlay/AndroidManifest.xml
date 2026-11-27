@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     KUSI: test app. Overlay manifest of :app in the "AAPS 4 Test" build only (added by kusi4test.init.gradle).
-    It removes what could reach the pod, SMS, the watch, Tidepool, Open Humans or Garmin, and what has a fixed name
-    that the real AAPS also uses. Checked by `make verify-test` on the built APK.
+    It removes what could reach the pod, SMS, the watch, Tidepool, Open Humans or Garmin, what has a fixed name that
+    the real AAPS also uses, and every widget. Checked by `make verify-test` on the built APK.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -54,16 +54,42 @@
             android:name="app.aaps.plugins.sync.tidepool.auth.AuthFlowIn"
             tools:node="remove" />
 
-        <!-- The widget bolus and wizard dialogs have fixed task affinities, the same as in the real AAPS. Android looks
-             tasks up by affinity across apps, so a test dialog could open in the real app's task or the other way. -->
+        <!-- No widgets at all. A placed widget of the test app looks like the real one (kusi widget with two bolus
+             buttons, lock screen widget, stock BG/IOB widgets): a bolus there is only virtual, and its IOB and SMB
+             history are the virtual pump's. Taking either for the real app is a dosing decision on wrong data. -->
+        <receiver
+            android:name="app.aaps.kusi.widget.KusiWidget"
+            tools:node="remove" />
+        <activity
+            android:name="app.aaps.kusi.widget.KusiWidgetConfigureActivity"
+            tools:node="remove" />
+        <receiver
+            android:name="app.aaps.ui.widget.LockWidget"
+            tools:node="remove" />
         <activity
             android:name="app.aaps.kusi.widget.WidgetBolusActivity"
-            android:taskAffinity="info.nightscout.androidaps.kusi4test.widgetbolus"
-            tools:replace="android:taskAffinity" />
+            tools:node="remove" />
         <activity
             android:name="app.aaps.kusi.widget.WidgetWizardActivity"
-            android:taskAffinity="info.nightscout.androidaps.kusi4test.widgetwizard"
-            tools:replace="android:taskAffinity" />
+            tools:node="remove" />
+        <receiver
+            android:name="app.aaps.ui.widget.Widget"
+            tools:node="remove" />
+        <receiver
+            android:name="app.aaps.ui.widget.BgGraphWidget"
+            tools:node="remove" />
+        <receiver
+            android:name="app.aaps.ui.widget.CompactBgWidget"
+            tools:node="remove" />
+        <receiver
+            android:name="app.aaps.ui.widget.GlucoseCircleWidget"
+            tools:node="remove" />
+        <receiver
+            android:name="app.aaps.ui.widget.SmallWidget"
+            tools:node="remove" />
+        <activity
+            android:name="app.aaps.ui.widget.WidgetConfigureActivity"
+            tools:node="remove" />
 
         <!-- Garmin watch connection -->
         <service

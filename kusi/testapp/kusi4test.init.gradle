@@ -6,8 +6,8 @@
 // What it does, all for :app's full variants only:
 //  - applicationId info.nightscout.androidaps.kusi4test, name "AAPS 4 Test", orange launcher icon, versionName -kusi4test
 //  - leaves out every :pump:* driver module (only :pump:virtual stays) and adds :kusi:testapp with the interlocks
-//  - overlay manifest (kusi/testapp/app-overlay): no Bluetooth, no SMS, no wear service, no fixed login callbacks
-//  - overlay res: the kusi widget names start with TEST
+//  - overlay manifest (kusi/testapp/app-overlay): no Bluetooth, no SMS, no wear service, no fixed login callbacks,
+//    no widgets
 //  - logback.xml with its own log folder Documents/aapsLogs_kusi4test
 //  - a dummy google-services.json for the test package (nothing can be delivered to the real Firebase project)
 //  - :app builds into app/build/kusi4test, so a test APK never lies where `make build` picks up the real one
@@ -81,7 +81,6 @@ gradle.beforeProject { p ->
                 out.versionName.set((name ?: '') + '-kusi4test')
             }
             variant.sources.manifests.addStaticManifestFile(new File(kusiDir, 'app-overlay/AndroidManifest.xml').path)
-            variant.sources.res.addStaticSourceDirectory(new File(kusiDir, 'app-overlay/res').path)
             variant.sources.assets.addGeneratedSourceDirectory(logback, { it.outputDir })
             if (variant.buildType == 'debug' && variant.unitTest != null) {
                 variant.unitTest.sources.kotlin.addStaticSourceDirectory(new File(kusiDir, 'app-test/kotlin').path)
