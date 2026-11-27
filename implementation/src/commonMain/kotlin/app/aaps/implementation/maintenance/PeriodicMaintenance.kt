@@ -99,11 +99,13 @@ class PeriodicMaintenance(
         val now = dateUtil.now()
         val lastRun = preferences.get(LongNonKey.LastCleanupRun)
         if (lastRun < now - T.days(1).msecs() || lastRun > now) {
-            val cutoff = nextCutoff(now, lastRun)
+            val keepDays = app.aaps.implementation.maintenance.kusi.KusiHistoryKeep.keepDays(preferences) // KUSI: history-days, the setting instead of KEEP_DAYS (default equal)
+            val cutoff = nextCutoff(now, lastRun, keepDays)
             val result = persistenceLayer.cleanupDatabase(cutoff, deleteTrackedChanges = false)
             aapsLogger.debug(LTag.CORE, "Cleanup result: $result")
             preferences.put(LongNonKey.LastCleanupRun, now)
             preferences.put(LongNonKey.LastCleanupCutoff, cutoff)
+            app.aaps.implementation.maintenance.kusi.KusiHistoryKeep.passDone(preferences, keepDays) // KUSI: history-days
         }
     }
 
@@ -119,14 +121,15 @@ class PeriodicMaintenance(
      * After a long pause the old data is removed over the next days instead of at once. That only
      * keeps a little more data for a while.
      */
-    private fun nextCutoff(now: Long, lastRun: Long): Long {
-        val wanted = now - T.days(KEEP_DAYS).msecs()
+    private fun nextCutoff(now: Long, lastRun: Long, keepDays: Long): Long { // KUSI: history-days, keepDays where stock has KEEP_DAYS
+        val wanted = now - T.days(keepDays).msecs()
         // Before LastCleanupCutoff existed, the last cutoff was lastRun - KEEP_DAYS.
         // With neither (first run on a new install) there is no history to protect.
         val lastCutoff = preferences.get(LongNonKey.LastCleanupCutoff).takeIf { it != 0L }
-            ?: lastRun.takeIf { it != 0L }?.let { it - T.days(KEEP_DAYS).msecs() }
+            ?: lastRun.takeIf { it != 0L }?.let { it - T.days(keepDays).msecs() }
             ?: return wanted
-        val limit = lastCutoff + MAX_CUTOFF_STEP.inWholeMilliseconds
+        val limit = lastCutoff + MAX_CUTOFF_STEP.inWholeMilliseconds +
+            app.aaps.implementation.maintenance.kusi.KusiHistoryKeep.loweredByMs(preferences, keepDays) // KUSI: history-days, 0 unless the setting was lowered
         if (wanted > limit) {
             aapsLogger.warn(LTag.CORE, "Cleanup cutoff limited to ${dateUtil.dateAndTimeString(limit)}, clock may have jumped forward. Wanted ${dateUtil.dateAndTimeString(wanted)}")
             return limit

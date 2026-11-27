@@ -157,6 +157,7 @@ class BuiltInSearchables(
         items = listOf(
             StringKey.MaintenanceEmail,
             IntKey.MaintenanceLogsAmount,
+            app.aaps.core.keys.kusi.KusiHistoryIntKey.KeepDays, // KUSI: history-days
             PreferenceSubScreenDef(
                 key = "data_choice_setting",
                 title = CoreUiStrings.data_choices,

@@ -120,6 +120,7 @@ class PreferenceMigrations(
         activityMonitorRetired(sp)
         smsCommunicatorType(sp)
         app.aaps.implementation.maintenance.migration.kusi.KusiHalfBasalTargetMigration.migrate(sp, aapsLogger) // KUSI: half_basal_exercise_target of AutoISF 3.2.1 to mg/dL
+        app.aaps.implementation.maintenance.migration.kusi.KusiHistoryDaysMigration.migrate(sp, aapsLogger) // KUSI: history-days, maintenance_cleanup_days of the kusi 3.4 build
     }
 
     /**
