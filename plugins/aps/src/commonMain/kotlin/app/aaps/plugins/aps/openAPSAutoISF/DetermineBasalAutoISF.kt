@@ -222,6 +222,10 @@ class DetermineBasalAutoISF(
         smb_max_range_extension: Double, iob_threshold_percent: Int, activity_consoleLog: String, auto_isf_consoleError: MutableList<String>, auto_isf_consoleLog: MutableList<String>,
         activity: ActivityState = ActivityState()
     ): RT {
+        // KUSI: smb-triangle. The SMB state describes this run only: a return before the SMB decision (CGM data
+        // checks, abortNonFinite) must not leave the run before's. Display only, see DOSING_REVIEW_R2.md (3).
+        lastSmbOn = null
+        lastSmbOffReason = null
         consoleError = mutableListOf()
         consoleError.add(activity_consoleLog)
         consoleLog = mutableListOf()

@@ -29,6 +29,7 @@ import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.workflow.WorkOutcome
+import app.aaps.workflow.kusi.LoopTriggerSmbRule
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.LocalDateTime
@@ -147,7 +148,11 @@ class PostCalculationRunner(
      * run. Such a run could not deliver an SMB (`LoopPlugin` and `CommandSMBBolus` ask the same
      * question), and it would push the next run, which could deliver, a whole loop interval further.
      * When the SMB interval ends only after the next normal run anyway, leaving the run out gains
-     * nothing, so it happens. With a loop interval of 1 minute this means a run on every new value.
+     * nothing, so it happens.
+     * KUSI: loop-timing. With a loop interval of 1 minute this is not a run on every new value: a value
+     * is left out when its trigger finds the SMB gate opening within the next 30 s, and a value less
+     * than 30 s after a looped one never runs. "Could not deliver" holds at the trigger's moment; the
+     * APS decides later (queue wait). See LoopTriggerSmbRule and REPLAY_RESULTS.md 4 and 4b.
      * A run after 5 minutes or more always happens, so the loop is never slower than with a 5 minute
      * CGM unless the user set a loop interval above 5.
      *
@@ -159,13 +164,10 @@ class PostCalculationRunner(
         if (sinceLastRun < loopInterval - READING_JITTER) return false
         if (sinceLastRun >= T.mins(5).msecs() - READING_JITTER) return true
         if (!constraintChecker.isSMBModeEnabled().value()) return true
-        val smbInterval = T.mins(preferences.get(IntKey.ApsMaxSmbFrequency).toLong()).msecs()
         val lastBolusTime = persistenceLayer.getNewestBolus()?.timestamp ?: 0L
-        val now = dateUtil.now()
-        val smbFreeAt = lastBolusTime + smbInterval
-        if (smbFreeAt <= now) return true
-        // Blocked now: wait only when the SMB interval ends before the next normal run would come
-        return smbFreeAt >= now + loopInterval - READING_JITTER
+        // KUSI: loop-timing. Blocked now: wait only when the SMB interval ends before the next normal run
+        // would come, both counted as SmbIntervalGate counts them (6 s tolerance), see LoopTriggerSmbRule.
+        return !LoopTriggerSmbRule.waitForNextRun(lastBolusTime, preferences.get(IntKey.ApsMaxSmbFrequency), dateUtil.now(), loopInterval - READING_JITTER)
     }
 
     /**
