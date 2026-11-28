@@ -226,12 +226,14 @@
                      13 dp, not sp: part of the BG block, which is sized in dp by the widget size like the BG and the age.
                      In sp a large font (1.3) wrapped "Keine Daten seit 17.11., 15:06" and the third line ("zuletzt 3,4
                      tief") was not shown, and the extra line pushed IOB / KH / TDD out at the bottom (360 x 170).
-                     maxLines 3: the date form still wraps once on a narrow widget; all of it is shown. -->
+                     maxLines 3: the date form still wraps once on a narrow widget; all of it is shown.
+                     balanced: that wrap splits "No data since" | "11/17, 3:06 PM", not "... 3:06" | "PM" ("15:06" alone in German) -->
                 <TextView
                     android:id="@+id/bg_status"
                     style="@style/KusiWidgetGlassText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:breakStrategy="balanced"
                     android:fontFamily="sans-serif-medium"
                     android:lineSpacingExtra="1.7dp"
                     android:maxLines="3"
