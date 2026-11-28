@@ -186,6 +186,7 @@ class HaloWatchface : KusiWatchFace() {
     private var ageKey = Long.MIN_VALUE
     private var ageStr = HaloFaceLogic.NO_DATA
     private var amountKey = Double.NaN
+    private var amountLocale: Locale? = null
     private var amountStr = ""
     private var drawnAmount = Double.NaN
     /** Last valid loop time (LoopRunTime.of(status) > 0), persisted; the 4.x phone sends -1 after every run that changes nothing. */
@@ -1192,11 +1193,13 @@ class HaloWatchface : KusiWatchFace() {
         return drawnAmount
     }
 
-    /** "+0,5" in the watch locale (a number the watch generates). */
+    /** "+0,5" in the watch locale (a number the watch generates); rebuilt when the amount or the locale changes. */
     private fun amountString(amount: Double): String {
-        if (amount != amountKey) {
+        val locale = Locale.getDefault()
+        if (amount != amountKey || locale != amountLocale) {
             amountKey = amount
-            amountStr = FaceState.bolusAmountText(amount, Locale.getDefault())
+            amountLocale = locale
+            amountStr = FaceState.bolusAmountText(amount, locale)
         }
         return amountStr
     }
