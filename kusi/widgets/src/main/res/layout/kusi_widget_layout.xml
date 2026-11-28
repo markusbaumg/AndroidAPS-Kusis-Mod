@@ -627,19 +627,20 @@
                 android:textSize="14.5sp" />
         </LinearLayout>
 
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1" />
-
-        <!-- Right group: calculator pill, quick-bolus pills or the lock text. Every quick-bolus lock also disables the calculator pill. -->
+        <!-- Right group: calculator pill, quick-bolus pills or the lock text. Every quick-bolus lock also disables the calculator pill.
+             It gets only the room IOB / KH / TDD leave (weight, 6 dp from TDD) and sits at the end of it. When that room is
+             too small (narrow widget, large font) the weighted quick-bolus pills or the lock box give way, instead of the last
+             pill being cut at the edge. With room to spare nothing moves. -->
         <FrameLayout
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent">
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1">
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
+            android:layout_gravity="end"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -675,6 +676,7 @@
             android:id="@+id/bolus_locked"
             android:layout_width="136dp"
             android:layout_height="48dp"
+            android:layout_weight="1"
             android:gravity="end|center_vertical"
             android:orientation="vertical"
             android:visibility="gone">
@@ -688,24 +690,32 @@
                 android:textColor="@color/kusi_widget_glass_txt3"
                 android:textSize="11sp" />
 
+            <!-- Full width and autosized: at large font sizes "gesperrt · keine Daten" gets smaller instead of losing its reason to "…" -->
             <TextView
                 android:id="@+id/bolus_locked_text"
                 style="@style/KusiWidgetGlassText"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
+                android:autoSizeMaxTextSize="12.5sp"
+                android:autoSizeMinTextSize="8.5sp"
+                android:autoSizeStepGranularity="0.5sp"
+                android:autoSizeTextType="uniform"
                 android:ellipsize="end"
+                android:gravity="end"
                 android:importantForAccessibility="no"
                 android:textColor="@color/kusi_widget_glass_txt2"
                 android:textSize="12.5sp"
                 tools:text="gesperrt · tief" />
         </LinearLayout>
 
+        <!-- Quick-bolus pills: they may give way to the row (weight) and their amount then gets smaller (autosize) -->
         <FrameLayout
             android:id="@+id/bolus1"
             android:layout_width="64dp"
             android:layout_height="48dp"
-            android:layout_marginStart="0dp">
+            android:layout_marginStart="0dp"
+            android:layout_weight="1">
 
             <ImageView
                 android:id="@+id/bolus1_bg"
@@ -719,10 +729,15 @@
             <TextView
                 android:id="@+id/bolus1_text"
                 style="@style/KusiWidgetGlassText"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:autoSizeMaxTextSize="14sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="0.5sp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="sans-serif-medium"
+                android:gravity="center"
                 android:textColor="@color/kusi_widget_glass_txt1"
                 android:textSize="14sp" />
         </FrameLayout>
@@ -731,7 +746,8 @@
             android:id="@+id/bolus2"
             android:layout_width="64dp"
             android:layout_height="48dp"
-            android:layout_marginStart="8dp">
+            android:layout_marginStart="8dp"
+            android:layout_weight="1">
 
             <ImageView
                 android:id="@+id/bolus2_bg"
@@ -745,10 +761,15 @@
             <TextView
                 android:id="@+id/bolus2_text"
                 style="@style/KusiWidgetGlassText"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:autoSizeMaxTextSize="14sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="0.5sp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="sans-serif-medium"
+                android:gravity="center"
                 android:textColor="@color/kusi_widget_glass_txt1"
                 android:textSize="14sp" />
         </FrameLayout>
