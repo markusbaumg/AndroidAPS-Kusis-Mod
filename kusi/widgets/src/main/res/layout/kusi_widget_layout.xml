@@ -149,10 +149,13 @@
 
             <!-- BG block. Fresh: BG + (arrow over age), centred. Stale / no data (Widget.kt): top gravity, smaller BG or "– –",
                  arrow column gone, the age / "Keine Daten seit 01:18" line under it (bg_status) on the Ø Glukose baseline -->
+            <!-- marginEnd: a status line that fills the block ("No data since 11/17, 3:06 PM") kept only 1.8 dp to the
+                 "7 d" / "30 d" labels; the BG and age sit at the left, so nothing moves while they fit -->
             <LinearLayout
                 android:id="@+id/bg_block"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:gravity="center_vertical"
                 android:orientation="vertical">
@@ -201,7 +204,11 @@
                 </LinearLayout>
             </LinearLayout>
 
-                <!-- stale: "vor 23 Min. · zuletzt tief"; no data: "Keine Daten seit 01:18" (+ second line "zuletzt 3,8 tief") -->
+                <!-- stale: "vor 23 Min. · zuletzt tief"; no data: "Keine Daten seit 01:18" (+ second line "zuletzt 3,8 tief").
+                     13 dp, not sp: part of the BG block, which is sized in dp by the widget size like the BG and the age.
+                     In sp a large font (1.3) wrapped "Keine Daten seit 17.11., 15:06" and the third line ("zuletzt 3,4
+                     tief") was not shown, and the extra line pushed IOB / KH / TDD out at the bottom (360 x 170).
+                     maxLines 3: the date form still wraps once on a narrow widget; all of it is shown. -->
                 <TextView
                     android:id="@+id/bg_status"
                     style="@style/KusiWidgetGlassText"
@@ -209,10 +216,11 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
                     android:lineSpacingExtra="1.7dp"
-                    android:maxLines="2"
+                    android:maxLines="3"
                     android:textColor="@color/kusi_widget_glass_high"
-                    android:textSize="13sp"
+                    android:textSize="13dp"
                     android:visibility="gone"
+                    tools:ignore="SpUsage"
                     tools:text="vor 23 Min." />
             </LinearLayout>
 
