@@ -217,7 +217,7 @@ class LockWidgetClipAuditTest {
     fun `every state, size, wallpaper, language and font scale - nothing cut, nothing overlapping`() {
         val failures = mutableListOf<String>()
         var cases = 0
-        summary.append("state\twallpaper\tsize\tlang\tfontScale\tlayout\tdrawnScale\tslackW_dp\tslackH_dp\tproblems\n")
+        summary.append("state\twallpaper\tsize\tlang\tfontScale\tlayout\tdrawnScale\ttextScale\tslackW_dp\tslackH_dp\tproblems\n")
         for (lang in languages) {
             setLanguage(lang)
             for (fs in fontScales) {
@@ -230,7 +230,7 @@ class LockWidgetClipAuditTest {
                     val found = audit(r.root)
                     png(r.root, wp, found, "$name.png")
                     val (slackW, slackH) = slack(r.views, w, h)
-                    summary.append("${s.name}\t${wp.label}\t${w}x$h\t$lang\t$fs\t${r.tier}/${r.kind}\t${"%.2f".format(Locale.ROOT, drawnScale(r))}\t${"%.1f".format(Locale.ROOT, slackW)}\t${"%.1f".format(Locale.ROOT, slackH)}\t${found.joinToString(" | ") { (if (it.cut) "CUT " else "LEFT OUT ") + it.what }}\n")
+                    summary.append("${s.name}\t${wp.label}\t${w}x$h\t$lang\t$fs\t${r.tier}/${r.kind}\t${"%.2f".format(Locale.ROOT, drawnScale(r))}\t${"%.2f".format(Locale.ROOT, textScale(r))}\t${"%.1f".format(Locale.ROOT, slackW)}\t${"%.1f".format(Locale.ROOT, slackH)}\t${found.joinToString(" | ") { (if (it.cut) "CUT " else "LEFT OUT ") + it.what }}\n")
                     val cuts = found.filter { it.cut }
                     if (cuts.isNotEmpty()) failures += "$name (${r.tier}/${r.kind}): " + cuts.joinToString("; ") { it.what }
                 }
@@ -630,9 +630,9 @@ class LockWidgetClipAuditTest {
         return box(0, split) to (if (shownLines < layout.lineCount) box(split, bh) else null)
     }
 
-    /** Fully inside, with 1 px for anti-aliasing */
+    /** Fully inside, to the last anti-aliased pixel */
     private fun inside(inner: Rect, outer: Rect) =
-        inner.left >= outer.left - 1 && inner.top >= outer.top - 1 && inner.right <= outer.right + 1 && inner.bottom <= outer.bottom + 1
+        inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom
 
     /**
      * Everything shown that is cut or overlaps ([Finding.cut]), and the items a one-line text left out because they did not
@@ -707,6 +707,12 @@ class LockWidgetClipAuditTest {
     private fun drawnScale(r: Rendered): Float {
         val bg = r.root.findViewById<TextView>(R.id.lock_bg) ?: return Float.NaN
         return bg.textSize / density() / LockWidgetLogic.spec(r.tier).heroDp
+    }
+
+    /** Font scale the meta line is drawn with (capped at 1.3; smaller than the system's where fit() shrank S); NaN = no meta line */
+    private fun textScale(r: Rendered): Float {
+        val meta = r.root.findViewById<TextView>(R.id.lock_meta)?.takeIf { it.visibility == View.VISIBLE } ?: return Float.NaN
+        return meta.textSize / density() / LockWidgetLogic.spec(r.tier).metaSp
     }
 
     /**
