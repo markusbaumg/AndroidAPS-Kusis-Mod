@@ -256,6 +256,9 @@
                 android:gravity="center_vertical"
                 android:orientation="vertical">
 
+            <!-- Label column 32 dp, so the three bars start at one x. paddingEnd + autosize: a label keeps 4 dp to its bar and
+                 gets a little smaller when it would not (font size 1.3: "30 T" came within 2.8 dp of the bar). Up to 1.15
+                 every label keeps its 11.5 sp. A width in sp would not help: from 30 sp up sp does not grow with the font. -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -268,6 +271,12 @@
                     style="@style/KusiWidgetGlassText"
                     android:layout_width="32dp"
                     android:layout_height="wrap_content"
+                    android:autoSizeMaxTextSize="11.5sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeStepGranularity="0.5sp"
+                    android:autoSizeTextType="uniform"
+                    android:maxLines="1"
+                    android:paddingEnd="4dp"
                     android:text="@string/kusi_widget_tir_24h"
                     android:textSize="11.5sp" />
 
@@ -340,6 +349,12 @@
                     style="@style/KusiWidgetGlassText"
                     android:layout_width="32dp"
                     android:layout_height="wrap_content"
+                    android:autoSizeMaxTextSize="11.5sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeStepGranularity="0.5sp"
+                    android:autoSizeTextType="uniform"
+                    android:maxLines="1"
+                    android:paddingEnd="4dp"
                     android:text="@string/kusi_widget_tir_7d"
                     android:textSize="11.5sp" />
 
@@ -412,6 +427,12 @@
                     style="@style/KusiWidgetGlassText"
                     android:layout_width="32dp"
                     android:layout_height="wrap_content"
+                    android:autoSizeMaxTextSize="11.5sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeStepGranularity="0.5sp"
+                    android:autoSizeTextType="uniform"
+                    android:maxLines="1"
+                    android:paddingEnd="4dp"
                     android:text="@string/kusi_widget_tir_30d"
                     android:textSize="11.5sp" />
 
