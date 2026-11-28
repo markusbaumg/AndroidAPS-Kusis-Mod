@@ -18,11 +18,14 @@ import kotlin.math.min
  *
  * Works on the views the framework measured and laid out (RemoteViews.apply + measure + layout), at the real size:
  *  - lines: a line wider than its box, more lines than maxLines (the rest is not drawn), an ellipsis, a word broken
- *    across two lines, a view lower than its visible lines
+ *    across two lines, a view lower than its visible lines, a paragraph whose last line is one short word ("PM")
  *  - glyphs: each text is drawn alone (no shadow) and its ink is compared with what is really visible of it: its own
  *    bounds (the parent clips every child to them), every ancestor's bounds and padding box, the widget bounds
  *  - overlap: no two texts share a visible ink pixel, no text is drawn over a shape (chip, pill, meter bar, icon) that
- *    is not its own, and a text keeps [MIN_GAP_DP] to the texts and shapes beside it on its line
+ *    is not its own, and a text keeps its distance to the texts and shapes beside it on its line: [WORD_GAP_FACTOR]
+ *    word spaces and at least a " · " of either to another text (else "12,35 U120 g" reads as one run), one word
+ *    space to a shape
+ *  - a text over its own pill keeps [PILL_INSET_DP] from the pill's rounded ends
  *  - fixed sizes: a view with a dp size in the layout (pills, arrow, history column) gets that size and lies inside
  *    every ancestor
  * Decor layers that are larger than the card on purpose (glass, scrim, bloom) are not checked.
@@ -47,7 +50,18 @@ internal object HomeWidgetClipCheck {
     /** Layers drawn larger than the card on purpose */
     private val DECOR = setOf("glass_tint", "glass_film", "bg_scrim", "bloom")
 
-    private class Ink(val view: TextView, val name: String, val text: String, val bounds: Rect, val pixels: BitSet)
+    /**
+     * [wordSpace]: the widest space advance inside the text as laid out (spans included, 0 without a space);
+     * [separator]: the widest separator run inside it (" · " between two phrases), 0 without one;
+     * [space]: a space of the view's own text size
+     */
+    private class Ink(
+        val view: TextView, val name: String, val text: String, val bounds: Rect, val pixels: BitSet,
+        val wordSpace: Float, val separator: Float, val space: Float
+    )
+
+    /** Glyphs that separate two phrases inside one text ("gesperrt · Daten alt") */
+    private val SEPARATORS = setOf('·', '•', '|')
 
     fun check(root: ViewGroup): List<Finding> {
         val findings = mutableListOf<Finding>()
@@ -66,6 +80,10 @@ internal object HomeWidgetClipCheck {
         walk(root)
         val density = root.resources.displayMetrics.density
         val minGap = MIN_GAP_DP * density
+        // a word space of the largest body text: the most a shape gap asks for (the BG digits keep their designed 8 dp to the arrow)
+        val bodySpace = android.text.TextPaint().apply {
+            textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, BODY_TEXT_SP, root.resources.displayMetrics)
+        }.measureText(" ")
         for (i in inks.indices) for (j in i + 1 until inks.size) {
             val a = inks[i]
             val b = inks[j]
@@ -77,18 +95,36 @@ internal object HomeWidgetClipCheck {
                     continue
                 }
             }
-            // Side by side on one line with less than MIN_GAP_DP between the glyphs: reads as one word ("12,35 U120 g")
+            // Side by side on one line: the gap between the glyphs must be clearly wider than a word space inside either
+            // text, else the two read as one run ("12,35 U120 g": 5.7 dp between them, 5.0 dp between "12,35" and "U"),
+            // and at least as wide as a " · " inside either ("34,2 U gesperrt · Daten alt": 9 dp before "gesperrt", 13 dp
+            // around the dot, so "34,2 U gesperrt" read as one phrase)
             val gap = gapOnOneLine(a.bounds, b.bounds)
-            if (gap != null && gap < minGap) findings += Finding(a.name, a.text, "only ${"%.1f".format(gap / density)} dp from '${b.name}' (\"${b.text}\")", both)
+            val need = maxOf(minGap, WORD_GAP_FACTOR * max(a.wordSpace, b.wordSpace), max(a.separator, b.separator))
+            if (gap != null && gap < need)
+                findings += Finding(a.name, a.text, "only ${"%.1f".format(gap / density)} dp from '${b.name}' (\"${b.text}\"), needs ${"%.1f".format(need / density)}", both)
         }
         for (ink in inks) for (box in boxes) {
-            // the chip around its own text, the pill under its own text (a sibling laid over it)
-            if (isAncestor(box, ink.view) || (box.parent === ink.view.parent && Rect.intersects(bounds(root, box), bounds(root, ink.view)))) continue
+            // the chip around its own text
+            if (isAncestor(box, ink.view)) continue
             val shape = Rect(bounds(root, box)).apply { cut(visible(clips(root, box))) }
             if (shape.isEmpty) continue
             val both = Rect(ink.bounds).apply { union(shape) }
+            // the pill under its own text (a sibling laid over it): the text stays clear of the rounded ends
+            if (box.parent === ink.view.parent && Rect.intersects(bounds(root, box), bounds(root, ink.view))) {
+                val inset = PILL_INSET_DP * density
+                val side = min(ink.bounds.left - shape.left, shape.right - ink.bounds.right)
+                if (side < inset - TOLERANCE_PX)
+                    findings += Finding(ink.name, ink.text, "only ${"%.1f".format(side / density)} dp inside the end of its '${name(box)}', needs ${"%.0f".format(PILL_INSET_DP)}", both)
+                if (ink.bounds.top < shape.top - TOLERANCE_PX || ink.bounds.bottom > shape.bottom + TOLERANCE_PX)
+                    findings += Finding(ink.name, ink.text, "reaches past the top or bottom of its '${name(box)}'", both)
+                continue
+            }
+            val need = max(MIN_SHAPE_GAP_DP * density, min(ink.space, bodySpace))
             if (Rect.intersects(ink.bounds, shape)) findings += Finding(ink.name, ink.text, "drawn over '${name(box)}'", both)
-            else gapOnOneLine(ink.bounds, shape)?.takeIf { it < MIN_SHAPE_GAP_DP * density }?.let { findings += Finding(ink.name, ink.text, "only ${"%.1f".format(it / density)} dp from '${name(box)}'", both) }
+            else gapOnOneLine(ink.bounds, shape)?.takeIf { it < need }?.let {
+                findings += Finding(ink.name, ink.text, "only ${"%.1f".format(it / density)} dp from '${name(box)}', needs ${"%.1f".format(need / density)}", both)
+            }
         }
         return findings
     }
@@ -96,8 +132,23 @@ internal object HomeWidgetClipCheck {
     /** Smallest gap between two texts on one line (less reads as one word) */
     private const val MIN_GAP_DP = 3f
 
-    /** Smallest gap between a text and a shape beside it (chip, pill, bar, icon) */
+    /** Two texts on one line keep this many word spaces (of the wider space of the two) between them */
+    private const val WORD_GAP_FACTOR = 2f
+
+    /**
+     * Smallest gap between a text and a shape beside it (chip, pill, bar, icon); at least a word space of the text, at
+     * most one of [BODY_TEXT_SP] (a word space of the 60 dp BG digits is 15 dp, not a measure for the arrow beside them)
+     */
     private const val MIN_SHAPE_GAP_DP = 2f
+
+    /** The largest body text of the widget (IOB / KH values) */
+    private const val BODY_TEXT_SP = 16f
+
+    /** A text over its own pill keeps this much room to the pill's left and right end (the rounded part) */
+    private const val PILL_INSET_DP = 6f
+
+    /** The last line of a wrapped paragraph that is one word and narrower than this share of the line above is an orphan */
+    private const val ORPHAN_SHARE = 0.4f
 
     /** Horizontal gap of [a] and [b] when they share more than half the height of the lower one; null when not on one line */
     private fun gapOnOneLine(a: Rect, b: Rect): Int? {
@@ -197,6 +248,32 @@ internal object HomeWidgetClipCheck {
         }
         if (lines > maxLines) add("$lines lines, maxLines $maxLines: \"${text.substring(layout.getLineStart(maxLines)).replace("\n", "⏎")}\" not shown")
         val shownLines = min(lines, maxLines)
+        // Orphan: a paragraph wrapped so that its last line is one short word ("No data since 11/17, 3:06" | "PM")
+        for (i in 1 until shownLines) {
+            if (text.getOrNull(layout.getLineEnd(i - 1) - 1) == '\n') continue // first line of a paragraph
+            val end = layout.getLineEnd(i)
+            if (end < text.length && text[end - 1] != '\n') continue // not the last line of its paragraph
+            val word = text.substring(layout.getLineStart(i), end).trim()
+            if (word.isNotEmpty() && word.none { it.isWhitespace() } && layout.getLineMax(i) < ORPHAN_SHARE * layout.getLineMax(i - 1))
+                add("orphan: \"$word\" alone on line ${i + 1} under \"${text.substring(layout.getLineStart(i - 1), layout.getLineEnd(i - 1)).trim()}\"")
+        }
+        // widest space between two words as laid out (a space in a smaller unit span is narrower than the view's own)
+        var wordSpace = 0f
+        for (k in 0 until text.length - 1) {
+            if (text[k] != ' ' || layout.getLineForOffset(k) != layout.getLineForOffset(k + 1)) continue
+            wordSpace = max(wordSpace, kotlin.math.abs(layout.getPrimaryHorizontal(k + 1) - layout.getPrimaryHorizontal(k)))
+        }
+        // widest separator run (" · ") between two words on one line, from the end of one word to the start of the next
+        var separator = 0f
+        var k = 0
+        while (k < text.length) {
+            if (text[k] != ' ' && text[k] !in SEPARATORS) { k++; continue }
+            var e = k
+            while (e < text.length && (text[e] == ' ' || text[e] in SEPARATORS)) e++
+            if (k > 0 && e < text.length && (k until e).any { text[it] in SEPARATORS } && layout.getLineForOffset(k) == layout.getLineForOffset(e))
+                separator = max(separator, kotlin.math.abs(layout.getPrimaryHorizontal(e) - layout.getPrimaryHorizontal(k)))
+            k = e
+        }
         val need = layout.getLineBottom(shownLines - 1) + tv.compoundPaddingTop + tv.compoundPaddingBottom
         if (tv.height < need - TOLERANCE_PX) add("${tv.height} px high, its lines need $need px")
 
@@ -247,6 +324,6 @@ internal object HomeWidgetClipCheck {
                 break
             }
         }
-        return Ink(tv, nm, shownText, Rect(ink).apply { cut(vis) }, pixels)
+        return Ink(tv, nm, shownText, Rect(ink).apply { cut(vis) }, pixels, wordSpace, separator, tv.paint.measureText(" "))
     }
 }

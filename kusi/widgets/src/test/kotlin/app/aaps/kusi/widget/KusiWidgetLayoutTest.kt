@@ -20,6 +20,7 @@ import android.widget.TextView
 import app.aaps.core.data.iob.CobInfo
 import app.aaps.core.data.iob.InMemoryGlucoseValue
 import app.aaps.core.data.model.BS
+import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TB
@@ -126,6 +127,8 @@ class KusiWidgetLayoutTest {
         val block: Block? = null,
         /** quick-bolus amounts (0.01 U), slot 1 and 2 */
         val bolusCu: Pair<Int, Int> = 50 to 100,
+        /** percentage of the running profile switch ("Lyumjev FCL 80 %"), null = 100 % (no switch shown) */
+        val profilePct: Int? = null,
         /** only meaningful with the quick bolus built in */
         val quickBolusOnly: Boolean = false
     )
@@ -203,10 +206,17 @@ class KusiWidgetLayoutTest {
             }
         }
         val tt = s.ttMgdl?.let { TT(timestamp = now - 15 * min, reason = TT.Reason.CUSTOM, highTarget = it, lowTarget = it, duration = (s.ttLeftMin + 15) * min) }
+        val eps = s.profilePct?.let { pct ->
+            mock<EPS>().also { e ->
+                whenever(e.originalProfileName).thenReturn("Lyumjev FCL")
+                whenever(e.originalPercentage).thenReturn(pct)
+            }
+        }
         val persistence: PersistenceLayer = mock()
         persistence.stub {
             onBlocking { getTemporaryTargetActiveAt(any()) } doReturn tt
             onBlocking { getNewestBolusOfType(any()) } doReturn smb
+            onBlocking { getEffectiveProfileSwitchActiveAt(any()) } doReturn eps
         }
         val tbr: ProcessedTbrEbData = mock()
         tbr.stub {
@@ -426,6 +436,10 @@ class KusiWidgetLayoutTest {
             Scenario("loop-paused", mode = RM.Mode.SUSPENDED_BY_USER, suspendLeftMin = 90, stats = grown),
             Scenario("disconnected", mode = RM.Mode.DISCONNECTED_PUMP, suspendLeftMin = 90, stats = grown),
             Scenario("tt-long", ttMgdl = 144.1, ttLeftMin = 485, stats = grown),
+            // a percentage profile switch: the name and " 80 %" share the profile view (maxWidth 110 dp)
+            Scenario("profile-pct", profilePct = 80, stats = grown),
+            // ... in a full header: temp target and a temp basal chip beside it
+            Scenario("profile-pct-full", profilePct = 80, ttMgdl = 144.1, ttLeftMin = 485, tbrRate = 0.0, tbrSinceMin = 155, stats = grown),
             Scenario(
                 "long-values", iobBolus = 11.85, iobBasal = 0.5, cob = 120.0, isfMgdl = 270.2, profileIsfMgdl = 81.06,
                 tbrRate = 10.35, stats = grown.copy(tdd24h = 112.5)
@@ -442,10 +456,12 @@ class KusiWidgetLayoutTest {
             Scenario("in-range-grown-black", black = true, stats = grown),
             Scenario("low-grown-black", bgMgdl = 61.0, arrow = TrendArrow.SINGLE_DOWN, black = true, stats = grown)
         )
-        // Quick bolus built in: the pill amounts and every lock reason (the bottom row only, so one database)
+        // Quick bolus built in: the pill amounts and every lock reason (the bottom row only, so one database). The amounts
+        // go from 0,05 to 3,0 U (WidgetLogic.MAX_AMOUNT) in 0,05 steps: "+2,75 U" is the widest text, as wide as the
+        // "+10,0 U" that cannot be configured
         val qb = listOf(
             Scenario("qb-amounts-05-25", bolusCu = 50 to 250, stats = grown, quickBolusOnly = true),
-            Scenario("qb-amounts-100-25", bolusCu = 1000 to 250, stats = grown, quickBolusOnly = true)
+            Scenario("qb-amounts-275-125", bolusCu = 275 to 125, stats = grown, quickBolusOnly = true)
         ) + listOf(
             Block.LOW, Block.STALE, Block.NO_BG, Block.SUSPENDED, Block.PUMP_NOT_READY, Block.BOLUS_RUNNING,
             Block.NOT_INITIALIZED, Block.RECENT_BOLUS, Block.SCREEN_LOCKED
@@ -488,7 +504,7 @@ class KusiWidgetLayoutTest {
             val findings = HomeWidgetClipCheck.check(root)
             val case = "$qb${s.name}_${w}x${h}_${lang}_$scale"
             renderDir?.let { writePng(root, File(it, "$case.png"), findings) }
-            findings.forEach { if (byDesign(it, root)) accepted += "$case: $it" else all += "$case: $it" }
+            findings.forEach { if (byDesign(it, root, w)) accepted += "$case: $it" else all += "$case: $it" }
             cases++
         }
         renderDir?.let {
@@ -503,9 +519,11 @@ class KusiWidgetLayoutTest {
     /**
      * The one cut that is designed: when the header line is too narrow for the basal chip (narrow widget, large font,
      * "Disconnected 1 h 30 left") the profile name gives way and is ellipsized, so the chip and the target stay whole.
+     * Only on a narrow widget, one without the calculator pill (below 396 dp): from there on, the owner's 406 dp
+     * included, a shortened profile name is a finding like any other.
      */
-    private fun byDesign(f: HomeWidgetClipCheck.Finding, root: View): Boolean =
-        f.view == "profile" && f.problem.startsWith("ellipsized") && shown(root.findViewById(R.id.basal))
+    private fun byDesign(f: HomeWidgetClipCheck.Finding, root: View, wDp: Int): Boolean =
+        !WidgetLogic.showCarbsPill(wDp.toFloat()) && f.view == "profile" && f.problem.startsWith("ellipsized") && shown(root.findViewById(R.id.basal))
 
     private companion object {
 
@@ -558,6 +576,71 @@ class KusiWidgetLayoutTest {
         assertWithMessage(found.joinToString("\n")).that(found.any { it.startsWith("'bg'") && "glyphs cut by" in it && "at the bottom" in it }).isTrue()
         assertWithMessage(found.joinToString("\n")).that(found.any { it.startsWith("'profile'") && "ellipsized" in it }).isTrue()
         assertWithMessage(found.joinToString("\n")).that(found.any { it.startsWith("'iob'") && "overlaps 'cob'" in it }).isTrue()
+    }
+
+    /**
+     * The rules added after the 28 Nov review, each on a purpose-built case that the plain clip rules let pass (nothing
+     * cut, more than 3 dp / 2 dp apart), and each next to a case that keeps enough room and must not be reported.
+     */
+    @Test @RConfig(qualifiers = DE)
+    fun `clip check finds a pill amount on the rounded end, texts that run together, a cramped bar label and an orphan`() {
+        val ctx: Context = RuntimeEnvironment.getApplication()
+        val d = ctx.resources.displayMetrics.density
+        fun px(dp: Float) = Math.round(dp * d)
+        val root = FrameLayout(ctx)
+        fun at(v: View, x: Int, y: Int, w: Int = FrameLayout.LayoutParams.WRAP_CONTENT, h: Int = FrameLayout.LayoutParams.WRAP_CONTENT) =
+            root.addView(v, FrameLayout.LayoutParams(w, h).apply { leftMargin = x; topMargin = y })
+        fun pill(bgId: Int, textId: Int, widthDp: Float, x: Int, y: Int) = FrameLayout(ctx).also { p ->
+            p.addView(android.widget.ImageView(ctx).apply { id = bgId; setImageResource(R.drawable.kusi_widget_pill); scaleType = android.widget.ImageView.ScaleType.FIT_XY },
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, px(30f), android.view.Gravity.CENTER))
+            p.addView(TextView(ctx).apply { id = textId; text = "+0,5 U"; textSize = 18f; gravity = android.view.Gravity.CENTER },
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER))
+            at(p, x, y, px(widthDp), px(48f))
+        }
+        // "+0,5 U" (about 50 dp at 18 sp) in a 56 dp pill: 3 dp to each end; in an 80 dp pill: 15 dp
+        pill(R.id.bolus1_bg, R.id.bolus1_text, 56f, 0, 0)
+        pill(R.id.bolus2_bg, R.id.bolus2_text, 80f, px(200f), 0)
+        // "34,2 U" and the lock text 5 dp apart at 20 sp (a word space is about 5 dp): more than 3 dp, but reads as one run;
+        // 20 dp apart: more than the " · " inside the lock text (about 15 dp at 20 sp), clean
+        fun pair(leftId: Int, rightId: Int, gapDp: Float, y: Int) {
+            val a = TextView(ctx).apply { id = leftId; text = "34,2 U"; textSize = 20f }
+            a.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            at(a, 0, y)
+            at(TextView(ctx).apply { id = rightId; text = "gesperrt · Daten alt"; textSize = 20f }, a.measuredWidth + px(gapDp), y)
+        }
+        pair(R.id.tdd, R.id.bolus_locked_text, 5f, px(60f))
+        // 11 dp: two word spaces, but less than the " · " inside the lock text (about 13 dp): "34,2 U gesperrt" reads as one
+        pair(R.id.tir2, R.id.tir3, 11f, px(80f))
+        pair(R.id.iob, R.id.cob, 20f, px(100f))
+        // "30 T" at 15 sp 2.5 dp before its meter bar (more than 2 dp, less than a word space); "24 h" 10 dp before its bar
+        fun bar(labelId: Int, label: String, barId: Int, gapDp: Float, y: Int) {
+            val l = TextView(ctx).apply { id = labelId; text = label; textSize = 15f }
+            l.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            at(l, 0, y)
+            at(android.widget.ImageView(ctx).apply { id = barId; setImageResource(R.drawable.kusi_widget_meter_fill); scaleType = android.widget.ImageView.ScaleType.FIT_XY },
+                l.measuredWidth + px(gapDp), y + l.measuredHeight / 2 - px(2f), px(60f), px(4f))
+        }
+        bar(R.id.tir3_label, "30 T", R.id.tir3_fill, 2.5f, px(140f))
+        bar(R.id.tir1_label, "24 h", R.id.tir1_fill, 10f, px(170f))
+        // "Keine Daten seit 17.11., 15:06" in a box just wide enough for "Keine Daten seit 17.11.,": "15:06" alone below
+        val orphan = TextView(ctx).apply { id = R.id.bg_status; textSize = 13f; text = "Keine Daten seit 17.11., 15:06" }
+        at(orphan, 0, px(200f), Math.ceil(orphan.paint.measureText("Keine Daten seit 17.11.,").toDouble()).toInt() + 4)
+        // the same text balanced: "Keine Daten seit" | "17.11., 15:06"
+        val balanced = TextView(ctx).apply { id = R.id.age; textSize = 13f; text = "Keine Daten seit 17.11., 15:06"; breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED }
+        at(balanced, px(200f), px(200f), Math.ceil(balanced.paint.measureText("Keine Daten seit 17.11.,").toDouble()).toInt() + 4)
+
+        root.measure(View.MeasureSpec.makeMeasureSpec(px(400f), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(px(300f), View.MeasureSpec.EXACTLY))
+        root.layout(0, 0, px(400f), px(300f))
+        val found = HomeWidgetClipCheck.check(root).map { it.toString() }
+        val all = found.joinToString("\n")
+        assertWithMessage(all).that(found.any { it.startsWith("'bolus1_text'") && "inside the end of its 'bolus1_bg'" in it }).isTrue()
+        assertWithMessage(all).that(found.any { it.startsWith("'tdd'") && "from 'bolus_locked_text'" in it }).isTrue()
+        assertWithMessage(all).that(found.any { it.startsWith("'tir2'") && "from 'tir3'" in it }).isTrue()
+        assertWithMessage(all).that(found.any { it.startsWith("'tir3_label'") && "from 'tir3_fill'" in it }).isTrue()
+        assertWithMessage(all).that(found.any { it.startsWith("'bg_status'") && "orphan: \"15:06\"" in it }).isTrue()
+        // the cases with room are clean
+        for (clean in listOf("'bolus2_text'", "'iob'", "'cob'", "'tir1_label'", "'age'")) assertWithMessage(all).that(found.none { it.startsWith(clean) }).isTrue()
+        assertWithMessage(all).that(found).hasSize(5)
     }
 
     /** Only with the quick bolus built in: the pills and the lock text are there (the matrix above checks their fit) */
