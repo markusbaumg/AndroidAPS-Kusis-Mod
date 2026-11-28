@@ -946,3 +946,39 @@ Sp widths do not help: since Android 14 sp from 30 up does not grow with the fon
 301 cases per run (43 states), 0 findings in all 7 runs; quick bolus 378 per run, 0 findings. At 406 x 207 and 1.0 all
 39 old states are pixel-identical to r6 (de and en); at 1.0 and 1.15 the only changed renders at any size are the
 re-wrapped "no data since yesterday" states at 340 / 360 dp.
+<!-- from track r9-wear-capability -->
+
+# KUSI patches: track r9-wear-capability (28 Nov, "phone not connected" on the watch)
+
+Branch `kusi/4.0.0-r9-wear-capability`, from `integration/kusi-4.0.0-r7` (2d30cc1ece). No core file is touched, no
+dosing, loop or weardata-contract change: one new resource file and one new test file.
+
+Bug on the owner's r7 pair: "add bolus" on the watch said the phone is not connected, the Orbit face showed a
+crossed-out phone and a disabled bolus ball, while phone-to-watch data flowed (watch log 10:46:34: `Nodes: ` empty,
+`Selected node: null`, `sendMessage: Ignoring message. No node selected.`).
+
+Cause: Wear OS reads the capabilities an app provides from its string-array resource `android_wear_capabilities`,
+by name. The watch looks up the phone with `getCapability("androidaps_mobile", FILTER_REACHABLE)`
+(`DataLayerListenerServiceWear.PHONE_CAPABILITY`; `PhoneReachability` for the faces and `QuickBolusActivity`).
+Upstream 845f6ce844 ("Widget compose with glance") moved `app/src/main/res/values/wear.xml` to `res/xml/wear.xml`,
+where it compiles to an XML file resource. `aapt2 dump resources`: the 3.4.2.6 phone APK has
+`array/android_wear_capabilities ["androidaps_mobile"]`, the r7 phone APK only `xml/wear`. Upstream `dev`
+(08ac1c2337, 25 Nov) still has the file under `res/xml` and the same watch lookup, so upstream has the bug too.
+Phone-to-watch kept working: data items reach every node, and the phone finds the watch by `androidaps_wear`, which
+the r7 watch APK still declares (`wear/src/main/res/values/wear.xml`).
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `app/src/main/res/values/kusi_wear_capabilities.xml` (new) | `string-array android_wear_capabilities` = `androidaps_mobile`, as in 3.4 | the phone provides the capability again; upstream's `res/xml/wear.xml` is left alone (harmless, nothing reads it). If upstream moves it back to `res/values`, the build fails with a duplicate array: delete the kusi file then | `KusiWearCapabilityTest` |
+| `app/src/test/kotlin/app/aaps/kusi/KusiWearCapabilityTest.kt` (new) | reads the merged, linked `resources.arsc` of the unit test variant (`test_config.properties` -> `android_resource_apk`, small ResTable reader) and checks the array is exactly the watch's `PHONE_CAPABILITY`, taken from a source scan of `DataLayerListenerServiceWear.kt`; a second test checks `wear/src/main/res/values` declares `DataLayerListenerServiceMobile.WEAR_CAPABILITY` | without the new file it fails ("array/android_wear_capabilities in the merged phone resources ... expected not to be: null") after its parser sanity check passed | itself (`:app:testFullDebugUnitTest --tests 'app.aaps.kusi.KusiWearCapabilityTest'`) |
+
+Checked for the same kind of loss, nothing else found: the only file moved out of a `res/values*` directory since the
+3.4.2.6 base (0be79ec709) is this one. Phone manifest wear entries equal 3.4 (`DataLayerListenerServiceMobile` with
+`CHANNEL_EVENT`, `DATA_CHANGED`, `CAPABILITY_CHANGED`, `MESSAGE_RECEIVED` on `/rx_bridge` and `/rx_data_bridge`; r7 adds
+a `foregroundServiceType`). Watch: capability array, `com.google.android.wearable.standalone=false`, the wearable
+library and the two message paths as in 3.4. Watch `xml/tile_configuration_*` are gone on purpose (upstream
+5aabe34c1b, the manifest now names `tile_settings_*`); every watch face with a configuration action is handled before
+the `getIdentifier` fallback of `ConfigurationActivity`.
+
+Install: the fix is in the phone APK. No watch file and no weardata-contract file changes on this branch; build and
+install the pair from the same commit as always.
