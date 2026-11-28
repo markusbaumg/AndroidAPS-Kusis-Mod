@@ -137,7 +137,8 @@ fun OverviewScreen(
     val objectivesTotal = objectives.size
     val objectivesDone = objectives.accomplishedCount
     val showObjectivesSetup = config.APS && objectivesPlugin != null && objectivesTotal > 0 &&
-        objectivesDone < objectivesTotal && objectivesPlugin.isEnabled() && objectivesPlugin.hasComposeContent()
+        objectivesDone < objectivesTotal && objectivesPlugin.isEnabled() && objectivesPlugin.hasComposeContent() &&
+        app.aaps.ui.kusi.KusiObjectivesBadge.bottomBarItemAllowed() // KUSI: objectives-badge
     val objectivesSetupPlugin = if (showObjectivesSetup) objectivesPlugin else null
     val objectivesProgressText = if (showObjectivesSetup) "$objectivesDone/$objectivesTotal" else null
     // The same progress in words. The badge glyph above is unreadable to a screen reader, because
