@@ -289,6 +289,47 @@ class LockWidgetClipAuditTest {
         assertThat(found.map { it.what }.any { it.startsWith("overlap") }).isTrue()
     }
 
+    /**
+     * The hook of the "j" in "jetzt" reaches left of the line's origin. The layouts let it draw into the column's padding
+     * (lock_column: clipChildren / clipToPadding false). Clipped at the line's bounds again, as up to r6 (and 3.4), the
+     * audit has to see the cut, in both palettes, in the owner's 192 x 99 slot.
+     */
+    @Test
+    fun `self check - a column that clips its lines cuts the j of jetzt`() {
+        setLanguage("de")
+        for (wp in Wallpaper.entries) {
+            val r = renderReal(State("x", mmol(9.9)), 192, 99, wp)
+            assertWithMessage("${wp.label} as shipped").that(audit(r.root).filter { it.cut }).isEmpty()
+            val column = r.root.findViewById<ViewGroup>(R.id.lock_column)
+            column.clipChildren = true
+            column.clipToPadding = true
+            val found = audit(r.root)
+            png(r.root, wp, found, "selfcheck-clipping-column-${wp.label}_192x99_de_1.0.png")
+            assertWithMessage(wp.label).that(found.filter { it.cut }.map { it.what }.any { it.startsWith("lock_meta \"jetzt") }).isTrue()
+        }
+    }
+
+    /**
+     * Drawing the "j" whole must not cost line width. A 3dp start padding on the lines (tried first in r8) left out
+     * "·  zuletzt im Ziel 5,8" here, which fits whole without it.
+     */
+    @Test
+    fun `drawing the j whole costs no line width - no data since yesterday at 256 x 99 shows its whole line`() {
+        setLanguage("de")
+        RuntimeEnvironment.setFontScale(1.0f)
+        for (wp in Wallpaper.entries) {
+            val r = renderReal(State("x", mmol(5.8), ageMin = 24 * 60 + 11, loopAgoMin = 24 * 60), 256, 99, wp)
+            val found = audit(r.root)
+            assertWithMessage(wp.label).that(found).isEmpty()
+            val meta = r.root.findViewById<TextView>(R.id.lock_meta)
+            assertThat(meta.text.toString().replace(' ', ' ')).contains("zuletzt im Ziel 5,8")
+            for (id in listOf(R.id.lock_meta, R.id.lock_line3, R.id.lock_line4)) {
+                val line = r.root.findViewById<TextView>(id)
+                assertWithMessage("${name(line)} padding").that(line.paddingLeft + line.paddingRight).isEqualTo(0)
+            }
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------ provider, update
 
     private val androidNs = "http://schemas.android.com/apk/res/android"

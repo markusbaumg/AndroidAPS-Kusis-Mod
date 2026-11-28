@@ -15,13 +15,16 @@
         android:scaleType="fitXY"
         android:src="@drawable/kusi_widget_lock_scrim" />
 
-    <!-- KUSI: text lines start 3dp in (LockWidgetLogic.LINE_PAD_START_DP) and the texts carry a shadow (transparent where
-         the palette has none): TextView clips its text to its padded box widened by the shadow, so a glyph reaching
-         past its origin (the hook of the "j" in "jetzt", the last letter of a bold pill word) is drawn whole.
+    <!-- KUSI: the texts carry a shadow (transparent where the palette has none) and the column does not clip its lines:
+         TextView clips its text to its padded box widened by the shadow, and a clipping column would cut each line at
+         its bounds. So a glyph reaching past its origin (the hook of the "j" in "jetzt", the last letter of a bold pill
+         word) is drawn whole, into the column's 8dp padding, and no line loses width for it.
          The transparent shadow is #00FFFFFF, not #00000000: TextView ignores a shadow whose colour is 0. -->
     <LinearLayout
         android:id="@+id/lock_column"
         android:layout_width="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:layout_height="wrap_content"
         android:layout_gravity="end|top"
         android:gravity="end"
@@ -109,7 +112,6 @@
             android:fontFamily="sans-serif"
             android:gravity="end"
             android:includeFontPadding="false"
-            android:paddingStart="3dp"
             android:maxLines="1"
             android:shadowColor="#8C000000"
             android:shadowDy="1"
@@ -128,7 +130,6 @@
             android:fontFamily="sans-serif"
             android:gravity="end"
             android:includeFontPadding="false"
-            android:paddingStart="3dp"
             android:maxLines="1"
             android:shadowColor="#8C000000"
             android:shadowDy="1"
@@ -146,7 +147,6 @@
             android:fontFamily="sans-serif"
             android:gravity="end"
             android:includeFontPadding="false"
-            android:paddingStart="3dp"
             android:maxLines="1"
             android:shadowColor="#8C000000"
             android:shadowDy="1"
