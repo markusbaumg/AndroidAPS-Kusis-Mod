@@ -554,10 +554,13 @@ class KusiWidget : AppWidgetProvider() {
         views.setViewLayoutMargin(R.id.bg_status, RemoteViews.MARGIN_TOP, 4f, TypedValue.COMPLEX_UNIT_DIP)
     }
 
-    /** "01:18" (system 12 / 24 h setting); older than a day with the date */
+    /**
+     * "01:18" (system 12 / 24 h setting); older than a day with the date. Both from [textContext]: without an explicit
+     * 12 / 24 h setting Android takes the clock from the context's language, and the English app context gave "1:18 PM".
+     */
     private fun timeOfDay(timestamp: Long, now: Long): String {
         val locale = textContext.resources.configuration.locales[0]
-        val skeleton = (if (now - timestamp >= 20 * 60 * 60 * 1000L) "dM" else "") + if (DateFormat.is24HourFormat(appContext)) "HHmm" else "hmma"
+        val skeleton = (if (now - timestamp >= 20 * 60 * 60 * 1000L) "dM" else "") + if (DateFormat.is24HourFormat(textContext)) "HHmm" else "hmma"
         return SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(Date(timestamp))
     }
 

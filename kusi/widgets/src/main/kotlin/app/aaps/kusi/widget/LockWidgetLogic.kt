@@ -176,7 +176,9 @@ object LockWidgetLogic {
         val carbsLabel: String = "KH",
         val carbs: String = "%1\$s g",
         val tirLabel: String = "Im Ziel 24 h",
-        val percent: String = "%1\$s %%"
+        val percent: String = "%1\$s %%",
+        /** KUSI: test app. "TEST" in front of the meta line (kusi_widget_badge), empty in the real build */
+        val badge: String = ""
     )
 
     /** No-break space: a too wide one-line text may only drop whole items (at [SEP]), never cut "1 h 05" or "1,25 U" */

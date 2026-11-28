@@ -20,13 +20,23 @@ import android.util.Log
  * it), which is why they could change between installations.
  *
  * So the widgets read their texts from a context in the phone's language, as the launcher does. The AAPS language
- * setting is not read or changed.
+ * setting is not read or changed. Everything language-dependent goes through that context: the strings with their
+ * format arguments, the date and time patterns, and the 12 / 24 h clock (DateFormat.is24HourFormat falls back to the
+ * context's language when the phone has no explicit setting). Numbers keep the decimal comma of 3.4 (WidgetLogic).
+ *
+ * The whole list of phone languages is used, as the launcher uses it, so both pick the same translation: de-CH and
+ * de-DE find values-de-rDE, a phone language without a kusi translation (fr-CH) gives English for every text.
+ * Read once per broadcast (a widget provider instance lives for one broadcast), so a new phone language shows with the
+ * next render. Guarded by KusiWidgetLanguageRenderTest (the real widgets, rendered as 4.x runs them on the phone).
  */
 object KusiWidgetLanguage {
 
     private const val TAG = "KusiWidgetLanguage"
 
-    /** [context] with the phone's languages instead of the app's own. Android 12 has no app language: unchanged. */
+    /**
+     * [context] with the phone's languages instead of the app's own. Android 12 has no app language: unchanged. Without
+     * an answer from Android (no service, an empty list) also unchanged: the texts then follow the app language.
+     */
     fun context(context: Context): Context {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return context
         val system = try {
