@@ -710,7 +710,8 @@ down to 1 row there (it should not be possible; if it is, raise `minResizeHeight
 # KUSI patches: track r8-homewidget (28 Nov, clipping audit of the home widget)
 
 Branch `kusi/4.0.0-r8-homewidget`. No core file is touched: every change is inside `kusi/widgets` (layout XML and
-tests). No code, string, threshold or data source changed; `KusiWidget.kt` / `WidgetLogic.kt` untouched.
+tests). No string, threshold or data source changed; `KusiWidget.kt` untouched. `WidgetLogic.kt`: one display
+constant in round 2 (the header width estimate, see below).
 
 | File | Change | Why | Test |
 |---|---|---|---|
@@ -724,3 +725,24 @@ Real build (no quick bolus), before / after pixel compare of 1911 renders: all 3
 and every in-range / low / high render at every size, language and scale, are identical. What changed: the stale /
 no-data / never renders at 1.15 / 1.3 (status line in dp), the date form on 340 / 360 dp widgets at 1.0, and the
 disconnected / paused header at 340 / 360 dp at 1.15 / 1.3 (profile name ellipsized instead of the chip cut).
+
+## Round 2 (28 Nov, after the review): texts that read badly without being cut
+
+The review found renders that passed the clip check but read badly. The check got four rules (two texts on one line
+keep two word spaces and at least a " · " of either; a text keeps a word space to a bar / chip / icon beside it; a text
+over its own pill keeps 6 dp to the rounded ends; no one-word orphan line), each proven on the round 1 layout first.
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `kusi_widget_layout.xml` | `profile` `maxWidth` 110 dp -> 140 dp | a percentage switch ("Lyumjev FCL 80 %", 126 dp at 1.3) lost its "%" at 1.15 and its "80 %" at 1.3, at every width including 406 x 207 | audit, new states `profile-pct`, `profile-pct-full` |
+| `WidgetLogic.kt` | `HEADER_PROFILE_MAX_DP` 110 -> 140 | the header width estimate uses the same cap as the layout; display only | `WidgetLogicTest` header guard (unchanged, passes) |
+| `kusi_widget_layout.xml` | `bg_status` `breakStrategy="balanced"` | the date form wrapped "No data since 11/17, 3:06" / "PM" ("15:06" alone in German) at 340 / 360 dp | audit (orphan rule) |
+| same | TIR labels: `paddingEnd` 4 dp, autosize 11.5 -> 10 sp, `maxLines` 1 | "30 T" / "30 d" came within 2.8 dp of its bar at 1.3; unchanged up to 1.15 | audit (shape gap rule) |
+| same | IOB + KH in one 124 dp group; IOB column `wrap_content`, `minWidth` 66 dp, value `marginEnd` 8 dp; KH column weighted | "12,35 U" came within 6 dp of "120 g" at 1.3 (read "U120 g"); TDD and the right group do not move | audit (word gap rule) |
+| same | quick bolus: pill texts `paddingHorizontal` 6 dp, autosize min 10 -> 8.5 sp; lock text `paddingStart` 6 dp, min 8.5 -> 8 sp | the amount filled the pill to its rounded ends; "34,2 U gesperrt · Daten alt" read as one phrase at 340 / 360 dp | audit with `-Pkusi.widget.quickBolus=true` |
+| `HomeWidgetClipCheck.kt`, `KusiWidgetLayoutTest.kt` | the four rules; `+2,75 U` instead of the unconfigurable `+10,0 U`; by-design profile ellipsis only below 396 dp; second self-test | see above | itself |
+
+Sp widths do not help: since Android 14 sp from 30 up does not grow with the font size (tried, no effect). Real build:
+301 cases per run (43 states), 0 findings in all 7 runs; quick bolus 378 per run, 0 findings. At 406 x 207 and 1.0 all
+39 old states are pixel-identical to r6 (de and en); at 1.0 and 1.15 the only changed renders at any size are the
+re-wrapped "no data since yesterday" states at 340 / 360 dp.
