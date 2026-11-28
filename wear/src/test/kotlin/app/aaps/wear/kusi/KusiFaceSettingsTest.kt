@@ -129,6 +129,27 @@ class KusiFaceSettingsTest {
         }
     }
 
+    @Test
+    fun listStartsAndEndsInsideTheRoundScreen() {
+        val fragment = settingsFragment(KusiFaces.Face.GLASS)
+        val density = fragment.resources.displayMetrics.density
+        val list = fragment.listView
+        assertThat(list.paddingTop).isEqualTo((KusiFaceSettingsFragment.LIST_TOP_DP * density).toInt())
+        assertThat(list.paddingBottom).isEqualTo((KusiFaceSettingsFragment.LIST_BOTTOM_DP * density).toInt())
+        assertThat(list.clipToPadding).isFalse()
+    }
+
+    @Test
+    fun choiceDialogHasTheRoundTitle() {
+        val fragment = settingsFragment(KusiFaces.Face.ORBIT)
+        val amount = fragment.preferenceScreen.findPreference<ListPreference>(BolusRequestPrefs.KEY_AMOUNT)!!
+        fragment.onDisplayPreferenceDialog(amount)
+        fragment.parentFragmentManager.executePendingTransactions()
+        val dialog = fragment.parentFragmentManager.fragments.filterIsInstance<KusiListPreferenceDialog>().single()
+        assertThat(dialog.preference.key).isEqualTo(BolusRequestPrefs.KEY_AMOUNT)
+        assertThat(dialog.dialog).isNotNull()
+    }
+
     private fun settingsFragment(face: KusiFaces.Face): KusiFaceSettingsFragment {
         val intent = Intent(RuntimeEnvironment.getApplication(), KusiFaceSettingsActivity::class.java)
             .putExtra(KusiFaceSettingsActivity.EXTRA_FACE, face.name)
