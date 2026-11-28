@@ -1,0 +1,22 @@
+// KUSI: tests that already fail on the base this fork is built on, excluded by exact name in Kusi CI only
+// (.github/workflows/kusi-ci.yml passes this file with -I). A local run without -I still runs them.
+// Each entry says why. Remove it when the base fixes the test; never add a test that kusi code breaks.
+//
+// :ui OverviewScreenVariantsTest, 2 tests: the AutoISF community port (blaqone/aaps4-autoisf, 9561b4c7d0 "BG age:
+// seconds only below 2 minutes, then minutes") shows a 5-minute-old reading in minutes, while the upstream fixture
+// still expects "300s ago". They fail on the port base a381cd9108 without any kusi change (KUSI_BACKPORTS.md, section 5).
+def knownFailures = [
+    ':ui': [
+        'app.aaps.ui.compose.overview.OverviewScreenVariantsTest.stacked layout shows BG value, delta and time ago once a reading arrives',
+        'app.aaps.ui.compose.overview.OverviewScreenVariantsTest.split layout keeps the BG time ago line',
+    ],
+]
+
+gradle.allprojects { Project project ->
+    def tests = knownFailures[project.path]
+    if (tests) {
+        project.tasks.withType(Test).configureEach { Test task ->
+            tests.each { task.filter.excludeTestsMatching(it) }
+        }
+    }
+}

@@ -1,0 +1,241 @@
+name: Kusi CI
+
+# KUSI: the CI of this fork. Additive: the 11 upstream workflows next to this file are left as they
+# are, and none of them runs on feature/kusi/4.0.0 (they trigger on upstream's dev/master or need
+# upstream secrets). See docs/kusi/CI.md.
+#
+# Two questions, answered on every push and pull request to feature/kusi/4.0.0:
+#  - unit-tests: do the tests of the kusi modules, and the full test suites of the modules kusi
+#    changes, still pass? Split in three shards that run in parallel, so each stays short.
+#  - build: do the phone app and the watch app (full flavour, debug) still compile and package?
+#
+# No signing secret is used and no APK leaves the runner. This is a dosing app: CI must never be a
+# place to download an installable build from. Test reports are kept only when a test failed.
+
+on:
+  push:
+    branches:
+      - feature/kusi/4.0.0
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '_docs/**'
+  pull_request:
+    branches:
+      - feature/kusi/4.0.0
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '_docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request makes a run in progress pointless.
+concurrency:
+  group: kusi-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Unit tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Every module that carries kusi code or a kusi test runs its full suite (untouched pump drivers
+    # do not). Three shards, balanced by test time, so no job has to run all of it.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The kusi modules and the dosing and loop path kusi changes: AutoISF and SMB
+          # (plugins:aps), loop timing (workflow), defaults and limits (core:keys), queue, migrations
+          # and pump sync (implementation), storage (database, shared:impl), Nightscout SDK.
+          - shard: kusi-loop
+            name: kusi modules, aps, loop core
+            tasks: >-
+              :kusi:safety:testDebugUnitTest
+              :kusi:widgets:testDebugUnitTest
+              :kusi:replay:testAndroidHostTest
+              :plugins:aps:testAndroidHostTest
+              :workflow:testAndroidHostTest
+              :core:keys:testAndroidHostTest
+              :core:nssdk:jvmTest
+              :shared:impl:testAndroidHostTest
+              :database:impl:testAndroidHostTest
+              :database:impl:jvmTest
+              :implementation:testAndroidHostTest
+          # Screens and sync: core:ui settings rows, the overview, Nightscout and watch sync,
+          # automation, constraints, smoothing.
+          - shard: ui-sync
+            name: ui, sync, plugins
+            tasks: >-
+              :core:interfaces:testAndroidHostTest
+              :core:ui:testAndroidHostTest
+              :ui:testAndroidHostTest
+              :plugins:sync:testAndroidHostTest
+              :plugins:automation:testAndroidHostTest
+              :plugins:constraints:testAndroidHostTest
+              :plugins:smoothing:testAndroidHostTest
+          # The phone and watch apps (Metro graph, widgets wiring, watch faces, confirmations) and
+          # the Omnipod Dash driver. Needs the whole app compiled, like the build job.
+          - shard: app-wear
+            name: app, wear, Omnipod Dash
+            tasks: >-
+              :app:testFullDebugUnitTest
+              :wear:testFullDebugUnitTest
+              :pump:omnipod:dash:testDebugUnitTest
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # Cheap insurance for a build of the whole app on a hosted runner: these toolchains are never
+      # used here. The Android SDK under /usr/local/lib/android stays.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Load JDK version
+        run: echo "JAVA_VERSION=$(jq -r '.default' .github/jdk-map.json)" >> "$GITHUB_ENV"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+
+      # Caches dependencies, the wrapper and the build cache, and validates the wrapper jar. v5, not
+      # v6: v6 moved the caching into a proprietary component with its own terms of use.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      # As upstream unit-tests.yml: the repo's gradle.properties is tuned for a 64 GB machine (8g,
+      # 12 workers), which oversubscribes the 16 GB hosted runner and gets it killed (exit 143).
+      # gradle.properties in GRADLE_USER_HOME wins over the project one. The Kotlin daemon keeps its
+      # measured 4g; 3g Gradle + 4g Kotlin + 3 test JVMs of 1536m is about 11.5 of 16 GB.
+      - name: Size the JVMs for a hosted runner
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx3g -XX:+UseParallelGC -Xss4m
+          org.gradle.workers.max=3
+          kotlin.daemon.jvm.options=-Xmx4g
+          EOF
+          nproc; free -g
+
+      # --continue: one run reports every failing module, not only the first.
+      # The init script excludes, by exact name, tests that already fail on the base this fork is
+      # built on (each with its reason). Never add a test there that kusi code breaks.
+      - name: Run unit tests
+        env:
+          TASKS: ${{ matrix.tasks }}
+        run: |
+          # shellcheck disable=SC2086 # TASKS is a list of task names, split on purpose
+          ./gradlew --console=plain --no-daemon --continue \
+            -I kusi/ci-known-failures.init.gradle $TASKS
+
+      - name: Test summary
+        if: always()
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ET
+          from collections import defaultdict
+          rows = defaultdict(lambda: [0, 0, 0])
+          failed = []
+          for path in glob.glob("**/build/test-results/*/*.xml", recursive=True):
+              try:
+                  suite = ET.parse(path).getroot()
+              except ET.ParseError:
+                  continue
+              module, task = path.split("/build/test-results/")[0], path.split("/")[-2]
+              row = rows[(module, task)]
+              row[0] += int(suite.get("tests", 0))
+              row[1] += int(suite.get("failures", 0)) + int(suite.get("errors", 0))
+              row[2] += int(suite.get("skipped", 0))
+              for case in suite.iter("testcase"):
+                  if case.find("failure") is not None or case.find("error") is not None:
+                      failed.append(f"{case.get('classname')} > {case.get('name')}")
+          print("| Module | Task | Tests | Failed | Skipped |")
+          print("|---|---|---:|---:|---:|")
+          for (module, task), (t, f, s) in sorted(rows.items()):
+              print(f"| {module} | {task} | {t} | {f} | {s} |")
+          total = [sum(r[i] for r in rows.values()) for i in range(3)]
+          print(f"| **all** | | **{total[0]}** | **{total[1]}** | **{total[2]}** |")
+          if failed:
+              print("\n**Failed tests**\n")
+              for name in failed[:100]:
+                  print(f"- `{name}`")
+          print("\nKnown failures of the base, not run: see `kusi/ci-known-failures.init.gradle`.")
+          EOF
+
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-reports-${{ matrix.shard }}
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/**/*.xml
+          retention-days: 7
+          if-no-files-found: ignore
+
+  build:
+    name: Build debug APKs (app, wear)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Load JDK version
+        run: echo "JAVA_VERSION=$(jq -r '.default' .github/jdk-map.json)" >> "$GITHUB_ENV"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      # No test JVMs in this job, so Gradle gets a little more and one more worker than above.
+      - name: Size the JVMs for a hosted runner
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx5g -XX:+UseParallelGC -Xss4m
+          org.gradle.workers.max=4
+          kotlin.daemon.jvm.options=-Xmx4g
+          EOF
+          nproc; free -g
+
+      # Debug builds are signed with the runner's throwaway debug key that AGP creates; no secret
+      # is involved. The APKs stay on the runner and are thrown away with it.
+      - name: Build the full debug APKs
+        run: ./gradlew --console=plain --no-daemon :app:assembleFullDebug :wear:assembleFullDebug
+
+      - name: Check the APKs exist
+        run: |
+          ls -l app/build/outputs/apk/full/debug/*.apk wear/build/outputs/apk/full/debug/*.apk
+          {
+            echo "| APK | Size |"
+            echo "|---|---:|"
+            for f in app/build/outputs/apk/full/debug/*.apk wear/build/outputs/apk/full/debug/*.apk; do
+              echo "| $(basename "$f") | $(du -h "$f" | cut -f1) |"
+            done
+            echo
+            echo "Not uploaded: no installable build is published from CI (dosing app)."
+          } >> "$GITHUB_STEP_SUMMARY"
