@@ -722,3 +722,27 @@ Branch `kusi/4.0.0-r7-widget-carryover`. One core test file gets an allowlist li
 The stock 4.x widget keeps the 3.4 tint of the placed widget (`appwidget_<id>` is still `IntComposedKey.WidgetOpacity`,
 `appwidget_use_black_<id>` is moved to `widget_use_black_<id>` by `PreferenceMigrations.widgetUseBlack`). The
 `widget_bolus*_cu_<id>` keys are moved into the store but no 4.x key reads them.
+
+<!-- from track r8-language -->
+
+# KUSI patches: track r8-language (28 Nov, widget texts in the phone's language)
+
+Branch `kusi/4.0.0-r8-language`. Display only: no change to dosing, the quick-bolus switch, bolus or wizard
+decisions, thresholds, data sources or timing. No core file is touched: every change is inside `kusi/widgets`.
+Follows the r7 language change (`35ca8e69c1`): with the phone in German and AAPS set to "en" the 4.x lock widget read
+"TEST  now  ·  IOB 2,80 U", the 3.4 one "jetzt  ·  IOB 2,95 U".
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `kusi/widgets/.../KusiWidget.kt`, `app/aaps/ui/widget/LockWidget.kt` (kusi class) | `DateFormat.is24HourFormat(textContext)` instead of `(appContext)` in `timeOfDay` / `sinceText` | without an explicit 12 / 24 h setting on the phone Android takes the clock from the context's language: the English app context gave "Keine Daten seit 1:18 PM" / "seit 1:18 PM" on a German phone | `KusiWidgetLanguageRenderTest` (3 cases fail on `35ca8e69c1`) |
+| `kusi/widgets/.../LockWidgetLogic.kt`, `LockWidgetRenderer.kt` | `Texts.badge` (default empty), read with the other texts; the renderer uses it instead of `ctx.getString` on the app context | every code-set text from one context; no visible change ("TEST" is the same in both languages) | same |
+| `app/aaps/ui/widget/LockWidget.kt` (kusi class) | the unchanged-state key also holds the texts | the pill words (TIEF / HOCH / ALT / KEINE DATEN) are not in the model: after a phone language change an unchanged state was skipped and kept the old words until the glucose changed | same (`the lock widget's unchanged-state skip ...` fails on `35ca8e69c1`) |
+| `kusi/widgets/.../KusiWidgetLanguage.kt` | KDoc only | what goes through the phone-language context, locale list fallback, read once per broadcast | |
+| `kusi/widgets/src/main/res/layout/kusi_widget_preview.xml` (new), `drawable/kusi_widget_preview_meter_fill.xml` (new), `values/strings_kusi_widget_preview.xml` (new, numbers only, `translatable="false"`), `xml/kusi_widget_info.xml` `previewLayout` | picker preview of the home widget: sample values, the calculator pill, no quick-bolus pills, column widths by weight | the live layout as preview showed empty meters and an empty quick-bolus pill cut at the right; One UI lays the preview out unscaled in about 270 x 175 dp (S24 screenshot) | `picker previews and widget names ...` (270 x 175 and 406 x 207 dp, nothing cut, German / English words) |
+| `kusi/widgets/src/main/res/layout/kusi_widget_lock_preview.xml` (preview only) | smaller sizes (46 dp digits, 15 / 13 sp lines), 2 dp end padding on the text lines, gone views removed | drawn for about 130 dp it lost the time in range line at the LockStar size 192 x 99 dp; One UI cut the lower ring of the last "%" | same (192 x 99 and 270 x 160 dp) |
+| `kusi/widgets/src/main/res/values/strings_lock_widget.xml` | English preview numbers with the decimal comma ("6,4", "1,20 U") | the widget shows the decimal comma in every language | same |
+| `kusi/widgets/src/test/.../KusiWidgetLanguageRenderTest.kt` (new) | renders the real `KusiWidget` and `LockWidget` in every state (21 home, 23 lock states, LockStar 192 x 99 and 359 x 274 dp) with an English app context and the phone in de-CH, de-DE, en-US, fr-CH; exact texts and content descriptions, a list of the other language's words, 12 / 24 h, Simple mode, phone language change, `LocaleManager` empty or failing, Android 12, string coverage, picker previews | guards all of the above; on the r6 code (`3f027ac025`) 8 of its 13 cases fail with "now" | itself |
+
+Not changed: the activities (configuration screen, bolus explanation, calculator) follow the AAPS language like the
+rest of the app: English with AAPS set to "en". The live lock layouts end their last line at the column edge too; if
+One UI cuts "%" there as in the preview, that belongs to the lock widget clipping audit (r8-lockwidget).
