@@ -544,4 +544,32 @@ object LockWidgetLogic {
         val word = Run(nb(pillText(pill, t)), color, Weight.MEDIUM)
         return m.copy(pill = null, meta = listOf(word) + (m.meta?.let { listOf(Run(SEP, p.txt3)) + it } ?: emptyList()), pillInMeta = true)
     }
+
+    /**
+     * KUSI r8-language. The pill word [pillIntoMeta] put in front of the one line of S can leave no room there for the
+     * item after it, which the line then leaves out at its [SEP]. At the owner's 192 x 99 dp in German only "KEINE DATEN"
+     * was drawn of "KEINE DATEN  ·  seit gestern 23:40" (the English "NO DATA" is short enough to stay a pill there, so
+     * English showed the time). Then the items after the pill word go to the line below it, if the height has room for
+     * that line and its first item fits the width: "KEINE DATEN" / "seit gestern 23:40". Otherwise [fitted] unchanged.
+     * Decided with the width estimate, which errs wide as everywhere in [fit]: "KEINE DATEN  ·  seit 13:18" is drawn in
+     * 192 dp with Roboto but estimated at 201 dp, so the time gets its own line there too rather than risk being left out
+     * in another font. The test app's [Texts.badge] goes in front of the meta line, so it counts. Display only; called by
+     * LockWidget after [fit].
+     */
+    fun itemsBelowPillWord(fitted: Pair<Tier, Model>, widthDp: Float, heightDp: Float, fontScale: Float, t: Texts = Texts()): Pair<Tier, Model> {
+        val (tier, m) = fitted
+        val meta = m.meta
+        if (tier != Tier.S || !m.pillInMeta || m.line3 != null || meta == null) return fitted
+        val sep = meta.indexOfFirst { it.text == SEP }
+        if (sep < 0) return fitted
+        val s = spec(Tier.S)
+        val badge = if (t.badge.isEmpty()) emptyList() else listOf(Run(t.badge + "  ", 0, Weight.MEDIUM))
+        val rest = meta.drop(sep + 1)
+        val next = rest.takeWhile { it.text != SEP }
+        if (lineWidthDp(badge + meta.take(sep + 1) + next, s.metaSp, fontScale) <= widthDp) return fitted
+        val moved = m.copy(meta = meta.take(sep), line3 = rest)
+        val fits = heightDp(moved, Tier.S, fontScale) <= heightDp && lineWidthDp(badge + meta.take(sep), s.metaSp, fontScale) <= widthDp &&
+            lineWidthDp(next, s.line3Sp, fontScale) <= widthDp
+        return if (fits) tier to moved else fitted
+    }
 }

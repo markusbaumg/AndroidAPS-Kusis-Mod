@@ -367,6 +367,32 @@ class KusiWidgetLanguageRenderTest {
         return out
     }
 
+    /**
+     * What the shown widget draws ("id" -> text): each text up to the end of the last line it shows (maxLines), so an
+     * item a one-line text leaves out at its break ("KEINE DATEN  ·  seit gestern 23:40" drawn as "KEINE DATEN") is not
+     * counted as shown. [texts] has the whole text (what TalkBack reads).
+     */
+    private fun drawn(shown: Shown): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        var labels = 0
+        fun walk(v: View) {
+            if (!shown(v)) return
+            val id = if (v.id == View.NO_ID) null else v.resources.getResourceEntryName(v.id)
+            if (v is TextView && v.text.isNotEmpty()) {
+                val name = id ?: "label${labels++}"
+                val layout = v.layout
+                val lines = minOf(layout.lineCount, v.maxLines.takeIf { it > 0 } ?: Int.MAX_VALUE)
+                for (i in 0 until lines) assertWithMessage("'$name' \"${v.text}\" line $i ellipsized").that(layout.getEllipsisCount(i)).isEqualTo(0)
+                out[name] = norm(v.text.subSequence(0, layout.getLineEnd(lines - 1)))!!.trimEnd()
+            }
+            // the same names as in [texts], which also counts a described view without an id
+            if (!v.contentDescription.isNullOrEmpty() && id == null) labels++
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(shown.view)
+        return out
+    }
+
     /** English words a German widget must never show (3.4 showed none), and the German ones an English widget must not */
     private val englishWords = listOf(
         "now", "ago", "since", "left", "for", "Target", "Time in range", "No data", "last", "LOW", "HIGH", "OLD", "NO DATA",
@@ -533,52 +559,60 @@ class KusiWidgetLanguageRenderTest {
         S("disconnected", mode = RM.Mode.DISCONNECTED_PUMP, suspendLeftMin = 25),
         S("temptarget", ttMinutesLeft = 35),
         S("carbs"),
-        S("testbadge", badge = "TEST")
+        S("testbadge", badge = "TEST"),
+        S("nodatabadge", bgAt = at1318, badge = "TEST")
     )
 
+    /** The state a badge state shows apart from the test app's "TEST" in front of the meta line */
+    private fun base(s: S): String = when (s.name) {
+        "testbadge"   -> "inrange"
+        "nodatabadge" -> "nodata"
+        else          -> s.name
+    }
+
+    /** "seit 13:18" etc.: the phone's clock and date format, the phone's language */
+    private fun since(n: String, l: Lang): String? = when (n) {
+        "nodata", "nodatalow", "nodataloopstalled" -> l.t("seit ", "since ") + l.clock("13:18", "1:18 PM")
+        "nodatayesterday"                          -> l.t("seit gestern ", "since yesterday ") + l.clock("23:40", "11:40 PM")
+        "nodataolder"                              -> when (l.phone.tag) {
+            "en-US" -> "since 11/26 11:40 PM"
+            "fr-CH" -> "since 26.11. 23:40"
+            else    -> "seit 26.11. 23:40"
+        }
+        else                                       -> null
+    }
+
     /** Lock widget texts at LockStar's default size 359 x 274 (tier L: pill, digits and three lines), exact */
-    private fun lockExpected(s: S, l: Lang, large: Boolean = true): Map<String, String?> {
+    private fun lockExpected(s: S, l: Lang): Map<String, String?> {
+        val n = base(s)
         val iob = "IOB 2,95 U"
         val nowMeta = l.t("jetzt", "now") + "  ·  " + iob
-        val pill: String? = when (s.name) {
+        val pill: String? = when (n) {
             "low", "urgentlow"                                 -> l.t("TIEF", "LOW")
-            "high"                                             -> if (large) l.t("HOCH", "HIGH") else null
+            "high"                                             -> l.t("HOCH", "HIGH")
             "stale", "stalelow", "stalehigh"                   -> l.t("ALT", "OLD")
             "nodata", "nodatalow", "nodatayesterday", "nodataolder", "never", "nodataloopstalled" -> l.t("KEINE DATEN", "NO DATA")
             else                                               -> null
         }
-        val since: String? = when (s.name) {
-            "nodata", "nodatalow", "nodataloopstalled" -> l.t("seit ", "since ") + l.clock("13:18", "1:18 PM")
-            "nodatayesterday"                          -> l.t("seit gestern ", "since yesterday ") + l.clock("23:40", "11:40 PM")
-            "nodataolder"                              -> when (l.phone.tag) {
-                "en-US" -> "since 11/26 11:40 PM"
-                "fr-CH" -> "since 26.11. 23:40"
-                else    -> "seit 26.11. 23:40"
-            }
-            else                                       -> null
-        }
-        val loop: String? = when (s.name) {
+        val since = since(n, l)
+        val loop: String? = when (n) {
             "loopoff", "pumpsuspended", "disconnected" -> l.t("Loop aus", "Loop off")
             "looplate"                                 -> l.t("Loop seit 20′", "Loop 20′ ago")
             "loopstalled"                              -> l.t("Loop steht seit 35′", "Loop stalled for 35′")
             else                                       -> null
         }
-        val meta: String? = when (s.name) {
+        val meta: String? = when (n) {
             "age4"                           -> l.t("vor 4′", "4′ ago") + "  ·  " + iob
             "age8"                           -> l.t("vor 8′", "8′ ago") + "  ·  " + iob
             "stale"                          -> l.t("vor 17′  ·  zuletzt im Ziel", "17′ ago  ·  last in range")
             "stalelow"                       -> l.t("vor 17′  ·  zuletzt tief", "17′ ago  ·  last low")
             "stalehigh"                      -> l.t("vor 17′  ·  zuletzt hoch", "17′ ago  ·  last high")
-            "nodata", "nodatayesterday", "nodataolder" ->
-                if (large) since else since + "  ·  " + l.t("zuletzt im Ziel 6,4", "last in range 6,4")
-            "nodatalow"                      -> if (large) since else since + "  ·  " + l.t("zuletzt tief 3,4", "last low 3,4")
-            "nodataloopstalled"              -> if (large) since + "  ·  " + l.t("Loop steht", "Loop stalled") else since + "  ·  " + l.t("zuletzt im Ziel 6,4", "last in range 6,4")
+            "nodata", "nodatayesterday", "nodataolder", "nodatalow" -> since
+            "nodataloopstalled"              -> since + "  ·  " + l.t("Loop steht", "Loop stalled")
             "never"                          -> null
-            "loopoff", "pumpsuspended", "disconnected", "looplate", "loopstalled" -> if (large) nowMeta else loop
-            "testbadge"                      -> "TEST  $nowMeta"
             else                             -> nowMeta
-        }
-        val line3: String? = if (!large) null else when (s.name) {
+        }?.let { (s.badge?.let { b -> "$b  " } ?: "") + it }
+        val line3: String? = when (n) {
             "low", "urgentlow"                                   -> l.t("Basal 0 U/h · Pause seit 25′", "Basal 0 U/h · paused for 25′")
             "high"                                               -> "Basal 1,60 U/h"
             "stale", "stalelow", "stalehigh", "never"            -> iob
@@ -588,19 +622,54 @@ class KusiWidgetLanguageRenderTest {
             "temptarget"                                         -> l.t("Temp-Ziel 5,5 · noch 35′", "Temp target 5,5 · 35′ left")
             else                                                 -> l.t("KH 25 g", "Carbs 25 g")
         }
-        val line4: String? = if (!large) null else when (s.name) {
+        val line4: String? = when (n) {
             "nodata", "nodatalow", "nodatayesterday", "nodataolder", "nodataloopstalled" -> iob
             "low", "urgentlow", "stale", "stalelow", "stalehigh", "never" -> null
             else                                                 -> l.t("Im Ziel 24 h  93 %", "In range 24 h  93 %")
         }
-        val bg = when (s.name) {
-            "low", "stalelow"                                    -> "3,5"
-            "urgentlow"                                          -> "2,8"
-            "high", "stalehigh"                                  -> "12,5"
-            "nodata", "nodatalow", "nodatayesterday", "nodataolder", "never", "nodataloopstalled" -> "– –"
-            else                                                 -> "6,4"
+        return mapOf("lock_pill" to pill, "lock_bg" to lockBg(n), "lock_meta" to meta, "lock_line3" to line3, "lock_line4" to line4)
+    }
+
+    private fun lockBg(n: String) = when (n) {
+        "low", "stalelow"                                    -> "3,5"
+        "urgentlow"                                          -> "2,8"
+        "high", "stalehigh"                                  -> "12,5"
+        "nodata", "nodatalow", "nodatayesterday", "nodataolder", "never", "nodataloopstalled" -> "– –"
+        else                                                 -> "6,4"
+    }
+
+    /**
+     * What the owner's 192 x 99 slot draws, exactly: the digits and the one line of S (the meta line's text up to where it
+     * breaks; a left-out item is not drawn). English keeps "NO DATA" as a pill next to "– –" and draws "since …" as the
+     * line ("never": the IOB line of M). The German "KEINE DATEN" is too wide for a pill there and goes into the line;
+     * "seit …" then gets the line below, as the width estimate cannot promise it room after the pill word (r8-language;
+     * before, "seit gestern 23:40" and "seit 26.11. 23:40" were left out and only "KEINE DATEN" was drawn, as in 3.4).
+     */
+    private fun lockDrawn192(s: S, l: Lang): Map<String, String?> {
+        val n = base(s)
+        val b = s.badge?.let { "$it  " } ?: ""
+        val since = since(n, l)
+        val large = lockExpected(s, l)
+        val noData = n.startsWith("nodata") || n == "never"
+        val (meta, line3) = when (n) {
+            "age4", "age8", "stale", "stalelow", "stalehigh"                      -> large["lock_meta"] to null
+            "loopoff", "pumpsuspended", "disconnected", "looplate", "loopstalled" -> large["lock_line3"] to null
+            // "zuletzt tief 3,4" / "last low 3,4" is short enough to be drawn after the time, "… im Ziel 6,4" is not
+            "nodata", "nodatalow", "nodatayesterday", "nodataolder", "nodataloopstalled" -> when {
+                l.de && n == "nodatalow" -> "${b}KEINE DATEN" to "$since  ·  zuletzt tief 3,4"
+                l.de                     -> "${b}KEINE DATEN" to since
+                n == "nodatalow"         -> "$b$since  ·  last low 3,4" to null
+                else                     -> "$b$since" to null
+            }
+            "never"                                                               -> if (l.de) "KEINE DATEN" to null else null to "IOB 2,95 U"
+            else                                                                  -> b + l.t("jetzt", "now") + "  ·  IOB 2,95 U" to null
         }
-        return mapOf("lock_pill" to pill, "lock_bg" to bg, "lock_meta" to meta, "lock_line3" to line3, "lock_line4" to line4)
+        val pill = when {
+            noData && l.de -> null
+            n == "high"    -> null
+            else           -> large["lock_pill"]
+        }
+        return mapOf("lock_pill" to pill, "lock_bg" to lockBg(n), "lock_meta" to meta, "lock_line3" to line3, "lock_line4" to null)
     }
 
     // ------------------------------------------------------------------------------------------------ tests
@@ -615,27 +684,9 @@ class KusiWidgetLanguageRenderTest {
             png(shown, "home", s.name, phone)
             val texts = texts(shown)
             assertTexts(texts, homeExpected(s, Lang(phone)), phone, "home ${s.name}")
+            // every text drawn whole: no line left out, none ellipsized
+            assertWithMessage("home ${s.name} ${phone.tag}: drawn").that(drawn(shown)).isEqualTo(texts.filterKeys { !it.startsWith("desc:") })
             assertOneLanguage(texts, phone, "home ${s.name}")
-        }
-    }
-
-    /**
-     * At 192 x 99 the widget picks its tier by the width of the texts, so which line a word lands on (and whether a long
-     * pill word moves into the line, "KEINE DATEN  ·  seit 13:18") depends on the language. Checked here: the words of
-     * the large-size expectation somewhere in pill | digits | lines; the line the owner sees exactly where it is the
-     * only one.
-     */
-    private fun lockSmallWords(s: S, l: Lang): List<String> {
-        val large = lockExpected(s, l, large = true)
-        val since = large["lock_meta"]?.substringBefore("  ·  ")
-        val nowMeta = l.t("jetzt", "now") + "  ·  IOB 2,95 U"
-        return when (s.name) {
-            "high"                                                  -> listOf("12,5", nowMeta)
-            "loopoff", "pumpsuspended", "disconnected", "looplate", "loopstalled" -> listOf("6,4", large["lock_line3"]!!)
-            "nodata", "nodatalow", "nodatayesterday", "nodataolder" -> listOf(large["lock_pill"]!!, "– –", since!!, large["lock_line3"]!!)
-            "nodataloopstalled"                                     -> listOf(large["lock_pill"]!!, "– –", since!!)
-            "never"                                                 -> listOf(large["lock_pill"]!!, "– –")
-            else                                                    -> listOfNotNull(large["lock_pill"], large["lock_bg"], large["lock_meta"])
         }
     }
 
@@ -646,15 +697,17 @@ class KusiWidgetLanguageRenderTest {
             val shown = renderLock(phone, s)
             png(shown, "lock", s.name, phone)
             val texts = texts(shown)
-            val all = listOfNotNull(texts["lock_pill"], texts["lock_bg"], texts["lock_meta"], texts["lock_line3"], texts["lock_line4"]).joinToString(" | ")
-            for (word in lockSmallWords(s, Lang(phone)))
-                assertWithMessage("lock ${s.name} ${phone.tag}: \"$word\" in \"$all\"").that(all).contains(word)
-            if (s.name in listOf("inrange", "age4", "testbadge", "carbs", "temptarget"))
-                assertTexts(texts, mapOf("lock_meta" to lockExpected(s, Lang(phone), large = true)["lock_meta"]), phone, "lock ${s.name}")
+            // what is drawn, not the whole text a one-line view holds (it leaves items out at its breaks)
+            val drawn = drawn(shown)
+            val expected = lockDrawn192(s, Lang(phone))
+            for ((k, v) in expected)
+                assertWithMessage("lock ${s.name} ${phone.tag}: '$k' drawn, all drawn: $drawn").that(drawn[k]).isEqualTo(v)
             assertOneLanguage(texts, phone, "lock ${s.name}")
-            // TalkBack reads the same words (without the test app's badge)
+            // TalkBack reads all of it, also what the line leaves out (without the test app's badge)
             val plain = listOfNotNull(texts["lock_pill"], texts["lock_bg"], texts["lock_meta"]?.removePrefix("TEST  "), texts["lock_line3"], texts["lock_line4"]).joinToString(", ")
             assertWithMessage("lock ${s.name} ${phone.tag}: description").that(texts["desc:lock_root"]).isEqualTo(plain)
+            if (s.name == "nodatayesterday" && Lang(phone).de)
+                assertThat(texts["desc:lock_root"]).isEqualTo("– –, KEINE DATEN, seit gestern 23:40  ·  zuletzt im Ziel 6,4")
         }
     }
 
@@ -665,7 +718,9 @@ class KusiWidgetLanguageRenderTest {
             val shown = renderLock(phone, s, 359, 274)
             png(shown, "lockL", s.name, phone)
             val texts = texts(shown)
-            assertTexts(texts, lockExpected(s, Lang(phone), large = true), phone, "lockL ${s.name}")
+            assertTexts(texts, lockExpected(s, Lang(phone)), phone, "lockL ${s.name}")
+            // at this size every line is drawn whole
+            assertWithMessage("lockL ${s.name} ${phone.tag}: drawn").that(drawn(shown)).isEqualTo(texts.filterKeys { !it.startsWith("desc:") })
             assertOneLanguage(texts, phone, "lockL ${s.name}")
         }
     }
@@ -687,11 +742,11 @@ class KusiWidgetLanguageRenderTest {
     fun `the phone's 12 or 24 h setting wins over the language`() {
         ShadowSettings.set24HourTimeFormat(false)
         val de = Phone("de-CH")
-        assertThat(texts(renderLock(de, S("nodata", bgAt = at1318)))["lock_meta"]).contains("seit 1:18 PM")
+        assertThat(drawn(renderLock(de, S("nodata", bgAt = at1318)))["lock_line3"]).isEqualTo("seit 1:18 PM")
         assertThat(texts(renderHome(de, S("nodata", bgAt = at1318)))["bg_status"]).isEqualTo("Keine Daten seit 1:18 PM")
         ShadowSettings.set24HourTimeFormat(true)
         val en = Phone("en-US")
-        assertThat(texts(renderLock(en, S("nodata", bgAt = at1318)))["lock_meta"]).contains("since 13:18")
+        assertThat(drawn(renderLock(en, S("nodata", bgAt = at1318)))["lock_meta"]).isEqualTo("since 13:18")
         assertThat(texts(renderHome(en, S("nodata", bgAt = at1318)))["bg_status"]).isEqualTo("No data since 13:18")
     }
 
@@ -822,8 +877,12 @@ class KusiWidgetLanguageRenderTest {
                 assertWithMessage("$tag: ${f.name} (\"$e\") has German").that(d).isNotEqualTo(e)
             }
         }
-        // the core strings the widgets use
-        assertThat(ctx("de-CH").getString(CoreR.string.mmol)).isEqualTo("mmol/l")
+        // the core strings the widgets use (KusiWidget: the unit in the mean glucose description)
+        for (tag in listOf("de-CH", "de-DE")) {
+            assertThat(ctx(tag).getString(CoreR.string.mmol)).isEqualTo("mmol/l")
+            assertThat(ctx(tag).getString(CoreR.string.mgdl)).isEqualTo("mg/dl")
+        }
+        assertThat(en.getString(CoreR.string.mgdl)).isEqualTo("mg/dL")
     }
 
     // ------------------------------------------------------------------------------------------------ picker previews

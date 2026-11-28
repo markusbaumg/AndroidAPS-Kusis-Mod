@@ -167,8 +167,11 @@ class LockWidget : AppWidgetProvider() {
                 for (id in ids) {
                     try {
                         val sizes = sizes(manager, id)
-                        // per size the largest tier whose texts fit (estimated), so no digit is ever cut
-                        val fitted = sizes.map { LockWidgetLogic.fit(input, it.width, it.height, fontScale, palette, texts) }
+                        // per size the largest tier whose texts fit (estimated), so no digit is ever cut; a long pill
+                        // word in the one line of S keeps the time below it ("KEINE DATEN" / "seit gestern 23:40")
+                        val fitted = sizes.map {
+                            LockWidgetLogic.itemsBelowPillWord(LockWidgetLogic.fit(input, it.width, it.height, fontScale, palette, texts), it.width, it.height, fontScale, texts)
+                        }
                         // the texts too: the pill words are not in the model, so a new phone language could look unchanged
                         val key = "${palette.kind}|$scrim|$fontScale|$texts|$fitted"
                         if (!force && lastKeys[id] == key) continue
