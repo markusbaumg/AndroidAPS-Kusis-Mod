@@ -11,6 +11,7 @@ import app.aaps.wear.watchfaces.common.FaceState.Range
 import app.aaps.wear.watchfaces.common.FaceState.Trend
 import app.aaps.wear.watchfaces.common.FaceState.Warning
 import app.aaps.wear.watchfaces.common.FaceState.WarningInput
+import app.aaps.wear.watchfaces.orbit.OrbitFaceLogic
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import java.util.Locale
@@ -86,6 +87,16 @@ class FaceStateTest {
         assertThat(FaceState.deltaText("0,1")).isEqualTo("+0,1")
         assertThat(FaceState.deltaText("-0,3")).isEqualTo("-0,3")
         assertThat(FaceState.deltaText("--")).isEqualTo("--")
+        // zero: "±" on every face (Halo, Glass and Orbit all call this), separator as sent; "-0,0" stays
+        assertThat(FaceState.deltaText("+0,0")).isEqualTo("±0,0")
+        assertThat(FaceState.deltaText("+0.0")).isEqualTo("±0.0")
+        assertThat(FaceState.deltaText("0,0")).isEqualTo("±0,0")
+        assertThat(FaceState.deltaText("+0")).isEqualTo("±0")
+        assertThat(FaceState.deltaText("+0,00")).isEqualTo("±0,00")
+        assertThat(FaceState.deltaText("-0,0")).isEqualTo("-0,0")
+        assertThat(FaceState.deltaText("+0,1")).isEqualTo("+0,1")
+        assertThat(FaceState.deltaText("+10")).isEqualTo("+10")
+        assertThat(OrbitFaceLogic.deltaRow("+0,0", 1L, OrbitFaceLogic.Labels()).deltaPart).startsWith("±0,0")
         assertThat(FaceState.parseNumber("-0,35")).isEqualTo(-0.35)
         assertThat(FaceState.parseNumber("0.85U/h")).isEqualTo(0.85)
         assertThat(FaceState.spacedUnit("0,85U/h")).isEqualTo("0,85 U/h")

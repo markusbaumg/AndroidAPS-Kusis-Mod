@@ -402,7 +402,8 @@ object OrbitFaceLogic {
      * Orbit live round 1 (the watch showed "→ 0′" with no delta while Halo and Glass showed "+0.1" for the same data):
      * Orbit was the only one of the three faces that still honoured key_show_delta, a setting of the stock faces that
      * is off on the owner's watch, so the trend arrow and the age stood alone. As on Halo and Glass, a reading always
-     * shows its delta, signed, exactly as the phone sent it ("+0.1", "-0.0", "+0,1", "+2"); a missing delta is "--".
+     * shows its delta, signed, as the phone sent it ("+0.1", "-0.0", "+0,1", "+2"); a "+" zero is "±0,0" as on Glass
+     * ([FaceState.deltaText]); a missing delta is "--".
      */
     data class DeltaRow(val deltaPart: String, val agePart: String, val ageAmber: Boolean) {
 

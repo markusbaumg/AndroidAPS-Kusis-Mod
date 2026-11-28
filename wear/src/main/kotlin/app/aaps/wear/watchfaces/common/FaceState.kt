@@ -204,12 +204,19 @@ object FaceState {
         return if (t.isEmpty() || t in PLACEHOLDERS || t.none { it.isDigit() }) NO_DATA else t
     }
 
-    /** Delta as sent (signed, phone locale); a missing sign is added; placeholders "--". */
+    /**
+     * Delta as sent (signed, phone locale); a missing sign is added; placeholders "--". A zero delta is a reading too
+     * ("BG steady"): an unsigned or "+" zero becomes "±0,0" (separator as sent), the same on Halo, Glass and Orbit;
+     * "-0,0" stays as the phone sends it (the rounded value was falling).
+     */
     fun deltaText(delta: String): String {
         val d = display(delta)
         if (d == NO_DATA) return d
-        return if (d[0] == '+' || d[0] == '-' || d[0] == '±' || d[0] == '−') d else "+$d"
+        val signed = if (d[0] == '+' || d[0] == '-' || d[0] == '±' || d[0] == '−') d else "+$d"
+        return if (signed[0] == '+' && isZeroNumber(signed)) "±" + signed.substring(1) else signed
     }
+
+    private fun isZeroNumber(d: String): Boolean = d.any { it.isDigit() } && d.none { it in '1'..'9' }
 
     /** Which delta string to show (key_show_detailed_delta / key_show_avg_delta), as the stock faces do. */
     fun pickDelta(delta: String, avgDelta: String, deltaDetailed: String, avgDeltaDetailed: String, detailed: Boolean, avg: Boolean): String =
