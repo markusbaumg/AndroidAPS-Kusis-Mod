@@ -138,7 +138,12 @@ object LockWidgetLogic {
         val line3: List<Run>?,
         val line4: List<Run>?,
         /** the pill word moved to the start of [meta] (too narrow for a pill), see [fit] */
-        val pillInMeta: Boolean = false
+        val pillInMeta: Boolean = false,
+        /**
+         * Font scale to draw with instead of the system's, null = the system's. Only set by [fit] when even S does not
+         * fit at the system's font scale (a big font in the smallest slots): then the texts shrink until nothing is cut.
+         */
+        val fontScale: Float? = null
     ) {
 
         fun plain(texts: Texts): String =
@@ -521,7 +526,10 @@ object LockWidgetLogic {
     /**
      * Tier and model for a widget of [widthDp] x [heightDp]: starts at [tier] and steps down L -> M -> S until everything
      * fits (a lower tier also puts the loop cue into its one line). If even S is too narrow for the pill, the pill word moves
-     * to the start of the meta line ("TIEF  ·  jetzt …"), so the digits are never cut.
+     * to the start of the meta line ("TIEF  ·  jetzt …"), so the digits are never cut. If S is still too tall, or the first
+     * item of its line still too wide (items after a [SEP] may be left out, see [nb]), the texts shrink below the system
+     * font scale ([Model.fontScale]) until they fit: a big system font in the smallest slots. In the owner's 192 x 99 dp
+     * One UI slot at the normal font size only for the English "since yesterday 11:39 PM" (to 0.95), never in German.
      */
     fun fit(i: Input, widthDp: Float, heightDp: Float, fontScale: Float, p: Palette, t: Texts = Texts()): Pair<Tier, Model> {
         val start = tier(widthDp, heightDp)
@@ -530,7 +538,51 @@ object LockWidgetLogic {
             if (fits(m, tier, widthDp, heightDp, fontScale, t)) return tier to m
         }
         val s = build(i, Tier.S, p, t)
-        return Tier.S to (if (s.pill != null && heroRowWidthDp(s, Tier.S, fontScale, t) > widthDp) pillIntoMeta(s, p, t) else s)
+        val last = if (s.pill != null && heroRowWidthDp(s, Tier.S, fontScale, t) > widthDp) pillIntoMeta(s, p, t) else s
+        return Tier.S to shrinkToFit(last, widthDp, heightDp, fontScale, t)
+    }
+
+    /** The smallest font scale [fit] shrinks the last resort S to */
+    const val MIN_FIT_FONT_SCALE = 0.7f
+    private const val FIT_FONT_SCALE_STEP = 0.05f
+
+    /** S as the last resort: the hero row, the height and the first item of its one line fit (later items may be left out) */
+    fun fitsAsLastResort(m: Model, widthDp: Float, heightDp: Float, fontScale: Float, t: Texts = Texts()): Boolean {
+        val firstItem = m.meta?.takeWhile { it.text != SEP }
+        return heroRowWidthDp(m, Tier.S, fontScale, t) <= widthDp && heightDp(m, Tier.S, fontScale) <= heightDp &&
+            (firstItem.isNullOrEmpty() || lineWidthDp(firstItem, spec(Tier.S).metaSp, fontScale) <= widthDp)
+    }
+
+    private fun shrinkToFit(m: Model, widthDp: Float, heightDp: Float, fontScale: Float, t: Texts): Model {
+        if (fitsAsLastResort(m, widthDp, heightDp, fontScale, t)) return dropTooWideItems(m, widthDp, fontScale)
+        // what the views draw with: above the clamps a smaller scale changes nothing, so start from there
+        var scale = clampScale(fontScale, SECONDARY_MAX_FONT_SCALE)
+        while (scale - FIT_FONT_SCALE_STEP >= MIN_FIT_FONT_SCALE - 1e-4f) {
+            scale -= FIT_FONT_SCALE_STEP
+            if (fitsAsLastResort(m, widthDp, heightDp, scale, t)) return dropTooWideItems(m.copy(fontScale = scale), widthDp, scale)
+        }
+        return dropTooWideItems(m.copy(fontScale = MIN_FIT_FONT_SCALE), widthDp, MIN_FIT_FONT_SCALE)
+    }
+
+    /**
+     * The one line of the last resort S leaves out what does not fit at a [SEP]. A later item that is wider than the whole
+     * line on its own would instead be broken inside ("NO DATA  ·  since ye"): it and the items after it are left out here.
+     */
+    private fun dropTooWideItems(m: Model, widthDp: Float, fontScale: Float): Model {
+        val meta = m.meta ?: return m
+        val sp = spec(Tier.S).metaSp
+        val items = mutableListOf(mutableListOf<Run>())
+        val seps = mutableListOf<Run>()
+        for (r in meta) if (r.text == SEP) {
+            seps += r; items += mutableListOf<Run>()
+        } else items.last() += r
+        val kept = mutableListOf<Run>().apply { addAll(items[0]) }
+        for (k in 1 until items.size) {
+            // a left-out item starts its own line with the "·" of the separator
+            if (lineWidthDp(listOf(seps[k - 1]) + items[k], sp, fontScale) > widthDp) break
+            kept += seps[k - 1]; kept += items[k]
+        }
+        return if (kept.size == meta.size) m else m.copy(meta = kept)
     }
 
     fun pillIntoMeta(m: Model, p: Palette, t: Texts = Texts()): Model {
