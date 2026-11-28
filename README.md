@@ -2,6 +2,8 @@
 
 <p align="center"><b>My personal take on how AAPS could look.</b></p>
 
+<p align="center"><a href="https://github.com/markusbaumg/AndroidAPS-Kusis-Mod/actions/workflows/kusi-ci.yml"><img src="https://github.com/markusbaumg/AndroidAPS-Kusis-Mod/actions/workflows/kusi-ci.yml/badge.svg?branch=feature/kusi/4.0.0" alt="Kusi CI"></a></p>
+
 <p align="center">
 An unofficial mod of AndroidAPS 4.0.0 with AutoISF 3.2.1, designed screen by screen: a glass home
 widget, a lock-screen widget, three native watch faces and a watch bolus flow that shows what a dose
@@ -555,6 +557,7 @@ No ready-made APK is provided. You build and sign it yourself.
 ## More documents
 
 - [KUSI_CHANGES.md](KUSI_CHANGES.md): what this mod changes, by area, with ⚠️ and status
+- [docs/kusi/CI.md](docs/kusi/CI.md): what Kusi CI checks on every push, and why it publishes no APK
 - [docs/kusi/my-setup.md](docs/kusi/my-setup.md): my own setup on one page: devices, loop and AutoISF
   values, automations and maintenance (one person's setup, not a recommendation)
 - [docs/kusi/design-record.md](docs/kusi/design-record.md): the design record behind "How it is
