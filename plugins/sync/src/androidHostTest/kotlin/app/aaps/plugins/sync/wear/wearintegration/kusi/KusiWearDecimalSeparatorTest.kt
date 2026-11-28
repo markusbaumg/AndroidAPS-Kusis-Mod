@@ -31,8 +31,16 @@ import org.mockito.kotlin.whenever
 import java.util.Locale
 
 /**
- * KUSI: language (wear polish r8, item 8). Which decimal separator the 4.x phone puts into the strings it sends to the
- * watch, proven on the real formatters of the strings the faces show.
+ * KUSI: language (wear polish r8, item 8). A RECORD of current behaviour, not a test of a change: no phone code was
+ * changed for item 8, so this passes on integration/kusi-4.0.0-r6 as well. It pins which decimal separator the 4.x
+ * phone puts into the number strings it sends to the watch, so a later change to the phone's formatting or locale
+ * handling that would change the faces fails here.
+ *
+ * What runs the phone's own code: [singleBg] calls DataHandlerMobile.buildSingleBg (sgvString, delta, deltaDetailed).
+ * What uses the phone's formatters but is rebuilt here: [statusNumbers] repeats the calls of DataHandlerMobile
+ * .sendStatus (DecimalFormatter.to2Decimal / to1Decimal, ProfileUtil.toTargetRangeString), because sendStatus needs the
+ * whole loop and pump state. Not covered: the basal string ("0.35 U/h"), which sendStatus takes from rh.gs() in the
+ * app resources' locale; a host test has no Android resources.
  *
  * The phone builds every number string of [EventData.SingleBg] (BG, delta, average delta) and of [EventData.Status]
  * (IOB, IOB detail, COB, BGI, target, reservoir) with `DecimalFormatter` / `ProfileUtil`, which format in the JVM
@@ -107,8 +115,6 @@ class KusiWearDecimalSeparatorTest : TestBaseWithProfile() {
         assertThat(bg.delta).isEqualTo("+0.1")
         assertThat(bg.deltaDetailed).isEqualTo("+0.10")
         assertThat(statusNumbers()).containsExactly("1.25", "(0.90|0.35)", "+0.3", "6.5").inOrder()
-        // the basal: rh.gs(pump_base_basal_rate, rate) = "%1$.2f U/h" in the resources' locale (per-app en)
-        assertThat(String.format(Locale.forLanguageTag("en"), "%1$.2f U/h", 0.35)).isEqualTo("0.35 U/h")
     }
 
     @Test fun `a de-CH default sends dots too`() {

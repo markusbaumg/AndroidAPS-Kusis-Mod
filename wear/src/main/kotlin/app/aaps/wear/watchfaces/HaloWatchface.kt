@@ -44,6 +44,7 @@ import app.aaps.wear.events.EventWearPreferenceChange
 import app.aaps.wear.interaction.actions.QuickBolusActivity
 import app.aaps.wear.interaction.menus.MainMenuActivity
 import app.aaps.wear.watchfaces.common.MonoAod
+import app.aaps.wear.watchfaces.common.BolusAmountText
 import app.aaps.wear.watchfaces.common.BolusRequestGuard
 import app.aaps.wear.watchfaces.common.Contract4x
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.Reason
@@ -185,9 +186,7 @@ class HaloWatchface : KusiWatchFace() {
     private var arrowStr = ""
     private var ageKey = Long.MIN_VALUE
     private var ageStr = HaloFaceLogic.NO_DATA
-    private var amountKey = Double.NaN
-    private var amountLocale: Locale? = null
-    private var amountStr = ""
+    private val amountText = BolusAmountText()
     private var drawnAmount = Double.NaN
     /** Last valid loop time (LoopRunTime.of(status) > 0), persisted; the 4.x phone sends -1 after every run that changes nothing. */
     private var loopMemory = LoopTimeMemory({ 0L }, {})
@@ -1194,15 +1193,7 @@ class HaloWatchface : KusiWatchFace() {
     }
 
     /** "+0,5" in the watch locale (a number the watch generates); rebuilt when the amount or the locale changes. */
-    private fun amountString(amount: Double): String {
-        val locale = Locale.getDefault()
-        if (amount != amountKey || locale != amountLocale) {
-            amountKey = amount
-            amountLocale = locale
-            amountStr = FaceState.bolusAmountText(amount, locale)
-        }
-        return amountStr
-    }
+    private fun amountString(amount: Double): String = amountText.of(amount)
 
     // ---------------------------------------------------------------- text helpers
 
