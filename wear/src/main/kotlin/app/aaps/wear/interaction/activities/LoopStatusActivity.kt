@@ -305,7 +305,7 @@ private fun CardTitle(title: String, accentColor: Color) {
 
 @Composable
 private fun InfoRow(label: String, value: String, valueColor: Color = Color.White) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillMaxWidth().then(app.aaps.wear.kusi.kusiRoundRowInset()), verticalAlignment = Alignment.CenterVertically) { // KUSI: clipping (rows inside the round screen)
         Text(text = label, color = WearSecondaryText, fontSize = 11.sp, modifier = Modifier.weight(1f))
         Text(text = value, color = valueColor, fontSize = 12.sp)
     }

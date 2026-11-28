@@ -92,6 +92,8 @@ class KusiConfirmMatchTest {
         assertThat(accept).contains("} // KUSI: watch confirm screen (page dots never on a line)")
         assertThat(accept).contains(".padding(top = app.aaps.wear.kusi.confirm.kusiCurvedTitleClearance(curvedTitle != null)) // KUSI")
         assertThat(accept).contains("kusiTop = app.aaps.wear.kusi.confirm.kusiConfirmTop(kusi?.let { app.aaps.wear.kusi.confirm.KusiConfirm.details(it, adjustedTotal) }), // KUSI")
+        // r8 review: the calculation card's rows inside the round screen (layout only), 4 marked lines
+        assertThat(Regex(Regex.escape("app.aaps.wear.kusi.kusiRoundRowInset()") + ".*// KUSI: watch confirm screen \\(rows inside the round screen\\)").findAll(accept).count()).isEqualTo(4)
         // the stock confirm: the actionKey (bolusId) or the wizard's id with its correction, nothing from the values
         val confirm = accept.substringAfter("private fun confirm(correctionU: Double = 0.0) {").substringBefore("\n    }\n")
         assertThat(confirm).contains("EventData.ActionWizardConfirmed(wizardBolusId!!, correctionU).serialize()")

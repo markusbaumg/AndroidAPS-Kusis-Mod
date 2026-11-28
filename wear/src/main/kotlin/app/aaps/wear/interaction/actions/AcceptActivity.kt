@@ -599,7 +599,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                         .padding(vertical = 4.dp),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().then(app.aaps.wear.kusi.kusiRoundRowInset()), // KUSI: watch confirm screen (rows inside the round screen)
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -620,6 +620,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                             text = stringResource(R.string.wizard_result_new_iob, fmt2.format(newIob)),
                             color = WearSecondaryText,
                             fontSize = 11.sp,
+                            modifier = app.aaps.wear.kusi.kusiRoundRowInset(), // KUSI: watch confirm screen (rows inside the round screen)
                         )
                     }
                 }
@@ -632,7 +633,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                                 text = stringResource(R.string.wizard_settings_format, fmt1.format(detail.ic), fmt1.format(detail.sens)),
                                 color = WearSecondaryText,
                                 fontSize = 11.sp,
-                                modifier = Modifier.padding(vertical = 2.dp),
+                                modifier = Modifier.padding(vertical = 2.dp).then(app.aaps.wear.kusi.kusiRoundRowInset()), // KUSI: watch confirm screen (rows inside the round screen)
                             )
                         }
                         WizardDetailDivider()
@@ -679,7 +680,8 @@ private fun WizardDetailRow(label: String, value: Double, fmt: NumberFormat) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .padding(vertical = 2.dp)
+            .then(app.aaps.wear.kusi.kusiRoundRowInset()), // KUSI: watch confirm screen (rows inside the round screen)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
