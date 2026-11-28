@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  KUSI: wear capability. Wear OS (Play services) reads the capabilities an app provides from its string-array
+  resource "android_wear_capabilities", by name, so it must be an array resource under res/values. The watch app
+  finds the phone with CapabilityClient.getCapability("androidaps_mobile", FILTER_REACHABLE)
+  (DataLayerListenerServiceWear.PHONE_CAPABILITY; PhoneReachability for the faces and the quick bolus screen).
+
+  Upstream commit 845f6ce844 ("Widget compose with glance") moved app/src/main/res/values/wear.xml to
+  res/xml/wear.xml. Under res/xml it compiles to an XML file resource (xml/wear), not to
+  array/android_wear_capabilities, so the 4.x phone app stopped providing the capability. The watch then found no
+  phone node ("Nodes: ", "Selected node: null"), dropped every message to the phone ("No node selected"), said
+  "phone not connected" on bolus and crossed out the phone on the faces, while phone-to-watch data kept arriving
+  (data items reach every node; the phone looks up the watch by "androidaps_wear", which the watch still provides).
+
+  Upstream's res/xml/wear.xml is left as it is (harmless, nothing reads it). If upstream moves it back to
+  res/values, the build fails with a duplicate array/android_wear_capabilities: then delete this file.
+  Guarded by app/src/test/kotlin/app/aaps/kusi/KusiWearCapabilityTest.kt.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string-array
+        name="android_wear_capabilities"
+        translatable="false"
+        tools:ignore="UnusedResources">
+        <!-- the capability the watch looks for: DataLayerListenerServiceWear.PHONE_CAPABILITY -->
+        <item>androidaps_mobile</item>
+    </string-array>
+</resources>
