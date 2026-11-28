@@ -107,6 +107,34 @@ class HaloLayoutTest {
         }
     }
 
+    /**
+     * The status line ("TT 6,5", comma descender included) and the ball's ink keep >= 3 design px: the loop badge and
+     * the armed countdown / sent ring (gap at the top) never touch the text, at the widest status line.
+     */
+    @Test fun ballBadgeAndRingsStayClearOfTheStatusLine() {
+        for (d in diameters) {
+            val l = HaloLayout(d)
+            val clear = l.secondaryInkBottom + 3f * l.u
+            val textLeft = l.c - l.secondaryMaxW / 2f
+            val textRight = l.c + l.secondaryMaxW / 2f
+            assertWithMessage("badge top at d=$d").that(l.badgeY - l.badgeR - l.badgeRim).isAtLeast(clear)
+            // every point of the ring stroke outside the top gap
+            val outer = l.ballCountdownR + l.ballCountdownW / 2f
+            var a = l.ballRingGapHalf
+            while (a <= 180f) {
+                val rad = Math.toRadians(a.toDouble())
+                for (side in listOf(-1f, 1f)) {
+                    val x = l.ballX + side * outer * kotlin.math.sin(rad).toFloat()
+                    val y = l.ballY - outer * kotlin.math.cos(rad).toFloat()
+                    if (x in textLeft..textRight) assertWithMessage("ring at $a deg at d=$d").that(y).isAtLeast(clear)
+                }
+                a += 1f
+            }
+            // the ball itself (and its 48 dp hit area, unchanged) stays where it was
+            assertWithMessage("ball top at d=$d").that(l.ballY - l.ballR).isAtLeast(l.secondaryInkBottom)
+        }
+    }
+
     @Test fun bolusBallTakesThePillsPlaceAndItsTargetIsClear() {
         for (d in diameters) {
             val l = HaloLayout(d)

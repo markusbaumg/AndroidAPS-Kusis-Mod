@@ -1039,18 +1039,19 @@ class HaloWatchface : KusiWatchFace() {
                 canvas.drawCircle(x, y, r, p)
                 drawBallAmount(canvas, picker, amount, x, y + L.ballAmountDy, Color.WHITE)
                 drawFitText(canvas, if (L.ballSmall) getString(R.string.face_bolus_again_short) else againLabel, x, y + L.ballSubDy, L.ballSubSize, tf600, Color.WHITE, maxWidth = L.ballSubMaxW)
-                // countdown: white ring from 12 o'clock, shrinking over the double-tap window
+                // countdown: white ring from just right of 12 o'clock, shrinking over the double-tap window; the gap at
+                // the top keeps it clear of the status line above the ball
                 val left = (1f - (now - guard.armedAt).toFloat() / BolusTapGesture.WINDOW_MS).coerceIn(0f, 1f)
                 resetPaint().apply { style = Paint.Style.STROKE; strokeWidth = L.ballCountdownW; strokeCap = Paint.Cap.ROUND; color = Color.WHITE }
-                canvas.drawArc(arcRectAt(x, y, L.ballCountdownR), -90f, 360f * left, false, p)
+                canvas.drawArc(arcRectAt(x, y, L.ballCountdownR), -90f + L.ballRingGapHalf, (360f - 2f * L.ballRingGapHalf) * left, false, p)
             }
 
             state == State.SENT          -> {
                 resetPaint().apply { style = Paint.Style.STROKE; strokeWidth = L.ballStroke; color = withAlpha(BALL_IDLE, 0x8C) }
                 canvas.drawCircle(x, y, r, p)
-                // static partial ring (300 deg, gap at the top): "waiting", no spinner
+                // static partial ring (gap at the top, clear of the status line): "waiting", no spinner
                 resetPaint().apply { style = Paint.Style.STROKE; strokeWidth = L.ballCountdownW; strokeCap = Paint.Cap.ROUND; color = withAlpha(BALL_IDLE, 0x80) }
-                canvas.drawArc(arcRectAt(x, y, L.ballCountdownR), -60f, 300f, false, p)
+                canvas.drawArc(arcRectAt(x, y, L.ballCountdownR), -90f + L.ballRingGapHalf, 360f - 2f * L.ballRingGapHalf, false, p)
                 drawText(canvas, "…", x, y, L.ballAmountSize * 1.2f, tf700, 0xFFC8CEF5.toInt())
             }
 
