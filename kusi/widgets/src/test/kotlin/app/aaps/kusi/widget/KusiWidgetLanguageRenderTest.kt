@@ -874,8 +874,10 @@ class KusiWidgetLanguageRenderTest {
     /**
      * The picker shows the previews and the widget names in the phone's language: the host inflates them in its own
      * language, as it does the layout labels. One UI's picker laid the home preview out unscaled in about 270 x 175 dp
-     * (S24 screenshot, before: empty meters and a quick-bolus pill cut at the right); the lock preview is checked at
-     * the owner's LockStar size 192 x 99 dp (before: the time in range line fell off, "%" cut on One UI).
+     * (S24 screenshot, before: empty meters and a quick-bolus pill cut at the right). The lock preview is the unchanged
+     * one (its layout belongs to the lock widget clipping audit), checked in the box LockStar's picker gave it on the
+     * S24, about 270 x 139 dp (screenshot now6.png), and at LockStar's default 359 x 274 dp. Not checked here: the
+     * rounded corner of the picker box, which on the S24 cut the lower ring of the last "%" (Robolectric has no host).
      */
     @Test
     fun `picker previews and widget names - in the phone's language, nothing cut`() {
@@ -902,7 +904,7 @@ class KusiWidgetLanguageRenderTest {
                 assertNothingCut(home, "home preview ${w}x$h $tag")
                 png(home, "homepreview", "${w}x$h", phone)
             }
-            for ((w, h) in listOf(192 to 99, 270 to 160)) {
+            for ((w, h) in listOf(270 to 139, 359 to 274)) {
                 val lock = show(RemoteViews(phone.host.packageName, R.layout.kusi_widget_lock_preview), phone, w, h)
                 val texts = texts(lock)
                 assertThat(texts).isEqualTo(mapOf(
