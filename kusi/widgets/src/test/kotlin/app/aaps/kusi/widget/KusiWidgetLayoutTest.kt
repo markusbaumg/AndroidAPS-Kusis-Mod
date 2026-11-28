@@ -69,14 +69,14 @@ import org.robolectric.annotation.Config as RConfig
 
 /**
  * Renders the real [KusiWidget] RemoteViews and lays them out with the framework's own layout and text code, at the
- * sizes the owner's launcher reports (S24, 5 columns: 406 x 207 dp at 2 rows, 406 x 321 dp at 3 rows).
+ * sizes a One UI launcher reports (5 columns: 406 x 207 dp at 2 rows, 406 x 321 dp at 3 rows).
  *
  * Guards the 27 Nov finding: with a young database (no 14 day mean / HbA1c rows) the history column was only 51 dp
  * high and dictated the height of the BG row, so the 64 dp BG digits lost their lower part and the decimal comma
  * ("7 1" instead of "7,1"), and the stale state lost its age line ("vor 17 Min.").
  *
  * The clipping audit (tests `audit ...`, 28 Nov) renders every state at every launcher size, in German and English
- * and at the font scales 1.0 / 1.15 / 1.3, with the S24's density (450 dpi, 2.8125), and fails on any text that is
+ * and at the font scales 1.0 / 1.15 / 1.3, at 450 dpi (density 2.8125), and fails on any text that is
  * cut, ellipsized, squeezed or drawn over another one, see [HomeWidgetClipCheck]. With the quick bolus built in
  * (-Pkusi.widget.quickBolus=true, the test app) the same matrix runs with the pills and lock texts, plus the pill
  * amounts and every lock reason. -Pkusi.widget.renderDir=<dir> writes a PNG per case and a findings list there.
@@ -96,8 +96,8 @@ class KusiWidgetLayoutTest {
     private val young = WidgetStatsCache.Stats(93, 91, 91, 34.2, 3, 128.0, 6.1, 3)
 
     /**
-     * What the widget is fed. Defaults: the owner's everyday state, 7,1 flat, closed loop with a fresh AutoISF result
-     * (ISF 4,1 x1,15), IOB 3,85 U, 25 g, grown database, smoke glass.
+     * What the widget is fed. Defaults (test values): an everyday in-range state, 7,1 flat, closed loop with a fresh
+     * AutoISF result (ISF 4,1 x1,15), IOB 3,85 U, 25 g, grown database, smoke glass.
      */
     data class Scenario(
         val name: String,
@@ -127,7 +127,7 @@ class KusiWidgetLayoutTest {
         val block: Block? = null,
         /** quick-bolus amounts (0.01 U), slot 1 and 2 */
         val bolusCu: Pair<Int, Int> = 50 to 100,
-        /** percentage of the running profile switch ("Lyumjev FCL 80 %"), null = 100 % (no switch shown) */
+        /** percentage of the running profile switch ("Generic ABC 80 %"), null = 100 % (no switch shown) */
         val profilePct: Int? = null,
         /** only meaningful with the quick bolus built in */
         val quickBolusOnly: Boolean = false
@@ -156,7 +156,7 @@ class KusiWidgetLayoutTest {
         whenever(profile.getBasal(any<Long>())).thenReturn(0.8)
         val profileFunction: ProfileFunction = mock()
         profileFunction.stub {
-            onBlocking { getProfileName() } doReturn "Lyumjev FCL"
+            onBlocking { getProfileName() } doReturn "Generic ABC"
             onBlocking { getProfile() } doReturn profile
         }
         whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MMOL)
@@ -208,7 +208,7 @@ class KusiWidgetLayoutTest {
         val tt = s.ttMgdl?.let { TT(timestamp = now - 15 * min, reason = TT.Reason.CUSTOM, highTarget = it, lowTarget = it, duration = (s.ttLeftMin + 15) * min) }
         val eps = s.profilePct?.let { pct ->
             mock<EPS>().also { e ->
-                whenever(e.originalProfileName).thenReturn("Lyumjev FCL")
+                whenever(e.originalProfileName).thenReturn("Generic ABC")
                 whenever(e.originalPercentage).thenReturn(pct)
             }
         }
@@ -346,7 +346,7 @@ class KusiWidgetLayoutTest {
 
     /**
      * With all five history rows the history column is the tallest part of the BG row, so the row is exactly as high
-     * as that column and the BG block shares that height: the owner's everyday layout (the positions 3.4 has).
+     * as that column and the BG block shares that height: the everyday layout (the positions 3.4 has).
      */
     @Test
     fun `grown database - the history column still sets the row height`() {
@@ -362,7 +362,7 @@ class KusiWidgetLayoutTest {
 
     /**
      * Pins the provider literals only; it cannot show what a launcher does with them. 170 dp put the widget at 5 x 3
-     * on the owner's S24 and it could not be made 2 rows high. 110 dp is the stock value: measured to give 2 rows on
+     * on a One UI phone and it could not be made 2 rows high. 110 dp is the stock value: measured to give 2 rows on
      * the Pixel launcher, and what 3.4 declared until 24 Oct. That One UI gives 5 x 2 with it is an assumption.
      */
     @Test
@@ -386,7 +386,7 @@ class KusiWidgetLayoutTest {
     /**
      * The provider declares 110 dp, less than the layout is drawn for. Measured here: from 130 dp up nothing is cut;
      * below that the bottom row (IOB / COB / TDD) leaves the card first, the BG value itself stays whole. Only a
-     * launcher with a 1 row size between 110 and 130 dp could show that (S24: 1 row 93 dp, 2 rows 207 dp).
+     * launcher with a 1 row size between 110 and 130 dp could show that (One UI, 5 columns: 1 row 93 dp, 2 rows 207 dp).
      */
     @Test
     fun `below the declared rows - everything fits from 130 dp, the BG stays whole at 110 dp`() {
@@ -410,7 +410,7 @@ class KusiWidgetLayoutTest {
     // ------------------------------------------------------------------------------------------- clipping audit
 
     /**
-     * Launcher sizes (dp): the owner's S24 at 5 x 2 (his widget) and 5 x 3, the Pixel launcher's 360 x 170,
+     * Launcher sizes (dp): One UI (5 columns) at 5 x 2 and 5 x 3, the Pixel launcher's 360 x 170,
      * 360 x 342 and 421 x 413, a wider landscape-like 450 x 207 and a narrower phone's 340 x 200 (below the declared
      * 360 dp minimum, which a narrow screen can force). The calculator pill shows from 396 dp.
      */
@@ -519,7 +519,7 @@ class KusiWidgetLayoutTest {
     /**
      * The one cut that is designed: when the header line is too narrow for the basal chip (narrow widget, large font,
      * "Disconnected 1 h 30 left") the profile name gives way and is ellipsized, so the chip and the target stay whole.
-     * Only on a narrow widget, one without the calculator pill (below 396 dp): from there on, the owner's 406 dp
+     * Only on a narrow widget, one without the calculator pill (below 396 dp): from there on, One UI's 406 dp
      * included, a shortened profile name is a finding like any other.
      */
     private fun byDesign(f: HomeWidgetClipCheck.Finding, root: View, wDp: Int): Boolean =
@@ -550,7 +550,7 @@ class KusiWidgetLayoutTest {
     fun `audit en 1,3`() = audit("en", 1.3f)
 
     /**
-     * The owner's phone on this branch: app language English (AAPS setting), phone German. The code-set texts come in
+     * A mixed setup: app language English (AAPS setting), phone German. The code-set texts come in
      * English, the layout labels in German. Rendered to show the mix, checked like the rest.
      */
     @Test @RConfig(qualifiers = EN, fontScale = 1.0f)
@@ -564,7 +564,7 @@ class KusiWidgetLayoutTest {
         val big = TextView(ctx).apply { id = R.id.bg; text = "7,1"; textSize = 64f; includeFontPadding = false }
         val box = FrameLayout(ctx).apply { addView(big, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT)) }
         root.addView(box, FrameLayout.LayoutParams(600, 80))
-        val ell = TextView(ctx).apply { id = R.id.profile; text = "Lyumjev FCL Sport 80 %"; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val ell = TextView(ctx).apply { id = R.id.profile; text = "Generic ABC Sport 80 %"; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         root.addView(ell, FrameLayout.LayoutParams(120, FrameLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = 200 })
         val a = TextView(ctx).apply { id = R.id.iob; text = "12,35 U" }
         val b = TextView(ctx).apply { id = R.id.cob; text = "120 g" }

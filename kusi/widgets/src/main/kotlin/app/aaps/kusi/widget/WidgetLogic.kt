@@ -186,7 +186,7 @@ object WidgetLogic {
     /** Lightest tint the slider allows; the BG stays >= 5:1 there thanks to the scrim (widget_glass_scrim_bg.xml) */
     const val TINT_FLOOR = 0.62
 
-    /** Tint at the default WidgetOpacity setting: back to the R2 density the owner found readable (measured 0.74 in the old screenshot) */
+    /** Tint at the default WidgetOpacity setting: back to the R2 density found readable in review (measured 0.74 in the old screenshot) */
     const val TINT_DEFAULT = 0.74
 
     /** Default of IntComposedKey.WidgetOpacity, kept so stored settings keep their meaning */

@@ -60,8 +60,8 @@ fun kusiPageDotsClearance(page: Int, isError: Boolean): Dp = if (page == 0 && !i
 internal val PAGE_DOTS_CLEARANCE = 22.dp
 
 /**
- * KUSI: watch confirm screen. The lines page has the phone's curved title (in the AAPS app language, "Treatment" on the
- * owner's pair) at the top edge, drawn under the scrolling lines: scrolled, "Bolus: 0.50 U" ran over it. With a title the scrolling area starts below it
+ * KUSI: watch confirm screen. The lines page has the phone's curved title (in the AAPS app language, "Treatment" with
+ * AAPS in English) at the top edge, drawn under the scrolling lines: scrolled, "Bolus: 0.50 U" ran over it. With a title the scrolling area starts below it
  * ([kusiCurvedTitleClearance]: the title's ink ends ~19 dp from the top, 3 dp air) and the lines lose their own
  * 16 dp top padding ([kusiLinesTopPadding]), so the first line moves only 6 dp down. Without a title: stock.
  */

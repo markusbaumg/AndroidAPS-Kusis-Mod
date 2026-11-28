@@ -528,8 +528,8 @@ object LockWidgetLogic {
      * fits (a lower tier also puts the loop cue into its one line). If even S is too narrow for the pill, the pill word moves
      * to the start of the meta line ("TIEF  ·  jetzt …"), so the digits are never cut. If S is still too tall, or the first
      * item of its line still too wide (items after a [SEP] may be left out, see [nb]), the texts shrink below the system
-     * font scale ([Model.fontScale]) until they fit: a big system font in the smallest slots. In the owner's 192 x 99 dp
-     * One UI slot at the normal font size only for the English "since yesterday 11:39 PM" (to 0.95), never in German.
+     * font scale ([Model.fontScale]) until they fit: a big system font in the smallest slots. In the 192 x 99 dp
+     * One UI LockStar slot at the normal font size only for the English "since yesterday 11:39 PM" (to 0.95), never in German.
      */
     fun fit(i: Input, widthDp: Float, heightDp: Float, fontScale: Float, p: Palette, t: Texts = Texts()): Pair<Tier, Model> {
         val start = tier(widthDp, heightDp)
@@ -599,7 +599,7 @@ object LockWidgetLogic {
 
     /**
      * KUSI r8-language. The pill word [pillIntoMeta] put in front of the one line of S can leave no room there for the
-     * item after it, which the line then leaves out at its [SEP]. At the owner's 192 x 99 dp in German only "KEINE DATEN"
+     * item after it, which the line then leaves out at its [SEP]. At 192 x 99 dp in German only "KEINE DATEN"
      * was drawn of "KEINE DATEN  ·  seit gestern 23:40" (the English "NO DATA" is short enough to stay a pill there, so
      * English showed the time). Then the items after the pill word go to the line below it, if the height has room for
      * that line and its first item fits the width: "KEINE DATEN" / "seit gestern 23:40". Otherwise [fitted] unchanged.

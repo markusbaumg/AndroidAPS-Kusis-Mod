@@ -16,7 +16,7 @@ import org.mockito.kotlin.whenever
  * The kusi 3.4 build widened both keys to a maximum of 600 minutes; AAPS 4.0.0 has 120. Round 1 left the
  * limit of the port at 120 and pinned here that a stored value above it is read unclamped. Round 3 raised the
  * limit to 600 as in the 3.4 build (commit "DOSING: SMB minutes ...", DOSING_REVIEW_R3.md section 1), so the
- * owner's 240 is now an ordinary value inside the limits, also for the settings screen.
+ * stored 240 is now an ordinary value inside the limits, also for the settings screen.
  *
  * What these tests pin down: [PreferencesImpl] gives the stored value to `maxSMBBasalMinutes` /
  * `maxUAMSMBBasalMinutes` of `determine_basal` as it is (`maxBolus = basal x minutes / 60`), and it still does
@@ -42,7 +42,7 @@ class KusiSmbMinutesUnclampedTest {
     }
 
     @Test
-    fun `the owner's stored 240 minutes are read as 240`() {
+    fun `a stored 240 minutes are read as 240`() {
         val typed = preferences(mapOf("simple_mode" to false, "smbmaxminutes" to 240, "uamsmbmaxminutes" to 240))
         assertThat(typed.get(IntKey.ApsMaxMinutesOfBasalToLimitSmb)).isEqualTo(240)
         assertThat(typed.get(IntKey.ApsUamMaxMinutesOfBasalToLimitSmb)).isEqualTo(240)

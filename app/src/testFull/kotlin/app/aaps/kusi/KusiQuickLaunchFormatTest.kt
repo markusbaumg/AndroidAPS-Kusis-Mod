@@ -31,8 +31,8 @@ import org.mockito.kotlin.mock
  */
 class KusiQuickLaunchFormatTest {
 
-    /** The owner's six switches of 3.4 (shared_prefs of the phone copy, 27 Nov 2026). */
-    private val ownerFlags: Map<String, Any?> = mapOf(
+    /** Six switches as a real 3.4 store holds them (Insulin, Carbs, Wizard on). */
+    private val flags34: Map<String, Any?> = mapOf(
         "show_treatment_button" to false,
         "show_insulin_button" to true,
         "show_carbs_button" to true,
@@ -41,7 +41,7 @@ class KusiQuickLaunchFormatTest {
         "show_cgm_button" to false
     )
 
-    private val ownerActions = listOf(QuickLaunchAction.Insulin, QuickLaunchAction.Carbs, QuickLaunchAction.Wizard, QuickLaunchAction.QuickLaunchConfig)
+    private val actions34 = listOf(QuickLaunchAction.Insulin, QuickLaunchAction.Carbs, QuickLaunchAction.Wizard, QuickLaunchAction.QuickLaunchConfig)
 
     /** The resolver the toolbar validates with on every load (`MainViewModel.refreshQuickLaunch`): what it rejects it removes for good. */
     private fun resolver(): QuickLaunchResolver = QuickLaunchResolver(
@@ -50,22 +50,22 @@ class KusiQuickLaunchFormatTest {
         ElementAvailability(mock<XDripSource>(), mock<DexcomBoyda>(), mock<ActivePlugin>())
     )
 
-    @Test fun `the owner's switches, run through the migration, are read by the port as Insulin, Carbs, Bolus wizard and the gear`() {
-        val store = FileKeyValueStore(ownerFlags)
+    @Test fun `3_4 switches, run through the migration, are read by the port as Insulin, Carbs, Bolus wizard and the gear`() {
+        val store = FileKeyValueStore(flags34)
         KusiQuickLaunchMigration.migrate(store, mock())
         val written = store.getAll()[KusiQuickLaunchMigration.NEW_KEY] as String
-        assertThat(QuickLaunchSerializer.fromJson(written)).containsExactlyElementsIn(ownerActions).inOrder()
+        assertThat(QuickLaunchSerializer.fromJson(written)).containsExactlyElementsIn(actions34).inOrder()
     }
 
     @Test fun `the migration writes the very text the port's serializer writes for those actions`() {
-        val store = FileKeyValueStore(ownerFlags)
+        val store = FileKeyValueStore(flags34)
         KusiQuickLaunchMigration.migrate(store, mock())
-        assertThat(store.getAll()[KusiQuickLaunchMigration.NEW_KEY]).isEqualTo(QuickLaunchSerializer.toJson(ownerActions))
+        assertThat(store.getAll()[KusiQuickLaunchMigration.NEW_KEY]).isEqualTo(QuickLaunchSerializer.toJson(actions34))
     }
 
     @Test fun `the toolbar keeps them - the validation on load removes none of them`() {
         val resolver = resolver()
-        for (action in ownerActions) assertThat(resolver.isValid(action)).isTrue()
+        for (action in actions34) assertThat(resolver.isValid(action)).isTrue()
     }
 
     @Test fun `every 3_4 button maps to the port's action of the same dialog, and the gear is the port's gear`() {

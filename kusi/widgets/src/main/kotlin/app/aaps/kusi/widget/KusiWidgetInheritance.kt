@@ -6,7 +6,7 @@ import android.util.Log
 import java.io.File
 
 /**
- * KUSI: phone widgets. Carries the look and the quick-bolus amounts of the owner's 3.4 home widget over to the kusi
+ * KUSI: phone widgets. Carries the look and the quick-bolus amounts of the 3.4 home widget over to the kusi
  * widget of 4.x, once.
  *
  * In 3.4 the kusi widget was the stock provider (app.aaps.ui.widget.Widget) and kept its settings in the AAPS

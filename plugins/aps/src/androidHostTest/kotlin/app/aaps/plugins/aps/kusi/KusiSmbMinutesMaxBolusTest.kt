@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test
 import kotlin.math.round
 
 /**
- * KUSI: the cap of one SMB for the owner's numbers, basal 0.15 U/h and 240 minutes (DOSING_REVIEW_R3.md
+ * KUSI: the cap of one SMB for the test numbers, basal 0.15 U/h and 240 minutes (DOSING_REVIEW_R3.md
  * section 1).
  *
  * `determine_basal` of AutoISF 3.2.1 computes, in the kusi 3.4 build and in the port alike,
@@ -39,7 +39,7 @@ class KusiSmbMinutesMaxBolusTest : TestBaseWithProfile() {
         sut = DetermineBasalAutoISF(profileUtil, preferences)
     }
 
-    /** The owner's basal 0.15 U/h, Dash bolus step 0.05 U, max IOB 7 U. */
+    /** Test values: basal 0.15 U/h, Dash bolus step 0.05 U, max IOB 7 U. */
     private fun profile(smbMinutes: Int, uamMinutes: Int) = OapsProfileAutoIsf(
         dia = 0.0, min_5m_carbimpact = 0.0, max_iob = 7.0, max_daily_basal = 0.15, max_basal = 4.0,
         min_bg = 100.0, max_bg = 100.0, target_bg = 100.0, carb_ratio = 10.0, sens = 50.0,
@@ -59,7 +59,7 @@ class KusiSmbMinutesMaxBolusTest : TestBaseWithProfile() {
         iob_threshold_percent = 100, profile_percentage = 100
     )
 
-    /** BG 300 mg/dL, rising 10 per 5 minutes, SMB delivery ratio 0.2 (the owner's), AutoISF mode as the plugin runs it. */
+    /** BG 300 mg/dL, rising 10 per 5 minutes, SMB delivery ratio 0.2, AutoISF mode as the plugin runs it. */
     private fun run(profile: OapsProfileAutoIsf, iob: Double): RT {
         val iobs = Array(48) { i ->
             val time = currentTime + i * 5 * 60000L

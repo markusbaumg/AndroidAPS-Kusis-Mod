@@ -522,7 +522,7 @@ class LockWidgetLogicTest {
     }
 
     @Test
-    fun `the owner's 192 x 99 slot keeps the system font size`() {
+    fun `the 192 x 99 LockStar slot keeps the system font size`() {
         // the shrink of the last resort never touches the One UI LockStar slot at the normal font size
         for (s in allStates.flatMap { s -> loopVariants.map { it(s) } }) for (pal in listOf(LIGHT, INK)) {
             val (_, m) = LockWidgetLogic.fit(s, 192f, 99f, 1f, pal)

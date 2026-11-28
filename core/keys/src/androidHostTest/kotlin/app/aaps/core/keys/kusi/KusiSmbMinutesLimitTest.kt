@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test
  * KUSI: the upper limit of "max minutes of basal to limit SMB to" (`smbmaxminutes`, and `uamsmbmaxminutes`
  * for UAM) is 600 minutes, as in the kusi 3.4 build. AAPS 4.0.0 and the port have 120.
  *
- * The owner's stored value is 240 for both. With a limit of 120 the port read 240 unclamped, but the settings
+ * The case checked here: 240 stored for both. With a limit of 120 the port read 240 unclamped, but the settings
  * screen showed 120 and wrote 120 at the first touch of the slider (`PreferenceIntState` clamps to the limits
  * of the key), which halves the cap of every SMB. See DOSING_REVIEW_R3.md section 1.
  */
@@ -23,7 +23,7 @@ class KusiSmbMinutesLimitTest {
     }
 
     @Test
-    fun `the owner's 240 minutes are inside the limits, 601 is not`() {
+    fun `a stored 240 minutes are inside the limits, 601 is not`() {
         keys.forEach {
             assertThat(240 in it.min..it.max).isTrue()
             assertThat(600 in it.min..it.max).isTrue()

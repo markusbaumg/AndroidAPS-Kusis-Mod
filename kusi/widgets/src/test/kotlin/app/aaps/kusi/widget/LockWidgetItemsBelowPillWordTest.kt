@@ -14,7 +14,7 @@ import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.Test
 
 /**
- * [LockWidgetLogic.itemsBelowPillWord] (r8-language): at the owner's 192 x 99 dp the German "KEINE DATEN" does not fit
+ * [LockWidgetLogic.itemsBelowPillWord] (r8-language): at 192 x 99 dp the German "KEINE DATEN" does not fit
  * as a pill next to "– –" and goes into the one line of S, where it left no room for "seit gestern 23:40".
  */
 class LockWidgetItemsBelowPillWordTest {
@@ -44,7 +44,7 @@ class LockWidgetItemsBelowPillWordTest {
         LockWidgetLogic.itemsBelowPillWord(LockWidgetLogic.fit(i, w, h, fs, LIGHT, t), w, h, fs, t)
 
     @Test
-    fun `German no data since yesterday at the owner's size - the time on its own line`() {
+    fun `German no data since yesterday at 192 x 99 - the time on its own line`() {
         val i = noData("gestern 23:40", ageMin = 14 * 60)
         val (tier, before) = LockWidgetLogic.fit(i, 192f, 99f, 1f, LIGHT, de)
         // what 3.4 drew too: the pill word in the line, "seit …" left out after it

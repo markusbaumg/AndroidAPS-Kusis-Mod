@@ -232,7 +232,7 @@ Not run: the `jvmTest` (desktop) tasks of `ui` and `shared:impl`, any iOS task, 
   run; the pod history and status read at the start is stored, not dropped.
 - **Init failure leaves the queue held** (fafd426a62, known limitation above): only if a start ever fails after the
   plugins started. Expected: splash screen with the error, the queue log says "waiting for the app to start", no
-  command reaches the pod until a force stop and a new start. Not to be provoked on the owner's phone with a pod on.
+  command reaches the pod until a force stop and a new start. Not to be provoked on a phone with a pod on.
 - Dash with the pod briefly out of range right after a long bolus (9221bf3385): the next command is still tried and
   not dropped as "timed out".
 - Empty queue with no pod link (e8076e8360, 712b8fa4b3): the drain ends with no Bluetooth watchdog toggle, and new

@@ -11,7 +11,7 @@ import android.content.SharedPreferences
  * A separate file keeps the core key enums untouched. Consequence: these values are not part of the AAPS settings
  * export. They are display settings and button amounts; every bolus is constraint checked and confirmed anyway.
  *
- * A widget id without a value of its own answers with the value inherited from the owner's 3.4 widget, if there is
+ * A widget id without a value of its own answers with the value inherited from the 3.4 widget, if there is
  * one ([KusiWidgetInheritance], stored once in this file), otherwise with the 4.x default. A value set in the
  * configuration screen is stored under the widget id and wins.
  */

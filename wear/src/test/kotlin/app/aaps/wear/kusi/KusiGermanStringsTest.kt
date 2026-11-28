@@ -14,7 +14,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * KUSI: language. The owner's watch runs in German (de-CH): no English word may show on the screens he uses. The stock
+ * KUSI: language. On a watch in German (de-CH, de-DE) no English word may show on the watch screens. The stock
  * port lacks German for some wear strings; `values-de/strings_kusi_stock_de.xml` fills them.
  *
  * - [everyWordyWearStringHasGerman]: every translatable string of the wear module that contains a word has German

@@ -85,8 +85,8 @@ import kotlin.math.ceil
 import org.robolectric.annotation.Config as RConfig
 
 /**
- * The language of everything the kusi widgets show, rendered as 4.x runs them on the owner's phone (27 Nov: his 3.4 lock
- * widget read "jetzt · IOB 2,95 U", the 4.x one "now · IOB 2,80 U").
+ * The language of everything the kusi widgets show, rendered as 4.x runs them on a German phone with AAPS set to English
+ * (the case it guards: the 3.4 lock widget read "jetzt · IOB 2,95 U", the 4.x one "now · IOB 2,80 U").
  *
  * The setting on the phone: the phone in German (de-CH or de-DE), AAPS set to English. 4.x hands the AAPS language to
  * Android as the app's language (MainApp.applyAppLanguage), so the application context the widgets get is English
@@ -138,7 +138,7 @@ class KusiWidgetLanguageRenderTest {
 
     /**
      * A phone in [systemTags] (its LocaleManager.systemLocales, Resources.getSystem() and the widget host) running 4.x
-     * AAPS with the app language [appLanguage] ("en" like the owner's; null = AAPS follows the phone).
+     * AAPS with the app language [appLanguage] ("en" by default; null = AAPS follows the phone).
      * [localeService] replaces the phone's LocaleManager (a list the qualifiers cannot express, failures).
      */
     private inner class Phone(
@@ -223,7 +223,7 @@ class KusiWidgetLanguageRenderTest {
         whenever(profile.getBasal(any<Long>())).thenReturn(0.8)
         val profileFunction: ProfileFunction = mock()
         profileFunction.stub {
-            onBlocking { getProfileName() } doReturn "Lyumjev FCL"
+            onBlocking { getProfileName() } doReturn "Generic ABC"
             onBlocking { getProfile() } doReturn profile
         }
         whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MMOL)
@@ -486,7 +486,7 @@ class KusiWidgetLanguageRenderTest {
             "desc:a1c_row" to l.t("Geschätztes HbA1c, 14 Tage: 6,1 Prozent", "Estimated HbA1c, 14 days: 6,1 percent"),
             // the labels without an id, in layout order
             "label0" to "IOB", "iob" to "2,95 U", "label1" to l.t("KH", "COB"), "cob" to "25 g", "label2" to "TDD", "tdd" to "34,2 U",
-            "profile" to (if (s.badge != null) "${s.badge}  Lyumjev FCL" else "Lyumjev FCL")
+            "profile" to (if (s.badge != null) "${s.badge}  Generic ABC" else "Generic ABC")
         )
         val bolusReason = when (s.bolusBlock) {
             Block.LOW       -> l.t("Glukose tief", "Glucose low")
@@ -639,7 +639,7 @@ class KusiWidgetLanguageRenderTest {
     }
 
     /**
-     * What the owner's 192 x 99 slot draws, exactly: the digits and the one line of S (the meta line's text up to where it
+     * What LockStar's 192 x 99 slot draws, exactly: the digits and the one line of S (the meta line's text up to where it
      * breaks; a left-out item is not drawn). English keeps "NO DATA" as a pill next to "– –" and draws "since …" as the
      * line ("never": the IOB line of M). The German "KEINE DATEN" is too wide for a pill there and goes into the line;
      * "seit …" then gets the line below, as the width estimate cannot promise it room after the pill word (r8-language;
@@ -691,7 +691,7 @@ class KusiWidgetLanguageRenderTest {
     }
 
     @Test
-    fun `lock widget - every state in the phone's language, the app in English, at the owner's LockStar size`() {
+    fun `lock widget - every state in the phone's language, the app in English, at LockStar's 192 x 99 size`() {
         for (tag in phones) for (s in lockStates) {
             val phone = Phone(tag, badge = s.badge)
             val shown = renderLock(phone, s)
@@ -726,13 +726,13 @@ class KusiWidgetLanguageRenderTest {
     }
 
     @Test
-    fun `the owner's lock screen - jetzt, not now`() {
+    fun `German lock screen with AAPS in English - jetzt, not now`() {
         for (tag in listOf("de-CH", "de-DE")) {
             val phone = Phone(tag, badge = "TEST")
             // the app context itself is English, as on the phone
             assertThat(phone.app.getString(R.string.kusi_lock_widget_now)).isEqualTo("now")
             assertThat(phone.app.getSystemService(LocaleManager::class.java).systemLocales[0].toLanguageTag()).isEqualTo(tag)
-            val texts = texts(renderLock(phone, S("owner", bgMgdl = 187.0, arrow = TrendArrow.FORTY_FIVE_UP, badge = "TEST")))
+            val texts = texts(renderLock(phone, S("german-lock", bgMgdl = 187.0, arrow = TrendArrow.FORTY_FIVE_UP, badge = "TEST")))
             assertThat(texts["lock_bg"]).isEqualTo("10,4")
             assertThat(texts["lock_meta"]).isEqualTo("TEST  jetzt  ·  IOB 2,95 U")
         }
@@ -933,10 +933,10 @@ class KusiWidgetLanguageRenderTest {
     /**
      * The picker shows the previews and the widget names in the phone's language: the host inflates them in its own
      * language, as it does the layout labels. One UI's picker laid the home preview out unscaled in about 270 x 175 dp
-     * (S24 screenshot, before: empty meters and a quick-bolus pill cut at the right). The lock preview is the unchanged
-     * one (its layout belongs to the lock widget clipping audit), checked in the box LockStar's picker gave it on the
-     * S24, about 270 x 139 dp (screenshot now6.png), and at LockStar's default 359 x 274 dp. Not checked here: the
-     * rounded corner of the picker box, which on the S24 cut the lower ring of the last "%" (Robolectric has no host).
+     * (seen on a One UI phone, before: empty meters and a quick-bolus pill cut at the right). The lock preview is the unchanged
+     * one (its layout belongs to the lock widget clipping audit), checked in the box LockStar's picker gave it on that
+     * phone, about 270 x 139 dp, and at LockStar's default 359 x 274 dp. Not checked here: the
+     * rounded corner of the picker box, which on that phone cut the lower ring of the last "%" (Robolectric has no host).
      */
     @Test
     fun `picker previews and widget names - in the phone's language, nothing cut`() {

@@ -4,7 +4,7 @@
      cut at the right where the picker draws it narrower than 396 dp. This one shows sample values, the calculator pill
      and no quick-bolus pills (off in the real build). Every word comes from the widget's own strings, so the picker
      shows it in the phone's language ("jetzt", "7 T", "KH", "Ø Glukose"); the numbers keep the widget's decimal comma.
-     The One UI picker lays the preview out unscaled in about 270 x 175 dp (S24 screenshot), less than the widget's
+     The One UI picker lays the preview out unscaled in about 270 x 175 dp (One UI screenshot), less than the widget's
      360 dp minimum, so the columns share the width by weight. KusiWidgetLanguageRenderTest checks that nothing is cut
      at 270 x 175 and at 406 x 207 dp (the placed 5 x 2 widget). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"

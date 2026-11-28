@@ -552,7 +552,7 @@ Behaviour notes:
   JSON parse of its definition on every `setDataFields()` (left stock). The `setColorDark` chart rebuild IS gated
   (rows above).
 - The chart gate saves the rebuilds of the emissions between two minute ticks, not the once-a-minute rebuild of the
-  stock face (kept for the "now" label). The owner's Halo, Glass and Orbit faces do not extend BaseWatchFace and are
+  stock face (kept for the "now" label). The kusi Halo, Glass and Orbit faces do not extend BaseWatchFace and are
   not affected; this is battery for the stock Digital and Custom faces only.
 
 Review fixes (round 2 review, 27 Nov): non-finite confirm values (`c6aab71a61`), `setColorDark` chart gate with the
@@ -667,11 +667,11 @@ Core touches of branch `kusi/4.0.0-r3-limits-history`. Dosing and history review
 
 | file | symbol | kind | why | guarding test |
 |---|---|---|---|---|
-| `core/keys/src/commonMain/.../IntKey.kt` | `ApsMaxMinutesOfBasalToLimitSmb`, `ApsUamMaxMinutesOfBasalToLimitSmb`: `max` | two literals, 120 -> 600, marked `KUSI: smb-minutes` | the owner's stored 240 minutes (kusi 3.4 limit 600) stay settable; with 120 the first touch of the settings slider stored 120 and halved the SMB cap. Side effect: the row is a value with a typing dialog instead of a slider (more than 200 steps) | `KusiSmbMinutesLimitTest` (`:core:keys`), `KusiSmbMinutesSettingsScreenTest` and `KusiSmbMinutesRowTest` (`:core:ui`), `KusiSmbMinutesUnclampedTest` (`:implementation`), `KusiSmbMinutesMaxBolusTest` (`:plugins:aps`) |
+| `core/keys/src/commonMain/.../IntKey.kt` | `ApsMaxMinutesOfBasalToLimitSmb`, `ApsUamMaxMinutesOfBasalToLimitSmb`: `max` | two literals, 120 -> 600, marked `KUSI: smb-minutes` | a stored 240 minutes (kusi 3.4 limit 600) stay settable; with 120 the first touch of the settings slider stored 120 and halved the SMB cap. Side effect: the row is a value with a typing dialog instead of a slider (more than 200 steps) | `KusiSmbMinutesLimitTest` (`:core:keys`), `KusiSmbMinutesSettingsScreenTest` and `KusiSmbMinutesRowTest` (`:core:ui`), `KusiSmbMinutesUnclampedTest` (`:implementation`), `KusiSmbMinutesMaxBolusTest` (`:plugins:aps`) |
 | `database/impl/src/commonMain/.../AppRepository.kt` | `cleanupDatabase`: `kusiNow`, and the argument of `deleteOlderThan` for temporary targets, effective profile switches, profile switches, running modes | one local value + four call arguments, marked `// KUSI: history-protection`; rule in the new `database/impl/.../kusi/KusiCleanupProtection.kt` | a record still in force (profile at the cutoff, profile switch / running mode / temporary target in force now) is not deleted for being older than the cutoff; stock has holes that a short history makes real (DOSING_REVIEW_R3.md section 2) | `KusiCleanupProtectionDbTest` (`:database:impl:jvmTest`, real SQLite), `KusiCleanupProtectionTest` (`:database:impl:testAndroidHostTest`) |
 | `implementation/src/commonMain/.../maintenance/PeriodicMaintenance.kt` | `cleanupDatabase` (two calls: `KusiHistoryKeep.keepDays`, `passDone`), `nextCutoff` (parameter `keepDays` in place of `KEEP_DAYS` twice, `KusiHistoryKeep.loweredByMs` added to the limit) | hook, marked `// KUSI: history-days`; logic in the new `implementation/.../maintenance/kusi/KusiHistoryKeep.kt` | the daily cleanup keeps the days of the kusi setting (default 186 = stock, 16..186) | `KusiHistoryKeepTest`; the stock `PeriodicMaintenanceTest` unchanged |
 | `implementation/src/commonMain/.../sharedPreferences/PreferencesImpl.kt` | `prefsList` seed: `+ KusiHistoryIntKey.entries + KusiHistoryIntNonKey.entries` | one expression, marked `// KUSI: history-days`; keys in the new `core/keys/.../kusi/KusiHistoryKeys.kt` | a key must be registered to be exported (`isExportableKey`) | `KusiHistoryDaysMigrationTest` ("the setting is exported ...") |
-| `implementation/src/commonMain/.../maintenance/migration/PreferenceMigrations.kt` | `migrate`: one call appended | hook, marked `// KUSI: history-days`; new `.../migration/kusi/KusiHistoryDaysMigration.kt` | the 3.4 key `maintenance_cleanup_days` (owner: 14) is carried over to `kusi_history_keep_days` (as 16) | `KusiHistoryDaysMigrationTest` |
+| `implementation/src/commonMain/.../maintenance/migration/PreferenceMigrations.kt` | `migrate`: one call appended | hook, marked `// KUSI: history-days`; new `.../migration/kusi/KusiHistoryDaysMigration.kt` | the 3.4 key `maintenance_cleanup_days` (for example 14) is carried over to `kusi_history_keep_days` (as 16) | `KusiHistoryDaysMigrationTest` |
 | `ui/src/commonMain/.../search/BuiltInSearchables.kt` | `maintenance.items`: one entry | list entry, marked `// KUSI: history-days` | the setting is a row of the maintenance settings (and searchable) | `KusiHistorySettingVisibleTest` |
 
 Merge notes for this track:
@@ -698,14 +698,14 @@ Revert: set the initial value in `objectives/kusi/KusiObjectives.kt` to `false`.
 
 <!-- from track r6-widget -->
 
-# KUSI patches: track r6-widget (27 Nov, home widget on the S24)
+# KUSI patches: track r6-widget (27 Nov, home widget on a One UI phone)
 
 Branch `kusi/4.0.0-r6-widget`. No core file is touched: every change is inside `kusi/widgets`.
 
 | File | Change | Why | Test |
 |---|---|---|---|
-| `kusi/widgets/src/main/res/layout/kusi_widget_layout.xml` | `history_block`: `layout_height` `wrap_content` -> `match_parent`, `gravity="center_vertical"` | The BG row is `wrap_content` and `bg_block` is `match_parent`; LinearLayout ignores a `match_parent` child for the row height while a sibling is `wrap_content`, so the history column alone set it. Without the 14 day mean / HbA1c rows (database younger than 7 days, or a widget lower than 179 dp) that is 51 dp: the 64 dp BG lost its lower part and the decimal comma ("7 3" on the S24 at 5 x 3), the stale state its age line, the no-data state its second line. With both children `match_parent` the row takes the taller one. With all five history rows nothing moves (same pixel positions before and after) | `KusiWidgetLayoutTest` (real `KusiWidget` RemoteViews laid out by the framework code at 406 x 207, 406 x 321 and 360 x 170 dp; 5 of its cases fail on the old layout) |
-| `kusi/widgets/src/main/res/xml/kusi_widget_info.xml` | `minHeight` and `minResizeHeight` 170 dp -> 110 dp (the stock value, and what 3.4 declared until 24 Oct) | 170 dp put the widget at 5 x 3 on the S24 with no way down to 2 rows. Measured on the Pixel launcher with a probe app: 170 dp and 140 dp -> 4 x 3, 110 dp -> 4 x 2, `previewImage` vs `previewLayout` no difference. **Assumption, not verified on One UI:** that it follows the same rule and that the 3.4 widget is 5 x 2 because it was placed before 24 Oct (placement date not recorded; plain cell arithmetic on the S24, 2 rows = 207 dp, would allow 170 dp too). If the widget still comes up 5 x 3 it is fully readable there. Side effect: the provider allows heights below the 130 dp the layout needs (bottom row cut, BG value whole); only reachable on a launcher with a 1 row size of 110 dp or more | `KusiWidgetLayoutTest` (`provider heights are pinned at the stock 110 dp` pins the literals only; `below the declared rows ...` covers 130 and 110 dp) |
+| `kusi/widgets/src/main/res/layout/kusi_widget_layout.xml` | `history_block`: `layout_height` `wrap_content` -> `match_parent`, `gravity="center_vertical"` | The BG row is `wrap_content` and `bg_block` is `match_parent`; LinearLayout ignores a `match_parent` child for the row height while a sibling is `wrap_content`, so the history column alone set it. Without the 14 day mean / HbA1c rows (database younger than 7 days, or a widget lower than 179 dp) that is 51 dp: the 64 dp BG lost its lower part and the decimal comma ("7 3" on a One UI phone at 5 x 3), the stale state its age line, the no-data state its second line. With both children `match_parent` the row takes the taller one. With all five history rows nothing moves (same pixel positions before and after) | `KusiWidgetLayoutTest` (real `KusiWidget` RemoteViews laid out by the framework code at 406 x 207, 406 x 321 and 360 x 170 dp; 5 of its cases fail on the old layout) |
+| `kusi/widgets/src/main/res/xml/kusi_widget_info.xml` | `minHeight` and `minResizeHeight` 170 dp -> 110 dp (the stock value, and what 3.4 declared until 24 Oct) | 170 dp put the widget at 5 x 3 on a One UI phone with no way down to 2 rows. Measured on the Pixel launcher with a probe app: 170 dp and 140 dp -> 4 x 3, 110 dp -> 4 x 2, `previewImage` vs `previewLayout` no difference. **Assumption, not verified on One UI:** that it follows the same rule and that the 3.4 widget is 5 x 2 because it was placed before 24 Oct (placement date not recorded; plain cell arithmetic on One UI, 2 rows = 207 dp, would allow 170 dp too). If the widget still comes up 5 x 3 it is fully readable there. Side effect: the provider allows heights below the 130 dp the layout needs (bottom row cut, BG value whole); only reachable on a launcher with a 1 row size of 110 dp or more | `KusiWidgetLayoutTest` (`provider heights are pinned at the stock 110 dp` pins the literals only; `below the declared rows ...` covers 130 and 110 dp) |
 | `kusi/widgets/build.gradle.kts` | `testImplementation(libs.org.robolectric)`, `testRuntimeOnly(libs.org.junit.vintage.engine)` | test only: `KusiWidgetLayoutTest` runs with the Robolectric JUnit4 runner next to the Jupiter tests | `:kusi:widgets:testDebugUnitTest` (135 tests) |
 
 A widget that is already placed keeps its rows (seen on the Pixel launcher): after the update it has to be removed
@@ -717,7 +717,7 @@ down to 1 row there (it should not be possible; if it is, raise `minResizeHeight
 # KUSI patches: track r7-display-settings (27 Nov, display settings of 3.4 carried over)
 
 Branch `kusi/4.0.0-r7-display-settings`. Display only: no dosing, loop, limit, target, pump or CGM setting is read
-or written. Of the owner's display settings of 3.4 only the overview graph setup had no reader in 4.x and a real
+or written. Of the display settings of 3.4 only the overview graph setup had no reader in 4.x and a real
 counterpart; it is converted once. The rest is carried by 4.x under the same names, has no counterpart, or already
 matches 4.x (list in the track report).
 
@@ -747,12 +747,12 @@ Merge notes for this track:
 Branch `kusi/4.0.0-r8-quicklaunch` (from `kusi/4.0.0-r7-display-settings`). Display only: a toolbar button opens the
 same dialog as the Treatments sheet; no dialog, bolus, wizard, loop or limit code is touched.
 
-3.4 had one-tap buttons below the graphs, chosen by `show_*_button` (owner: Insulin, Carbs, Wizard on; Treatment,
+3.4 had one-tap buttons below the graphs, chosen by `show_*_button` (for example Insulin, Carbs, Wizard on; Treatment,
 CGM, Calibration off). In 4.x the same switches only choose the buttons of the Treatments sheet (left as they are),
 and the overview has the quick-launch toolbar `quick_launch_actions`. Its stock default names the type `wizard`, which
 resolves to nothing (the wizard's type is `bolus_wizard`), so stock 4.x shows only the gear. The default and the type
-are not changed. Instead, once, the switches that were on become toolbar actions in the 3.4 order, gear last. The
-owner gets `[{"type":"insulin"},{"type":"carbs"},{"type":"bolus_wizard"},{"type":"quick_launch_config"}]`
+are not changed. Instead, once, the switches that were on become toolbar actions in the 3.4 order, gear last. That
+example gets `[{"type":"insulin"},{"type":"carbs"},{"type":"bolus_wizard"},{"type":"quick_launch_config"}]`
 (Insulin, Carbs, Bolus wizard, gear; 3.4 layout order: treatment, insulin, carbs, wizard, calibration, cgm).
 
 | File | Symbol | Kind | Why | Guarding test |
@@ -772,8 +772,8 @@ Log line after the update (AAPS log, tag CORE, once):
 If instead the log shows `KUSI: quick-launch: not a 3.4 store (missing ...), the toolbar is left at the port's
 default` (DEBUG, on every start), the store lacked one of the four switches and nothing was carried over.
 
-The premise that the owner's store holds all four switches was checked read-only on 28 Nov in the copy of his phone
-data on emulator-5580 (`shared_prefs/info.nightscout.androidaps_preferences.xml`, the 3.4 file the port moves into its
+The premise that a real 3.4 store holds all four switches was checked read-only on 28 Nov in a copy of 3.4 phone
+data on an emulator (`shared_prefs/info.nightscout.androidaps_preferences.xml`, the 3.4 file the port moves into its
 store on the first start): all six `show_*_button` stored as booleans (treatment false, insulin true, carbs true,
 wizard true, calibration false, cgm false), no `quick_launch_actions`, `simple_mode` false.
 
@@ -781,8 +781,8 @@ Accepted limit: the 3.4 check is "all four switches stored, no done flag, no too
 same state once all four have been changed in the Treatments-sheet settings, because the port never writes the stock
 toolbar (`MainViewModel.refreshQuickLaunch` writes only when its check drops an item). The next start then puts the
 switches that are on onto the toolbar, once, and sets the flag. Display only (the same buttons as the Treatments
-sheet; the toolbar setup changes them), and not the owner's case. Not tightened with a 3.x-only key on purpose: a
-wrong guess there would cost the owner his buttons. Pinned by `accepted limit - a fresh install that has changed all
+sheet; the toolbar setup changes them), and not the case of an update from 3.4. Not tightened with a 3.x-only key on
+purpose: a wrong guess there would cost an updated 3.4 install its buttons. Pinned by `accepted limit - a fresh install that has changed all
 four Treatments-sheet switches is taken for a 3_4 store, once`.
 
 Merge notes for this track:
@@ -791,7 +791,7 @@ Merge notes for this track:
 - Port update: `KusiQuickLaunchMigration.toJson` and the type ids copy `QuickLaunchSerializer` / `QuickLaunchAction`
   of `:ui`, which `:implementation` cannot reach. A change there fails `KusiQuickLaunchFormatTest`; adapt the copy. If
   upstream fixes the stock default (`wizard` -> `bolus_wizard`), `the premise - the port's stock default reads as the
-  gear alone` fails: the migration is then still correct for the owner, the test only asks to look again.
+  gear alone` fails: the migration is then still correct for an update from 3.4, the test only asks to look again.
 - Not handled: 3.4 simple mode (showed Insulin, Carbs, Wizard whatever was stored); the quick wizard button of 3.4
   (it showed the active QuickWizard entry, 4.x has one toolbar action per entry, to be added by hand).
 <!-- from track r7-widget-carryover -->
@@ -827,14 +827,14 @@ Follows the r7 language change (`35ca8e69c1`): with the phone in German and AAPS
 | `kusi/widgets/.../LockWidgetLogic.kt`, `LockWidgetRenderer.kt` | `Texts.badge` (default empty), read with the other texts; the renderer uses it instead of `ctx.getString` on the app context | every code-set text from one context; no visible change ("TEST" is the same in both languages) | same |
 | `app/aaps/ui/widget/LockWidget.kt` (kusi class) | the unchanged-state key also holds the texts | the pill words (TIEF / HOCH / ALT / KEINE DATEN) are not in the model: after a phone language change an unchanged state was skipped and kept the old words until the glucose changed | same (`the lock widget's unchanged-state skip ...` fails on `35ca8e69c1`) |
 | `kusi/widgets/.../KusiWidgetLanguage.kt` | KDoc only | what goes through the phone-language context, locale list fallback, read once per broadcast | |
-| `kusi/widgets/src/main/res/layout/kusi_widget_preview.xml` (new), `drawable/kusi_widget_preview_meter_fill.xml` (new), `values/strings_kusi_widget_preview.xml` (new, numbers only, `translatable="false"`), `xml/kusi_widget_info.xml` `previewLayout` | picker preview of the home widget: sample values, the calculator pill, no quick-bolus pills, column widths by weight | the live layout as preview showed empty meters and an empty quick-bolus pill cut at the right; One UI lays the preview out unscaled in about 270 x 175 dp (S24 screenshot) | `picker previews and widget names ...` (270 x 175 and 406 x 207 dp, nothing cut, German / English words) |
-| `kusi/widgets/.../LockWidgetLogic.kt` (new `itemsBelowPillWord`), `app/aaps/ui/widget/LockWidget.kt` (kusi class, calls it after `fit`) | when the pill word moved into the one line of S leaves no room for the next item, the items after it go to the line below, if the height has room | at the owner's 192 x 99 dp the German "KEINE DATEN" is too wide for a pill next to "– –"; "seit gestern 23:40" / "seit 26.11. 23:40" were then left out and only "KEINE DATEN" was drawn (3.4 had the same fit). English keeps the pill and showed the time. Now "– –" / "KEINE DATEN" / "seit …" (estimate errs wide: "seit 13:18" too) | `LockWidgetItemsBelowPillWordTest` (new); `KusiWidgetLanguageRenderTest` checks the drawn text of every line at 192 x 99 and fails without it |
+| `kusi/widgets/src/main/res/layout/kusi_widget_preview.xml` (new), `drawable/kusi_widget_preview_meter_fill.xml` (new), `values/strings_kusi_widget_preview.xml` (new, numbers only, `translatable="false"`), `xml/kusi_widget_info.xml` `previewLayout` | picker preview of the home widget: sample values, the calculator pill, no quick-bolus pills, column widths by weight | the live layout as preview showed empty meters and an empty quick-bolus pill cut at the right; One UI lays the preview out unscaled in about 270 x 175 dp (One UI screenshot) | `picker previews and widget names ...` (270 x 175 and 406 x 207 dp, nothing cut, German / English words) |
+| `kusi/widgets/.../LockWidgetLogic.kt` (new `itemsBelowPillWord`), `app/aaps/ui/widget/LockWidget.kt` (kusi class, calls it after `fit`) | when the pill word moved into the one line of S leaves no room for the next item, the items after it go to the line below, if the height has room | at 192 x 99 dp the German "KEINE DATEN" is too wide for a pill next to "– –"; "seit gestern 23:40" / "seit 26.11. 23:40" were then left out and only "KEINE DATEN" was drawn (3.4 had the same fit). English keeps the pill and showed the time. Now "– –" / "KEINE DATEN" / "seit …" (estimate errs wide: "seit 13:18" too) | `LockWidgetItemsBelowPillWordTest` (new); `KusiWidgetLanguageRenderTest` checks the drawn text of every line at 192 x 99 and fails without it |
 | `kusi/widgets/src/main/res/values/strings_lock_widget.xml` | English preview numbers with the decimal comma ("6,4", "1,20 U") | the widget shows the decimal comma in every language | same |
 | `kusi/widgets/src/test/.../KusiWidgetLanguageRenderTest.kt` (new) | renders the real `KusiWidget` and `LockWidget` in every state (21 home, 24 lock states, LockStar 192 x 99 and 359 x 274 dp) with an English app context and the phone in de-CH, de-DE, en-US, fr-CH; exact texts and content descriptions; at 192 x 99 the text each one-line view draws (up to its break), not its whole text; nothing left out at 359 x 274 and on the home widget; a list of the other language's words, 12 / 24 h, Simple mode, phone language change, `LocaleManager` empty or failing, Android 12, string coverage (kusi strings, core mmol / mg/dl), picker previews | guards all of the above; on the r6 code (`3f027ac025`) 8 of its 13 cases fail with "now" | itself |
 
 The lock widget's picker preview (`layout/kusi_widget_lock_preview.xml`) is unchanged: `3bc97d5f93` shrank it for a
-192 x 99 dp box, reverted in `8b3383ea59`. LockStar's picker on the S24 gives it about 270 x 139 dp (screenshot), where
-it fits. On the S24 the lower ring of the last "%" of "Im Ziel 24 h 94 %" is cut along an arc: the rounded corner of the
+192 x 99 dp box, reverted in `8b3383ea59`. LockStar's picker on a One UI phone gives it about 270 x 139 dp (screenshot), where
+it fits. On that phone the lower ring of the last "%" of "Im Ziel 24 h 94 %" is cut along an arc: the rounded corner of the
 picker box (about 27 dp), with the last line about 4 dp above the box's bottom edge and 8 dp from its right edge. The fix
 (about 8 dp clear at that corner) belongs to the lock widget clipping audit (r8-lockwidget), which edits this file; it
 needs a look at the picker on the phone, Robolectric has no host corner.
@@ -852,7 +852,7 @@ the language wrap). Owner decision.
 
 Not changed either (core, not kusi): the five stock 4.x widgets of the real build (`app.aaps.ui.widget.Widget`,
 `BgGraphWidget`, `CompactBgWidget`, `GlucoseCircleWidget`, `SmallWidget`; the test app removes them). Their texts come
-from `rh.gs` / `dateUtil.minAgo(rh, …)`, so they follow the AAPS language: English with AAPS on "en". The owner's placed
+from `rh.gs` / `dateUtil.minAgo(rh, …)`, so they follow the AAPS language: English with AAPS on "en". A placed
 3.4 home widget (component `app.aaps.ui.widget.Widget`) becomes the stock 4.x widget at the in-place update, so it is
 English until "AAPS kusi" is placed (switch checklist step 13).
 <!-- from track r8-lockwidget -->
@@ -865,7 +865,7 @@ Branch `kusi/4.0.0-r8-lockwidget`. No core file is touched: every change is insi
 | File | Change | Why | Test |
 |---|---|---|---|
 | `kusi/widgets/src/main/res/layout/kusi_widget_lock_{l,m,s}_{light,ink}.xml`, `kusi_widget_lock_preview.xml` | `lock_column`: `clipChildren="false"`, `clipToPadding="false"`; in the ink layouts `lock_meta`, `lock_line3`, `lock_line4` get a transparent shadow (`#00FFFFFF`, radius 8); `lock_pill` (all): transparent shadow | TextView clips its text to its padded box widened by the shadow, and the column clipped each line at its bounds. In the Robolectric render (Roboto) the hook of the "j" in "jetzt" lost 2-3 px on the left (German, whenever the meta line is the widest line: 644 of 2484 audit cases), the last letter of the English pill "LOW" / "NO DATA" about 2 px at font scale 1.3. The layouts are the same as in 3.4.2.6, and a 3.4 screenshot from a phone draws the "j" whole: this is margin for other fonts and renderers, not a fix of something seen on the phone. The hook now draws into the column's 8dp padding, so no line loses width. A first try with `paddingStart="3dp"` on the lines (and 3 dp more in `lineWidthDp`) left out "·  zuletzt im Ziel 5,8" at 256 x 99 and was replaced. `#00000000` would not work: TextView ignores a shadow whose colour is 0 | `LockWidgetClipAuditTest` (`self check - a column that clips its lines cuts the j of jetzt`, `drawing the j whole costs no line width - ...`) |
-| `kusi/widgets/.../LockWidgetLogic.kt` | `Model.fontScale`; `fit()` last resort: `shrinkToFit` (font scale down in 0.05 steps to at least 0.7 until hero row, height and first item of the S line fit by the estimate) and `dropTooWideItems` (a later item wider than the whole line is left out with the rest) | S at 160 x 72 from font scale 1.15 and at 192 x 80 at 1.3 is taller than the slot: the meta line was cut at the bottom; "since yesterday 11:39 PM" was broken inside ("since yesterd"). Only the last resort changes, and it goes by the estimate (`heightDp`: 1.2 em per line, Roboto draws 1.17 em): where S fits by the estimate, nothing moves. At 192 x 80 and font scale 1.15 the estimate puts S 0.5 dp over the slot although the Roboto render has 1.1 dp to spare, so those cases draw at 1.10 instead of 1.15: margin for Samsung's font, not a measured cut. In German at 192 x 99 and 1.0 no state shrinks; in English only "no data since yesterday" (0.95) | `LockWidgetLogicTest` (`the owner's 192 x 99 slot keeps the system font size`, `the last resort shrinks the font until S fits`, `an item wider than the whole line is left out, not broken inside`) |
+| `kusi/widgets/.../LockWidgetLogic.kt` | `Model.fontScale`; `fit()` last resort: `shrinkToFit` (font scale down in 0.05 steps to at least 0.7 until hero row, height and first item of the S line fit by the estimate) and `dropTooWideItems` (a later item wider than the whole line is left out with the rest) | S at 160 x 72 from font scale 1.15 and at 192 x 80 at 1.3 is taller than the slot: the meta line was cut at the bottom; "since yesterday 11:39 PM" was broken inside ("since yesterd"). Only the last resort changes, and it goes by the estimate (`heightDp`: 1.2 em per line, Roboto draws 1.17 em): where S fits by the estimate, nothing moves. At 192 x 80 and font scale 1.15 the estimate puts S 0.5 dp over the slot although the Roboto render has 1.1 dp to spare, so those cases draw at 1.10 instead of 1.15: margin for Samsung's font, not a measured cut. In German at 192 x 99 and 1.0 no state shrinks; in English only "no data since yesterday" (0.95) | `LockWidgetLogicTest` (`the 192 x 99 LockStar slot keeps the system font size`, `the last resort shrinks the font until S fits`, `an item wider than the whole line is left out, not broken inside`) |
 | `kusi/widgets/.../LockWidgetRenderer.kt` | `build()` draws with `model.fontScale ?: systemFontScale` | carries the shrink to the views | `LockWidgetClipAuditTest` |
 | `kusi/widgets/src/test/.../LockWidgetClipAuditTest.kt` | new (Robolectric, test only) | Renders the real provider (`LockWidget.onUpdate` with read-only mocks, host size options min = max) through `RemoteViews.apply` at density 2.8125, 23 states x 9 sizes x 2 wallpapers (palettes) x de/en x font scale 1.0/1.15/1.3 = 2484 cases, and fails on any cut: ellipsis, a line hidden by maxLines unless whole items were left out at a " · ", a view lower than its lines, glyphs outside the view's clip, a clipping parent or the widget, the pill background or the arrow outside, overlapping texts. Also: component name and provider sizes as in 3.4, the initial layout after the update shows no value, the picker preview. PNGs and `summary.tsv` (with the font scale the digits and the meta line are drawn with, and the room left over) when `KUSI_CLIPAUDIT_OUT` is set. Glyphs must be inside to the last anti-aliased pixel (no tolerance): the 1 px tolerance of the first version let the column cut the edge of the "f" in "Loop off" | itself: 4 self checks (L digits at 160 x 72, M with line 3 at 192 x 99, overlapping texts, a column that clips its lines); on the old code 1010 of 2484 cases fail, with `fit()` stepping switched off 1438 |
 
@@ -883,7 +883,7 @@ is in kusi files.
 | File | Symbol | Kind | Why | Guarding test |
 |---|---|---|---|---|
 | `wear/src/main/kotlin/app/aaps/wear/interaction/actions/AcceptActivity.kt` | `HorizontalPager` page content | 2 lines: an opening `Box(Modifier.fillMaxSize().padding(bottom = kusiPageDotsClearance(page, isError))) {` and its closing brace, both marked `// KUSI: watch confirm screen (page dots never on a line)`; the stock `when (page)` between them is not re-indented | The page dots (`HorizontalPageIndicator`, bottom centre) sat on the last visible line of the first page ("Profil: ISF 2,5 · IC 13" of the bolus confirm, "Total" of the wizard calculation). The first page now ends 22 dp above the bottom and scrolls there; the confirm page (page 1) and an error page keep their full height. `confirm()` and the confirm button are untouched | `KusiAcceptActivitySmokeTest` (`the page dots never sit on a line of the first page`), `KusiConfirmMatchTest` (hooks, `confirm()` free of kusi code) |
-| same file | lines page `Column` modifier | 2 lines: `.padding(top = kusiCurvedTitleClearance(curvedTitle != null))` before `.verticalScroll(...)`, and the stock `.padding(horizontal = 24.dp, vertical = 16.dp)` as `.padding(horizontal = 24.dp).padding(top = kusiLinesTopPadding(...), bottom = 16.dp)`, both marked `// KUSI: watch confirm screen (lines never under the curved title)` | Scrolled, the master's lines ("Bolus: 0,50 U") ran over the curved title (the phone's, "Treatment" on the owner's pair; "Bestätigen" was the emulator injector's) (the title is drawn under the lines). With a title the scrolling area now starts 22 dp from the top, below the title's ink (~19 dp), and the lines drop their own 16 dp top padding, so the first line moves only 6 dp down. Without a title (error page path is separate): stock values | `KusiAcceptActivitySmokeTest` (same test: scroll area top >= 22 dp), `KusiConfirmMatchTest` |
+| same file | lines page `Column` modifier | 2 lines: `.padding(top = kusiCurvedTitleClearance(curvedTitle != null))` before `.verticalScroll(...)`, and the stock `.padding(horizontal = 24.dp, vertical = 16.dp)` as `.padding(horizontal = 24.dp).padding(top = kusiLinesTopPadding(...), bottom = 16.dp)`, both marked `// KUSI: watch confirm screen (lines never under the curved title)` | Scrolled, the master's lines ("Bolus: 0,50 U") ran over the curved title (the phone's, "Treatment" on a pair with AAPS in English; "Bestätigen" was the emulator injector's) (the title is drawn under the lines). With a title the scrolling area now starts 22 dp from the top, below the title's ink (~19 dp), and the lines drop their own 16 dp top padding, so the first line moves only 6 dp down. Without a title (error page path is separate): stock values | `KusiAcceptActivitySmokeTest` (same test: scroll area top >= 22 dp), `KusiConfirmMatchTest` |
 | same file | `WizardDetailPage` calculation card: header `Row`, "IOB danach" `Text`, "IC \| ISF" `Text`, `WizardDetailRow` `Row` | 4 lines: each modifier gets `.then(app.aaps.wear.kusi.kusiRoundRowInset())` (the "IOB danach" Text gets it as its new `modifier =` line), marked `// KUSI: watch confirm screen (rows inside the round screen)` | Review: the round edge cut both ends of the calculation rows near the top and bottom of the screen ("'C: 13,0" with the card just opened, "·OB … +0,4" scrolled). The modifier (kusi file `KusiRoundRowInset.kt`) moves a row's content in by what the circle cuts at the row's height, capped so it stays on one line with 8 dp between label and value. Layout only: size, place and order of the rows, the ± buttons and the confirm page unchanged | `KusiRoundRowInsetTest` (geometry; the real page on a 454 px round screen, opened and scrolled in 20 px steps, every row inside the circle; fails with the modifier off), `KusiConfirmMatchTest` (4 marked lines) |
 | `wear/src/main/kotlin/app/aaps/wear/interaction/activities/LoopStatusActivity.kt` | `HeaderCard` mode name | 1 line: the stock header `Text(` is `app.aaps.wear.kusi.KusiRoundHeaderText(` with the same arguments, marked `// KUSI: language / clipping (a long mode name fits the round top edge)` | The phone's German for LGS, "UNTERBRECHUNG BEI NIEDRIGEM BZ (LGS)", wrapped with "UNTERBRECHUNG BEI" as first line, which the round top edge cut on both sides at rest. `KusiRoundHeaderText` (kusi file `KusiRoundHeader.kt`) lays the name out where it rests and wraps it narrower or 1 sp smaller until every line is inside the circle, never breaking a word; names that fit keep 16 sp ("CLOSED LOOP") | `KusiRoundHeaderTest` (every German and English mode name inside the circle; fails without the fit; marked lines) |
 | same file | `InfoRow` | 1 line: `Row(modifier = Modifier.fillMaxWidth().then(app.aaps.wear.kusi.kusiRoundRowInset()), …) { // KUSI: clipping (rows inside the round screen)` | Same round-edge cut as the wizard card for the label/value rows of Loop Status ("Letzte Abgabe   02:10" at the bottom of the first screen) | `KusiRoundHeaderTest` (marked line), `KusiRoundRowInsetTest` (the modifier) |
@@ -900,9 +900,9 @@ After the review: `common/BolusAmountText.kt` (the Halo ball's amount text, keye
 LGS, DST and last-enact names are now the phone's German word for word ("Unterbrechung bei niedrigem BZ (LGS)", "Loop
 wegen Zeitumstellung pausiert", "Letzte Abgabe"; `KusiGermanStringsTest.termsAreThePhonesGerman`).
 
-Language on the owner's pair: the confirm screens mix languages, by design of the port, not by this track. The phone
+Language on a pair with AAPS in English and the watch in German: the confirm screens mix languages, by design of the port, not by this track. The phone
 writes the curved title, the master's lines and warnings and the error texts in the AAPS app language ("Treatment",
-"Bolus: 0.50 U", "Carbs: 30 g", "Bolus constraint applied: …"; the owner's AAPS language is "en"). The watch writes its
+"Bolus: 0.50 U", "Carbs: 30 g", "Bolus constraint applied: …"; here AAPS is set to "en"). The watch writes its
 own screens and the kusi confirm sections in the watch language (German). Changing the phone side is an owner
 decision (AAPS language setting, or a phone change that writes watch-bound text in the watch's language).
 <!-- from track r8-homewidget -->
@@ -934,7 +934,7 @@ over its own pill keeps 6 dp to the rounded ends; no one-word orphan line), each
 
 | File | Change | Why | Test |
 |---|---|---|---|
-| `kusi_widget_layout.xml` | `profile` `maxWidth` 110 dp -> 140 dp | a percentage switch ("Lyumjev FCL 80 %", 126 dp at 1.3) lost its "%" at 1.15 and its "80 %" at 1.3, at every width including 406 x 207 | audit, new states `profile-pct`, `profile-pct-full` |
+| `kusi_widget_layout.xml` | `profile` `maxWidth` 110 dp -> 140 dp | a percentage switch ("Generic ABC 80 %", 126 dp at 1.3) lost its "%" at 1.15 and its "80 %" at 1.3, at every width including 406 x 207 | audit, new states `profile-pct`, `profile-pct-full` |
 | `WidgetLogic.kt` | `HEADER_PROFILE_MAX_DP` 110 -> 140 | the header width estimate uses the same cap as the layout; display only | `WidgetLogicTest` header guard (unchanged, passes) |
 | `kusi_widget_layout.xml` | `bg_status` `breakStrategy="balanced"` | the date form wrapped "No data since 11/17, 3:06" / "PM" ("15:06" alone in German) at 340 / 360 dp | audit (orphan rule) |
 | same | TIR labels: `paddingEnd` 4 dp, autosize 11.5 -> 10 sp, `maxLines` 1 | "30 T" / "30 d" came within 2.8 dp of its bar at 1.3; unchanged up to 1.15 | audit (shape gap rule) |
@@ -983,7 +983,7 @@ now is.
 Branch `kusi/4.0.0-r9-wear-capability`, from `integration/kusi-4.0.0-r7` (2d30cc1ece). No core file is touched, no
 dosing, loop or weardata-contract change: one new resource file and one new test file.
 
-Bug on the owner's r7 pair: "add bolus" on the watch said the phone is not connected, the Orbit face showed a
+Bug on an r7 phone and watch pair: "add bolus" on the watch said the phone is not connected, the Orbit face showed a
 crossed-out phone and a disabled bolus ball, while phone-to-watch data flowed (watch log 10:46:34: `Nodes: ` empty,
 `Selected node: null`, `sendMessage: Ignoring message. No node selected.`).
 

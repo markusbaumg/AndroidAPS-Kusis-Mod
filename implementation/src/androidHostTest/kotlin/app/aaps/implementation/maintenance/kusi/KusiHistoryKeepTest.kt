@@ -66,7 +66,7 @@ class KusiHistoryKeepTest : TestBase() {
 
     @Test
     fun `a stored value below the floor never deletes more than 16 days allow`() {
-        // 14 is the owner's 3.4 value, 7 the lowest the 3.4 screen allowed; Preferences does not clamp on reading
+        // 14 is a typical 3.4 value, 7 the lowest the 3.4 screen allowed; Preferences does not clamp on reading
         for (value in listOf(15, 14, 10, 7, 1)) {
             stored(value)
             assertThat(KusiHistoryKeep.keepDays(preferences)).isEqualTo(16L)
@@ -105,7 +105,7 @@ class KusiHistoryKeepTest : TestBase() {
     }
 
     /**
-     * The owner's update in place: 3.4 left `last_cleanup_run`, the migration made 16 days of the stored 14,
+     * An update in place from 3.4: 3.4 left `last_cleanup_run`, the migration made 16 days of the stored 14,
      * and AAPS 4 has never stored a cutoff or the days of a pass.
      */
     @Test

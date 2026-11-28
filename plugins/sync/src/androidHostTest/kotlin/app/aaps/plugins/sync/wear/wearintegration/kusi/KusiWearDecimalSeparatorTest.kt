@@ -45,15 +45,15 @@ import java.util.Locale
  * The phone builds every number string of [EventData.SingleBg] (BG, delta, average delta) and of [EventData.Status]
  * (IOB, IOB detail, COB, BGI, target, reservoir) with `DecimalFormatter` / `ProfileUtil`, which format in the JVM
  * default locale ([Locale.getDefault]); the basal ("0.35 U/h", "120%") comes from `rh.gs(...)`, i.e. the app
- * resources' locale. With the owner's per-app language "en" (MainApp.applyAppLanguage, LocaleManager on Android 13+,
+ * resources' locale. With a per-app language "en" (MainApp.applyAppLanguage, LocaleManager on Android 13+,
  * log "App language changed to en,de-CH") both are English, so the phone sends DOTS ("7.1", "+0.1", "1.25"). The same
  * holds for a de-CH default: CLDR de-CH uses "." as decimal separator. Only de-DE / de-AT would give commas.
  *
  * 3.4.2.6 sent dots too: its LocaleHelper.update set Locale("en") as default at app start (per-app "en"), and its
- * ResourceHelper used an "en" configuration context; the owner's real 3.4 logs and his watch photos show "3.00 U/h",
- * "4.6", "-0.1", "0.00 U/h". So nothing changes for him with 4.x: the faces show the phone strings as sent
+ * ResourceHelper used an "en" configuration context; 3.4 logs and watch screens show "3.00 U/h",
+ * "4.6", "-0.1", "0.00 U/h". So nothing changes with 4.x for that setup: the faces show the phone strings as sent
  * (FaceState.display, design rule units.phone_locale) and the watch's own numbers (ball, picker, confirm values) in
- * the watch locale, which on his de-CH watch is also a dot.
+ * the watch locale, which on a de-CH watch is also a dot.
  */
 class KusiWearDecimalSeparatorTest : TestBaseWithProfile() {
 
@@ -83,7 +83,7 @@ class KusiWearDecimalSeparatorTest : TestBaseWithProfile() {
             persistenceLayer, importExportPrefs, decimalFormatter, pumpStatusProvider,
             ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor
         )
-        // the owner's unit
+        // mmol/L
         whenever(preferences.get(StringKey.GeneralUnits)).thenReturn(GlucoseUnit.MMOL.asText)
     }
 

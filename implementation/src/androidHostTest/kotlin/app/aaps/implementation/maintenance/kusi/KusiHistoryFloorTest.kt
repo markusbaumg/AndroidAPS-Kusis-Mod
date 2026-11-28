@@ -11,7 +11,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /**
- * KUSI: why the floor of the history is 16 days and not the 14 the owner had set in the 3.4 build.
+ * KUSI: why the floor of the history is 16 days and not the 14 a 3.4 build could have set.
  *
  * The statistics screen and the kusi widget show mean glucose, HbA1c and "days with data" over 14 whole
  * calendar days: `DexcomTirCalculatorImpl.calculate` reads the glucose values from
@@ -19,7 +19,7 @@ import java.time.ZonedDateTime
  * it is asked. The cleanup deletes everything before `time of the pass - history days`, once a day at any time.
  * The figures are complete only when the cleanup never reaches into the first of those 14 days.
  *
- * Checked here with the calendar of the owner's time zone, for every hour of a day, for normal days and for the
+ * Checked here with the calendar of a Central European time zone, for every hour of a day, for normal days and for the
  * weeks around both clock changes of 2026 (29 March, 25 October).
  */
 class KusiHistoryFloorTest {

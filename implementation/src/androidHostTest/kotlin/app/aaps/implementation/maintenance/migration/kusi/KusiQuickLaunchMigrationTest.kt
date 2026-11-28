@@ -39,11 +39,11 @@ class KusiQuickLaunchMigrationTest {
     private val logger = mock<AAPSLogger>()
 
     /**
-     * The six switches as they are in the owner's 3.4 store: all six stored as booleans in
-     * `shared_prefs/info.nightscout.androidaps_preferences.xml` of the copy of his phone data on emulator-5580 (read
-     * there on 28 Nov 2026; the file the port moves into its own store on the first start), no `quick_launch_actions`.
+     * The six switches as a real 3.4 store holds them: all six stored as booleans in
+     * `shared_prefs/info.nightscout.androidaps_preferences.xml` (read in a copy of 3.4 phone data on an emulator
+     * on 28 Nov 2026; the file the port moves into its own store on the first start), no `quick_launch_actions`.
      */
-    private val ownerFlags: Map<String, Any?> = mapOf(
+    private val flags34: Map<String, Any?> = mapOf(
         "show_treatment_button" to false,
         "show_insulin_button" to true,
         "show_carbs_button" to true,
@@ -52,10 +52,10 @@ class KusiQuickLaunchMigrationTest {
         "show_cgm_button" to false
     )
 
-    /** What the owner's toolbar is stored as after the migration: Insulin, Carbs, Bolus wizard, gear (3.4 order). */
-    private val ownerToolbar = """[{"type":"insulin"},{"type":"carbs"},{"type":"bolus_wizard"},{"type":"quick_launch_config"}]"""
+    /** What that toolbar is stored as after the migration: Insulin, Carbs, Bolus wizard, gear (3.4 order). */
+    private val toolbar34 = """[{"type":"insulin"},{"type":"carbs"},{"type":"bolus_wizard"},{"type":"quick_launch_config"}]"""
 
-    private val allOff: Map<String, Any?> = ownerFlags.mapValues { false }
+    private val allOff: Map<String, Any?> = flags34.mapValues { false }
 
     private fun migrated(values: Map<String, Any?>): FileKeyValueStore =
         FileKeyValueStore(values).also { KusiQuickLaunchMigration.migrate(it, logger) }
@@ -109,30 +109,30 @@ class KusiQuickLaunchMigrationTest {
         assertThat(StringNonKey.QuickLaunchActions.defaultValue).isEqualTo("""[{"type":"wizard"},{"type":"quick_launch_config"}]""")
     }
 
-    // ----- the owner -----
+    // ----- a real 3.4 store -----
 
-    @Test fun `the owner's 3_4 switches become Insulin, Carbs, Bolus wizard and the gear`() {
-        val store = migrated(ownerFlags + ("simple_mode" to false))
-        assertThat(store.getAll()[new]).isEqualTo(ownerToolbar)
+    @Test fun `3_4 switches Insulin, Carbs and Wizard on become Insulin, Carbs, Bolus wizard and the gear`() {
+        val store = migrated(flags34 + ("simple_mode" to false))
+        assertThat(store.getAll()[new]).isEqualTo(toolbar34)
         assertThat(store.getAll()[done]).isEqualTo(true)
     }
 
     @Test fun `the switches stay as they are - in the port they choose the buttons of the Treatments sheet`() {
-        val store = migrated(ownerFlags)
-        for ((name, value) in ownerFlags) assertThat(store.getAll()[name]).isEqualTo(value)
+        val store = migrated(flags34)
+        for ((name, value) in flags34) assertThat(store.getAll()[name]).isEqualTo(value)
     }
 
-    @Test fun `the owner's switches from a 3_4 export file, where every value is text, give the same toolbar`() {
-        val store = migrated(ownerFlags.mapValues { it.value.toString() })
-        assertThat(store.asTextMap()[new]).isEqualTo(ownerToolbar)
+    @Test fun `the same switches from a 3_4 export file, where every value is text, give the same toolbar`() {
+        val store = migrated(flags34.mapValues { it.value.toString() })
+        assertThat(store.asTextMap()[new]).isEqualTo(toolbar34)
         assertThat(store.asTextMap()[done]).isEqualTo("true")
     }
 
     @Test fun `one log line, naming the key and the toolbar written`() {
-        migrated(ownerFlags)
+        migrated(flags34)
         val line = argumentCaptor<String>()
         verify(logger, times(1)).info(eq(LTag.CORE), line.capture())
-        assertThat(line.firstValue).isEqualTo("KUSI: quick-launch: 3.4 overview buttons carried over to 'quick_launch_actions' = $ownerToolbar")
+        assertThat(line.firstValue).isEqualTo("KUSI: quick-launch: 3.4 overview buttons carried over to 'quick_launch_actions' = $toolbar34")
         verify(logger, never()).warn(any<LTag>(), any<String>())
         verify(logger, never()).error(any<LTag>(), any<String>(), any<Throwable>())
     }
@@ -147,7 +147,7 @@ class KusiQuickLaunchMigrationTest {
     }
 
     @Test fun `all six on keep the 3_4 order`() {
-        val store = migrated(ownerFlags.mapValues { true })
+        val store = migrated(flags34.mapValues { true })
         assertThat(store.getAll()[new]).isEqualTo(
             """[{"type":"treatment"},{"type":"insulin"},{"type":"carbs"},{"type":"bolus_wizard"},{"type":"calibration"},{"type":"cgm_xdrip"},{"type":"quick_launch_config"}]"""
         )
@@ -216,25 +216,25 @@ class KusiQuickLaunchMigrationTest {
     }
 
     @Test fun `a store with all four switches gets no 'not a 3_4 store' line`() {
-        migrated(ownerFlags)
+        migrated(flags34)
         verify(logger, never()).debug(any<LTag>(), any<String>())
     }
 
     @Test fun `a 3_4 store of a client (no CGM and calibration switches) is taken`() {
-        val store = migrated(ownerFlags - "show_cgm_button" - "show_calibration_button")
-        assertThat(store.getAll()[new]).isEqualTo(ownerToolbar)
+        val store = migrated(flags34 - "show_cgm_button" - "show_calibration_button")
+        assertThat(store.getAll()[new]).isEqualTo(toolbar34)
     }
 
     @Test fun `a store without one of the four switches 3_4 always stored is not taken`() {
         for (missing in KusiQuickLaunchMigration.SIGNATURE) {
-            val store = migrated(ownerFlags - missing)
+            val store = migrated(flags34 - missing)
             assertThat(store.contains(new)).isFalse()
             assertThat(store.contains(done)).isFalse()
         }
     }
 
     @Test fun `a switch that is not on or off counts as off, with a warning`() {
-        val store = migrated(ownerFlags + ("show_carbs_button" to 1) + ("show_wizard_button" to "yes"))
+        val store = migrated(flags34 + ("show_carbs_button" to 1) + ("show_wizard_button" to "yes"))
         assertThat(store.getAll()[new]).isEqualTo("""[{"type":"insulin"},{"type":"quick_launch_config"}]""")
         val line = argumentCaptor<String>()
         verify(logger, times(1)).warn(eq(LTag.CORE), line.capture())
@@ -242,23 +242,23 @@ class KusiQuickLaunchMigrationTest {
         assertThat(line.firstValue).contains("'show_wizard_button' (String)")
     }
 
-    // ----- once, and never over a toolbar set by the owner -----
+    // ----- once, and never over a toolbar set by the user -----
 
     @Test fun `a toolbar set already is left as it is`() {
         val own = """[{"type":"carbs"},{"type":"quick_launch_config"}]"""
-        val store = migrated(ownerFlags + (new to own))
+        val store = migrated(flags34 + (new to own))
         assertThat(store.getAll()[new]).isEqualTo(own)
         assertThat(store.getAll()[done]).isEqualTo(true)
     }
 
     @Test fun `a toolbar set already, even empty, is left as it is`() {
-        val store = migrated(ownerFlags + (new to ""))
+        val store = migrated(flags34 + (new to ""))
         assertThat(store.getAll()[new]).isEqualTo("")
     }
 
     @Test fun `it runs once - a later change of the toolbar is not overwritten on the next start`() {
-        val store = migrated(ownerFlags)
-        assertThat(store.getAll()[new]).isEqualTo(ownerToolbar)
+        val store = migrated(flags34)
+        assertThat(store.getAll()[new]).isEqualTo(toolbar34)
         val changed = """[{"type":"bolus_wizard"},{"type":"quick_launch_config"}]"""
         store.putString(new, changed)
         KusiQuickLaunchMigration.migrate(store, logger)
@@ -266,14 +266,14 @@ class KusiQuickLaunchMigrationTest {
     }
 
     @Test fun `it runs once - a toolbar removed later is not written again`() {
-        val store = migrated(ownerFlags)
+        val store = migrated(flags34)
         store.remove(new)
         KusiQuickLaunchMigration.migrate(store, logger)
         assertThat(store.contains(new)).isFalse()
     }
 
     @Test fun `a second run changes nothing and logs nothing`() {
-        val store = migrated(ownerFlags)
+        val store = migrated(flags34)
         val first = store.getAll()
         val second = mock<AAPSLogger>()
         KusiQuickLaunchMigration.migrate(store, second)
@@ -282,16 +282,16 @@ class KusiQuickLaunchMigrationTest {
     }
 
     @Test fun `a settings file of this build (done flag as text) is left alone`() {
-        val store = migrated(ownerFlags.mapValues { it.value.toString() } + (done to "true"))
+        val store = migrated(flags34.mapValues { it.value.toString() } + (done to "true"))
         assertThat(store.contains(new)).isFalse()
     }
 
     // ----- an error never stops the app from starting -----
 
-    /** A store holding the owner's switches and nothing of the port, every call the migration makes stubbed. */
-    private fun storeWithOwnerFlags(): KeyValueStore = mock<KeyValueStore>().also {
+    /** A store holding those switches and nothing of the port, every call the migration makes stubbed. */
+    private fun storeWith34Flags(): KeyValueStore = mock<KeyValueStore>().also {
         whenever(it.contains(done)).thenReturn(false)
-        whenever(it.getAll()).thenReturn(ownerFlags)
+        whenever(it.getAll()).thenReturn(flags34)
     }
 
     private fun verifyOneErrorLogged() {
@@ -307,7 +307,7 @@ class KusiQuickLaunchMigrationTest {
     }
 
     @Test fun `a store that fails on reading - returns normally, logs the error, nothing written (tried again next start)`() {
-        val store = storeWithOwnerFlags()
+        val store = storeWith34Flags()
         whenever(store.getAll()).thenThrow(IllegalStateException("made-up read error"))
         KusiQuickLaunchMigration.migrate(store, logger)
         verify(store, never()).putBoolean(any(), any())
@@ -316,7 +316,7 @@ class KusiQuickLaunchMigrationTest {
     }
 
     @Test fun `a store that fails on writing the toolbar - returns normally, logs the error, the done flag is set`() {
-        val store = storeWithOwnerFlags()
+        val store = storeWith34Flags()
         doThrow(IllegalStateException("made-up write error")).whenever(store).putString(eq(new), any())
         KusiQuickLaunchMigration.migrate(store, logger)
         verify(store).putBoolean(done, true)
@@ -324,16 +324,16 @@ class KusiQuickLaunchMigrationTest {
     }
 
     @Test fun `a store that fails on writing the done flag - returns normally, logs the error`() {
-        val store = storeWithOwnerFlags()
+        val store = storeWith34Flags()
         doThrow(IllegalStateException("made-up write error")).whenever(store).putBoolean(eq(done), any())
         KusiQuickLaunchMigration.migrate(store, logger)
         verifyOneErrorLogged()
     }
 
     @Test fun `the stubbed store converts normally when nothing fails - the error tests test the error, not the stubs`() {
-        val store = storeWithOwnerFlags()
+        val store = storeWith34Flags()
         KusiQuickLaunchMigration.migrate(store, logger)
-        verify(store).putString(new, ownerToolbar)
+        verify(store).putString(new, toolbar34)
         verify(store).putBoolean(done, true)
         verify(logger, never()).error(any<LTag>(), any<String>(), any<Throwable>())
     }
@@ -341,10 +341,10 @@ class KusiQuickLaunchMigrationTest {
     // ----- the whole way -----
 
     @Test fun `the whole way on an update in place - migrations at the start, then what Preferences hands the toolbar`() = runTest {
-        val store = FileKeyValueStore(ownerFlags + mapOf("simple_mode" to false, "smbmaxminutes" to 240))
+        val store = FileKeyValueStore(flags34 + mapOf("simple_mode" to false, "smbmaxminutes" to 240))
         preferenceMigrations().migrate(store)
         val prefs = preferences(store)
-        assertThat(prefs.get(StringNonKey.QuickLaunchActions)).isEqualTo(ownerToolbar)
+        assertThat(prefs.get(StringNonKey.QuickLaunchActions)).isEqualTo(toolbar34)
         assertThat(prefs.get(KusiQuickLaunchBooleanNonKey.Migrated)).isTrue()
         // the Treatments sheet reads the switches as before
         assertThat(prefs.get(BooleanKey.OverviewShowInsulinButton)).isTrue()
@@ -354,8 +354,8 @@ class KusiQuickLaunchMigrationTest {
         assertThat(store.getAll()["smbmaxminutes"]).isEqualTo(240)
     }
 
-    @Test fun `the whole way, second start - the migrations leave the toolbar the owner changed`() = runTest {
-        val store = FileKeyValueStore(ownerFlags + mapOf("simple_mode" to false))
+    @Test fun `the whole way, second start - the migrations leave the toolbar the user changed`() = runTest {
+        val store = FileKeyValueStore(flags34 + mapOf("simple_mode" to false))
         preferenceMigrations().migrate(store)
         val changed = """[{"type":"carbs"},{"type":"quick_launch_config"}]"""
         preferences(store).put(StringNonKey.QuickLaunchActions, changed)
@@ -364,9 +364,9 @@ class KusiQuickLaunchMigrationTest {
     }
 
     @Test fun `the whole way on an import of a 3_4 export file, where every value is text`() = runTest {
-        val store = FileKeyValueStore(ownerFlags.mapValues { it.value.toString() } + ("simple_mode" to "false"))
+        val store = FileKeyValueStore(flags34.mapValues { it.value.toString() } + ("simple_mode" to "false"))
         preferenceMigrations().migrate(store)
-        assertThat(store.asTextMap()[new]).isEqualTo(ownerToolbar)
+        assertThat(store.asTextMap()[new]).isEqualTo(toolbar34)
     }
 
     @Test fun `the whole way on a fresh install - the stock toolbar, an empty store stays empty`() = runTest {
@@ -377,7 +377,7 @@ class KusiQuickLaunchMigrationTest {
     }
 
     @Test fun `the done flag and the toolbar are registered and exported`() {
-        val prefs = preferences(FileKeyValueStore(mapOf(new to ownerToolbar, done to true)))
+        val prefs = preferences(FileKeyValueStore(mapOf(new to toolbar34, done to true)))
         assertThat(prefs.isExportableKey(done)).isTrue()
         assertThat(prefs.isExportableKey(new)).isTrue()
     }

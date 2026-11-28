@@ -9,7 +9,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** KUSI: watch confirm screen. Port of the 3.4.2.6 kusi ConfirmScreenTest (the texts; German, as on the owner's watch). */
+/** KUSI: watch confirm screen. Port of the 3.4.2.6 kusi ConfirmScreenTest (the texts; German, as on a watch set to German). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "de-rDE-w225dp-h225dp-round-xhdpi")
 class KusiConfirmTextTest {

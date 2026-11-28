@@ -3,7 +3,7 @@
      minHeight / minResizeHeight are the stock 110 dp although the layout is drawn for 170 dp and more.
      MEASURED on the Pixel launcher (Android 15, 4 x 5 grid, 104 dp cells, probe app): 170 dp and 140 dp give 3 rows
      that cannot be made smaller, 110 dp gives the wanted 2 rows; previewImage or previewLayout makes no difference.
-     OBSERVED on the S24 (One UI, 5 columns, 1 row = 93 dp, 2 rows = 207 dp, 3 rows = 321 dp): 170 dp gave 5 x 3,
+     OBSERVED on a One UI phone (5 columns, 1 row = 93 dp, 2 rows = 207 dp, 3 rows = 321 dp): 170 dp gave 5 x 3,
      not resizable to 2 rows, while the 3.4 widget sits at 5 x 2.
      ASSUMED, not verified: One UI derives the rows from these heights with cells smaller than the placed ones
      (hsResizeRatio 0.8333 would fit), and the 3.4 widget got its 2 rows because it was placed while 3.4 still

@@ -54,9 +54,9 @@ class KusiHistoryDaysMigrationTest {
         assertThat(new).isEqualTo(KusiHistoryIntKey.KeepDays.key)
     }
 
-    // ----- the owner's value -----
+    // ----- a typical 3.4 value -----
 
-    @Test fun `the owner's 14 days become 16, the floor of the port, in every stored form`() {
+    @Test fun `a stored 14 days become 16, the floor of the port, in every stored form`() {
         for (stored in listOf<Any>(14, 14L, "14", " 14 ", 14.0f, 14.0, "14.0")) {
             val store = migrated(old to stored)
             assertThat(store.getAll()[new]).isEqualTo(16)

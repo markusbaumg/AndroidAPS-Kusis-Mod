@@ -26,7 +26,7 @@ import app.aaps.core.keys.kusi.KusiHistoryIntKey
  * When the old name is there:
  *
  * - the new name exists already: that is a choice made in the port, it wins. The old name is removed.
- * - the old value is a whole number of 1 or more: it is written to the new name, limited to 16..186. The owner's
+ * - the old value is a whole number of 1 or more: it is written to the new name, limited to 16..186. A stored
  *   14 becomes 16, with a log line saying why. The old name is removed.
  * - the old value is a number below 1: nothing is written (the default 186 applies), the old name is removed.
  * - the old value is not a number: it is left in place with a warning and nothing is written; the default 186

@@ -18,7 +18,7 @@ import kotlinx.serialization.json.put
  * ## What 3.4 had
  *
  * Buttons below the graphs, each behind a switch of the overview settings (`BooleanKey.OverviewShow*Button`), in the
- * order of `overview_buttons_layout.xml`: Treatment, Insulin, Carbs, Wizard (calculator), Calibration, CGM. The owner:
+ * order of `overview_buttons_layout.xml`: Treatment, Insulin, Carbs, Wizard (calculator), Calibration, CGM. For example
  * Insulin, Carbs and Wizard on, the other three off.
  *
  * ## What the port has
@@ -43,9 +43,9 @@ import kotlinx.serialization.json.put
  * changed in the Treatments-sheet settings. Once all four have been changed (and the toolbar never set, which the
  * port does not write for the stock default), that store looks like a 3.4 store, and the next start puts the switches
  * that are on onto the toolbar, once. Display only: the same buttons as the Treatments sheet, and the toolbar setup
- * changes them. Not the owner's case: his store holds all four from 3.4, so [DONE_KEY] is set at the first start after
- * the update. Telling the two apart would need a 3.x-only key that every 3.4 store holds, and a wrong guess there would
- * cost the owner his buttons.
+ * changes them. Not the case of an update from 3.4: such a store holds all four, so [DONE_KEY] is set at the first start
+ * after the update. Telling the two apart would need a 3.x-only key that every 3.4 store holds, and a wrong guess there
+ * would cost an updated 3.4 install its buttons.
  *
  * ## What this does
  *
@@ -54,7 +54,7 @@ import kotlinx.serialization.json.put
  *
  * - `quick_launch_actions` is in the store: the owner (or an import) has set the toolbar, it is left as it is.
  * - else the switches stored as on, in the 3.4 order, become toolbar actions, with the gear last (where the reader
- *   puts it anyway), in the text `QuickLaunchSerializer.toJson` writes. The owner: Insulin, Carbs, Bolus wizard, gear.
+ *   puts it anyway), in the text `QuickLaunchSerializer.toJson` writes. The example above: Insulin, Carbs, Bolus wizard, gear.
  * - all switches off: nothing is written, the stock toolbar stays. A switch that is not a boolean counts as off, with
  *   a warning.
  *

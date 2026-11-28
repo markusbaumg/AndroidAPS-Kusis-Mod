@@ -213,7 +213,7 @@ class WatchfaceRenderHarness {
     }
 
     /**
-     * 3 h of a calm BG around 5,8 as in the owner's live screenshot. Glass polish round 2: an irregular CGM-like walk
+     * 3 h of a calm BG around 5,8. Glass polish round 2: an irregular CGM-like walk
      * (0,1 mmol/l steps, a slow drift), not a regular sine that read as an artificial wave.
      */
     private val flatHistory = listOf(
@@ -331,8 +331,8 @@ class WatchfaceRenderHarness {
         RenderState("ball_tt_very_high", ball = Ball.IDLE) { now -> data(now, 22.2, "\u21c8", "+1.2", 1, st = status(now, tt = "8.0", ttLevel = 2)) },
         RenderState("ball_tt_10_5", ball = Ball.IDLE) { now -> data(now, 10.5, "↗", "+0.3", 1, st = status(now, tt = "8.0", ttLevel = 2)) },
         RenderState("ball_tt_mgdl_224", ball = Ball.IDLE) { now -> data(now, 224 / 18.0, "↗", "+0.4", 1, mgdl = true, st = status(now, tt = "144", ttLevel = 2)) },
-        // Halo declutter round: the owner's live screenshot (9,8, zero temp, 0 g, IOB 3,65, ball on), and carbs on board
-        RenderState("live_halo_9_8", ball = Ball.IDLE, clock = ZonedDateTime.of(2026, 10, 17, 14, 26, 0, 0, ZONE)) { now ->
+        // Halo declutter round: a busy state (9,8, zero temp, 0 g, IOB 3,65, ball on), and carbs on board
+        RenderState("busy_halo_9_8", ball = Ball.IDLE, clock = ZonedDateTime.of(2026, 10, 17, 14, 26, 0, 0, ZONE)) { now ->
             data(now, 9.8, "→", "-0.0", 0, ageMin = 0, st = status(now, loopAgeMin = 0, iob = "3.65", cob = "0g", basal = "0.00 U/h"))
         },
         RenderState("cob_tt_low_zero_temp") { now ->
@@ -481,7 +481,7 @@ class WatchfaceRenderHarness {
         Triple("burnin", Mode.BURN_IN, inRange),
         Triple("burnin_urgent_low", Mode.BURN_IN) { now -> data(now, 2.6, "\u21ca", "-0.6", -1) },
         Triple("burnin_loop_off", Mode.BURN_IN) { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, loopAgeMin = 8, external = "Loop disabled\n")) },
-        // the Watch5 Pro most likely runs with burn-in protection: these are what the owner sees
+        // a Galaxy Watch most likely runs with burn-in protection: these are what the wearer sees
         Triple("burnin_stale", Mode.BURN_IN) { now -> data(now, 6.4, "→", "+0.1", 0, ageMin = 17, st = status(now, loopAgeMin = 17)) },
         // panel round 3: the struck old value must stay readable (8 / 0 / 6 / 9 differ at the digits' waist)
         Triple("stale_8_0", Mode.AMBIENT) { now -> data(now, 8.0, "→", "+0.1", 0, ageMin = 17, st = status(now, loopAgeMin = 17)) },

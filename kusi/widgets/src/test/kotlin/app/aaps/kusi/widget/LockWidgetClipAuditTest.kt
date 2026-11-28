@@ -93,7 +93,7 @@ import org.robolectric.annotation.Config as RConfig
  * Every case goes through the real provider: [LockWidget.onUpdate] with read-only mocks for the data sources, the
  * host's size options (One UI's lock screen sends one size, min = max), the palette from the lock wallpaper colours.
  * The captured RemoteViews are applied with the framework's own inflater, measured at exactly that size on the
- * owner's S24 density (2.8125, 450 dpi) and then checked text by text:
+ * density of a 450 dpi phone (2.8125) and then checked text by text:
  *  - no line hidden by maxLines, nothing ellipsized, every shown line as wide as the view lets it be,
  *  - the drawn glyphs (the layout drawn without clip, shadow off) inside the view and inside every clipping
  *    ancestor up to the widget bounds; the pill's background and the trend arrow inside them too,
@@ -124,7 +124,7 @@ class LockWidgetClipAuditTest {
     }
 
     enum class Wallpaper(val label: String, val colors: WallpaperColors, val top: Int, val bottom: Int) {
-        /** the owner's: black lock screen -> light type (palette LIGHT), weak scrim */
+        /** black lock screen -> light type (palette LIGHT), weak scrim */
         DARK("darkwp", WallpaperColors(Color.valueOf(Color.BLACK), null, null, WallpaperColors.HINT_SUPPORTS_DARK_THEME), 0xFF000000.toInt(), 0xFF101418.toInt()),
 
         /** bright wallpaper -> ink type (palette INK) */
@@ -157,7 +157,7 @@ class LockWidgetClipAuditTest {
 
     private val zone: ZoneId = ZoneId.of("Europe/Zurich")
 
-    /** Fri 27 Nov 2026 23:51, the owner's 3.4 lock screen screenshot */
+    /** Fri 27 Nov 2026 23:51, a fixed test time */
     private val now = ZonedDateTime.of(2026, 11, 27, 23, 51, 0, 0, zone).toInstant().toEpochMilli()
     private val min = 60_000L
     private val outDir: File? = System.getenv("KUSI_CLIPAUDIT_OUT")?.takeIf { it.isNotBlank() }?.let { File(it).also { d -> d.mkdirs() } }
@@ -184,9 +184,9 @@ class LockWidgetClipAuditTest {
     private val states = listOf(
         State("inrange71-flat", mmol(7.1)),
         State("rising99", mmol(9.9), arrow = TrendArrow.FORTY_FIVE_UP),
-        // the owner's 3.4 screenshot: 9,9 ->, now, IOB 2,95 U; with carbs on board, which makes 192 x 99 fall back to S as on his phone
-        State("real34-flat99", mmol(9.9)),
-        State("real34-flat99-cob", mmol(9.9), cob = 32.0),
+        // 9,9 ->, now, IOB 2,95 U as on a 3.4 lock screen; with carbs on board, which makes 192 x 99 fall back to S
+        State("flat99", mmol(9.9)),
+        State("flat99-cob", mmol(9.9), cob = 32.0),
         State("low34-falling", mmol(3.4), arrow = TrendArrow.SINGLE_DOWN, bolusIob = 0.4),
         State("low34-fallingfast", mmol(3.4), arrow = TrendArrow.DOUBLE_DOWN, bolusIob = 0.4),
         State("urgent28", mmol(2.8), arrow = TrendArrow.FORTY_FIVE_DOWN, bolusIob = 0.15),
@@ -208,7 +208,7 @@ class LockWidgetClipAuditTest {
         State("cob45", mmol(7.1), cob = 45.0)
     )
 
-    /** One UI lock screen (192 x 99 = the owner's 3 x 1 slot), the provider's minimum, LockStar's default, home screens */
+    /** One UI lock screen (192 x 99, a 3 x 1 slot), the provider's minimum, LockStar's default, home screens */
     private val sizes = listOf(160 to 72, 192 to 80, 192 to 99, 256 to 99, 280 to 99, 250 to 110, 360 to 170, 406 to 207, 359 to 274)
     private val languages = listOf("de", "en")
     private val fontScales = listOf(1.0f, 1.15f, 1.3f)
@@ -292,7 +292,7 @@ class LockWidgetClipAuditTest {
     /**
      * The hook of the "j" in "jetzt" reaches left of the line's origin. The layouts let it draw into the column's padding
      * (lock_column: clipChildren / clipToPadding false). Clipped at the line's bounds again, as up to r6 (and 3.4), the
-     * audit has to see the cut, in both palettes, in the owner's 192 x 99 slot.
+     * audit has to see the cut, in both palettes, in the 192 x 99 slot.
      */
     @Test
     fun `self check - a column that clips its lines cuts the j of jetzt`() {

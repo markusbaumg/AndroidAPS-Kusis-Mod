@@ -30,8 +30,8 @@ import kotlin.math.sqrt
 
 /**
  * KUSI: watch confirm screen (clipping, r8 review). The rows of the wizard's calculation card stay inside the round
- * screen: the geometry of [roundCutPx] / [roundRowInset], and the real confirm page on a 454 px round watch (the
- * owner's Watch5 Pro and the test AVD), opened, expanded and scrolled step by step. Text is measured with the native
+ * screen: the geometry of [roundCutPx] / [roundRowInset], and the real confirm page on a 454 px round watch (a
+ * Galaxy Watch and the test AVD), opened, expanded and scrolled step by step. Text is measured with the native
  * graphics, so the bounds are those of the drawn text.
  */
 @RunWith(RobolectricTestRunner::class)

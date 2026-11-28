@@ -241,7 +241,7 @@ class WidgetLogicTest {
     }
 
     @Test
-    fun `BG size grows with the owner's 406 x 206 widget and fits its middle row`() {
+    fun `BG size grows with a 406 x 206 widget and fits its middle row`() {
         val size = WidgetLogic.bgTextSizeDp(406f, 206f)
         assertThat(size).isGreaterThan(WidgetLogic.BG_BASE_DP * 1.3f)
         assertThat(size).isAtMost(WidgetLogic.BG_MAX_DP)
@@ -537,18 +537,18 @@ class WidgetLogicTest {
 
     @Test
     fun `header width guard drops the factor first, then the temp target time`() {
-        val all = WidgetLogic.headerFit(362f, "Lyumjev FCL", "5,0", null, "4,1", "×1,15", null, false)
+        val all = WidgetLogic.headerFit(362f, "Generic ABC", "5,0", null, "4,1", "×1,15", null, false)
         assertThat(all).isEqualTo(WidgetLogic.HeaderFit(showFactor = true, showTtSuffix = false))
-        val busy = WidgetLogic.headerFit(362f, "Lyumjev FCL 80 %", "8,3", "noch 35′", "4,6", "×0,89", "0 U/h seit 25′", true)
+        val busy = WidgetLogic.headerFit(362f, "Generic ABC 80 %", "8,3", "noch 35′", "4,6", "×0,89", "0 U/h seit 25′", true)
         assertThat(busy.showFactor).isFalse()
-        val narrow = WidgetLogic.headerFit(200f, "Lyumjev FCL 80 %", "8,3", "noch 35′", "4,6", "×0,89", "Pausiert noch 20′", true)
+        val narrow = WidgetLogic.headerFit(200f, "Generic ABC 80 %", "8,3", "noch 35′", "4,6", "×0,89", "Pausiert noch 20′", true)
         assertThat(narrow).isEqualTo(WidgetLogic.HeaderFit(showFactor = false, showTtSuffix = false, showIsf = false))
         // long profile + temp target + pause chip at 406 dp (362 dp inside): the ISF gives way, the chip stays whole
-        val paused = WidgetLogic.headerFit(362f, "Lyumjev FCL Sport 80 %", "8,3", "noch 1:40", "4,6", "×0,89", "Pausiert noch 1:40", true)
+        val paused = WidgetLogic.headerFit(362f, "Generic ABC Sport 80 %", "8,3", "noch 1:40", "4,6", "×0,89", "Pausiert noch 1:40", true)
         assertThat(paused.showIsf).isFalse()
         // a larger font scale drops parts earlier
-        assertThat(WidgetLogic.headerFit(362f, "Lyumjev FCL", "5,0", null, "4,1", "×1,15", null, false, fontScale = 1f).showFactor).isTrue()
-        assertThat(WidgetLogic.headerFit(362f, "Lyumjev FCL", "5,0", null, "4,1", "×1,15", "0 U/h seit 25′", true, fontScale = 1.3f).showFactor).isFalse()
+        assertThat(WidgetLogic.headerFit(362f, "Generic ABC", "5,0", null, "4,1", "×1,15", null, false, fontScale = 1f).showFactor).isTrue()
+        assertThat(WidgetLogic.headerFit(362f, "Generic ABC", "5,0", null, "4,1", "×1,15", "0 U/h seit 25′", true, fontScale = 1.3f).showFactor).isFalse()
         // no factor without an ISF
         assertThat(WidgetLogic.headerFit(362f, "A", "5,0", null, null, "×1,15", null, false).showFactor).isFalse()
     }

@@ -13,12 +13,12 @@ private const val FLOOR_DAYS = 16
  * KUSI: how many days of history the daily database cleanup keeps.
  *
  * AAPS 4.0.0 keeps a fixed 186 days (`PeriodicMaintenance.KEEP_DAYS`). The kusi 3.4 build had the setting
- * `maintenance_cleanup_days` (owner: 14, used as at least 10). With a 1 minute CGM six months are about 268,000
+ * `maintenance_cleanup_days` (for example 14, used as at least 10). With a 1 minute CGM six months are about 268,000
  * glucose rows and as many APS results; the short history keeps the database small.
  *
  * - **Default 186 = stock.** Nothing changes for anybody who never set it. Also the value in simple mode.
  * - **At least 16 days** ([MIN_DAYS]), not the 10 of the 3.4 build. The loop itself needs far less (see
- *   DOSING_REVIEW_R3.md section 3), but two things the owner looks at need more than 14:
+ *   DOSING_REVIEW_R3.md section 3), but two things the user looks at need more than 14:
  *   the 14 whole calendar days of the statistics and widget figures (mean glucose, HbA1c: midnight 14 days back
  *   until last midnight, read at any time of today, so up to 15 days back, plus one hour in the week after the
  *   clocks go back), and the age of a 15 day sensor (Libre 3 Plus), which is the time since its

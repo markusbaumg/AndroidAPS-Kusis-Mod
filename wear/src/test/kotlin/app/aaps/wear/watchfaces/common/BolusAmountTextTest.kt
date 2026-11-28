@@ -5,8 +5,8 @@ import org.junit.jupiter.api.Test
 import java.util.Locale
 
 /**
- * The Halo ball's amount text follows the watch locale without a face restart (r8 review): de-DE writes "+0,5", the
- * owner's de-CH "+0.5" (CLDR de-CH has a dot). Before r8 the cache was keyed on the amount only, so the second call
+ * The Halo ball's amount text follows the watch locale without a face restart (r8 review): de-DE writes "+0,5",
+ * de-CH "+0.5" (CLDR de-CH has a dot). Before r8 the cache was keyed on the amount only, so the second call
  * below still returned "+0,5".
  */
 class BolusAmountTextTest {

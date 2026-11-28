@@ -17,7 +17,7 @@ import org.mockito.kotlin.whenever
  *
  * `AdaptiveIntPreferenceItem` shows both keys as a slider with a value dialog. Every value the user sets there
  * goes through [PreferenceIntState], which clamps it to the limits of the key before it is stored. That is the
- * validation of the screen. With the stock limit of 120 the owner's 240 was stored as 120 at the first touch;
+ * validation of the screen. With the stock limit of 120 a stored 240 became 120 at the first touch;
  * with the kusi limit of 600 it is stored as it is, and 601 is still refused (stored as 600).
  */
 class KusiSmbMinutesSettingsScreenTest {
