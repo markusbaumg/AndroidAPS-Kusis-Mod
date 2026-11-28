@@ -17,6 +17,11 @@ android {
     }
 }
 
+// KUSI: KusiWidgetLayoutTest writes a PNG per audited case to -Pkusi.widget.renderDir=<dir> (nothing without it)
+tasks.withType<Test>().configureEach {
+    providers.gradleProperty("kusi.widget.renderDir").orNull?.let { systemProperty("kusi.widget.renderDir", it) }
+}
+
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:interfaces"))

@@ -627,7 +627,8 @@ object WidgetLogic {
     /** dp per character at 12.5 sp (Samsung One UI sans, mixed digits and letters, slightly generous) */
     private const val HEADER_DP_PER_CHAR = 6.6f
     private const val HEADER_GAP_DP = 12f
-    private const val HEADER_PROFILE_MAX_DP = 110f
+    /** maxWidth of the profile view (kusi_widget_layout.xml) */
+    private const val HEADER_PROFILE_MAX_DP = 140f
 
     data class HeaderFit(val showFactor: Boolean, val showTtSuffix: Boolean, val showIsf: Boolean = true)
 

@@ -905,3 +905,44 @@ writes the curved title, the master's lines and warnings and the error texts in 
 "Bolus: 0.50 U", "Carbs: 30 g", "Bolus constraint applied: …"; the owner's AAPS language is "en"). The watch writes its
 own screens and the kusi confirm sections in the watch language (German). Changing the phone side is an owner
 decision (AAPS language setting, or a phone change that writes watch-bound text in the watch's language).
+<!-- from track r8-homewidget -->
+
+# KUSI patches: track r8-homewidget (28 Nov, clipping audit of the home widget)
+
+Branch `kusi/4.0.0-r8-homewidget`. No core file is touched: every change is inside `kusi/widgets` (layout XML and
+tests). No string, threshold or data source changed; `KusiWidget.kt` untouched. `WidgetLogic.kt`: one display
+constant in round 2 (the header width estimate, see below).
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `kusi/widgets/src/main/res/layout/kusi_widget_layout.xml` | `bg_status`: `13sp` -> `13dp`, `maxLines` 2 -> 3; `bg_block`: `marginEnd` 6 dp | At font scale 1.3 (and at 360 / 340 dp already at 1.0) the date form "Keine Daten seit 17.11., 15:06" wrapped and "zuletzt 3,4 tief" was not shown; at 360 x 170 the extra line pushed IOB / KH / TDD into the padding. The status line now follows the BG block (dp, sized by the widget). English "...3:06 PM" came within 1.8 dp of "30 d" | `KusiWidgetLayoutTest` audit |
+| same | header: profile / target / ISF in a weighted container, profile `layout_weight=1`; basal chip `marginStart` 12 dp; spacer removed | the basal chip ("Getrennt noch 1 h 30") ran past the right edge at 340 dp from 1.15 and at 360 dp in English at 1.3; now the profile name is ellipsized first | same |
+| same | bottom row: right group weighted (`0dp`, weight 1, `marginStart` 6 dp, content `layout_gravity=end`); `bolus1`, `bolus2`, `bolus_locked` weighted; pill and lock texts autosized | quick-bolus build only (the real build shows no pills): the second pill was cut at 340 dp and with a long TDD at 1.3; the lock text lost its reason ("gesperrt · keine ...") at 1.15 / 1.3 | same, run with `-Pkusi.widget.quickBolus=true` |
+| `kusi/widgets/src/test/.../KusiWidgetLayoutTest.kt`, new `HomeWidgetClipCheck.kt` | audit: 39 states x 7 sizes x de / en / app-en-launcher-de x font scale 1.0 / 1.15 / 1.3 (273 cases per run, 350 with the quick bolus) | the check measures lines, ellipsis, glyph ink against every clipping ancestor and text-to-text / text-to-pill distances; it fails on the old layout of 43536c6b76 (371 findings at de 1.0) | itself (synthetic self-test) |
+| `kusi/widgets/build.gradle.kts` | `-Pkusi.widget.renderDir=<dir>` passed to the tests as a system property | PNG per case for looking at them; nothing is written without it | - |
+
+Real build (no quick bolus), before / after pixel compare of 1911 renders: all 39 states at 406 x 207 in de at 1.0,
+and every in-range / low / high render at every size, language and scale, are identical. What changed: the stale /
+no-data / never renders at 1.15 / 1.3 (status line in dp), the date form on 340 / 360 dp widgets at 1.0, and the
+disconnected / paused header at 340 / 360 dp at 1.15 / 1.3 (profile name ellipsized instead of the chip cut).
+
+## Round 2 (28 Nov, after the review): texts that read badly without being cut
+
+The review found renders that passed the clip check but read badly. The check got four rules (two texts on one line
+keep two word spaces and at least a " · " of either; a text keeps a word space to a bar / chip / icon beside it; a text
+over its own pill keeps 6 dp to the rounded ends; no one-word orphan line), each proven on the round 1 layout first.
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `kusi_widget_layout.xml` | `profile` `maxWidth` 110 dp -> 140 dp | a percentage switch ("Lyumjev FCL 80 %", 126 dp at 1.3) lost its "%" at 1.15 and its "80 %" at 1.3, at every width including 406 x 207 | audit, new states `profile-pct`, `profile-pct-full` |
+| `WidgetLogic.kt` | `HEADER_PROFILE_MAX_DP` 110 -> 140 | the header width estimate uses the same cap as the layout; display only | `WidgetLogicTest` header guard (unchanged, passes) |
+| `kusi_widget_layout.xml` | `bg_status` `breakStrategy="balanced"` | the date form wrapped "No data since 11/17, 3:06" / "PM" ("15:06" alone in German) at 340 / 360 dp | audit (orphan rule) |
+| same | TIR labels: `paddingEnd` 4 dp, autosize 11.5 -> 10 sp, `maxLines` 1 | "30 T" / "30 d" came within 2.8 dp of its bar at 1.3; unchanged up to 1.15 | audit (shape gap rule) |
+| same | IOB + KH in one 124 dp group; IOB column `wrap_content`, `minWidth` 66 dp, value `marginEnd` 8 dp; KH column weighted | "12,35 U" came within 6 dp of "120 g" at 1.3 (read "U120 g"); TDD and the right group do not move | audit (word gap rule) |
+| same | quick bolus: pill texts `paddingHorizontal` 6 dp, autosize min 10 -> 8.5 sp; lock text `paddingStart` 6 dp, min 8.5 -> 8 sp | the amount filled the pill to its rounded ends; "34,2 U gesperrt · Daten alt" read as one phrase at 340 / 360 dp | audit with `-Pkusi.widget.quickBolus=true` |
+| `HomeWidgetClipCheck.kt`, `KusiWidgetLayoutTest.kt` | the four rules; `+2,75 U` instead of the unconfigurable `+10,0 U`; by-design profile ellipsis only below 396 dp; second self-test | see above | itself |
+
+Sp widths do not help: since Android 14 sp from 30 up does not grow with the font size (tried, no effect). Real build:
+301 cases per run (43 states), 0 findings in all 7 runs; quick bolus 378 per run, 0 findings. At 406 x 207 and 1.0 all
+39 old states are pixel-identical to r6 (de and en); at 1.0 and 1.15 the only changed renders at any size are the
+re-wrapped "no data since yesterday" states at 340 / 360 dp.

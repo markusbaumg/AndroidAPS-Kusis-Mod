@@ -66,14 +66,33 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <!-- The left part takes the width the basal chip leaves (the chip is measured first and keeps its full width).
+                 When the line is too narrow (narrow widget, large font) the profile name gives way (weight, ellipsized),
+                 never the chip or the target: before, the chip ran past the right edge ("Getrennt noch 1 h" without
+                 its "30"). While everything fits the positions are the ones of the plain row (KusiWidgetLayoutTest). -->
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+            <!-- maxWidth 140 dp (WidgetLogic.HEADER_PROFILE_MAX_DP): with 110 dp a percentage switch ("Lyumjev FCL 80 %",
+                 126 dp at font size 1.3) lost its "%" at 1.15 and its "80 %" at 1.3, at every widget width. Not in sp:
+                 since Android 14 sp from 30 up does not grow with the font size (non-linear font scaling). -->
             <TextView
                 android:id="@+id/profile"
                 style="@style/KusiWidgetGlassText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="12dp"
+                android:layout_weight="1"
                 android:ellipsize="end"
-                android:maxWidth="110dp"
+                android:maxWidth="140dp"
                 android:textSize="12.5sp"
                 tools:text="Lyumjev FCL" />
 
@@ -101,17 +120,16 @@
                 android:layout_marginStart="12dp"
                 android:textSize="12.5sp"
                 tools:text="ISF 4,1" />
+            </LinearLayout>
+            </FrameLayout>
 
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <!-- basal: chip (background set in code) or quiet text; GONE when the basal equals the profile -->
+            <!-- basal: chip (background set in code) or quiet text; GONE when the basal equals the profile.
+                 marginStart: the header gap, kept to the target when the line is full (otherwise free space is there) -->
             <LinearLayout
                 android:id="@+id/basal"
                 android:layout_width="wrap_content"
                 android:layout_height="20dp"
+                android:layout_marginStart="12dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="7dp"
@@ -149,10 +167,13 @@
 
             <!-- BG block. Fresh: BG + (arrow over age), centred. Stale / no data (Widget.kt): top gravity, smaller BG or "– –",
                  arrow column gone, the age / "Keine Daten seit 01:18" line under it (bg_status) on the Ø Glukose baseline -->
+            <!-- marginEnd: a status line that fills the block ("No data since 11/17, 3:06 PM") kept only 1.8 dp to the
+                 "7 d" / "30 d" labels; the BG and age sit at the left, so nothing moves while they fit -->
             <LinearLayout
                 android:id="@+id/bg_block"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:gravity="center_vertical"
                 android:orientation="vertical">
@@ -201,18 +222,25 @@
                 </LinearLayout>
             </LinearLayout>
 
-                <!-- stale: "vor 23 Min. · zuletzt tief"; no data: "Keine Daten seit 01:18" (+ second line "zuletzt 3,8 tief") -->
+                <!-- stale: "vor 23 Min. · zuletzt tief"; no data: "Keine Daten seit 01:18" (+ second line "zuletzt 3,8 tief").
+                     13 dp, not sp: part of the BG block, which is sized in dp by the widget size like the BG and the age.
+                     In sp a large font (1.3) wrapped "Keine Daten seit 17.11., 15:06" and the third line ("zuletzt 3,4
+                     tief") was not shown, and the extra line pushed IOB / KH / TDD out at the bottom (360 x 170).
+                     maxLines 3: the date form still wraps once on a narrow widget; all of it is shown.
+                     balanced: that wrap splits "No data since" | "11/17, 3:06 PM", not "... 3:06" | "PM" ("15:06" alone in German) -->
                 <TextView
                     android:id="@+id/bg_status"
                     style="@style/KusiWidgetGlassText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:breakStrategy="balanced"
                     android:fontFamily="sans-serif-medium"
                     android:lineSpacingExtra="1.7dp"
-                    android:maxLines="2"
+                    android:maxLines="3"
                     android:textColor="@color/kusi_widget_glass_high"
-                    android:textSize="13sp"
+                    android:textSize="13dp"
                     android:visibility="gone"
+                    tools:ignore="SpUsage"
                     tools:text="vor 23 Min." />
             </LinearLayout>
 
@@ -228,6 +256,9 @@
                 android:gravity="center_vertical"
                 android:orientation="vertical">
 
+            <!-- Label column 32 dp, so the three bars start at one x. paddingEnd + autosize: a label keeps 4 dp to its bar and
+                 gets a little smaller when it would not (font size 1.3: "30 T" came within 2.8 dp of the bar). Up to 1.15
+                 every label keeps its 11.5 sp. A width in sp would not help: from 30 sp up sp does not grow with the font. -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -240,6 +271,12 @@
                     style="@style/KusiWidgetGlassText"
                     android:layout_width="32dp"
                     android:layout_height="wrap_content"
+                    android:autoSizeMaxTextSize="11.5sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeStepGranularity="0.5sp"
+                    android:autoSizeTextType="uniform"
+                    android:maxLines="1"
+                    android:paddingEnd="4dp"
                     android:text="@string/kusi_widget_tir_24h"
                     android:textSize="11.5sp" />
 
@@ -312,6 +349,12 @@
                     style="@style/KusiWidgetGlassText"
                     android:layout_width="32dp"
                     android:layout_height="wrap_content"
+                    android:autoSizeMaxTextSize="11.5sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeStepGranularity="0.5sp"
+                    android:autoSizeTextType="uniform"
+                    android:maxLines="1"
+                    android:paddingEnd="4dp"
                     android:text="@string/kusi_widget_tir_7d"
                     android:textSize="11.5sp" />
 
@@ -384,6 +427,12 @@
                     style="@style/KusiWidgetGlassText"
                     android:layout_width="32dp"
                     android:layout_height="wrap_content"
+                    android:autoSizeMaxTextSize="11.5sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeStepGranularity="0.5sp"
+                    android:autoSizeTextType="uniform"
+                    android:maxLines="1"
+                    android:paddingEnd="4dp"
                     android:text="@string/kusi_widget_tir_30d"
                     android:textSize="11.5sp" />
 
@@ -535,9 +584,19 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+        <!-- IOB and KH share 124 dp (66 + 58 at font size 1.0), so TDD and the right group stay where they are. The IOB column
+             is 66 dp, wider only when its value needs it (marginEnd: two word spaces to the KH value), and the KH column takes
+             the rest. With a fixed 66 dp, "12,35 U" at font size 1.3 came within 6 dp of "120 g", no more than the space
+             before its own "U" (it read "U120 g"). -->
         <LinearLayout
-            android:layout_width="66dp"
+            android:layout_width="124dp"
             android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="66dp"
             android:orientation="vertical">
 
             <TextView
@@ -553,14 +612,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
+                android:layout_marginEnd="8dp"
                 android:fontFamily="sans-serif-medium"
                 android:textColor="@color/kusi_widget_glass_txt1"
                 android:textSize="16sp" />
         </LinearLayout>
 
         <LinearLayout
-            android:layout_width="58dp"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
@@ -579,6 +640,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:textColor="@color/kusi_widget_glass_txt1"
                 android:textSize="16sp" />
+        </LinearLayout>
         </LinearLayout>
 
         <LinearLayout
@@ -604,19 +666,20 @@
                 android:textSize="14.5sp" />
         </LinearLayout>
 
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1" />
-
-        <!-- Right group: calculator pill, quick-bolus pills or the lock text. Every quick-bolus lock also disables the calculator pill. -->
+        <!-- Right group: calculator pill, quick-bolus pills or the lock text. Every quick-bolus lock also disables the calculator pill.
+             It gets only the room IOB / KH / TDD leave (weight, 6 dp from TDD) and sits at the end of it. When that room is
+             too small (narrow widget, large font) the weighted quick-bolus pills or the lock box give way, instead of the last
+             pill being cut at the edge. With room to spare nothing moves. -->
         <FrameLayout
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent">
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1">
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
+            android:layout_gravity="end"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -652,6 +715,7 @@
             android:id="@+id/bolus_locked"
             android:layout_width="136dp"
             android:layout_height="48dp"
+            android:layout_weight="1"
             android:gravity="end|center_vertical"
             android:orientation="vertical"
             android:visibility="gone">
@@ -665,24 +729,39 @@
                 android:textColor="@color/kusi_widget_glass_txt3"
                 android:textSize="11sp" />
 
+            <!-- Full width and autosized: at large font sizes "gesperrt · keine Daten" gets smaller instead of losing its reason to "…".
+                 paddingStart: when the row is full the text still keeps 12 dp to TDD, more than the " · " inside it
+                 (with 9 dp "34,2 U gesperrt · Daten alt" read as one phrase at 340 dp). 8 sp: the longest reason
+                 ("gesperrt · gerade Bolus") in a full row at 340 dp and font size 1.3. -->
             <TextView
                 android:id="@+id/bolus_locked_text"
                 style="@style/KusiWidgetGlassText"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
+                android:paddingStart="6dp"
+                android:autoSizeMaxTextSize="12.5sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeStepGranularity="0.5sp"
+                android:autoSizeTextType="uniform"
                 android:ellipsize="end"
+                android:gravity="end"
                 android:importantForAccessibility="no"
                 android:textColor="@color/kusi_widget_glass_txt2"
                 android:textSize="12.5sp"
                 tools:text="gesperrt · tief" />
         </LinearLayout>
 
+        <!-- Quick-bolus pills: they may give way to the row (weight) and their amount then gets smaller (autosize).
+             paddingHorizontal: the amount keeps 6 dp to the rounded ends; without it autosize filled the pill edge to edge
+             ("+0,5 U" with its "+" on the left curve at font size 1.3, "+2,75 U" at 406 dp). Down to 8.5 sp: the widest
+             amount ("+2,75 U") in a pill at 340 dp and font size 1.3. -->
         <FrameLayout
             android:id="@+id/bolus1"
             android:layout_width="64dp"
             android:layout_height="48dp"
-            android:layout_marginStart="0dp">
+            android:layout_marginStart="0dp"
+            android:layout_weight="1">
 
             <ImageView
                 android:id="@+id/bolus1_bg"
@@ -696,10 +775,16 @@
             <TextView
                 android:id="@+id/bolus1_text"
                 style="@style/KusiWidgetGlassText"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:paddingHorizontal="6dp"
+                android:autoSizeMaxTextSize="14sp"
+                android:autoSizeMinTextSize="8.5sp"
+                android:autoSizeStepGranularity="0.5sp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="sans-serif-medium"
+                android:gravity="center"
                 android:textColor="@color/kusi_widget_glass_txt1"
                 android:textSize="14sp" />
         </FrameLayout>
@@ -708,7 +793,8 @@
             android:id="@+id/bolus2"
             android:layout_width="64dp"
             android:layout_height="48dp"
-            android:layout_marginStart="8dp">
+            android:layout_marginStart="8dp"
+            android:layout_weight="1">
 
             <ImageView
                 android:id="@+id/bolus2_bg"
@@ -722,10 +808,16 @@
             <TextView
                 android:id="@+id/bolus2_text"
                 style="@style/KusiWidgetGlassText"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:paddingHorizontal="6dp"
+                android:autoSizeMaxTextSize="14sp"
+                android:autoSizeMinTextSize="8.5sp"
+                android:autoSizeStepGranularity="0.5sp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="sans-serif-medium"
+                android:gravity="center"
                 android:textColor="@color/kusi_widget_glass_txt1"
                 android:textSize="14sp" />
         </FrameLayout>
