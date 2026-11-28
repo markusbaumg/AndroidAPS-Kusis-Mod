@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: phone widgets. Sample values of the home widget's picker preview (layout/kusi_widget_preview.xml). Numbers
+     only: the words come from strings_kusi_widget.xml and follow the phone's language; the numbers keep the decimal
+     comma the widget shows in every language (WidgetLogic, Locale.GERMANY). -->
+<resources>
+    <string name="kusi_widget_preview_bg" translatable="false">6,4</string>
+    <string name="kusi_widget_preview_target" translatable="false">5,0</string>
+    <string name="kusi_widget_preview_tir_24h" formatted="false" translatable="false">94 %</string>
+    <string name="kusi_widget_preview_tir_7d" formatted="false" translatable="false">92 %</string>
+    <string name="kusi_widget_preview_tir_30d" formatted="false" translatable="false">91 %</string>
+    <string name="kusi_widget_preview_mean" translatable="false">7,1</string>
+    <string name="kusi_widget_preview_a1c" formatted="false" translatable="false">6,1 %</string>
+    <string name="kusi_widget_preview_iob" translatable="false">1,20 U</string>
+    <string name="kusi_widget_preview_cob" translatable="false">25 g</string>
+    <string name="kusi_widget_preview_tdd" translatable="false">34,2 U</string>
+</resources>

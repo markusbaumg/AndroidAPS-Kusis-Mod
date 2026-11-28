@@ -32,6 +32,7 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.objects.extensions.convertedToAbsolute
 import app.aaps.core.objects.extensions.round
+import app.aaps.kusi.widget.KusiWidgetLanguage
 import app.aaps.kusi.widget.KusiWidgets
 import app.aaps.kusi.widget.LockWidgetLogic
 import app.aaps.kusi.widget.LockWidgetLogic.PaletteKind
@@ -106,6 +107,9 @@ class LockWidget : AppWidgetProvider() {
 
     private lateinit var appContext: Context
 
+    /** [appContext] in the phone's language, for the texts: the same language as the home widget, see [KusiWidgetLanguage] */
+    private val textContext: Context by lazy { KusiWidgetLanguage.context(appContext) }
+
     override fun onReceive(context: Context, intent: Intent?) {
         try {
             context.injectMetroMembers(this)
@@ -154,7 +158,7 @@ class LockWidget : AppWidgetProvider() {
                 val colors = wallpaper(ctx)
                 val palette = LockWidgetLogic.palette(colors.first)
                 val scrim = colors.second
-                val texts = LockWidgetRenderer.texts(ctx)
+                val texts = LockWidgetRenderer.texts(textContext)
                 val fontScale = ctx.resources.configuration.fontScale
                 val click = PendingIntent.getActivity(
                     ctx, 1, Intent(ctx, uiInteraction.mainActivity.java).also { it.action = "OpenAppLock" },
@@ -163,9 +167,13 @@ class LockWidget : AppWidgetProvider() {
                 for (id in ids) {
                     try {
                         val sizes = sizes(manager, id)
-                        // per size the largest tier whose texts fit (estimated), so no digit is ever cut
-                        val fitted = sizes.map { LockWidgetLogic.fit(input, it.width, it.height, fontScale, palette, texts) }
-                        val key = "${palette.kind}|$scrim|$fontScale|$fitted"
+                        // per size the largest tier whose texts fit (estimated), so no digit is ever cut; a long pill
+                        // word in the one line of S keeps the time below it ("KEINE DATEN" / "seit gestern 23:40")
+                        val fitted = sizes.map {
+                            LockWidgetLogic.itemsBelowPillWord(LockWidgetLogic.fit(input, it.width, it.height, fontScale, palette, texts), it.width, it.height, fontScale, texts)
+                        }
+                        // the texts too: the pill words are not in the model, so a new phone language could look unchanged
+                        val key = "${palette.kind}|$scrim|$fontScale|$texts|$fitted"
                         if (!force && lastKeys[id] == key) continue
                         val views =
                             if (sizes.size == 1) LockWidgetRenderer.build(ctx, fitted[0].second, fitted[0].first, palette, texts, scrim, fontScale, click)
@@ -245,13 +253,17 @@ class LockWidget : AppWidgetProvider() {
         )
     }
 
-    /** "17:16", "gestern 23:40", older: "23.10. 23:40" (system 12 / 24 h setting; date and time apart, no comma) */
+    /**
+     * "17:16", "gestern 23:40", older: "23.10. 23:40" (system 12 / 24 h setting; date and time apart, no comma). The
+     * clock comes from [textContext] too: without an explicit 12 / 24 h setting Android takes it from the context's
+     * language, and the English app context gave "5:16 PM" on a German phone.
+     */
     private fun sinceText(timestamp: Long, now: Long): String {
-        val locale = appContext.resources.configuration.locales[0]
-        val time = if (DateFormat.is24HourFormat(appContext)) "HHmm" else "hmma"
+        val locale = textContext.resources.configuration.locales[0]
+        val time = if (DateFormat.is24HourFormat(textContext)) "HHmm" else "hmma"
         return when (LockWidgetLogic.sinceDays(timestamp, now)) {
             0L   -> SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, time), locale).format(Date(timestamp))
-            1L   -> appContext.getString(
+            1L   -> textContext.getString(
                 R.string.kusi_lock_widget_yesterday,
                 SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, time), locale).format(Date(timestamp))
             )

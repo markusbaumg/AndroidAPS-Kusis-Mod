@@ -49,6 +49,8 @@ class RawPreferenceStoreScanTest {
         // KUSI: phone widgets
         "kusi/widgets/src/main/kotlin/app/aaps/kusi/widget/KusiWidgetPrefs.kt" to
             "the kusi widgets keep their look and bolus amounts in an own file (kusi_widgets), outside the AAPS settings and their export",
+        "kusi/widgets/src/main/kotlin/app/aaps/kusi/widget/KusiWidgetInheritance.kt" to // KUSI: widget carry-over
+            "reads the 3.4 widget keys once from the old plain settings file the store move keeps; never writes it, never reads the store",
         // --- It IS the store ---
         "shared/impl/src/androidMain/kotlin/app/aaps/shared/impl/sharedPreferences/SPImpl.kt" to "the Android store implementation",
         "shared/impl/src/commonMain/kotlin/app/aaps/shared/impl/sharedPreferences/EncryptedKeyValueStore.kt" to "the encrypted store implementation (phone, desktop and iOS)",

@@ -787,3 +787,64 @@ Merge notes for this track:
   gear alone` fails: the migration is then still correct for the owner, the test only asks to look again.
 - Not handled: 3.4 simple mode (showed Insulin, Carbs, Wizard whatever was stored); the quick wizard button of 3.4
   (it showed the active QuickWizard entry, 4.x has one toolbar action per entry, to be added by hand).
+<!-- from track r7-widget-carryover -->
+
+# KUSI patches: track r7-widget-carryover (27 Nov, widget settings carried over from 3.4)
+
+Branch `kusi/4.0.0-r7-widget-carryover`. One core test file gets an allowlist line; everything else is inside
+`kusi/widgets`. Dosing review: `DOSING_REVIEW_R7_widget.md`.
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `app/src/testFull/kotlin/app/aaps/keys/RawPreferenceStoreScanTest.kt` | allowlist entry for `KusiWidgetInheritance.kt`, `// KUSI: widget carry-over` | it opens the old plain settings file (`<package>_preferences`) with `getSharedPreferences`, read only, once | itself (`:app:testFullDebugUnitTest`) |
+| `kusi/widgets/.../KusiWidgetInheritance.kt` (new) | reads `appwidget_<id>`, `appwidget_use_black_<id>`, `widget_bolus1_cu_<id>`, `widget_bolus2_cu_<id>` of the highest 3.4 widget id with a tint or an amount from the old file (4.x moves the settings into the encrypted store and keeps that file unchanged for one release) and stores them once as `inherited_*` in `kusi_widgets` | after the in-place update the placed 3.4 widget is the stock 4.x widget; the kusi widget is placed again with a new id, so a copy per id would never be read | `KusiWidgetInheritanceTest` |
+| `kusi/widgets/.../KusiWidgetPrefs.kt` | `init` runs the inheritance; a widget id without its own value answers with the inherited tint / dark glass / amounts, otherwise the 4.x default. An inherited amount outside 0.05..3.0 U is ignored (4.x default, never clamped) | own values set in the configuration screen win; the stock keys and the stock widget are not touched | `KusiWidgetInheritanceTest` |
+| `kusi/widgets/.../KusiWidgetLanguage.kt` (new), `KusiWidget.kt`, `app/aaps/ui/widget/LockWidget.kt` (kusi class) | the texts the widgets set from code (and the time format) come from a context in the phone's languages (`LocaleManager.systemLocales`, Android 13+) | 4.x makes the AAPS language the app's language through Android (`MainApp.applyAppLanguage`), so the application context, which 3.4 left in the phone's language, became English with AAPS set to "en" while the launcher still resolves the layout labels ("KH", "Ø Glukose") in the phone's language. The AAPS language setting is not changed | `KusiWidgetLanguageTest` |
+
+The stock 4.x widget keeps the 3.4 tint of the placed widget (`appwidget_<id>` is still `IntComposedKey.WidgetOpacity`,
+`appwidget_use_black_<id>` is moved to `widget_use_black_<id>` by `PreferenceMigrations.widgetUseBlack`). The
+`widget_bolus*_cu_<id>` keys are moved into the store but no 4.x key reads them.
+
+<!-- from track r8-language -->
+
+# KUSI patches: track r8-language (28 Nov, widget texts in the phone's language)
+
+Branch `kusi/4.0.0-r8-language`. Display only: no change to dosing, the quick-bolus switch, bolus or wizard
+decisions, thresholds, data sources or timing. No core file is touched: every change is inside `kusi/widgets`.
+Follows the r7 language change (`35ca8e69c1`): with the phone in German and AAPS set to "en" the 4.x lock widget read
+"TEST  now  ·  IOB 2,80 U", the 3.4 one "jetzt  ·  IOB 2,95 U".
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `kusi/widgets/.../KusiWidget.kt`, `app/aaps/ui/widget/LockWidget.kt` (kusi class) | `DateFormat.is24HourFormat(textContext)` instead of `(appContext)` in `timeOfDay` / `sinceText` | without an explicit 12 / 24 h setting on the phone Android takes the clock from the context's language: the English app context gave "Keine Daten seit 1:18 PM" / "seit 1:18 PM" on a German phone | `KusiWidgetLanguageRenderTest` (3 cases fail on `35ca8e69c1`) |
+| `kusi/widgets/.../LockWidgetLogic.kt`, `LockWidgetRenderer.kt` | `Texts.badge` (default empty), read with the other texts; the renderer uses it instead of `ctx.getString` on the app context | every code-set text from one context; no visible change ("TEST" is the same in both languages) | same |
+| `app/aaps/ui/widget/LockWidget.kt` (kusi class) | the unchanged-state key also holds the texts | the pill words (TIEF / HOCH / ALT / KEINE DATEN) are not in the model: after a phone language change an unchanged state was skipped and kept the old words until the glucose changed | same (`the lock widget's unchanged-state skip ...` fails on `35ca8e69c1`) |
+| `kusi/widgets/.../KusiWidgetLanguage.kt` | KDoc only | what goes through the phone-language context, locale list fallback, read once per broadcast | |
+| `kusi/widgets/src/main/res/layout/kusi_widget_preview.xml` (new), `drawable/kusi_widget_preview_meter_fill.xml` (new), `values/strings_kusi_widget_preview.xml` (new, numbers only, `translatable="false"`), `xml/kusi_widget_info.xml` `previewLayout` | picker preview of the home widget: sample values, the calculator pill, no quick-bolus pills, column widths by weight | the live layout as preview showed empty meters and an empty quick-bolus pill cut at the right; One UI lays the preview out unscaled in about 270 x 175 dp (S24 screenshot) | `picker previews and widget names ...` (270 x 175 and 406 x 207 dp, nothing cut, German / English words) |
+| `kusi/widgets/.../LockWidgetLogic.kt` (new `itemsBelowPillWord`), `app/aaps/ui/widget/LockWidget.kt` (kusi class, calls it after `fit`) | when the pill word moved into the one line of S leaves no room for the next item, the items after it go to the line below, if the height has room | at the owner's 192 x 99 dp the German "KEINE DATEN" is too wide for a pill next to "– –"; "seit gestern 23:40" / "seit 26.11. 23:40" were then left out and only "KEINE DATEN" was drawn (3.4 had the same fit). English keeps the pill and showed the time. Now "– –" / "KEINE DATEN" / "seit …" (estimate errs wide: "seit 13:18" too) | `LockWidgetItemsBelowPillWordTest` (new); `KusiWidgetLanguageRenderTest` checks the drawn text of every line at 192 x 99 and fails without it |
+| `kusi/widgets/src/main/res/values/strings_lock_widget.xml` | English preview numbers with the decimal comma ("6,4", "1,20 U") | the widget shows the decimal comma in every language | same |
+| `kusi/widgets/src/test/.../KusiWidgetLanguageRenderTest.kt` (new) | renders the real `KusiWidget` and `LockWidget` in every state (21 home, 24 lock states, LockStar 192 x 99 and 359 x 274 dp) with an English app context and the phone in de-CH, de-DE, en-US, fr-CH; exact texts and content descriptions; at 192 x 99 the text each one-line view draws (up to its break), not its whole text; nothing left out at 359 x 274 and on the home widget; a list of the other language's words, 12 / 24 h, Simple mode, phone language change, `LocaleManager` empty or failing, Android 12, string coverage (kusi strings, core mmol / mg/dl), picker previews | guards all of the above; on the r6 code (`3f027ac025`) 8 of its 13 cases fail with "now" | itself |
+
+The lock widget's picker preview (`layout/kusi_widget_lock_preview.xml`) is unchanged: `3bc97d5f93` shrank it for a
+192 x 99 dp box, reverted in `8b3383ea59`. LockStar's picker on the S24 gives it about 270 x 139 dp (screenshot), where
+it fits. On the S24 the lower ring of the last "%" of "Im Ziel 24 h 94 %" is cut along an arc: the rounded corner of the
+picker box (about 27 dp), with the last line about 4 dp above the box's bottom edge and 8 dp from its right edge. The fix
+(about 8 dp clear at that corner) belongs to the lock widget clipping audit (r8-lockwidget), which edits this file; it
+needs a look at the picker on the phone, Robolectric has no host corner.
+
+Merges: with `kusi/4.0.0-r8-lockwidget` (at `25866829af`) and `kusi/4.0.0-r8-homewidget` (at `37800272c3`) without
+conflict; all three merged: `:kusi:widgets:testDebugUnitTest` 203 tests, 0 failures, `LockWidgetClipAuditTest` included
+(it renders the moved "seit …" line at 192 x 99 in German too). After that merge `itemsBelowPillWord` estimates with the
+system font scale, also where r8-lockwidget's `fit` shrank the model (`Model.fontScale`): it then over-estimates, i.e.
+moves the line rather than leave something out.
+
+Not changed: the activities. The bolus explanation and the calculator follow the AAPS language, as in 3.4
+(`TranslatedDaggerAppCompatActivity`): English with AAPS on "en". The configuration screen (`KusiWidgetConfigureActivity`,
+a plain `Activity`) is English with AAPS on "en" too; in 3.4 it was German on a German phone (`DaggerActivity` without
+the language wrap). Owner decision.
+
+Not changed either (core, not kusi): the five stock 4.x widgets of the real build (`app.aaps.ui.widget.Widget`,
+`BgGraphWidget`, `CompactBgWidget`, `GlucoseCircleWidget`, `SmallWidget`; the test app removes them). Their texts come
+from `rh.gs` / `dateUtil.minAgo(rh, …)`, so they follow the AAPS language: English with AAPS on "en". The owner's placed
+3.4 home widget (component `app.aaps.ui.widget.Widget`) becomes the stock 4.x widget at the in-place update, so it is
+English until "AAPS kusi" is placed (switch checklist step 13).

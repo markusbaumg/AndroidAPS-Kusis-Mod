@@ -41,7 +41,10 @@ object LockWidgetRenderer {
         }
     }
 
-    /** Texts in the system language (like Widget.gs), not the AAPS language setting */
+    /**
+     * Every text the lock widget sets from code. [ctx] must be in the phone's language (KusiWidgetLanguage.context), like
+     * the home widget's texts and the labels the host resolves, not in the AAPS language setting.
+     */
     fun texts(ctx: Context): Texts = Texts(
         pillLow = ctx.getString(R.string.kusi_lock_widget_pill_low),
         pillHigh = ctx.getString(R.string.kusi_lock_widget_pill_high),
@@ -68,7 +71,8 @@ object LockWidgetRenderer {
         carbsLabel = ctx.getString(R.string.kusi_lock_widget_carbs),
         carbs = ctx.getString(R.string.kusi_lock_widget_carbs_value),
         tirLabel = ctx.getString(R.string.kusi_lock_widget_tir),
-        percent = ctx.getString(R.string.kusi_lock_widget_percent)
+        percent = ctx.getString(R.string.kusi_lock_widget_percent),
+        badge = ctx.getString(R.string.kusi_widget_badge)
     )
 
     private fun arrowIcon(a: Arrow): Int = when (a) {
@@ -150,7 +154,7 @@ object LockWidgetRenderer {
         } else views.setViewVisibility(R.id.lock_arrow_box, View.GONE)
 
         // KUSI: test app. "TEST" in front of the meta line when the build sets kusi_widget_badge (empty in the real build)
-        val badge = ctx.getString(R.string.kusi_widget_badge)
+        val badge = texts.badge
         val meta = if (badge.isEmpty()) model.meta else listOf(Run("$badge  ", KusiWidgetBadge.COLOR, Weight.MEDIUM)) + (model.meta ?: emptyList())
         setLine(views, R.id.lock_meta, meta, spec.metaSp, fontScale)
         setLine(views, R.id.lock_line3, model.line3, spec.line3Sp, fontScale)

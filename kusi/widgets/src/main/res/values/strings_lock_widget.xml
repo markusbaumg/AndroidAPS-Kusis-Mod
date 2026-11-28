@@ -30,7 +30,8 @@
     <string name="kusi_lock_widget_carbs_value" translatable="false">%1$s g</string>
     <string name="kusi_lock_widget_tir">In range 24 h</string>
     <string name="kusi_lock_widget_percent" translatable="false">%1$s %%</string>
-    <string name="kusi_lock_widget_preview_bg">6.4</string>
-    <string name="kusi_lock_widget_preview_meta">now  ·  IOB 1.20 U</string>
+    <!-- picker preview: the decimal comma the widget shows in every language -->
+    <string name="kusi_lock_widget_preview_bg">6,4</string>
+    <string name="kusi_lock_widget_preview_meta">now  ·  IOB 1,20 U</string>
     <string name="kusi_lock_widget_preview_tir" formatted="false">In range 24 h  94 %</string>
 </resources>

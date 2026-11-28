@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: phone widgets, picker preview only (kusi_widget_preview.xml). A full time in range fill in the in-range green;
+     the preview gives it its length by layout weight, the live widget uses kusi_widget_meter_fill with a level. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="2dp" />
+    <solid android:color="@color/kusi_widget_glass_in" />
+</shape>
