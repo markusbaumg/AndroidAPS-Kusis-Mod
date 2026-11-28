@@ -946,3 +946,33 @@ Sp widths do not help: since Android 14 sp from 30 up does not grow with the fon
 301 cases per run (43 states), 0 findings in all 7 runs; quick bolus 378 per run, 0 findings. At 406 x 207 and 1.0 all
 39 old states are pixel-identical to r6 (de and en); at 1.0 and 1.15 the only changed renders at any size are the
 re-wrapped "no data since yesterday" states at 340 / 360 dp.
+<!-- from track r9-objectives-badge -->
+
+# KUSI patches: track r9-objectives-badge (28 Nov, no Objectives item in the bottom bar)
+
+Branch `kusi/4.0.0-r9-objectives-badge` (from `integration/kusi-4.0.0-r7` at `2d30cc1ece`). Display only: the objective
+counts, `ObjectivesPlugin`, its constraints, the Objectives screen, dosing and the loop are not touched. Owner request
+after the r7 switch: the bottom bar of the main screen showed "Objectives 9/10" with a warning badge, although this
+build never restricts anything through the Objectives (track objectives-off, `KusiObjectives.restrictionsOff = true`).
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `ui/src/commonMain/.../compose/main/OverviewScreen.kt` | `showObjectivesSetup` | hook: one and-term appended (`&& KusiObjectivesBadge.bottomBarItemAllowed()`, fully qualified, no import), marked `// KUSI: objectives-badge`; the stock line before it only gets a trailing `&&`; logic in the new `ui/.../kusi/KusiObjectivesBadge.kt` | the item, its "9/10" badge and its spoken progress all follow `showObjectivesSetup`, so one term hides all three. The port's own terms stay as they are | `KusiObjectivesBadgeTest` (`:ui:testAndroidHostTest`; its hook case fails without the hook) |
+
+New files (no core touch): `ui/src/commonMain/kotlin/app/aaps/ui/kusi/KusiObjectivesBadge.kt`,
+`ui/src/androidHostTest/kotlin/app/aaps/ui/kusi/KusiObjectivesBadgeTest.kt`.
+
+Why a flag in `:ui`: `:ui` must not depend on `:plugins:constraints`, so it cannot read `KusiObjectives.restrictionsOff`.
+`KusiObjectivesBadge.OBJECTIVES_NEVER_RESTRICT` mirrors it, and `KusiObjectivesBadgeTest` reads the switch's source
+(`../plugins/constraints/.../objectives/kusi/KusiObjectives.kt`) and fails when the two differ. Moving the switch to a
+core module both can see would have changed the constraints module; this way it stays as it is.
+
+The Objectives screen stays reachable: Configuration (drawer) > Constraints > Objectives, the search, and the
+quick-launch toolbar (which can carry it as a button).
+
+Revert: set `OBJECTIVES_NEVER_RESTRICT` to `false` (stock condition alone decides), or drop the appended term. If the
+stock restrictions come back (`restrictionsOff = false`), `KusiObjectivesBadgeTest` asks for the flag to follow.
+
+Port update: if upstream renames `showObjectivesSetup` or moves the bottom-bar objectives logic out of `OverviewScreen`,
+`KusiObjectivesBadgeTest` fails with "val showObjectivesSetup not found"; re-apply the term where the item's condition
+now is.
