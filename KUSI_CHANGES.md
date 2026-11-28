@@ -16,7 +16,7 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 **Legend**
 
 - ⚠️ This change can affect how much insulin is given, or when. Read it before you install.
-- **4.x**: in this branch (integration round 6 of the AAPS 4 line).
+- **4.x**: in this branch (integration round 7 of the AAPS 4 line).
 - **in flight**: on a work branch, not merged yet. It may change or be dropped.
 - **3.4 only**: was in the 3.4 build of this mod and is not ported.
 - **stock 4.0.0**: was a 3.4 change of this mod that AAPS 4.0.0 now has itself.
@@ -35,7 +35,7 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Loop health | Loop-not-running alarm | | 4.x |
 | History | Cleanup keeps records still in force; retention setting | ⚠️ | 4.x |
 | AutoISF inputs | SMB delivery ratio 0.2; exercise target unit and range; watch-step guards; SMB-minutes limit 600; automation states fail safe | ⚠️ | 4.x |
-| Update from 3.4 | Libre correction, history days, face and widget names, versionCode 1600 | ⚠️ | 4.x; more in flight |
+| Update from 3.4 | Libre correction, history days, face and widget names, widget tint and amounts, graph setup, overview buttons, versionCode 1600 | ⚠️ | 4.x |
 | Upstream fixes | 17 upstream commits from AndroidAPS `dev`; DASH 16.15 U bolus | ⚠️ | 4.x |
 | Battery | NSClient wake lock, UKF save rate, phone sensors, xDrip status line, watch | ⚠️ | 4.x |
 | Logs | Token masking, log file fallback, 7 days / 500 MB, AUTOISF log tag | | 4.x |
@@ -61,17 +61,14 @@ after the update, so you have to place "AAPS kusi" again.
 - **Statistics:** time-in-range bars for 24 h, 7 days and 30 days, with the same rule as the
   statistics screen and a 90 % goal tick; IOB, COB, insulin over 24 h; 14-day mean glucose and an
   HbA1c estimate. They are computed off the main thread, at most every 15 minutes.
-- **States:** an old reading is greyed and struck through with an amber age, a low always takes over
-  the widget, and the no-data states stay calm.
+- **States:** an old reading is greyed and smaller, without its arrow, and its age turns amber; a low
+  always takes over the widget, and the no-data states stay calm.
 - **Read-only:** the ISF shown comes from the last loop result. The widget never asks for a fresh ISF,
   because that would run AutoISF.
 
-*Screenshot to follow.*
+See the [README](README.md#home-widget-aaps-kusi) for the widget, its parts and its states.
 
 ### Lock-screen widget (4.x)
-
-<img src="docs/kusi/img/lock-widget-preview.webp" width="240" align="right"
-     alt="Lock-screen widget picker preview: 6.4 with a flat arrow, now, IOB 1.20 U, in range 24 h 94 %">
 
 Called "AAPS lock screen" in the widget list. It is made for Samsung Good Lock LockStar and sits under
 the lock-screen clock.
@@ -90,11 +87,8 @@ See the [README](README.md#lock-screen-widget) for the states on dark and bright
 
 ### Watch faces AAPS Halo, AAPS Glass, AAPS Orbit (4.x)
 
-<p>
-  <img src="docs/kusi/img/watch-halo.webp" width="200" alt="AAPS Halo watch face, in range 7.1">
-  <img src="docs/kusi/img/watch-glass.webp" width="200" alt="AAPS Glass watch face, in range 7.1">
-  <img src="docs/kusi/img/watch-orbit.webp" width="200" alt="AAPS Orbit watch face, in range 7.1">
-</p>
+<img src="docs/kusi/img/watch-faces.webp" width="100%"
+     alt="The three watch faces Halo, Glass and Orbit, each showing 6.4 steady with IOB 1.25 U, 12 g carbs and the loop 1 minute ago">
 
 Three watch faces drawn natively on the canvas, built on one shared design system: BG age, range,
 loop health, phone link and warnings look the same on all three.
@@ -113,8 +107,8 @@ loop health, phone link and warnings look the same on all three.
 - The stock faces cannot draw a bolus tap or a real always-on design, and a custom watch face (CWF)
   cannot either. That is why these are native faces.
 
-The faces are in English and German; the screenshots show a watch set to German. See the
-[README](README.md#highlights) for all states.
+The faces are in English and German. See the
+[README](README.md#watch-faces-halo-glass-and-orbit) for all states.
 
 ### Real loop run time on the watch (4.x)
 
@@ -146,7 +140,7 @@ faces then fall back to the stock time with wider limits.
 ### Watch: confirm screen with effect, timing and warnings (4.x)
 
 <img src="docs/kusi/img/watch-confirm.webp" width="240" align="right"
-     alt="Watch confirm screen for a 0.50 U bolus: about −1.2 mmol/L, IOB 1.25 to 1.75 U, carbs covered about 6.5 g">
+     alt="Watch confirm screen for a 0.50 U bolus: lowers BG by about 1.8 mmol/L, IOB 1.25 to 1.75 U, covers about 5 g of carbs">
 
 - **Warning chips:** low, falling, old data, no BG, recent bolus, near max, limited. The confirm page
   names the top warning and tints the tick.
@@ -308,10 +302,11 @@ after the update, or a stale correction would be applied to a new sensor.
   correction (above). Each runs once, never overwrites a choice made on 4.x and never throws.
 - **Upstream fixes that matter here:** the insulin of a 3.x backup is added on import, and an SMS
   Communicator that was enabled in 3.x stays enabled (section 7).
-- **In flight:**
-  - The new home widget starts with the 3.4 widget's tint and quick-bolus amounts. This is a dosing
-    change because of the amounts (`kusi/4.0.0-r7-widget-carryover`).
-  - Widget texts follow the phone language instead of the AAPS language (same branch).
+- **Also carried over (4.x, integration round 7):**
+  - ⚠️ The new home widget starts with the 3.4 widget's tint and quick-bolus amounts. This is a
+    dosing change because of the amounts (`kusi/4.0.0-r7-widget-carryover`).
+  - Widget texts follow the phone language instead of the AAPS language (same branch, and
+    `kusi/4.0.0-r8-language`).
   - The 3.4 overview graph setup, including the AutoISF factor graphs, becomes the 4.x graph setup
     once (`kusi/4.0.0-r7-display-settings`).
   - The 3.4 overview buttons (Insulin, Carbs, Wizard) become the 4.x quick-launch toolbar once
@@ -511,7 +506,7 @@ shows up. So this mod does not make the port identical to AutoISF 3.2.1.
 - **Lock-screen widget** placement is specific to Samsung Good Lock LockStar.
 - **Widget quick bolus** on 4.x has not been tested on a device and is off.
 - **Language:** the texts this mod adds exist in English and German only; other languages fall back
-  to English. Some stock AAPS 4 watch strings have no German yet (in flight).
+  to English. This mod adds German for the stock AAPS 4 watch strings that the port had none for.
 - **DASH and daylight saving:** see section 8.
 - **NSClient wake lock:** see section 9.
 - **Version check off:** inherited from the port. There is no notice when a newer build exists.
@@ -524,12 +519,7 @@ Work branches that are not merged into this branch. The list will change.
 
 | Branch | What | |
 |---|---|---|
-| `kusi/4.0.0-r7-widget-carryover` | New home widget starts with the 3.4 tint and quick-bolus amounts; widget texts in the phone's language | ⚠️ |
-| `kusi/4.0.0-r8-language` | The same, plus widget previews (work in progress) | ⚠️ |
-| `kusi/4.0.0-r7-display-settings` | 3.4 overview graph setup carried over once | |
-| `kusi/4.0.0-r8-quicklaunch` | 3.4 overview buttons carried onto the quick-launch toolbar once | |
-| `kusi/4.0.0-r8-homewidget`, `kusi/4.0.0-r8-lockwidget` | No clipped text at large system fonts or in small slots (work in progress) | |
-| `kusi/4.0.0-r8-wear-polish` | German for stock watch strings, face settings in the watch locale, a debug-only data injector for emulator tests | |
+| `kusi/4.0.0-simple-home` | Calm home: an optional, minimal start screen (designed; a first read-only step, off by default) | |
 | `kusi/4.0.0-r4-loop-before-graph` | Loop right after IOB/COB; graph-only work only while someone looks | ⚠️ |
 | `kusi/4.0.0-r6-ns-bolus` | Carbs uploaded to Nightscout as "Carb Correction" | ⚠️ |
 | `kusi/4.0.0-r2-real-replay` | Replay of logged 3.4 loop runs (test only; reads data from outside the repo) | |

@@ -121,6 +121,8 @@ class WatchfaceRenderHarness {
          * state's own status then carries openApsStatus = -1, as the 4.x phone sends after a run that changed nothing.
          */
         val lastEnactAgoMin: Int? = null,
+        /** Language of the phone that formats the display strings (decimal separator); null: the same as [lang]. */
+        val phoneLang: String? = null,
         val data: (now: Long) -> ComplicationData
     )
 
@@ -343,7 +345,120 @@ class WatchfaceRenderHarness {
         },
         RenderState("tbr_tt_ball", ball = Ball.IDLE) { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, tt = "8.0", ttLevel = 2, basal = "120%")) },
         RenderState("zero_basal_kh_tt") { now -> data(now, 6.4, "→", "+0.1", 0, st = status(now, cob = "24g", tt = "8.0", ttLevel = 2, basal = "0.00 U/h")) }
-    ) + aodStates()
+    ) + aodStates() + showStates()
+
+    // ------------------------------------------------------------------ README showcase (synthetic story)
+
+    /*
+     * README showcase (docs/kusi/showcase/README.md, "The synthetic story"): one synthetic afternoon, Thu 26 Nov 2026
+     * 14:27, mmol/L, profile basal 0.75 U/h, target 5.5, watch battery 82 %. Every value of the show_ states is set here,
+     * none comes from the states above. Ids start with "show_" (WATCHFACE_RENDER_ONLY=show_ renders only these).
+     */
+
+    /** S1: a calm afternoon (3 h, 5' apart, oldest first): flat before noon, a lunch bump to 8.1, back to 6.4. */
+    private val showCalm = listOf(
+        5.7, 5.8, 5.8, 5.7, 5.6, 5.6, 5.7, 5.8, 5.8, 5.9, 5.9, 6.0,
+        6.2, 6.6, 7.1, 7.6, 7.9, 8.1, 8.0, 7.8, 7.5, 7.2, 6.9, 6.6,
+        6.4, 6.3, 6.2, 6.1, 6.1, 6.0, 6.0, 6.1, 6.2, 6.3, 6.3, 6.4
+    )
+    private val showCalmForecast = listOf(6.4, 6.4, 6.3, 6.3, 6.2, 6.2, 6.1, 6.1, 6.0, 6.0, 6.0, 5.9)
+
+    /** S2: high and rising (+0.4 per 5') after a snack 40' ago. */
+    private val showRising = listOf(
+        6.3, 6.2, 6.2, 6.1, 6.1, 6.0, 6.0, 6.1, 6.1, 6.2, 6.2, 6.1,
+        6.1, 6.0, 6.0, 6.1, 6.2, 6.2, 6.3, 6.4, 6.6, 6.9, 7.2, 7.6,
+        8.0, 8.4, 8.8, 9.2, 9.6, 10.0, 10.4, 10.8, 11.2, 11.6, 12.0, 12.4
+    )
+    private val showRisingForecast = listOf(12.6, 12.8, 12.9, 13.0, 13.0, 12.9, 12.8, 12.6, 12.4, 12.1, 11.8, 11.5)
+
+    /** S3: low and falling (-0.3 per 5'), the loop has held the basal at 0 for 25'. */
+    private val showFalling = listOf(
+        6.2, 6.3, 6.3, 6.2, 6.2, 6.1, 6.1, 6.0, 6.0, 6.1, 6.0, 5.9,
+        5.9, 5.8, 5.8, 5.7, 5.7, 5.6, 5.6, 5.5, 5.5, 5.4, 5.3, 5.2,
+        5.1, 5.0, 4.9, 4.8, 4.6, 4.5, 4.3, 4.2, 4.0, 3.9, 3.7, 3.4
+    )
+    private val showFallingForecast = listOf(3.2, 3.1, 3.0, 3.0, 3.1, 3.2, 3.4, 3.6, 3.8, 4.0, 4.2, 4.4)
+
+    /** The phone's status of the story: every field explicit. The loop ran [loopAgeMin] minutes ago (kusi lastLoopRunAt). */
+    private fun showStatus(
+        now: Long, loopAgeMin: Int = 1, iob: String = "1.25", iobDetail: String = "(1.05|0.20)", cob: String = "12g",
+        basal: String = "0.75 U/h"
+    ): EventData.Status {
+        val loopAt = now - loopAgeMin * 60_000L
+        return EventData.Status(
+            dataset = 0, externalStatus = "", iobSum = loc(iob), iobDetail = loc(iobDetail), cob = cob, currentBasal = loc(basal),
+            battery = "80", rigBattery = "", openApsStatus = loopAt, bgi = loc("-0.2"), batteryLevel = 1, patientName = "",
+            tempTarget = loc("5.5"), tempTargetLevel = 0, reservoirString = "120U", reservoir = 120.0, reservoirLevel = 0,
+            loopMode = CLOSED, lastLoopRunAt = loopAt
+        )
+    }
+
+    /** Story data: [history] ends at the current value, read [ageMin] minutes ago; [forecast] is the phone's main prediction. */
+    private fun show(
+        now: Long, history: List<Double>, arrow: String, delta: String, level: Long, st: EventData.Status, ageMin: Int = 1,
+        forecast: List<Double> = emptyList(), temps: List<EventData.TreatmentData.TempBasal> = emptyList(),
+        boluses: List<EventData.TreatmentData.Treatment> = emptyList()
+    ): ComplicationData {
+        val (b, g) = bg(now, history.last(), arrow, delta, level, ageMin, history = history)
+        val preds = ArrayList(forecast.mapIndexed { k, v ->
+            b.copy(timeStamp = b.timeStamp + (k + 1) * 5 * 60_000L, sgv = v * 18.0, sgvString = loc("%.1f".format(Locale.US, v)), color = 0xFFAA82FF.toInt())
+        })
+        return ComplicationData(
+            bgData = b, graphData = g, statusData = st, lastUpdateTimestamp = now,
+            treatmentData = EventData.TreatmentData(ArrayList(temps), ArrayList(), ArrayList(boluses), preds)
+        )
+    }
+
+    /** S1 in range: 6.4 →, +0.1, 1'; IOB 1.25 (1.05 | 0.20); COB 12 g; loop 1'; no temp basal. */
+    private val showS1: (Long) -> ComplicationData = { now -> show(now, showCalm, "→", "+0.1", 0, showStatus(now), forecast = showCalmForecast) }
+
+    /** S2 high and rising: 12.4 ↗, +0.4; IOB 2.10; COB 30 g; SMB 0.40 U 3' ago (loop 3'); temp basal 1.40 U/h. */
+    private val showS2: (Long) -> ComplicationData = { now ->
+        show(
+            now, showRising, "↗", "+0.4", 1, showStatus(now, loopAgeMin = 3, iob = "2.10", iobDetail = "(1.72|0.38)", cob = "30g", basal = "1.40 U/h"),
+            forecast = showRisingForecast,
+            temps = listOf(EventData.TreatmentData.TempBasal(now - 3 * 60_000L, 1.40, now + 27 * 60_000L, 1.40, 1.40)),
+            boluses = listOf(EventData.TreatmentData.Treatment(now - 3 * 60_000L, 0.40, 0.0, isSMB = true, isValid = true))
+        )
+    }
+
+    /** S3 low and falling: 3.4 ↓, -0.3; IOB 0.40; COB 0 g; temp basal 0 U/h for 25'. */
+    private val showS3: (Long) -> ComplicationData = { now ->
+        show(
+            now, showFalling, "↓", "-0.3", -1, showStatus(now, iob = "0.40", iobDetail = "(0.52|-0.12)", cob = "0g", basal = "0.00 U/h"),
+            forecast = showFallingForecast,
+            temps = listOf(EventData.TreatmentData.TempBasal(now - 25 * 60_000L, 0.0, now + 5 * 60_000L, 0.0, 0.0))
+        )
+    }
+
+    /** S5 old reading: the S1 values, read 17' ago, the loop 17' ago. */
+    private val showS5: (Long) -> ComplicationData = { now -> show(now, showCalm, "→", "+0.1", 0, showStatus(now, loopAgeMin = 17), ageMin = 17, forecast = showCalmForecast) }
+
+    /** S6 no data: the S1 values, last reading 45' ago (loop 45'). */
+    private val showS6: (Long) -> ComplicationData = { now -> show(now, showCalm, "→", "+0.1", 0, showStatus(now, loopAgeMin = 45), ageMin = 45) }
+
+    /** S7 loop late: the S1 values, the last loop run 23' ago. */
+    private val showS7: (Long) -> ComplicationData = { now -> show(now, showCalm, "→", "+0.1", 0, showStatus(now, loopAgeMin = 23), forecast = showCalmForecast) }
+
+    private fun showStates(): List<RenderState> {
+        val story = listOf("s1" to showS1, "s2" to showS2, "s3" to showS3, "s5" to showS5, "s6" to showS6, "s7" to showS7)
+        val faces = listOf("en", "de").flatMap { lang ->
+            story.map { (id, d) -> RenderState("show_${id}_$lang", lang = lang, clock = SHOW_CLOCK, data = d) } +
+                listOf("s1" to showS1, "s3" to showS3, "s5" to showS5).map { (id, d) ->
+                    RenderState("show_aod_${id}_$lang", lang = lang, mode = Mode.AMBIENT, clock = SHOW_CLOCK, data = d)
+                }
+        }
+        // the opt-in bolus ball in picker mode (B5, B6); S11: the phone out of reach
+        val ball = listOf(
+            RenderState("show_ball_picker_en", lang = "en", ball = Ball.IDLE, picker = true, clock = SHOW_CLOCK, data = showS1),
+            RenderState("show_ball_picker_armed_en", lang = "en", ball = Ball.ARMED, picker = true, clock = SHOW_CLOCK, data = showS1),
+            RenderState("show_s11_ball_picker_en", lang = "en", ball = Ball.IDLE, picker = true, phoneReachable = false, clock = SHOW_CLOCK, data = showS1)
+        )
+        // the hero: the watch in English next to the home widget, whose numbers always carry a decimal comma; the phone
+        // formats the display strings, so a phone with a comma locale sends "6,4" to an English watch
+        val hero = listOf(RenderState("show_hero_s1_en", lang = "en", phoneLang = "de", clock = SHOW_CLOCK, data = showS1))
+        return faces + ball + hero
+    }
 
     /** The cases the always-on look must handle, as (id, mode, ball-free data). */
     private fun aodCases(): List<Triple<String, Mode, (Long) -> ComplicationData>> = listOf(
@@ -426,7 +541,7 @@ class WatchfaceRenderHarness {
                 edgeHit(bmp)?.let { edgeHits += "${face.id}/${s.id}: $it" }
                 // the always-on look is black and white only: every lit pixel a grey (R = G = B within a tolerance)
                 if (s.mode != Mode.INTERACTIVE) colourPixel(bmp)?.let { colourHits += "${face.id}/${s.id}: $it" }
-                if (s.id.startsWith("aod_") && s.px == 450) {
+                if ((s.id.startsWith("aod_") || s.id.startsWith("show_aod_")) && s.px == 450) {
                     if (litIn(bmp, 150, 300, 100, 160) < 200) aodTimeMisses += "${face.id}/${s.id}"
                     val top = litIn(bmp, 0, 450, 15, 56)
                     val bottom = litIn(bmp, 0, 450, 405, 431)
@@ -492,6 +607,15 @@ class WatchfaceRenderHarness {
         PickerState("input_locked", allow15 = true, openForMs = 200L, data = pickerIn),
         PickerState("en_normal_3", lang = "en", allow15 = true, data = pickerIn),
         PickerState("en_sent_waiting", lang = "en", allow15 = true, tap = 0.5, data = pickerIn)
+    ) + showPickerStates()
+
+    /** README showcase: the picker with the story (max bolus 2.0, 1.5 switched on); guards with S3, S5 and max 1.0. */
+    private fun showPickerStates(): List<PickerState> = listOf(
+        PickerState("show_picker_en", lang = "en", allow15 = true, maxBolus = 2.0, data = showS1),
+        PickerState("show_picker_sent_en", lang = "en", allow15 = true, maxBolus = 2.0, tap = 0.5, data = showS1),
+        PickerState("show_picker_low_en", lang = "en", allow15 = true, maxBolus = 2.0, data = showS3),
+        PickerState("show_picker_over_max_en", lang = "en", allow15 = true, maxBolus = 1.0, data = showS1),
+        PickerState("show_picker_old_en", lang = "en", allow15 = true, maxBolus = 2.0, data = showS5)
     )
 
     @Test
@@ -626,7 +750,7 @@ class WatchfaceRenderHarness {
         val now = System.currentTimeMillis()
         // 4.x: the valid enact received before this state's -1 status, as the faces persist it
         s.lastEnactAgoMin?.let { sp.putLong(LoopTimeMemory.KEY, now - it * 60_000L) }
-        phoneGerman = s.lang == "de"
+        phoneGerman = (s.phoneLang ?: s.lang) == "de"
         val d = s.data(now)
         val guard: BolusRequestGuard = when (wf) {
             is HaloWatchface  -> wf.prepareOffline(d)
@@ -803,6 +927,9 @@ class WatchfaceRenderHarness {
 
         /** Shown clock: Sat 17 Oct 2026, 14:27 (ages use the real clock). */
         private val SHOWN_TIME: ZonedDateTime = ZonedDateTime.of(2026, 10, 17, 14, 27, 0, 0, ZONE)
+
+        /** README showcase clock: Thu 26 Nov 2026, 14:27. */
+        private val SHOW_CLOCK: ZonedDateTime = ZonedDateTime.of(2026, 11, 26, 14, 27, 0, 0, ZONE)
     }
 }
 

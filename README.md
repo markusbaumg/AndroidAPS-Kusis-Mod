@@ -1,20 +1,473 @@
 <h1 align="center">AndroidAPS · Kusi's Mod</h1>
 
-<p align="center"><b>This is how good AAPS could look.</b></p>
+<p align="center"><b>My personal take on how AAPS could look.</b></p>
 
 <p align="center">
-An unofficial mod of AndroidAPS 4.0.0 with AutoISF 3.2.1. It adds a glass home widget, a lock-screen
-widget, three native watch faces and a watch bolus flow that shows what a dose will do before you
-confirm it. The loop runs on every 1-minute reading.
+An unofficial mod of AndroidAPS 4.0.0 with AutoISF 3.2.1, designed screen by screen: a glass home
+widget, a lock-screen widget, three native watch faces and a watch bolus flow that shows what a dose
+will do. Underneath, the loop runs on every 1-minute reading.
 </p>
 
 <p align="center">
-  <img src="docs/kusi/img/watch-faces.webp" width="100%"
-       alt="The three watch faces of this mod side by side: AAPS Halo, AAPS Glass and AAPS Orbit, each showing a glucose of 7.1 mmol/L, flat trend, IOB, carbs and loop age">
+  <img src="docs/kusi/img/hero.webp" width="100%"
+       alt="The AAPS kusi home widget on a phone next to the Halo, Glass and Orbit watch faces, all showing the same calm moment: 6,4 and steady, +0,1, IOB 1,25 U, loop 1 minute ago">
 </p>
-<p align="center"><sub>Wear OS emulator, synthetic data, watch set to German.</sub></p>
+
+<p align="center">
+  <a href="#the-showcase">Showcase</a> ·
+  <a href="#how-it-is-designed">How it is designed</a> ·
+  <a href="#under-the-hood">Under the hood</a> ·
+  <a href="#safety-notice">Safety</a> ·
+  <a href="#build-it-yourself">Build</a> ·
+  <a href="#credits">Credits</a>
+</p>
+
+<p align="center"><sub>Every image on this page uses synthetic data. The widgets and watch faces are rendered
+from their real code (<a href="docs/kusi/showcase/README.md">how</a>); Calm home is shown as design mock-ups.</sub></p>
+
+> [!CAUTION]
+> **This is an unofficial personal build. It is not a medical device, and it can dose insulin.**
+> The AAPS Objectives are switched off, and it has been tested on one setup only.
+> Read the [full safety notice](#safety-notice) before you build or install anything.
 
 ---
+
+## The showcase
+
+AAPS can do a great deal, and its screens show a great deal. This mod asks a different question:
+**what do you need to see in one second?** It keeps everything AAPS and AutoISF do, and changes what
+you meet on the home screen, under the lock-screen clock and on your wrist. Every surface shares the
+same meanings: green is in range, amber and red warn, and every warning also carries a word or a
+shape.
+
+### Home widget "AAPS kusi"
+
+<img src="docs/kusi/img/home-widget-hero.webp" width="100%"
+     alt="The AAPS kusi home widget on two phones: in range 6,4 on a dark wallpaper in English, and high 12,4 rising with a temp basal chip of 1,40 U/h on a bright wallpaper in German; on the right the widget enlarged">
+
+A frosted-glass card that sits well on any wallpaper. One big number with its trend and age, and
+around it only what helps you decide: what the loop is working with, how the last days went and what
+is on board. You place it as **"AAPS kusi"** next to the stock AAPS widgets, which stay. The glass tint
+is adjustable.
+
+<img src="docs/kusi/img/home-widget-anatomy.webp" width="100%"
+     alt="Anatomy of the home widget with eight numbered parts, listed in the text below">
+
+1. **Profile and target.** A temp target turns blue and shows its time left.
+2. **ISF of the last loop run**, with the AutoISF factor when it is not 1.
+3. **Basal chip**, only when basal differs from the profile.
+4. **Glucose, arrow and age**, large, in the colour of its range.
+5. **Time in range** for 24 h, 7 days and 30 days, by the same rule as the statistics screen. A bar
+   turns green only from the 90 % goal: green has to be earned.
+6. **IOB, carbs and insulin over 24 h.**
+7. **Mean glucose and HbA1c estimate** over 14 days.
+8. **Calculator.** It opens the stock bolus wizard after app protection.
+
+<img src="docs/kusi/img/home-widget-states.webp" width="100%"
+     alt="Six states of the home widget: in range 6,4 steady; high 12,4 rising with a temp basal chip; low 3,4 falling with the chip 0 U/h for 25 minutes and muted meters; a 17-minute-old reading, greyed with its age in amber; loop paused with 1 h 30 left; temp target 8,0 in blue with 1 h 05 left">
+
+- **In range is calm.** A green number, quiet glass, nothing extra.
+- **A low takes over.** The number turns red, the meters step back, and the chip says that the pump
+  is at 0 U/h and for how long.
+- **An old reading never looks current.** It turns grey and smaller, loses its arrow and the ISF, and
+  its age turns amber.
+- **States are said in words.** "Paused, 1 h 30 left" instead of an icon you have to learn.
+- **Read-only.** The ISF comes from the last loop result; the widget never runs AutoISF for display.
+- ⚠️ **A quick-bolus pill is compiled in, but switched off** in this build until it has been tested on
+  a device.
+
+<details>
+<summary><b>Four launcher sizes</b></summary>
+<br>
+
+<img src="docs/kusi/img/home-widget-sizes.webp" width="100%"
+     alt="The same widget at four launcher sizes: 406 × 207, 406 × 321, 360 × 170 and 340 × 200 dp">
+
+The layout gives up the least important parts first: a low widget drops the mean and the
+calculator, a narrow one the calculator.
+
+</details>
+
+### Lock-screen widget
+
+<img src="docs/kusi/img/lock-screen-hero.webp" width="100%"
+     alt="Two lock screens with the AAPS widget under the clock: 6,4 steady with IOB 1,25 U on a dark wallpaper in English, and TIEF 3,4 falling with basal 0 U/h on a bright wallpaper in German; on the right size L, with carbs and time in range">
+
+Glucose, trend and IOB under the clock, readable without unlocking. It has **no buttons**, so any
+treatment still needs an unlocked phone.
+
+<img src="docs/kusi/img/lock-widget-states.webp" width="100%"
+     alt="Lock-screen widget states, each labelled with its size. On a dark wallpaper: in range, LOW, urgent LOW with a doubled outline, OLD with last in range, NO DATA since 13:42 and the loop 23 minutes ago in amber at size S; HIGH with a basal line and a temp target line at size M, with larger digits. On a bright wallpaper with ink type: in range, LOW, urgent LOW and OLD at size S">
+
+- **A word for every state that matters.** LOW, OLD and NO DATA at every size; an urgent low gets a
+  doubled outline; HIGH whenever the slot has room for it (sizes M and L, which also have larger
+  digits).
+- **One extra line, only when it matters:** a late loop, a temp target, an unusual basal or carbs on
+  board. The large slot adds the 24-hour time in range.
+- **An old value says what it was:** "last in range" or "last low".
+- **It reads the wallpaper.** Light or ink type from the wallpaper colours, and a scrim that follows
+  its brightness.
+- Made for Samsung Good Lock LockStar, in sizes S, M and L. Other lock screens are untested.
+
+### Watch faces: Halo, Glass and Orbit
+
+<img src="docs/kusi/img/watch-faces.webp" width="100%"
+     alt="The three watch faces Halo, Glass and Orbit, each showing 6.4 steady at 14:27 with IOB 1.25 U, 12 g carbs and the loop 1 minute ago">
+
+**Halo** is the calm one: a ring with a glucose gradient, the target band and a 30-minute trend tail.
+Below the number sit carbs, a loop pill and IOB.
+
+**Glass** is frosted. An aurora in the colour of the range glows behind a glass card, and a 3-hour
+sparkline ends in a dotted 45-minute forecast.
+
+**Orbit** puts the loop, IOB, carbs and basal on discs around the dial, plus a temp target when one
+runs.
+
+All three are native faces drawn on the canvas. They share one state model
+([`FaceState`](wear/src/main/kotlin/app/aaps/wear/watchfaces/common/FaceState.kt)), designed from a
+catalogue of 120 states, so they can never disagree about what is happening.
+
+<img src="docs/kusi/img/watch-states.webp" width="100%"
+     alt="Grid of the three faces in five states: in range 6.4; low 3.4 falling with the word LOW; high 12.4 rising; an old reading struck through with no data for 17 minutes; and the last loop run 23 minutes ago">
+
+A low carries a word, an old reading is struck through and loses its colour, and a late loop is
+named with its age. The loop age comes from the phone's real loop run time, so a loop that
+runs without changing anything still looks fresh.
+
+<img src="docs/kusi/img/watch-aod.webp" width="100%"
+     alt="Always-on display on all three faces in black and white: Halo 6.4 with an arrow, Glass 3.4 with the word LOW, Orbit with an old reading struck through and no data for 17 minutes">
+
+Always-on drops every colour and glow, and keeps what you need to read in the dark: the time, the
+number, the arrow, and a word when it matters.
+
+<img src="docs/kusi/img/watch-language.webp" width="100%"
+     alt="The same states with phone and watch in English and with phone and watch in German: Glass shows LOW 3.4 and TIEF 3,4, Orbit shows No data and Keine Daten">
+
+Words follow the watch's language, and numbers arrive the way the phone formats them: in the pairs
+above, phone and watch switch language together. Each face has its own settings screen, reachable
+from the system face editor or from the AAPS watch menu.
+
+### Ask for a bolus from the wrist, and let the phone decide ⚠️
+
+<img src="docs/kusi/img/watch-bolus-flow.webp" width="100%"
+     alt="Bolus request in five steps: the opt-in bolus ball on the face, the first tap arms it, a quick picker with 0.5, 1.0 and 1.5 U, the request is sent and the phone checks it, and the confirm screen with the expected effect">
+
+<img src="docs/kusi/img/watch-confirm.webp" width="360" align="right"
+     alt="Watch confirm screen for a 0.50 U bolus: lowers BG by about 1.8 mmol/L, IOB 1.25 to 1.75 U, covers about 5 g of carbs">
+
+- **Off by default.** Switched on, each face gets a bolus ball. A double tap either asks for a fixed
+  amount (0.5 or 1.0 U) or opens a quick picker (0.5 / 1.0 U, and 1.5 U behind its own switch).
+- **The watch only asks.** It sends the stock bolus pre-check, the same message as the AAPS watch
+  bolus screen. The phone applies its own limits and answers with the standard confirmation, so
+  nothing is delivered from the watch alone.
+- **The confirm screen shows what the dose will do:** the approximate BG drop (dose × profile ISF),
+  IOB before and after, the carbs it covers (dose × IC), delivery time and peak, and warning chips.
+  Everything is marked approximate, and the screen is display-only: it never blocks or changes the
+  confirmation.
+
+<br clear="right">
+
+<img src="docs/kusi/img/watch-bolus-guards.webp" width="100%"
+     alt="Four guards: the picker is blocked while low, the ball switches off when the phone is out of reach, an amount above the max bolus is struck through, and an old reading blocks the picker">
+
+**Guards before anything is sent:** an 800 ms double-tap window and a 5 s cooldown; no ball in
+always-on mode or when Wear control is off on the phone; a disabled ball while the phone is out of
+reach, the data is old or the amount is above max bolus; and in the picker, every amount turns off
+while BG is low or falling fast.
+
+### Coming next: Calm home
+
+<img src="docs/kusi/img/calm-home-preview.webp" width="100%"
+     alt="Three screens of Calm home, an optional minimal start screen: calm and in range, an urgent low at night that owns the screen, and the temporary target sheet, where AAPS asks before anything changes">
+
+An optional start screen for the phone, for the moments when you only want to know that all is well,
+or give insulin without hunting for it. It started from one sentence: *"A very good AAPS with minimal
+information, like we did for the watch."*
+
+- **Read at the top, act at the bottom.** The thumb zone never moves.
+- **Two big buttons:** Insulin and Target.
+- **Everything else is one level away,** behind More or a tap on the thing it belongs to.
+- **Full AAPS is always one tap away.**
+- **A view only.** Every action ends in an existing AAPS dialog, with that dialog's checks and confirm.
+
+<img src="docs/kusi/img/calm-home-safety.webp" width="100%"
+     alt="Four Calm home screens where safety states stay visible: no glucose for 20 minutes with the running temp basal, a pod fault with insulin stopped, the loop not running, and the loop paused by the user with normal basal continuing">
+
+**Never hidden.** A minimal screen must not hide trouble. Old or missing glucose, a pod fault, a loop
+that stopped deciding and a pause are always on screen, each with what the pump delivers right now.
+They cannot be configured away.
+
+Calm home is at the design stage. The screens above are HTML mock-ups, not part of this build. A first,
+read-only step is being built on its own branch, and it will be merged only after review.
+
+---
+
+## How it is designed
+
+### What I do
+
+I build this mod for my own phone and watch, and I care how it feels to live with. I describe what I
+want in plain words, often by voice. Then I run the design like a small studio, with AI doing the
+drawing and the checking: design teams draw competing alternatives, judges score them, a panel of
+simulated testers lives through a day with them, and render audits check every size and both
+languages. I pick, install it at a quiet moment, live with it, and come back with the next round.
+
+Calm home started as a few sentences:
+
+> *"A very good AAPS with minimal information, like we did for the watch … Super simple, minimal …
+> Review what else I could need …, but don't show them: make them hidden. Start from simple to hard."*
+
+That was the whole brief. Everything on this page grew from briefs like it.
+
+### Principles
+
+- **Glanceable in one second.** The number, its arrow and its age come first, large. Everything else
+  is smaller and quieter.
+- **One meaning per colour.** Green is in range. Amber is high, or "look soon". Red is low, or "act
+  now". The home widget, the lock screen and all three faces share these meanings.
+- **Never colour alone.** Every warning also carries a word, a number or a shape: LOW, HIGH, OLD and
+  NO DATA, a doubled outline for an urgent low, a strike-through for an old reading.
+
+  <img src="docs/kusi/img/colour-never-alone.webp" width="100%"
+       alt="Five lock-screen states (HIGH at size M, the others at size S) in colour, in greyscale and as seen with simulated deuteranopia: the words LOW, HIGH and OLD, the doubled outline and the arrows keep them apart where the colours merge">
+
+- **An old value never looks current.** Once a reading is old, it is dimmed or greyed and loses its
+  arrow; the lock screen labels it OLD and the faces strike it through. An old low must not look
+  current, and an old in-range value must not look safe.
+- **Safety states are never hidden.** See [Calm home](#coming-next-calm-home) above.
+- **Quiet until it matters.** Chips and extra lines appear only when they carry news: the basal chip
+  when basal differs from the profile, one extra line on the lock screen, a status slot on the faces
+  that is empty most of the time.
+- **Display only.** Nothing here doses on its own. Every dose ends in a stock AAPS path: the bolus
+  wizard, the stock watch pre-check and confirmation, the existing AAPS dialogs.
+- **The language follows the phone.** The widgets use the phone's language for their words, also when
+  AAPS itself is set to another one (the widgets always use a decimal comma).
+
+### The process
+
+<img src="docs/kusi/img/design-process.webp" width="100%"
+     alt="The design process in seven steps: in my words, research, alternatives, judges, simulated testers, render audits and real use, then back to the start for the next round">
+
+**1 · In my words.** A brief in plain language, spoken or typed.
+
+**2 · Research.** For Calm home: three reports (other diabetes apps and platform guidelines, the AAPS 4
+code, user needs), drawn from [17 groups of external sources](docs/kusi/design-record.md#research), from
+CamAPS FX, Loop and Trio to Material 3, Nielsen Norman Group and work on colour blindness and alarm
+fatigue.
+
+**3 · Alternatives.** Never just one design. Calm home had five competing designs. The home widget and
+each watch face went through several rounds.
+
+**4 · Judges.** Three judges score the alternatives for safety, UX and feasibility, weighted 0.5,
+0.3 and 0.2. Safety decides. For Calm home, the design the UX judge liked best lost, partly because it
+told the user that a loop suspend means no insulin, which is not true in AAPS 4. The winner then takes
+the best ideas of the others, and every declined idea is written down with its reason. One example: a
+forecast fan was declined because it looks like a confidence interval that AAPS does not compute. The
+[scores, the grafts and the declined ideas](docs/kusi/design-record.md#five-designs-three-judges) are
+in the design record.
+
+<img src="docs/kusi/img/judge-scores.webp" width="100%"
+     alt="Judge scores of five competing Calm home designs for safety, UX and feasibility: one-thumb wins with a weighted 8.44 and becomes the base, ahead of calm-number 7.78, glass-halo 7.47, curve-first 6.51 and cards 6.30">
+
+**5 · Simulated testers.** A panel of 15 AI personas, from a loop developer to a 67-year-old with
+reading glasses, a 19-year-old diagnosed four months ago, a night-shift paramedic and a tester with
+deuteranopia. Each one lives through a day with the design, from 07:00 through the night to a pod
+error, and scores confidence, ease and calm. For Calm home, 26 of their findings changed the design
+([the panel and its changes](docs/kusi/design-record.md#fifteen-simulated-testers)).
+
+<img src="docs/kusi/img/persona-panel.webp" width="100%"
+     alt="Fifteen simulated test personas (AI, not real people), each with first name, age, role, what they look for, and their confidence, ease and calm scores">
+
+**6 · Render audits.** The real code of the widgets and the watch faces is rendered off-device with
+Robolectric, which runs Android's framework code on a computer. For the widgets, a checker looks for
+any text that is cut, overlapping or touching an edge, down to the last anti-aliased pixel. The home
+widget is rendered in 43 states at seven launcher sizes, in German and English and at three font
+sizes: **2,107 cases, 0 findings** ([`KusiWidgetLayoutTest`](kusi/widgets/src/test/kotlin/app/aaps/kusi/widget/KusiWidgetLayoutTest.kt),
+[`HomeWidgetClipCheck`](kusi/widgets/src/test/kotlin/app/aaps/kusi/widget/HomeWidgetClipCheck.kt)); the
+old layout had 371 findings in one run (German, normal font size). The lock widget is rendered in 23
+states at nine sizes, on a dark and a bright wallpaper, in both languages and at three font sizes:
+**2,484 cases, 0 findings**
+([`LockWidgetClipAuditTest`](kusi/widgets/src/test/kotlin/app/aaps/kusi/widget/LockWidgetClipAuditTest.kt)).
+The watch faces are drawn in 112 states each, 47 of them always-on, plus 17 states of the bolus picker,
+and the harness fails if anything comes within 14 px of the bezel
+([`WatchfaceRenderHarness`](wear/src/test/kotlin/app/aaps/wear/watchfaces/render/WatchfaceRenderHarness.kt)).
+
+<img src="docs/kusi/img/widget-clip-audit.webp" width="100%"
+     alt="Contact sheet of the clipping audit: the widget at seven launcher sizes, three font sizes and two languages, all passing; next to it one deliberately broken case at 406 × 110 dp, 12 findings: the IOB, KH and TDD values cut off and the calculator pill outside the card, framed in red">
+
+**7 · Real use, and the next round.** I install it at a quiet moment and live with it. What bothers
+me becomes the next brief. The home widget went from a dense round with a clock and two bolus buttons
+to "Luft", German for air: much more space, no clock, and glass like the Glass face.
+
+<img src="docs/kusi/img/home-widget-before-after.webp" width="100%"
+     alt="An earlier, denser widget design with a clock, two bolus buttons and week dots, next to the chosen frosted-glass widget Luft at the same moment">
+
+Each watch face went from a first concept to the shipped design over several panel rounds.
+
+<img src="docs/kusi/img/watch-concept-to-final.webp" width="100%"
+     alt="First concept and shipped design of each face: Halo, size chosen from three variants; Glass, 8 rounds, final panel 8.5 out of 10; Orbit, redesigned, final panel about 8.5 out of 10">
+
+### Honest about the method
+
+> [!NOTE]
+> This is AI-assisted design. The testers are simulated personas, not real people, and their panels
+> are not a clinical or usability study, and the final Calm home screens have not been re-tested with
+> the panel yet. The render audits prove that nothing is cut off or overlapping; they do not prove that
+> a design is safe. Changes that can affect dosing get their own written review and tests (the
+> `DOSING_REVIEW*.md` files), and each one is merged only on my decision. The numbers on this page are
+> backed by the [design record](docs/kusi/design-record.md).
+
+---
+
+## Under the hood
+
+```
+nightscout/AndroidAPS 4.0.0
+ └─ AutoISF 3.2.1 on AAPS 4: the community port by bjr (blaqone/AAPS-autoISF, branch aaps4-autoisf)
+     └─ this mod: widgets, watch faces, watch bolus flow, loop timing, safety guards,
+                  settings carry-over from AutoISF 3.2.1 on AAPS 3.4, early upstream fixes
+```
+
+**Everything the port does is still here:** AutoISF 3.2.1 on AAPS 4.0.0, 1-minute CGM values, the
+loop interval setting, UKF smoothing, the CGM slope/offset correction, scenes and automations for
+AutoISF, and the AutoISF chip. The port's own description is kept in
+[docs/README_AAPS4_AUTOISF.md](docs/README_AAPS4_AUTOISF.md), with the
+[AutoISF v4 guide](docs/AutoISF-v4-Guide.md). The defaults named there are the port's; this mod's are
+in [Defaults that differ](#defaults-that-differ). The mod grew out of a personal build of AAPS 3.4.2.6
++ AutoISF 3.2.1 that ran as a daily closed loop.
+
+**A loop on every 1-minute reading ⚠️.** At loop interval 1, every reading at least 30 s after the last
+looped one runs the loop, as the AAPS 3.4 build did; the port still skipped some readings around SMBs.
+At intervals 2 to 4, the trigger counts the SMB interval with the same 6 s tolerance as the SMB gate.
+Intervals 5 to 10 behave exactly as in the port. The SMB interval is still enforced where it was
+before, and tests pin the cadence at exact timing and with reading jitter.
+
+**Loop-not-running alarm.** An urgent alarm with sound, and optionally a Nightscout announcement, when
+BG keeps arriving but the loop has made no decision for 15 minutes (settable, never less than the loop
+interval plus 5 minutes). It counts from the first reading the loop did not handle, so a sensor gap
+does not cause a false alarm. Neither AAPS 3.4 nor AAPS 4 has it. It only reads data.
+
+**Additive by design.** New code lives in new modules (`:kusi:widgets`, `:kusi:safety`,
+`:kusi:replay`, `:kusi:testapp`) and in `kusi` packages. A core file gets at most a thin hook marked
+`// KUSI: <topic>`, and every hook is listed with its guarding test in [KUSI_PATCHES.md](KUSI_PATCHES.md).
+`git grep "KUSI:"` shows them all. Upstream fixes ported unchanged carry no marker; they are listed in
+[KUSI_BACKPORTS.md](KUSI_BACKPORTS.md). On top of the port, that is about 150 commits and 430 files,
+of which 333 are new.
+
+**Tests and records.** Render harnesses for both widgets and every watch-face state; a replay harness
+that runs AutoISF 3.2.1 and the port side by side, reading by reading
+([REPLAY_RESULTS.md](REPLAY_RESULTS.md)); a written review for every change to this mod's own dosing
+code (the `DOSING_REVIEW*.md` files); and "AAPS 4 Test", a separate virtual-pump app that runs next to
+the real AAPS ([kusi/testapp/README.md](kusi/testapp/README.md)).
+
+**What can change dosing ⚠️.** The `determine_basal` code is unchanged apart from one display-only
+hook. Dosing can still change through defaults (including the Objectives switch), one-time migrations
+of stored settings, guards on two AutoISF inputs, loop timing at loop intervals 1 to 4, and a few
+pump, queue and history fixes. Each of these is marked ⚠️.
+
+### Defaults that differ
+
+| Setting | AutoISF port (base) | This mod | Why |
+|---|---|---|---|
+| ⚠️ Objectives | on | **off** | A policy decision of the maintainer for experienced users, not a recommendation |
+| ⚠️ Loop interval | 5 min | **1 min** | The same cadence as the 3.4 build on a 1-minute CGM |
+| ⚠️ SMB delivery ratio | 0.5 | **0.2** | The AutoISF 3.2.1 default |
+| ⚠️ Activity monitor step source | Automatic | **Phone** | AutoISF 3.2.1 behaviour. Watch steps are used only when the watch is worn and has been counting for an hour. |
+| ⚠️ Max minutes of basal to limit SMB (and the UAM version): upper limit | 120 | **600** | The default is unchanged; only the allowed range is wider |
+| Loop-not-running alarm | – | **on, 15 min** | New |
+| Watch-face bolus ball | – | **off** | Opt-in |
+| Home-widget quick bolus | – | **off** (build option) | Not yet device-tested |
+
+<details>
+<summary><b>What is different from the port</b></summary>
+<br>
+
+| Area | AAPS 4 + AutoISF port | This mod |
+|---|---|---|
+| Home screen | Stock widgets | Adds the "AAPS kusi" glass widget. The stock widgets stay. |
+| Lock screen | – | Text-only lock-screen widget |
+| Watch | Stock faces and screens | Adds Halo, Glass and Orbit, the bolus ball and picker, and a confirm screen with effect, timing and warnings. The tile starts with Insulin, and the watch Treatment screen has no carbs page. |
+| ⚠️ Loop timing | At interval 1, some readings are skipped around SMBs. At 2 to 4, the trigger counts the SMB interval without the gate's 6 s tolerance. | Every reading at interval 1. At 2 to 4, the trigger uses the gate's 6 s tolerance. 5 to 10 unchanged. |
+| Loop health | – | Loop-not-running alarm. The watch shows the real loop run time. |
+| ⚠️ Database cleanup | Can delete a profile, running mode or temp target that is still in force. Fixed 186 days. | Records still in force are kept. Retention can be set from 16 to 186 days. |
+| ⚠️ AutoISF inputs | Watch steps count even when the watch is not worn. An undefined automation state stops the APS run. | Not-worn and start-up guards for watch steps. An undefined state is logged and skipped. |
+| ⚠️ Fixes | 4.0.0 | Plus 17 upstream commits from AndroidAPS `dev` (15 fixes for crashes, lost data, the queue and Nightscout sync, and 2 test fixes), and the Omnipod DASH 16.15 U bolus fix |
+| ⚠️ Battery | NSClient keeps the CPU awake for the whole service life | Wake lock only around socket work. Fewer flash writes from UKF and on the watch. |
+| Logs | Tokens can appear in log files | Nightscout tokens masked in the HTTP log; the settings export no longer logs secret values. 7 days / 500 MB of logs. Logs still hold health data: share them only privately. |
+
+</details>
+
+<details>
+<summary><b>Coming from AutoISF 3.2.1 on AAPS 3.4</b> ⚠️</summary>
+<br>
+
+An in-place update keeps what you had, instead of falling back silently to AAPS 4 defaults:
+
+- The SMB delivery ratio default goes back to 0.2, the AutoISF 3.2.1 default (the port used 0.5).
+- The exercise target (`half_basal_exercise_target`) is converted from mmol/L to mg/dL once, and its
+  value is range-checked when it is read.
+- The Libre slope/offset correction is carried over, but only if 3.4 really applied it to the sensor
+  in use.
+
+Coming from the 3.4 build of this mod, you also keep these:
+
+- An SMB-minutes value above 120 stays settable. It is no longer clamped to 120 the first time the
+  settings slider is touched.
+- The history retention setting, the selected watch face and a placed lock-screen widget.
+- The home widget's tint and quick-bolus amounts: the new "AAPS kusi" widget starts with them (the
+  quick bolus itself stays off).
+- The overview graph setup and the overview buttons, carried over once.
+- The loop on every reading (loop interval default 1).
+- versionCode 1600, so Android refuses to put an older 3.4 APK over the migrated data.
+
+</details>
+
+All changes, grouped by area, with their status: **[KUSI_CHANGES.md](KUSI_CHANGES.md)**.
+
+---
+
+## Status
+
+- **Public, not released.** The repository is public, but there is no release, no APK and no tag. The
+  version name is still the port's `4.0.0-aisf3.2.1`, and the versionCode is 1600. The planned public
+  scheme is `4.0.0-aisf3.2.1-kusi.<n>`.
+- **Tested with:** Omnipod DASH; FreeStyle Libre 3 through Juggluco (1-minute readings); a Samsung
+  phone with One UI and Good Lock LockStar; a Samsung Galaxy Watch (3.4 line) and a Wear OS 4
+  emulator (4.x faces). Nothing else has been tried.
+- **The 4.x line is new.** It replaces the 3.4 line on the maintainer's own setup from late November
+  2026. Nobody else has run it yet.
+- **Still in progress** (on branches, not merged): Calm home, and two dosing-relevant changes ⚠️:
+  running the loop right after the IOB/COB step, and uploading carbs to Nightscout as "Carb
+  Correction". [KUSI_CHANGES.md](KUSI_CHANGES.md#in-flight) lists them.
+- **Developed with AI assistance** (Claude). Changes to this mod's own dosing code, limits and loop
+  timing are separate `DOSING:` commits with a written review and tests, merged only on the
+  maintainer's decision. The Objectives switch, the history retention setting and the insulin-first
+  watch input were decided by the maintainer without a dosing review; they are recorded in
+  [KUSI_PATCHES.md](KUSI_PATCHES.md). The upstream fixes keep their upstream authors
+  ([KUSI_BACKPORTS.md](KUSI_BACKPORTS.md)).
+
+<details>
+<summary><b>Known limitations</b></summary>
+<br>
+
+- With Omnipod DASH, for 3 hours after a daylight-saving change, AAPS 4.0.0 refuses manual boluses
+  and temp basals from the phone. Upstream's automatic DASH time handling (PR #5506) is not in this
+  build.
+- The faces are classic Wear OS watch faces. A Wear OS 5 emulator image did not accept them, so newer
+  watches may not.
+- The lock-screen widget is made for Samsung Good Lock LockStar. Other lock screens are untested.
+- The home-widget quick bolus has not been tested on a device and is off.
+- The texts this mod adds exist in English and German only. Other languages fall back to English.
+- The NSClient wake-lock change can delay the 1 s SMB-fallback temp basal to the next wake-up. While
+  CGM readings arrive, that is at most about one reading later.
+- This mod does not make the port identical to AutoISF 3.2.1. The remaining differences are measured
+  and listed in [KUSI_CHANGES.md](KUSI_CHANGES.md#measured-not-changed).
+
+</details>
+
+---
+
+<a name="safety-notice"></a>
 
 ## ⚠️ READ THIS FIRST – SAFETY NOTICE
 
@@ -54,216 +507,6 @@ diabetic ketoacidosis, loss of consciousness or death.**
 **If you do not accept these terms, do not build, install or use this software.**
 
 ---
-
-## What it is
-
-```
-nightscout/AndroidAPS 4.0.0
- └─ AutoISF 3.2.1 on AAPS 4: the community port by bjr (blaqone/AAPS-autoISF, branch aaps4-autoisf)
-     └─ this mod: widgets, watch faces, watch bolus flow, loop timing, safety guards,
-                  settings carry-over from AutoISF 3.2.1 on AAPS 3.4, early upstream fixes
-```
-
-- **Everything the port does is still here:** AutoISF 3.2.1 on AAPS 4.0.0, 1-minute CGM values, the
-  loop interval setting, UKF smoothing, the CGM slope/offset correction, scenes and automations for
-  AutoISF, and the AutoISF chip. The port's own description is kept in
-  [docs/README_AAPS4_AUTOISF.md](docs/README_AAPS4_AUTOISF.md), with the
-  [AutoISF v4 guide](docs/AutoISF-v4-Guide.md). The defaults named there are the port's; this mod's
-  are in [Defaults that differ](#defaults-that-differ).
-- **It grew out of a personal build** of AAPS 3.4.2.6 + AutoISF 3.2.1 that ran as a daily closed
-  loop. That build's improvements were ported to AAPS 4, and gaps found during the port were fixed.
-- **Additive by design.** New code lives in new modules (`:kusi:widgets`, `:kusi:safety`,
-  `:kusi:replay`, `:kusi:testapp`) and in `kusi` packages. A core file gets at most a thin hook
-  marked `// KUSI: <topic>`, and every hook is listed with its guarding test in
-  [KUSI_PATCHES.md](KUSI_PATCHES.md). `git grep "KUSI:"` shows every hook of this mod. Upstream
-  fixes ported unchanged carry no marker; they are listed in [KUSI_BACKPORTS.md](KUSI_BACKPORTS.md).
-  On top of the port, that is about 150 commits and 430 files, of which 333 are new.
-- **What can change dosing.** The `determine_basal` code is unchanged apart from one display-only
-  hook. Dosing can still change through defaults (including the Objectives switch), one-time
-  migrations of stored settings, guards on two AutoISF inputs, loop timing at loop intervals 1 to 4,
-  and a few pump, queue and history fixes. Each of these is marked ⚠️.
-
-## Highlights
-
-### Three native watch faces: Halo, Glass and Orbit
-
-<img src="docs/kusi/img/watch-states.webp" width="100%"
-     alt="Grid of the three faces in five states: in range, low and falling fast, high and rising, a reading 20 minutes old (struck-through value), and the last loop 15 minutes ago; a fourth row shows the shared always-on display">
-
-- Three faces drawn natively on the canvas. They share one design for every state: in range, low,
-  high, old reading, loop late, loop off and phone out of reach.
-- Low and high also carry a word (LOW/HIGH, or TIEF/HOCH in German as on these screenshots), so they
-  never rely on colour alone. An old reading is struck through.
-- One calm black-and-white always-on display, the same on all three faces.
-- **AAPS Halo** has a gradient ring with the target band and a 30-minute trend tail, and a loop pill
-  with IOB (and COB while carbs are on board). **AAPS Glass** has frosted cards, an aurora in the
-  colour of the BG range and a 3-hour sparkline with a 45-minute forecast. **AAPS Orbit** puts loop,
-  IOB, temp target, carbs and basal on discs around the dial.
-- The loop age comes from the phone's real loop run time, so a loop that runs without changing
-  anything still looks fresh.
-- Each face has its own settings screen. You can open it from the system face editor or from the AAPS
-  watch menu.
-
-<img src="docs/kusi/img/watch-status.webp" width="100%"
-     alt="Five faces showing loop disabled, open loop, low reservoir, long values with IOB 12.35 U and TBR 250 %, and a low with the last loop 15 minutes ago">
-
-### Ask for a bolus from the wrist, and let the phone decide ⚠️
-
-<img src="docs/kusi/img/watch-bolus.webp" width="100%"
-     alt="Bolus request flow on the watch: opt-in ball, armed ball, quick picker with 0.5 / 1.0 / 1.5 U, request sent, confirm screen with the expected effect; guards: picker blocked while low, ball off when the phone is out of reach, no ball when wear control is off, wizard result and final confirmation">
-
-- **Off by default.** When you switch it on, each face gets a bolus ball. A double tap either asks for
-  a fixed amount (0.5 or 1.0 U) or opens a quick picker (0.5 / 1.0 U, and 1.5 U behind its own
-  switch).
-- **The watch only asks.** It sends the stock bolus pre-check, the same message as the AAPS watch
-  bolus screen. The phone applies its own limits and answers with the standard confirmation, so
-  nothing is delivered from the watch alone.
-- **Guards before anything is sent:** an 800 ms double-tap window and a 5 s cooldown; no ball in
-  always-on mode or when Wear control is off on the phone; a disabled ball while the phone is out of
-  reach, the data is old or the amount is above max bolus; and in the picker, every amount turns off
-  while BG is low or falling fast.
-- **The confirm screen shows what the dose will do.** It shows the approximate BG drop (dose × profile
-  ISF), IOB before and after, the carbs the dose covers (dose × IC), delivery time and peak, and
-  warning chips (low, falling, old data, recent bolus, near max). Everything is marked approximate.
-  The screen is display-only: it never blocks or changes the confirmation.
-
-<p>
-  <img src="docs/kusi/img/watch-confirm.webp" width="260" alt="Watch confirm screen for a 0.50 U bolus with the effect card: about −1.2 mmol/L, IOB 1.25 to 1.75 U, carbs covered about 6.5 g">
-  <img src="docs/kusi/img/watch-picker.webp" width="260" alt="Quick-bolus picker on the watch with the buttons 0.5, 1.0 and 1.5 U, the current glucose and IOB">
-</p>
-
-### Lock-screen widget
-
-<img src="docs/kusi/img/lock-widget-states.webp" width="100%"
-     alt="Lock-screen widget in six states on a dark and on a bright wallpaper: low 3.4 falling, urgent low 2.8, high 14.2, very high 22.2 rising fast, no data, in range 9.9 with a long IOB value">
-
-- Glucose, trend and IOB under the lock-screen clock, readable without unlocking. It has no buttons,
-  so any treatment still needs an unlocked phone.
-- One extra line appears only when it matters: a loop problem, a temp target, an unusual basal or
-  carbs on board. The larger size adds the 24-hour time in range.
-- It shows LOW (an urgent low gets a doubled outline), OLD and NO DATA pills at every size, and HIGH
-  when the widget has room for it (sizes M and L). The tiles above fall back to size S, so their high
-  values have no pill.
-- It picks light or ink type from the wallpaper colours and sets the scrim from the wallpaper
-  brightness.
-- It is made for Samsung Good Lock LockStar, in sizes S, M and L. Other lock screens are untested.
-
-### Home widget "Luft" ⚠️
-
-*Screenshot to follow.*
-
-- A frosted-glass home widget with an adjustable tint, placed as **"AAPS kusi"** next to the stock
-  widgets.
-- The top line shows the profile, the target or temp target with its remaining time, the current ISF
-  from the last loop run (with the AutoISF factor when it is not 1), and a basal chip that appears
-  only when basal differs from the profile.
-- Below that: a large BG with trend and age, time-in-range bars for 24 h, 7 days and 30 days (the same
-  rule as the statistics screen), IOB, COB, insulin over 24 h, and the 14-day mean with an HbA1c
-  estimate.
-- An old reading is greyed and struck through, and a low always takes over the widget. The widget
-  only reads data and never runs AutoISF for display.
-- A calculator pill opens the bolus wizard after app protection. A quick-bolus pill is compiled in,
-  but it is **switched off** in this build until it has been tested on a device.
-
-### A loop on every 1-minute reading ⚠️
-
-At loop interval 1, the port still skipped some readings around SMBs. In this mod, every reading at
-least 30 s after the last looped one runs the loop, as the AAPS 3.4 build did. At loop intervals 2 to
-4, the trigger counts the SMB interval with the same 6 s tolerance as the SMB gate, so it no longer
-leaves out a reading in which an SMB is already allowed. That can change which readings run the loop.
-Loop intervals 5 to 10 behave exactly as in the port. The SMB interval is still enforced where it was
-before (in the APS, the loop and the SMB command). Tests pin the cadence at exact timing and with
-reading jitter.
-
-### Loop-not-running alarm
-
-An urgent alarm with sound, and optionally a Nightscout announcement, when BG is arriving but the loop
-has made no decision for 15 minutes (you can set this, and it is never less than the loop interval
-plus 5 minutes). It is measured from the first reading the loop did not handle, so a sensor gap or
-warm-up does not cause a false alarm. Neither AAPS 3.4 nor AAPS 4 has this alarm. It only reads data.
-
-### Coming from AutoISF 3.2.1 on AAPS 3.4 ⚠️
-
-An in-place update keeps what you had, instead of falling back silently to AAPS 4 defaults:
-
-- The SMB delivery ratio default goes back to 0.2, the AutoISF 3.2.1 default (the port used 0.5).
-- The exercise target (`half_basal_exercise_target`) is converted from mmol/L to mg/dL once, and its
-  value is range-checked when it is read.
-- The Libre slope/offset correction is carried over, but only if 3.4 really applied it to the sensor
-  in use.
-
-Coming from the 3.4 build of this mod, you also keep these:
-
-- An SMB-minutes value above 120 stays settable. It is no longer clamped to 120 the first time the
-  settings slider is touched.
-- The history retention setting, the selected watch face and a placed lock-screen widget.
-- The loop on every reading (loop interval default 1).
-- versionCode 1600, so Android refuses to put an older 3.4 APK over the migrated data.
-
-## Defaults that differ
-
-| Setting | AutoISF port (base) | This mod | Why |
-|---|---|---|---|
-| ⚠️ Objectives | on | **off** | A policy decision of the maintainer for experienced users, not a recommendation |
-| ⚠️ Loop interval | 5 min | **1 min** | The same cadence as the 3.4 build on a 1-minute CGM |
-| ⚠️ SMB delivery ratio | 0.5 | **0.2** | The AutoISF 3.2.1 default |
-| ⚠️ Activity monitor step source | Automatic | **Phone** | AutoISF 3.2.1 behaviour. Watch steps are used only when the watch is worn and has been counting for an hour. |
-| ⚠️ Max minutes of basal to limit SMB (and the UAM version): upper limit | 120 | **600** | The default is unchanged; only the allowed range is wider |
-| Loop-not-running alarm | – | **on, 15 min** | New |
-| Watch-face bolus ball | – | **off** | Opt-in |
-| Home-widget quick bolus | – | **off** (build option) | Not yet device-tested |
-
-## What is different from the port
-
-| Area | AAPS 4 + AutoISF port | This mod |
-|---|---|---|
-| Home screen | Stock widgets | Adds the "Luft" glass widget. The stock widgets stay. |
-| Lock screen | – | Text-only lock-screen widget |
-| Watch | Stock faces and screens | Adds Halo, Glass and Orbit, the bolus ball and picker, and a confirm screen with effect, timing and warnings. The tile starts with Insulin, and the watch Treatment screen has no carbs page. |
-| ⚠️ Loop timing | At interval 1, some readings are skipped around SMBs. At 2 to 4, the trigger counts the SMB interval without the gate's 6 s tolerance. | Every reading at interval 1. At 2 to 4, the trigger uses the gate's 6 s tolerance. 5 to 10 unchanged. |
-| Loop health | – | Loop-not-running alarm. The watch shows the real loop run time. |
-| ⚠️ Database cleanup | Can delete a profile, running mode or temp target that is still in force. Fixed 186 days. | Records still in force are kept. Retention can be set from 16 to 186 days. |
-| ⚠️ AutoISF inputs | Watch steps count even when the watch is not worn. An undefined automation state stops the APS run. | Not-worn and start-up guards for watch steps. An undefined state is logged and skipped. |
-| ⚠️ Fixes | 4.0.0 | Plus 17 upstream commits from AndroidAPS `dev` (15 fixes for crashes, lost data, the queue and Nightscout sync, and 2 test fixes), and the Omnipod DASH 16.15 U bolus fix |
-| ⚠️ Battery | NSClient keeps the CPU awake for the whole service life | Wake lock only around socket work. Fewer flash writes from UKF and on the watch. |
-| Logs | Tokens can appear in log files | Nightscout tokens masked in the HTTP log; the settings export no longer logs secret values. 7 days / 500 MB of logs. Logs still hold health data: share them only privately. |
-
-All changes, grouped by area, with their status: **[KUSI_CHANGES.md](KUSI_CHANGES.md)**.
-
-## Status
-
-- **Not released.** This is a private repository and a personal build. There is no APK and no
-  release tag.
-  The version name is still the port's `4.0.0-aisf3.2.1`, and the versionCode is 1600. The planned
-  public scheme is `4.0.0-aisf3.2.1-kusi.<n>`.
-- **Tested with:** Omnipod DASH; FreeStyle Libre 3 through Juggluco (1-minute readings); a Samsung
-  phone with One UI and Good Lock LockStar; a Samsung Galaxy Watch (3.4 line) and a Wear OS 4
-  emulator (4.x faces). Nothing else has been tried.
-- **The 4.x line is new.** It replaces the 3.4 line on the maintainer's own setup from late November
-  2026. Nobody else has run it yet.
-- **Still in progress** (on branches, not merged): carrying the 3.4 home-widget tint, the overview
-  graph setup and the overview buttons over to 4.x; widget texts in the phone's language; clipping
-  fixes for large fonts; German texts and polish on the watch. Three dosing-relevant changes ⚠️ are
-  also waiting: starting the new home widget with the 3.4 widget's quick-bolus amounts, running the
-  loop right after the IOB/COB step, and uploading carbs to Nightscout as "Carb Correction".
-  [KUSI_CHANGES.md](KUSI_CHANGES.md#in-flight) lists them.
-- **Known limitations:**
-  - With Omnipod DASH, for 3 hours after a daylight-saving change, AAPS 4.0.0 refuses manual boluses
-    and temp basals from the phone. Upstream's automatic DASH time handling (PR #5506) is not in this
-    build.
-  - The faces are classic Wear OS watch faces. A Wear OS 5 emulator image did not accept them, so
-    newer watches may not.
-  - The texts this mod adds exist in English and German only. Other languages fall back to English.
-  - The NSClient wake-lock change can delay the 1 s SMB-fallback temp basal to the next wake-up. While
-    CGM readings arrive, that is at most about one reading later.
-  - This mod does not make the port identical to AutoISF 3.2.1. The remaining differences are
-    measured and listed in [KUSI_CHANGES.md](KUSI_CHANGES.md#measured-not-changed).
-- **Developed with AI assistance** (Claude). Changes to this mod's own dosing code, limits and loop
-  timing are separate `DOSING:` commits with a written review and tests, merged only on the
-  maintainer's decision. The Objectives switch, the history retention setting and the insulin-first
-  watch input were decided by the maintainer without a dosing review; they are recorded in
-  [KUSI_PATCHES.md](KUSI_PATCHES.md). The upstream fixes keep their upstream authors
-  ([KUSI_BACKPORTS.md](KUSI_BACKPORTS.md)).
 
 ## Build it yourself
 
@@ -312,6 +555,10 @@ No ready-made APK is provided. You build and sign it yourself.
 ## More documents
 
 - [KUSI_CHANGES.md](KUSI_CHANGES.md): what this mod changes, by area, with ⚠️ and status
+- [docs/kusi/design-record.md](docs/kusi/design-record.md): the design record behind "How it is
+  designed" (research, judges, simulated testers, render audits)
+- [docs/kusi/showcase/README.md](docs/kusi/showcase/README.md): how the images on this page are
+  rendered, and the synthetic data they use
 - [docs/README_AAPS4_AUTOISF.md](docs/README_AAPS4_AUTOISF.md): the README of the base port
   (features, branches, guide)
 - [CHANGELOG-autoISF.md](CHANGELOG-autoISF.md): the base port's changelog (German)
@@ -335,6 +582,7 @@ This mod is a small layer on top of years of other people's work. Thank you:
   started from.
 - **Juggluco** (Jaap Korthals Altes) and **xDrip+**, the CGM data paths this was used with. No code
   was copied from them.
+- **Roboto** by Google (Apache License 2.0), the typeface of the images on this page.
 
 ## License
 
