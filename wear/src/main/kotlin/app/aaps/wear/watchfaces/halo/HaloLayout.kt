@@ -161,12 +161,23 @@ class HaloLayout(val d: Float, density: Float = 2f) {
     val ballHitR = max(ballR, TAP_TARGET_DP / 2f * density)
     /** Top edge of the ball's tap area: the 48 dp circle is cut off here, 4 design px below the secondary line. */
     val ballHitTop = secondaryY + secondarySize * CAP_HEIGHT / 2f + g(4f)
-    val badgeX = ballX + ballR * 0.7071f
-    val badgeY = ballY - ballR * 0.7071f
+    /**
+     * Loop badge on the ball's rim at 30 deg above 3 o'clock (was 45 deg: its top came within ~3 px of the status
+     * line's comma, "TT 6,5" looked joined to the dot). Now ~10 px clear of the status line ink, see [secondaryInkBottom].
+     */
+    val badgeX = ballX + ballR * 0.8660f
+    val badgeY = ballY - ballR * 0.5f
     val badgeR = g(7f)
     val badgeRim = g(2.5f)
     val ballCountdownR = ballR + g(5f)
     val ballCountdownW = g(2.2f)
+    /**
+     * The ball's outer rings (armed countdown, sent) leave a gap of +- this many degrees around 12 o'clock: a full
+     * ring's top touched the status line above the ball ("TT 6,5" sits 2 px above it).
+     */
+    val ballRingGapHalf = 40f
+    /** Lowest ink of the status line: its baseline plus a comma's descender (~0.15 em). */
+    val secondaryInkBottom = secondaryY + secondarySize * CAP_HEIGHT / 2f + secondarySize * 0.15f
     /** Below this ball diameter (screen px) the armed label is "2×" instead of "nochmal". */
     val ballSmall = 2f * ballR < 50f
 

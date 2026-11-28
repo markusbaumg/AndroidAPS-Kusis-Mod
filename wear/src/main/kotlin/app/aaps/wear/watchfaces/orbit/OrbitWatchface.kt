@@ -2053,9 +2053,12 @@ class OrbitWatchface : KusiWatchFace() {
         private const val ARMED_TWICE_BELOW = 50f
         private const val ARMED_TWICE_SIZE = 22f
         private const val ARMED_TWICE = "2×"
-        /** Pause glyph width (two 5 px bars 11 px apart) and its gap to "AUS", at the 28 px value size. */
+        /**
+         * Pause glyph width (two 5 px bars 11 px apart) and its gap to "AUS", at the 28 px value size. The gap is 9 px,
+         * clearly wider than the 6 px between the bars: at 5 px the bars and the "A" read as one word, "IIAUS".
+         */
         private const val PAUSE_W = 16f
-        private const val PAUSE_GAP = 5f
+        private const val PAUSE_GAP = 9f
         private const val PHONE_GLYPH_W = 32f
         private const val DELTA_ARROW_STROKE = 4.5f
         private val HEAD_SIGNS = intArrayOf(-1, 1)

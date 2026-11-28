@@ -44,6 +44,7 @@ import app.aaps.wear.events.EventWearPreferenceChange
 import app.aaps.wear.interaction.actions.QuickBolusActivity
 import app.aaps.wear.interaction.menus.MainMenuActivity
 import app.aaps.wear.watchfaces.common.MonoAod
+import app.aaps.wear.watchfaces.common.BolusAmountText
 import app.aaps.wear.watchfaces.common.BolusRequestGuard
 import app.aaps.wear.watchfaces.common.Contract4x
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.Reason
@@ -185,8 +186,7 @@ class HaloWatchface : KusiWatchFace() {
     private var arrowStr = ""
     private var ageKey = Long.MIN_VALUE
     private var ageStr = HaloFaceLogic.NO_DATA
-    private var amountKey = Double.NaN
-    private var amountStr = ""
+    private val amountText = BolusAmountText()
     private var drawnAmount = Double.NaN
     /** Last valid loop time (LoopRunTime.of(status) > 0), persisted; the 4.x phone sends -1 after every run that changes nothing. */
     private var loopMemory = LoopTimeMemory({ 0L }, {})
@@ -1039,18 +1039,19 @@ class HaloWatchface : KusiWatchFace() {
                 canvas.drawCircle(x, y, r, p)
                 drawBallAmount(canvas, picker, amount, x, y + L.ballAmountDy, Color.WHITE)
                 drawFitText(canvas, if (L.ballSmall) getString(R.string.face_bolus_again_short) else againLabel, x, y + L.ballSubDy, L.ballSubSize, tf600, Color.WHITE, maxWidth = L.ballSubMaxW)
-                // countdown: white ring from 12 o'clock, shrinking over the double-tap window
+                // countdown: white ring from just right of 12 o'clock, shrinking over the double-tap window; the gap at
+                // the top keeps it clear of the status line above the ball
                 val left = (1f - (now - guard.armedAt).toFloat() / BolusTapGesture.WINDOW_MS).coerceIn(0f, 1f)
                 resetPaint().apply { style = Paint.Style.STROKE; strokeWidth = L.ballCountdownW; strokeCap = Paint.Cap.ROUND; color = Color.WHITE }
-                canvas.drawArc(arcRectAt(x, y, L.ballCountdownR), -90f, 360f * left, false, p)
+                canvas.drawArc(arcRectAt(x, y, L.ballCountdownR), -90f + L.ballRingGapHalf, (360f - 2f * L.ballRingGapHalf) * left, false, p)
             }
 
             state == State.SENT          -> {
                 resetPaint().apply { style = Paint.Style.STROKE; strokeWidth = L.ballStroke; color = withAlpha(BALL_IDLE, 0x8C) }
                 canvas.drawCircle(x, y, r, p)
-                // static partial ring (300 deg, gap at the top): "waiting", no spinner
+                // static partial ring (gap at the top, clear of the status line): "waiting", no spinner
                 resetPaint().apply { style = Paint.Style.STROKE; strokeWidth = L.ballCountdownW; strokeCap = Paint.Cap.ROUND; color = withAlpha(BALL_IDLE, 0x80) }
-                canvas.drawArc(arcRectAt(x, y, L.ballCountdownR), -60f, 300f, false, p)
+                canvas.drawArc(arcRectAt(x, y, L.ballCountdownR), -90f + L.ballRingGapHalf, 360f - 2f * L.ballRingGapHalf, false, p)
                 drawText(canvas, "…", x, y, L.ballAmountSize * 1.2f, tf700, 0xFFC8CEF5.toInt())
             }
 
@@ -1191,14 +1192,8 @@ class HaloWatchface : KusiWatchFace() {
         return drawnAmount
     }
 
-    /** "+0,5" in the watch locale (a number the watch generates). */
-    private fun amountString(amount: Double): String {
-        if (amount != amountKey) {
-            amountKey = amount
-            amountStr = FaceState.bolusAmountText(amount, Locale.getDefault())
-        }
-        return amountStr
-    }
+    /** "+0,5" in the watch locale (a number the watch generates); rebuilt when the amount or the locale changes. */
+    private fun amountString(amount: Double): String = amountText.of(amount)
 
     // ---------------------------------------------------------------- text helpers
 

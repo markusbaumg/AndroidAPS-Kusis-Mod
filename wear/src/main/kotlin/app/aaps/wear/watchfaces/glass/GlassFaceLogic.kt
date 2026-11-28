@@ -257,15 +257,10 @@ object GlassFaceLogic {
     /**
      * Delta as sent by the phone (already signed, phone locale); a missing sign is added; placeholders "--".
      * Glass live round 1: a zero delta is a reading too ("BG steady"), never blank: an unsigned or "+" zero becomes
-     * "±0,0" (separator as sent); "-0,0" stays as the phone sends it (the rounded value was falling).
+     * "±0,0" (separator as sent); "-0,0" stays as the phone sends it. The rule lives in [FaceState.deltaText] now, so
+     * Halo and Orbit show the same "±0,0".
      */
-    fun deltaText(delta: String): String {
-        val d = FaceState.deltaText(delta)
-        if (d == FaceState.NO_DATA || !isZero(d)) return d
-        return if (d[0] == '+') "±" + d.substring(1) else d
-    }
-
-    private fun isZero(d: String): Boolean = d.any { it.isDigit() } && d.none { it in '1'..'9' }
+    fun deltaText(delta: String): String = FaceState.deltaText(delta)
 
     /**
      * Which delta string to show (key_show_detailed_delta / key_show_avg_delta), as the stock faces do. Glass live

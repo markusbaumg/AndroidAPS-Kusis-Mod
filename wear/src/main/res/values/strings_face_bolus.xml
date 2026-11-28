@@ -35,6 +35,12 @@
     </string-array>
     <string name="pref_face_bolus_request_allow_1_5">Allow 1.5 U</string>
     <string name="pref_face_bolus_request_allow_1_5_summary">Choice only. The phone still checks every request against its max bolus.</string>
+    <!-- The settings screen shows the amounts in the watch locale ("0,5 U" German, "0.5 U" English and de-CH), as the
+         ball and the picker do: KusiFaceSettingsFragment builds the list entries from the values above and this title
+         from BolusTapGesture.AMOUNT_1_5. %1$s = amount. -->
+    <string name="pref_face_bolus_request_allow_amount">Allow %1$s U</string>
+    <!-- Cancel of the settings' choice dialogs (the framework's own "Cancel" has no German on some watches) -->
+    <string name="kusi_settings_cancel">Cancel</string>
 
     <string name="quick_bolus_title">QUICK BOLUS</string>
     <string name="quick_bolus_iob">IOB %1$s U</string>

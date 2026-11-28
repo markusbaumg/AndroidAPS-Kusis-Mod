@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- KUSI: watch faces. Preference row of the kusi face settings: the stock multiline row plus the widget frame, so a
-     two-state preference with a fixed summary (the bolus request switch) shows its checkbox. -->
+     two-state preference with a fixed summary (the bolus request switch) shows its checkbox. The summary may take up
+     to 10 lines: the bolus request switch explains itself in about 7 lines on a round 1.4 inch screen. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -35,7 +36,7 @@
             android:layout_marginTop="4dp"
             android:textSize="14sp"
             android:textColor="@color/preference_summary_color"
-            android:maxLines="4"
+            android:maxLines="10"
             android:ellipsize="end"
             android:visibility="gone" />
 

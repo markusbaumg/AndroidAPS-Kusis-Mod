@@ -200,22 +200,29 @@ Deliberately left stock (no core touch):
   Interface, Graph, Others, the stock faces) the checkbox box stays invisible; their state is still shown as the
   "An"/"Aus" summary (every stock two-state preference there has `summaryOn`/`summaryOff`) and a tap toggles it.
   Changing the stock layout is an owner decision (see the track report).
-- `EventData.Status` (phone-watch contract): no `lastLoopRunAt`. The faces use the stock `openApsStatus` fallback, see
-  below.
+- `EventData.Status` (phone-watch contract): round 1 left it stock. Since round 2 (track wear2, below) it has the
+  kusi trailing field `lastLoopRunAt`, filled by the phone's `KusiWearLoopRunAt`; the `openApsStatus` fallback below
+  is only for a status without it (0).
 
-Data contract fallbacks of the kusi faces (no core touch, but behaviour an AAPS update can change):
-- Loop age: the stock 4.x phone sends `Status.openApsStatus` = `loop.lastRun.lastTBREnact`, and -1 when it is 0.
-  `LoopPlugin` resets it to 0 at the start of every loop run and sets it only when the run asks for a temp basal or
-  SMB (the temp basal step succeeding), so -1 follows every run that changes nothing, every open-loop run, and a phone
-  app start until the first such change. The three faces keep the last valid time in
-  `watchfaces/common/LoopTimeMemory.kt` (persisted, key `halo_last_loop_enact`, shared) and age it with the wider
-  legacy limits (WARN 13′, BAD 20′; the 3.4 kusi `lastLoopRunAt` allowed 6′ / 15′). Consequences: a stalled loop turns
-  red 20′ after the last enact; a long run of loop runs that change nothing can show amber from 13′ while the loop
-  runs; open loop shows "Offen" (no age alarm); a watch that never received a valid time shows grey "--" until the
-  first enact. Guarded by `LoopTimeMemoryTest` and `KusiLoopAgeFaceTest` (real faces, -1 statuses after an enact,
-  loop stop, recreation, open loop). If the contract gets `lastLoopRunAt` (at the END of `Status`), the
-  member takes over from the `Contract4x.kt` extension of that name by itself (a member shadows an extension; then
-  delete the shadowed extension), and the faces switch to the real run time and the 6′ / 15′ limits.
+Data contract of the kusi faces (behaviour an AAPS update can change):
+- Loop age, current state (since round 2): the kusi phone sends `Status.lastLoopRunAt` (last field of `Status`) =
+  `KusiWearLoopRunAt.of(...)`: `loop.lastRun.lastAPSRun`, the time of every loop run that got an APS result, also
+  when nothing is enacted (on AAPSClient the master's suggestion time); 0 when unknown (no run since the phone app
+  started). The faces read it through `watchfaces/common/LoopRunTime.kt` and age the loop with the 3.4 limits
+  (WARN 6′, BAD 15′, `FaceState.LOOP_WARN_MIN` / `LOOP_BAD_MIN`), as the 3.4.2.6 kusi build did. The round-1
+  `Contract4x.kt` extension of that name is deleted (the member replaced it).
+- Loop age fallback, only when `lastLoopRunAt` is 0 (a phone without the field, or no run since the phone app
+  started): the stock `Status.openApsStatus` = `loop.lastRun.lastTBREnact`, -1 when it is 0. `LoopPlugin` resets it
+  to 0 at the start of every loop run and sets it only when the run asks for a temp basal or SMB (the temp basal
+  step succeeding), so -1 follows every run that changes nothing, every open-loop run, and a phone app start until
+  the first such change. The three faces keep the last valid time in `watchfaces/common/LoopTimeMemory.kt`
+  (persisted, key `halo_last_loop_enact`, shared) and age a time from this source with the wider legacy limits
+  (WARN 13′, BAD 20′, `FaceState.LEGACY_LOOP_WARN_MIN` / `LEGACY_LOOP_BAD_MIN`). Consequences, in this fallback
+  only: a stalled loop turns red 20′ after the last enact; a long run of loop runs that change nothing can show
+  amber from 13′ while the loop runs; open loop shows "Offen" (no age alarm); a watch that never received a valid
+  time shows grey "--" until the first one. Guarded by `LoopTimeMemoryTest`, `KusiLoopAgeFaceTest` (real faces, -1
+  statuses after an enact, loop stop, recreation, open loop), `core:interfaces` `KusiStatusLastLoopRunAtTest` and
+  `plugins:sync` `KusiWearLoopRunAtTest`.
 - Loop mode: from `Status.loopMode` (`Contract4x.loopMode`); CLOSED, OPEN, LGS map to themselves, every other mode is
   UNKNOWN; "loop off" comes from `Status.externalStatus` (the phone's "disabled" line ending in a newline).
 
@@ -521,10 +528,10 @@ Changed kusi files of round 1 (not core): `watchfaces/common/Contract4x.kt` (its
 deleted, the member replaces it), `LoopRunTime.kt` and `LoopTimeMemory.kt` (docs), `HaloWatchface.kt`,
 `glass/GlassWatchface.kt`, `orbit/OrbitWatchface.kt` (the extension import removed).
 
-Supersedes, for this branch, two statements of the round-1 section "core touches of the kusi 4.x line" above (not
-rewritten there): `EventData.Status` now HAS `lastLoopRunAt`, and the faces age the loop with it (6′ / 15′); the
-`openApsStatus` / `LoopTimeMemory` fallback with 13′ / 20′ applies only to a status from a phone without the field
-(value 0).
+Supersedes two statements of the round-1 section "core touches of the kusi 4.x line" above (rewritten there in
+the wear-polish round, r8): `EventData.Status` now HAS `lastLoopRunAt`, and the faces age the loop with it
+(6′ / 15′); the `openApsStatus` / `LoopTimeMemory` fallback with 13′ / 20′ applies only to a status from a phone
+without the field (value 0).
 
 Behaviour notes:
 - Confirm values on the phone: the batch amount is capped with the same constraint calls as the master's
@@ -865,3 +872,36 @@ Branch `kusi/4.0.0-r8-lockwidget`. No core file is touched: every change is insi
 Merging with `kusi/4.0.0-r7-widget-carryover`: both branches append a section at the end of this file, and this file
 merges as a union, so both are kept (checked with `git merge-tree`: no conflict). r7 touches none of the other r8
 files; it changes `LockWidget.kt` (texts in the phone's language), which `LockWidgetClipAuditTest` drives.
+<!-- from track r8-wear-polish -->
+
+# KUSI patches: track r8-wear-polish (28 Nov, watch text and fit before the 4.x switch)
+
+Branch `kusi/4.0.0-r8-wear-polish`. Display and text only: no dosing, amount, gesture, SEND gate, timing or weardata
+contract change. Ten stock lines in two files are touched (four in round 1, six after the review); everything else
+is in kusi files.
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `wear/src/main/kotlin/app/aaps/wear/interaction/actions/AcceptActivity.kt` | `HorizontalPager` page content | 2 lines: an opening `Box(Modifier.fillMaxSize().padding(bottom = kusiPageDotsClearance(page, isError))) {` and its closing brace, both marked `// KUSI: watch confirm screen (page dots never on a line)`; the stock `when (page)` between them is not re-indented | The page dots (`HorizontalPageIndicator`, bottom centre) sat on the last visible line of the first page ("Profil: ISF 2,5 · IC 13" of the bolus confirm, "Total" of the wizard calculation). The first page now ends 22 dp above the bottom and scrolls there; the confirm page (page 1) and an error page keep their full height. `confirm()` and the confirm button are untouched | `KusiAcceptActivitySmokeTest` (`the page dots never sit on a line of the first page`), `KusiConfirmMatchTest` (hooks, `confirm()` free of kusi code) |
+| same file | lines page `Column` modifier | 2 lines: `.padding(top = kusiCurvedTitleClearance(curvedTitle != null))` before `.verticalScroll(...)`, and the stock `.padding(horizontal = 24.dp, vertical = 16.dp)` as `.padding(horizontal = 24.dp).padding(top = kusiLinesTopPadding(...), bottom = 16.dp)`, both marked `// KUSI: watch confirm screen (lines never under the curved title)` | Scrolled, the master's lines ("Bolus: 0,50 U") ran over the curved title (the phone's, "Treatment" on the owner's pair; "Bestätigen" was the emulator injector's) (the title is drawn under the lines). With a title the scrolling area now starts 22 dp from the top, below the title's ink (~19 dp), and the lines drop their own 16 dp top padding, so the first line moves only 6 dp down. Without a title (error page path is separate): stock values | `KusiAcceptActivitySmokeTest` (same test: scroll area top >= 22 dp), `KusiConfirmMatchTest` |
+| same file | `WizardDetailPage` calculation card: header `Row`, "IOB danach" `Text`, "IC \| ISF" `Text`, `WizardDetailRow` `Row` | 4 lines: each modifier gets `.then(app.aaps.wear.kusi.kusiRoundRowInset())` (the "IOB danach" Text gets it as its new `modifier =` line), marked `// KUSI: watch confirm screen (rows inside the round screen)` | Review: the round edge cut both ends of the calculation rows near the top and bottom of the screen ("'C: 13,0" with the card just opened, "·OB … +0,4" scrolled). The modifier (kusi file `KusiRoundRowInset.kt`) moves a row's content in by what the circle cuts at the row's height, capped so it stays on one line with 8 dp between label and value. Layout only: size, place and order of the rows, the ± buttons and the confirm page unchanged | `KusiRoundRowInsetTest` (geometry; the real page on a 454 px round screen, opened and scrolled in 20 px steps, every row inside the circle; fails with the modifier off), `KusiConfirmMatchTest` (4 marked lines) |
+| `wear/src/main/kotlin/app/aaps/wear/interaction/activities/LoopStatusActivity.kt` | `HeaderCard` mode name | 1 line: the stock header `Text(` is `app.aaps.wear.kusi.KusiRoundHeaderText(` with the same arguments, marked `// KUSI: language / clipping (a long mode name fits the round top edge)` | The phone's German for LGS, "UNTERBRECHUNG BEI NIEDRIGEM BZ (LGS)", wrapped with "UNTERBRECHUNG BEI" as first line, which the round top edge cut on both sides at rest. `KusiRoundHeaderText` (kusi file `KusiRoundHeader.kt`) lays the name out where it rests and wraps it narrower or 1 sp smaller until every line is inside the circle, never breaking a word; names that fit keep 16 sp ("CLOSED LOOP") | `KusiRoundHeaderTest` (every German and English mode name inside the circle; fails without the fit; marked lines) |
+| same file | `InfoRow` | 1 line: `Row(modifier = Modifier.fillMaxWidth().then(app.aaps.wear.kusi.kusiRoundRowInset()), …) { // KUSI: clipping (rows inside the round screen)` | Same round-edge cut as the wizard card for the label/value rows of Loop Status ("Letzte Abgabe   02:10" at the bottom of the first screen) | `KusiRoundHeaderTest` (marked line), `KusiRoundRowInsetTest` (the modifier) |
+
+New kusi files: `wear/src/main/res/values-de/strings_kusi_stock_de.xml` (German for stock wear strings the port has
+none for: wizard confirm "IOB danach", "KH (30 g)", "Zwischensumme", loop status, running mode, notifications; guarded
+by `KusiGermanStringsTest`), `wear/src/debug/.../kusi/debug/KusiDebugInjectReceiver.kt` (debug source set only, not in
+the release APK). Changed kusi files: `KusiFaceSettings.kt` (amounts in the watch locale, German cancel, round list
+padding and dialog title), `kusi_preference_multiline.xml`, `strings_face_bolus.xml`, `kusi/confirm/KusiConfirmUi.kt`
+(`kusiPageDotsClearance`), `halo/HaloLayout.kt` + `HaloWatchface.kt` (loop badge at 30 deg, ball rings with a top gap),
+`common/FaceState.kt` (`deltaText`: "±0,0" on all three faces), `orbit/OrbitWatchface.kt` (`PAUSE_GAP` 5 -> 9).
+After the review: `common/BolusAmountText.kt` (the Halo ball's amount text, keyed on amount and locale; guarded by
+`BolusAmountTextTest`), `kusi/KusiRoundRowInset.kt`, `kusi/KusiRoundHeader.kt`; in `strings_kusi_stock_de.xml` the
+LGS, DST and last-enact names are now the phone's German word for word ("Unterbrechung bei niedrigem BZ (LGS)", "Loop
+wegen Zeitumstellung pausiert", "Letzte Abgabe"; `KusiGermanStringsTest.termsAreThePhonesGerman`).
+
+Language on the owner's pair: the confirm screens mix languages, by design of the port, not by this track. The phone
+writes the curved title, the master's lines and warnings and the error texts in the AAPS app language ("Treatment",
+"Bolus: 0.50 U", "Carbs: 30 g", "Bolus constraint applied: …"; the owner's AAPS language is "en"). The watch writes its
+own screens and the kusi confirm sections in the watch language (German). Changing the phone side is an owner
+decision (AAPS language setting, or a phone change that writes watch-bound text in the watch's language).

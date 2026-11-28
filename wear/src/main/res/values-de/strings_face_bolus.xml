@@ -10,6 +10,8 @@
     <string name="pref_face_bolus_mode_picker">Auswahl</string>
     <string name="pref_face_bolus_request_allow_1_5">1,5 U erlauben</string>
     <string name="pref_face_bolus_request_allow_1_5_summary">Nur bei Auswahl. Das Telefon prüft jede Anfrage weiter gegen seinen Max-Bolus.</string>
+    <string name="pref_face_bolus_request_allow_amount">%1$s U erlauben</string>
+    <string name="kusi_settings_cancel">Abbrechen</string>
 
     <string name="quick_bolus_title">SCHNELL-BOLUS</string>
     <string name="quick_bolus_iob">IOB %1$s U</string>

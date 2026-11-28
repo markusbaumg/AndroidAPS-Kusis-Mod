@@ -157,6 +157,7 @@ class AcceptActivity : AppCompatActivity() {
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     HorizontalPager(state = pagerState) { page ->
+                        Box(modifier = Modifier.fillMaxSize().padding(bottom = app.aaps.wear.kusi.confirm.kusiPageDotsClearance(page, isError))) { // KUSI: watch confirm screen (page dots never on a line)
                         when (page) {
                             0 -> if (wizardDetail != null) {
                                 // The other lines repeat what the detail page shows. A warning is the one thing the
@@ -172,8 +173,9 @@ class AcceptActivity : AppCompatActivity() {
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxSize()
+                                                .padding(top = app.aaps.wear.kusi.confirm.kusiCurvedTitleClearance(curvedTitle != null)) // KUSI: watch confirm screen (lines never under the curved title)
                                                 .verticalScroll(linesScroll)
-                                                .padding(horizontal = 24.dp, vertical = 16.dp),
+                                                .padding(horizontal = 24.dp).padding(top = app.aaps.wear.kusi.confirm.kusiLinesTopPadding(curvedTitle != null), bottom = 16.dp), // KUSI: watch confirm screen (lines never under the curved title)
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center,
                                         ) {
@@ -250,6 +252,7 @@ class AcceptActivity : AppCompatActivity() {
                                 kusiTop = app.aaps.wear.kusi.confirm.kusiConfirmTop(kusi?.let { app.aaps.wear.kusi.confirm.KusiConfirm.details(it, adjustedTotal) }), // KUSI: watch confirm screen
                             )
                         }
+                        } // KUSI: watch confirm screen (page dots never on a line)
                     }
                     if (!isError) HorizontalPageIndicator(
                         pagerState = pagerState,
@@ -596,7 +599,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                         .padding(vertical = 4.dp),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().then(app.aaps.wear.kusi.kusiRoundRowInset()), // KUSI: watch confirm screen (rows inside the round screen)
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -617,6 +620,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                             text = stringResource(R.string.wizard_result_new_iob, fmt2.format(newIob)),
                             color = WearSecondaryText,
                             fontSize = 11.sp,
+                            modifier = app.aaps.wear.kusi.kusiRoundRowInset(), // KUSI: watch confirm screen (rows inside the round screen)
                         )
                     }
                 }
@@ -629,7 +633,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                                 text = stringResource(R.string.wizard_settings_format, fmt1.format(detail.ic), fmt1.format(detail.sens)),
                                 color = WearSecondaryText,
                                 fontSize = 11.sp,
-                                modifier = Modifier.padding(vertical = 2.dp),
+                                modifier = Modifier.padding(vertical = 2.dp).then(app.aaps.wear.kusi.kusiRoundRowInset()), // KUSI: watch confirm screen (rows inside the round screen)
                             )
                         }
                         WizardDetailDivider()
@@ -676,7 +680,8 @@ private fun WizardDetailRow(label: String, value: Double, fmt: NumberFormat) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .padding(vertical = 2.dp)
+            .then(app.aaps.wear.kusi.kusiRoundRowInset()), // KUSI: watch confirm screen (rows inside the round screen)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
