@@ -121,6 +121,8 @@ class PreferenceMigrations(
         smsCommunicatorType(sp)
         app.aaps.implementation.maintenance.migration.kusi.KusiHalfBasalTargetMigration.migrate(sp, aapsLogger) // KUSI: half_basal_exercise_target of AutoISF 3.2.1 to mg/dL
         app.aaps.implementation.maintenance.migration.kusi.KusiHistoryDaysMigration.migrate(sp, aapsLogger) // KUSI: history-days, maintenance_cleanup_days of the kusi 3.4 build
+        app.aaps.implementation.maintenance.migration.kusi.KusiGraphConfigMigration.migrate(sp, aapsLogger) // KUSI: graph-config, graphconfig of AutoISF 3.2.1 on 3.4 to compose_graphconfig
+        app.aaps.implementation.maintenance.migration.kusi.KusiQuickLaunchMigration.migrate(sp, aapsLogger) // KUSI: quick-launch, the 3.4 overview buttons (show_*_button) onto quick_launch_actions, once
     }
 
     /**

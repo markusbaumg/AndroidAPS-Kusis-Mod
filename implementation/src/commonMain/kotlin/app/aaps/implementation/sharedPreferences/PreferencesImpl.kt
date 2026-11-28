@@ -109,6 +109,7 @@ class PreferencesImpl(
             ProfileComposedStringKey.entries +
             ProfileComposedBooleanKey.entries +
             ProfileIntKey.entries +
+            app.aaps.core.keys.kusi.KusiQuickLaunchBooleanNonKey.entries + // KUSI: quick-launch, the done flag of the migration is registered and exported
             app.aaps.core.keys.kusi.KusiHistoryIntKey.entries + app.aaps.core.keys.kusi.KusiHistoryIntNonKey.entries // KUSI: history-days, so the setting is exported
             ).toCollection(LinkedHashSet())
 

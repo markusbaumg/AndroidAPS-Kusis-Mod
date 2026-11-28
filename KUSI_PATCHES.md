@@ -704,3 +704,86 @@ Branch `kusi/4.0.0-r6-widget`. No core file is touched: every change is inside `
 A widget that is already placed keeps its rows (seen on the Pixel launcher): after the update it has to be removed
 and placed again ("AAPS kusi"). Whether One UI then gives 5 x 2 has to be read off the phone; also try to drag it
 down to 1 row there (it should not be possible; if it is, raise `minResizeHeight`).
+
+<!-- from track r7-display-settings -->
+
+# KUSI patches: track r7-display-settings (27 Nov, display settings of 3.4 carried over)
+
+Branch `kusi/4.0.0-r7-display-settings`. Display only: no dosing, loop, limit, target, pump or CGM setting is read
+or written. Of the owner's display settings of 3.4 only the overview graph setup had no reader in 4.x and a real
+counterpart; it is converted once. The rest is carried by 4.x under the same names, has no counterpart, or already
+matches 4.x (list in the track report).
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `implementation/src/commonMain/.../maintenance/migration/PreferenceMigrations.kt` | `migrate`: one call appended | hook, marked `// KUSI: graph-config`; logic in the new `.../migration/kusi/KusiGraphConfigMigration.kt` | the graph setup of AutoISF 3.2.1 on 3.4 (`graphconfig`, 21 flags per graph) is read by nothing in 4.x: after the update the AutoISF graphs were gone and a COB graph was shown. Converted once to `compose_graphconfig`; a setup made in 4.x wins; what is not a 21-flag setup is not read. Never throws: it runs inside `MainApp`'s start, where an exception would stop plugin start (`config.initFailed`); an error is logged, the old name is removed all the same and the port's default graphs apply | `KusiGraphConfigMigrationTest` (`:implementation`, 31 tests), `KusiGraphConfigFormatTest` (`:app`: the port's `GraphConfigRepositoryImpl` reads back what the migration writes, and its own `toJson` writes the same text) |
+| `app/src/testFull/.../keys/RawPreferenceStoreScanTest.kt` | `allowed`: one entry | guard list entry, marked `// KUSI: graph-config migration` | the migration takes the raw store, like the other migrations | itself |
+
+New files (no core touch): `implementation/.../migration/kusi/KusiGraphConfigMigration.kt`,
+`implementation/src/androidHostTest/.../migration/kusi/KusiGraphConfigMigrationTest.kt`,
+`app/src/testFull/kotlin/app/aaps/kusi/KusiGraphConfigFormatTest.kt`. No new key: `compose_graphconfig`
+(`StringNonKey.ComposeGraphConfig`) is the port's own, registered and exported.
+
+Merge notes for this track:
+- `PreferenceMigrations.migrate`: the call is appended after the `KusiHistoryDaysMigration` line; order does not
+  matter, the keys differ.
+- Port update: `KusiGraphConfigMigration.toJson` copies the format of `GraphConfigRepositoryImpl.toJson`, which
+  `:implementation` cannot reach. A format change upstream fails `KusiGraphConfigFormatTest`; adapt the copy. A new
+  `SeriesType` needs nothing here. If upstream ever migrates `graphconfig` itself, drop this file and the hook.
+- The 3.4 name is removed when the migration has run; the old SharedPreferences file that the port keeps for one
+  release still has it.
+
+<!-- from track r8-quicklaunch -->
+
+# KUSI patches: track r8-quicklaunch (28 Nov, 3.4 overview buttons on the 4.x toolbar)
+
+Branch `kusi/4.0.0-r8-quicklaunch` (from `kusi/4.0.0-r7-display-settings`). Display only: a toolbar button opens the
+same dialog as the Treatments sheet; no dialog, bolus, wizard, loop or limit code is touched.
+
+3.4 had one-tap buttons below the graphs, chosen by `show_*_button` (owner: Insulin, Carbs, Wizard on; Treatment,
+CGM, Calibration off). In 4.x the same switches only choose the buttons of the Treatments sheet (left as they are),
+and the overview has the quick-launch toolbar `quick_launch_actions`. Its stock default names the type `wizard`, which
+resolves to nothing (the wizard's type is `bolus_wizard`), so stock 4.x shows only the gear. The default and the type
+are not changed. Instead, once, the switches that were on become toolbar actions in the 3.4 order, gear last. The
+owner gets `[{"type":"insulin"},{"type":"carbs"},{"type":"bolus_wizard"},{"type":"quick_launch_config"}]`
+(Insulin, Carbs, Bolus wizard, gear; 3.4 layout order: treatment, insulin, carbs, wizard, calibration, cgm).
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `implementation/src/commonMain/.../maintenance/migration/PreferenceMigrations.kt` | `migrate`: one call appended | hook, marked `// KUSI: quick-launch`; logic in the new `.../migration/kusi/KusiQuickLaunchMigration.kt` | carries the 3.4 buttons onto the toolbar once. Taken only from a store holding the four switches 3.4 stored together (treatment, insulin, carbs, wizard; 4.x stores them one by one, only when changed), so an empty store gains nothing (stock `PreferenceMigrationsTest`) and a fresh 4.x install keeps the stock toolbar while at least one of the four has never been changed (see "Accepted limit" below). A store with some of the switches but not all four gets one debug line naming the missing ones. A toolbar already in the store is left as it is. All switches off: nothing written. Never throws (it runs inside `MainApp`'s start); an error is logged and the stock toolbar applies | `KusiQuickLaunchMigrationTest` (`:implementation`, 34 tests), `KusiQuickLaunchFormatTest` (`:app`, 7 tests: the port's `QuickLaunchSerializer.fromJson` reads the written text back as exactly Insulin, Carbs, Wizard, gear; `toJson` of those actions writes the same text; the toolbar's load validation keeps them) |
+| `implementation/src/commonMain/.../sharedPreferences/PreferencesImpl.kt` | `prefsList` seed: `+ KusiQuickLaunchBooleanNonKey.entries` | one line, marked `// KUSI: quick-launch`; key in the new `core/keys/.../kusi/KusiQuickLaunchKeys.kt` | the done flag `kusi_quick_launch_migrated` must be registered to be exported: a settings file of this build carries it, so its import never converts Treatments-sheet switches; a 3.4 file does not, so its import brings the buttons like the update in place | `KusiQuickLaunchMigrationTest` ("the done flag and the toolbar are registered and exported") |
+| `app/src/testFull/.../keys/RawPreferenceStoreScanTest.kt` | `allowed`: one entry | guard list entry, marked `// KUSI: quick-launch migration` | the migration takes the raw store, like the other migrations | itself |
+| `app/src/testFull/resources/prefs-schema.txt` | one line `kusi_quick_launch_migrated\|KusiQuickLaunchBooleanNonKey\|true` | snapshot | the new key, exported | `PreferenceKeySnapshotTest` |
+
+New files (no core touch): `core/keys/.../kusi/KusiQuickLaunchKeys.kt`,
+`implementation/.../migration/kusi/KusiQuickLaunchMigration.kt`,
+`implementation/src/androidHostTest/.../migration/kusi/KusiQuickLaunchMigrationTest.kt`,
+`app/src/testFull/kotlin/app/aaps/kusi/KusiQuickLaunchFormatTest.kt`.
+
+Log line after the update (AAPS log, tag CORE, once):
+`KUSI: quick-launch: 3.4 overview buttons carried over to 'quick_launch_actions' = [{"type":"insulin"},{"type":"carbs"},{"type":"bolus_wizard"},{"type":"quick_launch_config"}]`
+If instead the log shows `KUSI: quick-launch: not a 3.4 store (missing ...), the toolbar is left at the port's
+default` (DEBUG, on every start), the store lacked one of the four switches and nothing was carried over.
+
+The premise that the owner's store holds all four switches was checked read-only on 28 Nov in the copy of his phone
+data on emulator-5580 (`shared_prefs/info.nightscout.androidaps_preferences.xml`, the 3.4 file the port moves into its
+store on the first start): all six `show_*_button` stored as booleans (treatment false, insulin true, carbs true,
+wizard true, calibration false, cgm false), no `quick_launch_actions`, `simple_mode` false.
+
+Accepted limit: the 3.4 check is "all four switches stored, no done flag, no toolbar". A fresh 4.x install reaches the
+same state once all four have been changed in the Treatments-sheet settings, because the port never writes the stock
+toolbar (`MainViewModel.refreshQuickLaunch` writes only when its check drops an item). The next start then puts the
+switches that are on onto the toolbar, once, and sets the flag. Display only (the same buttons as the Treatments
+sheet; the toolbar setup changes them), and not the owner's case. Not tightened with a 3.x-only key on purpose: a
+wrong guess there would cost the owner his buttons. Pinned by `accepted limit - a fresh install that has changed all
+four Treatments-sheet switches is taken for a 3_4 store, once`.
+
+Merge notes for this track:
+- `PreferenceMigrations.migrate`: the call is appended after the `KusiGraphConfigMigration` line; order does not
+  matter, the keys differ.
+- Port update: `KusiQuickLaunchMigration.toJson` and the type ids copy `QuickLaunchSerializer` / `QuickLaunchAction`
+  of `:ui`, which `:implementation` cannot reach. A change there fails `KusiQuickLaunchFormatTest`; adapt the copy. If
+  upstream fixes the stock default (`wizard` -> `bolus_wizard`), `the premise - the port's stock default reads as the
+  gear alone` fails: the migration is then still correct for the owner, the test only asks to look again.
+- Not handled: 3.4 simple mode (showed Insulin, Carbs, Wizard whatever was stored); the quick wizard button of 3.4
+  (it showed the active QuickWizard entry, 4.x has one toolbar action per entry, to be added by hand).

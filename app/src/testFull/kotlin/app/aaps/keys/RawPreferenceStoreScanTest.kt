@@ -91,6 +91,10 @@ class RawPreferenceStoreScanTest {
             "an in-memory store over an import file, so the migrations above run on it without touching the device",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/migration/kusi/KusiLibreCorrectionMigration.kt" to // KUSI: Libre correction migration, called from PreferenceMigrations
             "moves the AutoISF 3.2.1 fslCal_* names this build does not register, over the store PreferenceMigrations hands it",
+        "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/migration/kusi/KusiGraphConfigMigration.kt" to // KUSI: graph-config migration, called from PreferenceMigrations
+            "moves the 3.4 graphconfig, a name this build does not register, to compose_graphconfig, over the store PreferenceMigrations hands it",
+        "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/migration/kusi/KusiQuickLaunchMigration.kt" to // KUSI: quick-launch migration, called from PreferenceMigrations
+            "reads the 3.4 overview button switches and writes quick_launch_actions once, over the store PreferenceMigrations hands it (an import file or the device)",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/cloud/CloudStorageManager.kt" to "moves export files to and from cloud storage",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/cloud/GoogleDriveProvider.kt" to "cloud export, shared part",
         "implementation/src/androidMain/kotlin/app/aaps/implementation/maintenance/cloud/AndroidGoogleDriveProvider.kt" to "cloud export, Android part",
