@@ -1,8 +1,11 @@
 name: Kusi CI
 
 # KUSI: the CI of this fork. Additive: the 11 upstream workflows next to this file are left as they
-# are, and none of them runs on feature/kusi/4.0.0 (they trigger on upstream's dev/master or need
-# upstream secrets). See docs/kusi/CI.md.
+# are, and none of them does work on feature/kusi/4.0.0: they trigger on upstream's dev/master, only
+# by hand with upstream's signing secrets, or their jobs skip outside nightscout/AndroidAPS
+# (`github.repository == 'nightscout/AndroidAPS' || vars.RUN_CI == 'true'`). Never set a repository
+# variable RUN_CI=true here: it switches on unit-tests, ios-ci, claude and claude-code-review.
+# See docs/kusi/CI.md.
 #
 # Two questions, answered on every push and pull request to feature/kusi/4.0.0:
 #  - unit-tests: do the tests of the kusi modules, and the full test suites of the modules kusi
@@ -10,7 +13,7 @@ name: Kusi CI
 #  - build: do the phone app and the watch app (full flavour, debug) still compile and package?
 #
 # No signing secret is used and no APK leaves the runner. This is a dosing app: CI must never be a
-# place to download an installable build from. Test reports are kept only when a test failed.
+# place to download an installable build from. Test reports are kept only when a job failed.
 
 on:
   push:
@@ -32,16 +35,19 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch or pull request makes a run in progress pointless.
+# A newer push to a pull request makes its run in progress pointless, so that run is cancelled. On
+# feature/kusi/4.0.0 every push finishes (a newer one waits), so the badge never shows a cancelled run.
 concurrency:
   group: kusi-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   unit-tests:
     name: Unit tests (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # As upstream unit-tests.yml. A run without cache (the first one, or a pull request before the
+    # branch has filled it) compiles the whole app on 4 vCPUs. Lower it once real runs are measured.
+    timeout-minutes: 60
     # Every module that carries kusi code or a kusi test runs its full suite (untouched pump drivers
     # do not). Three shards, balanced by test time, so no job has to run all of it.
     strategy:
@@ -50,7 +56,10 @@ jobs:
         include:
           # The kusi modules and the dosing and loop path kusi changes: AutoISF and SMB
           # (plugins:aps), loop timing (workflow), defaults and limits (core:keys), queue, migrations
-          # and pump sync (implementation), storage (database, shared:impl), Nightscout SDK.
+          # and pump sync (implementation), storage (database, shared:impl), Nightscout SDK. The
+          # jvmTest tasks also compile commonMain for the jvm target, which fails on a java.* or
+          # Android import there (the Android build alone compiles it quietly). The test app
+          # interlocks (kusi/testapp) run in a step of their own below.
           - shard: kusi-loop
             name: kusi modules, aps, loop core
             tasks: >-
@@ -65,6 +74,7 @@ jobs:
               :database:impl:testAndroidHostTest
               :database:impl:jvmTest
               :implementation:testAndroidHostTest
+              :implementation:jvmTest
           # Screens and sync: core:ui settings rows, the overview, Nightscout and watch sync,
           # automation, constraints, smoothing.
           - shard: ui-sync
@@ -78,12 +88,14 @@ jobs:
               :plugins:constraints:testAndroidHostTest
               :plugins:smoothing:testAndroidHostTest
           # The phone and watch apps (Metro graph, widgets wiring, watch faces, confirmations) and
-          # the Omnipod Dash driver. Needs the whole app compiled, like the build job.
+          # the Omnipod driver: common holds ProgramBolusCommand (kusi rounding fix, dosing path),
+          # dash its kusi tests. Needs the whole app compiled, like the build job.
           - shard: app-wear
-            name: app, wear, Omnipod Dash
+            name: app, wear, Omnipod
             tasks: >-
               :app:testFullDebugUnitTest
               :wear:testFullDebugUnitTest
+              :pump:omnipod:common:testDebugUnitTest
               :pump:omnipod:dash:testDebugUnitTest
 
     steps:
@@ -131,12 +143,22 @@ jobs:
       # The init script excludes, by exact name, tests that already fail on the base this fork is
       # built on (each with its reason). Never add a test there that kusi code breaks.
       - name: Run unit tests
+        id: tests
         env:
           TASKS: ${{ matrix.tasks }}
         run: |
           # shellcheck disable=SC2086 # TASKS is a list of task names, split on purpose
           ./gradlew --console=plain --no-daemon --continue \
             -I kusi/ci-known-failures.init.gradle $TASKS
+
+      # The safety interlocks of the "AAPS 4 Test" app (kusi/testapp). The module exists only when its
+      # init script is passed, and that script turns :app into the test app, so it gets a Gradle call
+      # of its own, never one with :app tasks. Runs also when only the tests above failed.
+      - name: Run unit tests of the test app interlocks
+        if: ${{ matrix.shard == 'kusi-loop' && (success() || steps.tests.outcome == 'failure') }}
+        run: |
+          ./gradlew --console=plain --no-daemon \
+            -I kusi/testapp/kusi4test.init.gradle :kusi:testapp:testDebugUnitTest
 
       - name: Test summary
         if: always()
@@ -186,7 +208,7 @@ jobs:
   build:
     name: Build debug APKs (app, wear)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@v6

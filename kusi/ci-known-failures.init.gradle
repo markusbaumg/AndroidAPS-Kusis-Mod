@@ -4,7 +4,8 @@
 //
 // :ui OverviewScreenVariantsTest, 2 tests: the AutoISF community port (blaqone/aaps4-autoisf, 9561b4c7d0 "BG age:
 // seconds only below 2 minutes, then minutes") shows a 5-minute-old reading in minutes, while the upstream fixture
-// still expects "300s ago". They fail on the port base a381cd9108 without any kusi change (KUSI_BACKPORTS.md, section 5).
+// still expects "300s ago". They fail on a381cd9108 (the port base 592410f984 plus only the kusi Makefile commit), so
+// without any kusi app change (KUSI_BACKPORTS.md, section 5).
 def knownFailures = [
     ':ui': [
         'app.aaps.ui.compose.overview.OverviewScreenVariantsTest.stacked layout shows BG value, delta and time ago once a reading arrives',
