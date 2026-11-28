@@ -7,6 +7,8 @@ import android.util.Log
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.KusiConfirmInputs
 import app.aaps.core.interfaces.rx.weardata.LoopStatusData
+import app.aaps.core.interfaces.rx.weardata.OapsResultInfo
+import app.aaps.core.interfaces.rx.weardata.TargetRange
 import app.aaps.wear.WearApp
 import app.aaps.wear.watchfaces.common.PhoneReachability
 import java.util.Locale
@@ -18,7 +20,10 @@ import kotlin.math.sin
  *
  * Builds the events the phone sends in one sync (Preferences, GraphData, TreatmentData, SingleBg, Status) from string
  * extras, runs each through the wire format (serialize → deserialize, as DataLayerListenerServiceWear.onMessageReceived
- * does) and posts it to the wear rxBus. `--es kind confirm|wizard` posts a ConfirmAction instead.
+ * does) and posts it to the wear rxBus. `--es kind confirm|wizard` posts a ConfirmAction instead; `--es lang en` writes
+ * its title and lines as the owner's phone does (AAPS language "en": "Treatment", "Bolus: 0.50 U", "Carbs: 30 g"),
+ * `--es warn true` adds the master's constraint warning. `--es kind loopstatus` posts a LoopStatusResponse (for an open
+ * Loop Status screen, mode from `loopMode`), `--es kind modes` the phone's running mode list (for the picker).
  */
 class KusiDebugInjectReceiver : BroadcastReceiver() {
 
@@ -68,13 +73,44 @@ class KusiDebugInjectReceiver : BroadcastReceiver() {
                     includeBolusIOB = true, includeBasalIOB = true, percentageCorrection = 100, cob = 12.0, tempTargetLabel = null,
                     ic = 13.0, sens = 2.5, maxBolus = 10.0, bolusStep = 0.05
                 )
+                // as the master writes them (MasterActionExecutorImpl.buildFixedLines) in the phone's AAPS language
+                val en = s("lang", "de") == "en"
                 val lines = ArrayList<EventData.ConfirmActionLine>()
                 lines += EventData.ConfirmActionLine("BOLUS", "Bolus: ${num(insulin, 2)} U")
-                if (carbs > 0) lines += EventData.ConfirmActionLine("CARBS", "Kohlenhydrate: $carbs g")
+                if (s("warn", "false") == "true")
+                    lines += EventData.ConfirmActionLine(
+                        "WARNING", (if (en) "Bolus constraint applied: %s U to %s U" else "Bolus Einschränkung angewendet: %s U bis %s U").format(num(insulin + 1.0, 2), num(insulin, 2))
+                    )
+                if (carbs > 0) lines += EventData.ConfirmActionLine("CARBS", if (en) "Carbs: $carbs g" else "Kohlenhydrate: $carbs g")
+                val title = s("title", if (en) (if (wizard) "Bolus wizard" else "Treatment") else "Bestätigen")
                 post(
                     EventData.ConfirmAction(
-                        title = "Bestätigen", message = "", lines = lines, wizardDetail = wd, kusiConfirm = inputs,
+                        title = title, message = "", lines = lines, wizardDetail = wd, kusiConfirm = inputs,
                         returnCommand = if (wizard) EventData.ActionWizardConfirmed(id) else EventData.ActionBolusConfirmed(id)
+                    )
+                )
+            }
+
+            "loopstatus"        -> post(
+                EventData.LoopStatusResponse(
+                    now, LoopStatusData(
+                        timestamp = now, loopMode = LoopStatusData.LoopMode.valueOf(s("loopMode", "LGS")), apsName = "AutoISF",
+                        lastRun = now - 2 * MIN, lastEnact = now - 7 * MIN, tempTarget = null,
+                        defaultRange = TargetRange(num(5.0, 1), num(6.5, 1), num(5.5, 1), "mmol"),
+                        oapsResult = OapsResultInfo(changeRequested = false, isLetTempRun = true, rate = 0.85, ratePercent = 100, duration = 25, reason = "COB: 0, Dev: 0.3, BGI: -0.1")
+                    )
+                )
+            )
+
+            "modes"             -> {
+                val m = EventData.RunningModeList.AvailableRunningMode.RunningMode.entries
+                fun mode(name: String, durations: List<Int>? = null) = EventData.RunningModeList.AvailableRunningMode(m.first { it.name == name }, durations)
+                post(
+                    EventData.RunningModeList(
+                        now, listOf(
+                            mode("LOOP_CLOSED"), mode("LOOP_LGS"), mode("LOOP_OPEN"), mode("LOOP_DISABLE"),
+                            mode("LOOP_USER_SUSPEND", listOf(60, 120, 180, 600)), mode("PUMP_DISCONNECT", listOf(15, 30, 60, 120, 180))
+                        )
                     )
                 )
             }
