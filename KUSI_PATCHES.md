@@ -739,10 +739,30 @@ Follows the r7 language change (`35ca8e69c1`): with the phone in German and AAPS
 | `app/aaps/ui/widget/LockWidget.kt` (kusi class) | the unchanged-state key also holds the texts | the pill words (TIEF / HOCH / ALT / KEINE DATEN) are not in the model: after a phone language change an unchanged state was skipped and kept the old words until the glucose changed | same (`the lock widget's unchanged-state skip ...` fails on `35ca8e69c1`) |
 | `kusi/widgets/.../KusiWidgetLanguage.kt` | KDoc only | what goes through the phone-language context, locale list fallback, read once per broadcast | |
 | `kusi/widgets/src/main/res/layout/kusi_widget_preview.xml` (new), `drawable/kusi_widget_preview_meter_fill.xml` (new), `values/strings_kusi_widget_preview.xml` (new, numbers only, `translatable="false"`), `xml/kusi_widget_info.xml` `previewLayout` | picker preview of the home widget: sample values, the calculator pill, no quick-bolus pills, column widths by weight | the live layout as preview showed empty meters and an empty quick-bolus pill cut at the right; One UI lays the preview out unscaled in about 270 x 175 dp (S24 screenshot) | `picker previews and widget names ...` (270 x 175 and 406 x 207 dp, nothing cut, German / English words) |
-| `kusi/widgets/src/main/res/layout/kusi_widget_lock_preview.xml` (preview only) | smaller sizes (46 dp digits, 15 / 13 sp lines), 2 dp end padding on the text lines, gone views removed | drawn for about 130 dp it lost the time in range line at the LockStar size 192 x 99 dp; One UI cut the lower ring of the last "%" | same (192 x 99 and 270 x 160 dp) |
+| `kusi/widgets/.../LockWidgetLogic.kt` (new `itemsBelowPillWord`), `app/aaps/ui/widget/LockWidget.kt` (kusi class, calls it after `fit`) | when the pill word moved into the one line of S leaves no room for the next item, the items after it go to the line below, if the height has room | at the owner's 192 x 99 dp the German "KEINE DATEN" is too wide for a pill next to "– –"; "seit gestern 23:40" / "seit 26.11. 23:40" were then left out and only "KEINE DATEN" was drawn (3.4 had the same fit). English keeps the pill and showed the time. Now "– –" / "KEINE DATEN" / "seit …" (estimate errs wide: "seit 13:18" too) | `LockWidgetItemsBelowPillWordTest` (new); `KusiWidgetLanguageRenderTest` checks the drawn text of every line at 192 x 99 and fails without it |
 | `kusi/widgets/src/main/res/values/strings_lock_widget.xml` | English preview numbers with the decimal comma ("6,4", "1,20 U") | the widget shows the decimal comma in every language | same |
-| `kusi/widgets/src/test/.../KusiWidgetLanguageRenderTest.kt` (new) | renders the real `KusiWidget` and `LockWidget` in every state (21 home, 23 lock states, LockStar 192 x 99 and 359 x 274 dp) with an English app context and the phone in de-CH, de-DE, en-US, fr-CH; exact texts and content descriptions, a list of the other language's words, 12 / 24 h, Simple mode, phone language change, `LocaleManager` empty or failing, Android 12, string coverage, picker previews | guards all of the above; on the r6 code (`3f027ac025`) 8 of its 13 cases fail with "now" | itself |
+| `kusi/widgets/src/test/.../KusiWidgetLanguageRenderTest.kt` (new) | renders the real `KusiWidget` and `LockWidget` in every state (21 home, 24 lock states, LockStar 192 x 99 and 359 x 274 dp) with an English app context and the phone in de-CH, de-DE, en-US, fr-CH; exact texts and content descriptions; at 192 x 99 the text each one-line view draws (up to its break), not its whole text; nothing left out at 359 x 274 and on the home widget; a list of the other language's words, 12 / 24 h, Simple mode, phone language change, `LocaleManager` empty or failing, Android 12, string coverage (kusi strings, core mmol / mg/dl), picker previews | guards all of the above; on the r6 code (`3f027ac025`) 8 of its 13 cases fail with "now" | itself |
 
-Not changed: the activities (configuration screen, bolus explanation, calculator) follow the AAPS language like the
-rest of the app: English with AAPS set to "en". The live lock layouts end their last line at the column edge too; if
-One UI cuts "%" there as in the preview, that belongs to the lock widget clipping audit (r8-lockwidget).
+The lock widget's picker preview (`layout/kusi_widget_lock_preview.xml`) is unchanged: `3bc97d5f93` shrank it for a
+192 x 99 dp box, reverted in `8b3383ea59`. LockStar's picker on the S24 gives it about 270 x 139 dp (screenshot), where
+it fits. On the S24 the lower ring of the last "%" of "Im Ziel 24 h 94 %" is cut along an arc: the rounded corner of the
+picker box (about 27 dp), with the last line about 4 dp above the box's bottom edge and 8 dp from its right edge. The fix
+(about 8 dp clear at that corner) belongs to the lock widget clipping audit (r8-lockwidget), which edits this file; it
+needs a look at the picker on the phone, Robolectric has no host corner.
+
+Merges: with `kusi/4.0.0-r8-lockwidget` (at `25866829af`) and `kusi/4.0.0-r8-homewidget` (at `37800272c3`) without
+conflict; all three merged: `:kusi:widgets:testDebugUnitTest` 203 tests, 0 failures, `LockWidgetClipAuditTest` included
+(it renders the moved "seit …" line at 192 x 99 in German too). After that merge `itemsBelowPillWord` estimates with the
+system font scale, also where r8-lockwidget's `fit` shrank the model (`Model.fontScale`): it then over-estimates, i.e.
+moves the line rather than leave something out.
+
+Not changed: the activities. The bolus explanation and the calculator follow the AAPS language, as in 3.4
+(`TranslatedDaggerAppCompatActivity`): English with AAPS on "en". The configuration screen (`KusiWidgetConfigureActivity`,
+a plain `Activity`) is English with AAPS on "en" too; in 3.4 it was German on a German phone (`DaggerActivity` without
+the language wrap). Owner decision.
+
+Not changed either (core, not kusi): the five stock 4.x widgets of the real build (`app.aaps.ui.widget.Widget`,
+`BgGraphWidget`, `CompactBgWidget`, `GlucoseCircleWidget`, `SmallWidget`; the test app removes them). Their texts come
+from `rh.gs` / `dateUtil.minAgo(rh, …)`, so they follow the AAPS language: English with AAPS on "en". The owner's placed
+3.4 home widget (component `app.aaps.ui.widget.Widget`) becomes the stock 4.x widget at the in-place update, so it is
+English until "AAPS kusi" is placed (switch checklist step 13).
