@@ -1,4 +1,18 @@
-# AAPS 4.0.0 + AutoISF 3.2.1 (test version)
+<h1 align="center">AndroidAPS · Kusi's Mod</h1>
+
+<p align="center"><b>This is how good AAPS could look.</b></p>
+
+<p align="center">
+An unofficial mod of AndroidAPS 4.0.0 with AutoISF 3.2.1. It adds a glass home widget, a lock-screen
+widget, three native watch faces and a watch bolus flow that shows what a dose will do before you
+confirm it. The loop runs on every 1-minute reading.
+</p>
+
+<p align="center">
+  <img src="docs/kusi/img/watch-faces.webp" width="100%"
+       alt="The three watch faces of this mod side by side: AAPS Halo, AAPS Glass and AAPS Orbit, each showing a glucose of 7.1 mmol/L, flat trend, IOB, carbs and loop age">
+</p>
+<p align="center"><sub>Wear OS emulator, synthetic data, watch set to German.</sub></p>
 
 ---
 
@@ -7,8 +21,9 @@
 **This software can control an insulin pump. Wrong insulin doses can cause severe hypoglycemia,
 diabetic ketoacidosis, loss of consciousness or death.**
 
-- **This is an experimental test version.** It is NOT an official AndroidAPS release and is NOT
-  supported, reviewed or approved by the AndroidAPS team or the AutoISF authors.
+- **This is an unofficial, experimental, personal build.** It is NOT an official AndroidAPS release.
+  It is NOT supported, reviewed or approved by the AndroidAPS team, by the AutoISF authors or by the
+  author of the AAPS 4 AutoISF port it is built on.
 - **This is not a medical device.** It is not approved by any health authority (FDA, CE, MDR or
   any other). It is not medical advice.
 - **You use it entirely at your own risk.** You alone are responsible for building it, installing
@@ -17,11 +32,20 @@ diabetic ketoacidosis, loss of consciousness or death.**
   accept no liability for any harm, injury, damage or loss, direct or indirect, that results from
   using, building or sharing it (see the license, sections 15 and 16).
 - **Test first, without risk:** use the virtual pump or **Open Loop** for several days. Only move
-  to Closed Loop when every result has made sense to you – and then start with careful limits
+  to Closed Loop when every result has made sense to you. Then start with careful limits
   (max IOB, max SMB, AutoISF min/max).
-- **Changes marked ⚠️** in the changelog can change how much insulin is given. Read them before
-  you update.
-- **Always keep a backup plan:** a blood glucose meter, fast carbs, insulin pen and a way to stop
+- **This build removes a safety net.** The AAPS Objectives are switched off, so the app will not stop
+  you from closing the loop or enabling SMB and automations on day one. You have to do those
+  learning steps yourself.
+- **Some defaults differ** from AAPS and from the AutoISF port (see
+  [Defaults that differ](#defaults-that-differ)). They also apply after an in-place update to every
+  setting you never saved. Check every setting after you install it.
+- **Changes marked ⚠️** in [KUSI_CHANGES.md](KUSI_CHANGES.md) and in the
+  [base changelog](CHANGELOG-autoISF.md) can change how much insulin is given. Read them before you
+  install or update.
+- **It has been tested on one setup only** (see [Status](#status)). Every other pump, CGM, phone and
+  watch is untested.
+- **Always keep a backup plan:** a blood glucose meter, fast carbs, an insulin pen and a way to stop
   the loop at any time.
 - **Do not use it** if you do not understand how AndroidAPS, OpenAPS/SMB and AutoISF work, or if
   you cannot check and correct what the loop is doing.
@@ -31,200 +55,294 @@ diabetic ketoacidosis, loss of consciousness or death.**
 
 ---
 
-## What this is
+## What it is
 
-This fork brings **AutoISF 3.2.1** to **AndroidAPS 4.0.0** and adds features for CGM sensors
-that send a value every minute (for example Libre 3 through Juggluco).
+```
+nightscout/AndroidAPS 4.0.0
+ └─ AutoISF 3.2.1 on AAPS 4: the community port by bjr (blaqone/AAPS-autoISF, branch aaps4-autoisf)
+     └─ this mod: widgets, watch faces, watch bolus flow, loop timing, safety guards,
+                  settings carry-over from AutoISF 3.2.1 on AAPS 3.4, early upstream fixes
+```
 
-- Based on AndroidAPS 4.0.0 and JetFoxy's branch `autoisf-3.2.1` – many thanks to JetFoxy!
-- Many thanks also to [ga-zelle](https://github.com/ga-zelle) (AutoISF) and [swissalpine](https://github.com/swissalpine)
-  for their work, ideas and tests!
-- Goal: AutoISF stays **as close to the original as possible**.
-- No version expiry: this is not an official AAPS version, so the official version check is off.
-  It would otherwise set max IOB to 0 some time after a new official release.
-- The version name shows the branch: `4.0.0-aisf3.2.1` (normal), `…-dev`, `…-sport`.
-- All changes in detail: [CHANGELOG-autoISF.md](CHANGELOG-autoISF.md) (German)
+- **Everything the port does is still here:** AutoISF 3.2.1 on AAPS 4.0.0, 1-minute CGM values, the
+  loop interval setting, UKF smoothing, the CGM slope/offset correction, scenes and automations for
+  AutoISF, and the AutoISF chip. The port's own description is kept in
+  [docs/README_AAPS4_AUTOISF.md](docs/README_AAPS4_AUTOISF.md), with the
+  [AutoISF v4 guide](docs/AutoISF-v4-Guide.md). The defaults named there are the port's; this mod's
+  are in [Defaults that differ](#defaults-that-differ).
+- **It grew out of a personal build** of AAPS 3.4.2.6 + AutoISF 3.2.1 that ran as a daily closed
+  loop. That build's improvements were ported to AAPS 4, and gaps found during the port were fixed.
+- **Additive by design.** New code lives in new modules (`:kusi:widgets`, `:kusi:safety`,
+  `:kusi:replay`, `:kusi:testapp`) and in `kusi` packages. A core file gets at most a thin hook
+  marked `// KUSI: <topic>`, and every hook is listed with its guarding test in
+  [KUSI_PATCHES.md](KUSI_PATCHES.md). `git grep "KUSI:"` shows every hook of this mod. Upstream
+  fixes ported unchanged carry no marker; they are listed in [KUSI_BACKPORTS.md](KUSI_BACKPORTS.md).
+  On top of the port, that is about 150 commits and 430 files, of which 333 are new.
+- **What can change dosing.** The `determine_basal` code is unchanged apart from one display-only
+  hook. Dosing can still change through defaults (including the Objectives switch), one-time
+  migrations of stored settings, guards on two AutoISF inputs, loop timing at loop intervals 1 to 4,
+  and a few pump, queue and history fixes. Each of these is marked ⚠️.
 
-## Branches – which one is for me?
+## Highlights
 
-| Branch | What it is | For whom |
+### Three native watch faces: Halo, Glass and Orbit
+
+<img src="docs/kusi/img/watch-states.webp" width="100%"
+     alt="Grid of the three faces in five states: in range, low and falling fast, high and rising, a reading 20 minutes old (struck-through value), and the last loop 15 minutes ago; a fourth row shows the shared always-on display">
+
+- Three faces drawn natively on the canvas. They share one design for every state: in range, low,
+  high, old reading, loop late, loop off and phone out of reach.
+- Low and high also carry a word (LOW/HIGH, or TIEF/HOCH in German as on these screenshots), so they
+  never rely on colour alone. An old reading is struck through.
+- One calm black-and-white always-on display, the same on all three faces.
+- **AAPS Halo** has a gradient ring with the target band and a 30-minute trend tail, and a loop pill
+  with IOB (and COB while carbs are on board). **AAPS Glass** has frosted cards, an aurora in the
+  colour of the BG range and a 3-hour sparkline with a 45-minute forecast. **AAPS Orbit** puts loop,
+  IOB, temp target, carbs and basal on discs around the dial.
+- The loop age comes from the phone's real loop run time, so a loop that runs without changing
+  anything still looks fresh.
+- Each face has its own settings screen. You can open it from the system face editor or from the AAPS
+  watch menu.
+
+<img src="docs/kusi/img/watch-status.webp" width="100%"
+     alt="Five faces showing loop disabled, open loop, low reservoir, long values with IOB 12.35 U and TBR 250 %, and a low with the last loop 15 minutes ago">
+
+### Ask for a bolus from the wrist, and let the phone decide ⚠️
+
+<img src="docs/kusi/img/watch-bolus.webp" width="100%"
+     alt="Bolus request flow on the watch: opt-in ball, armed ball, quick picker with 0.5 / 1.0 / 1.5 U, request sent, confirm screen with the expected effect; guards: picker blocked while low, ball off when the phone is out of reach, no ball when wear control is off, wizard result and final confirmation">
+
+- **Off by default.** When you switch it on, each face gets a bolus ball. A double tap either asks for
+  a fixed amount (0.5 or 1.0 U) or opens a quick picker (0.5 / 1.0 U, and 1.5 U behind its own
+  switch).
+- **The watch only asks.** It sends the stock bolus pre-check, the same message as the AAPS watch
+  bolus screen. The phone applies its own limits and answers with the standard confirmation, so
+  nothing is delivered from the watch alone.
+- **Guards before anything is sent:** an 800 ms double-tap window and a 5 s cooldown; no ball in
+  always-on mode or when Wear control is off on the phone; a disabled ball while the phone is out of
+  reach, the data is old or the amount is above max bolus; and in the picker, every amount turns off
+  while BG is low or falling fast.
+- **The confirm screen shows what the dose will do.** It shows the approximate BG drop (dose × profile
+  ISF), IOB before and after, the carbs the dose covers (dose × IC), delivery time and peak, and
+  warning chips (low, falling, old data, recent bolus, near max). Everything is marked approximate.
+  The screen is display-only: it never blocks or changes the confirmation.
+
+<p>
+  <img src="docs/kusi/img/watch-confirm.webp" width="260" alt="Watch confirm screen for a 0.50 U bolus with the effect card: about −1.2 mmol/L, IOB 1.25 to 1.75 U, carbs covered about 6.5 g">
+  <img src="docs/kusi/img/watch-picker.webp" width="260" alt="Quick-bolus picker on the watch with the buttons 0.5, 1.0 and 1.5 U, the current glucose and IOB">
+</p>
+
+### Lock-screen widget
+
+<img src="docs/kusi/img/lock-widget-states.webp" width="100%"
+     alt="Lock-screen widget in six states on a dark and on a bright wallpaper: low 3.4 falling, urgent low 2.8, high 14.2, very high 22.2 rising fast, no data, in range 9.9 with a long IOB value">
+
+- Glucose, trend and IOB under the lock-screen clock, readable without unlocking. It has no buttons,
+  so any treatment still needs an unlocked phone.
+- One extra line appears only when it matters: a loop problem, a temp target, an unusual basal or
+  carbs on board. The larger size adds the 24-hour time in range.
+- It shows LOW (an urgent low gets a doubled outline), OLD and NO DATA pills at every size, and HIGH
+  when the widget has room for it (sizes M and L). The tiles above fall back to size S, so their high
+  values have no pill.
+- It picks light or ink type from the wallpaper colours and sets the scrim from the wallpaper
+  brightness.
+- It is made for Samsung Good Lock LockStar, in sizes S, M and L. Other lock screens are untested.
+
+### Home widget "Luft" ⚠️
+
+*Screenshot to follow.*
+
+- A frosted-glass home widget with an adjustable tint, placed as **"AAPS kusi"** next to the stock
+  widgets.
+- The top line shows the profile, the target or temp target with its remaining time, the current ISF
+  from the last loop run (with the AutoISF factor when it is not 1), and a basal chip that appears
+  only when basal differs from the profile.
+- Below that: a large BG with trend and age, time-in-range bars for 24 h, 7 days and 30 days (the same
+  rule as the statistics screen), IOB, COB, insulin over 24 h, and the 14-day mean with an HbA1c
+  estimate.
+- An old reading is greyed and struck through, and a low always takes over the widget. The widget
+  only reads data and never runs AutoISF for display.
+- A calculator pill opens the bolus wizard after app protection. A quick-bolus pill is compiled in,
+  but it is **switched off** in this build until it has been tested on a device.
+
+### A loop on every 1-minute reading ⚠️
+
+At loop interval 1, the port still skipped some readings around SMBs. In this mod, every reading at
+least 30 s after the last looped one runs the loop, as the AAPS 3.4 build did. At loop intervals 2 to
+4, the trigger counts the SMB interval with the same 6 s tolerance as the SMB gate, so it no longer
+leaves out a reading in which an SMB is already allowed. That can change which readings run the loop.
+Loop intervals 5 to 10 behave exactly as in the port. The SMB interval is still enforced where it was
+before (in the APS, the loop and the SMB command). Tests pin the cadence at exact timing and with
+reading jitter.
+
+### Loop-not-running alarm
+
+An urgent alarm with sound, and optionally a Nightscout announcement, when BG is arriving but the loop
+has made no decision for 15 minutes (you can set this, and it is never less than the loop interval
+plus 5 minutes). It is measured from the first reading the loop did not handle, so a sensor gap or
+warm-up does not cause a false alarm. Neither AAPS 3.4 nor AAPS 4 has this alarm. It only reads data.
+
+### Coming from AutoISF 3.2.1 on AAPS 3.4 ⚠️
+
+An in-place update keeps what you had, instead of falling back silently to AAPS 4 defaults:
+
+- The SMB delivery ratio default goes back to 0.2, the AutoISF 3.2.1 default (the port used 0.5).
+- The exercise target (`half_basal_exercise_target`) is converted from mmol/L to mg/dL once, and its
+  value is range-checked when it is read.
+- The Libre slope/offset correction is carried over, but only if 3.4 really applied it to the sensor
+  in use.
+
+Coming from the 3.4 build of this mod, you also keep these:
+
+- An SMB-minutes value above 120 stays settable. It is no longer clamped to 120 the first time the
+  settings slider is touched.
+- The history retention setting, the selected watch face and a placed lock-screen widget.
+- The loop on every reading (loop interval default 1).
+- versionCode 1600, so Android refuses to put an older 3.4 APK over the migrated data.
+
+## Defaults that differ
+
+| Setting | AutoISF port (base) | This mod | Why |
+|---|---|---|---|
+| ⚠️ Objectives | on | **off** | A policy decision of the maintainer for experienced users, not a recommendation |
+| ⚠️ Loop interval | 5 min | **1 min** | The same cadence as the 3.4 build on a 1-minute CGM |
+| ⚠️ SMB delivery ratio | 0.5 | **0.2** | The AutoISF 3.2.1 default |
+| ⚠️ Activity monitor step source | Automatic | **Phone** | AutoISF 3.2.1 behaviour. Watch steps are used only when the watch is worn and has been counting for an hour. |
+| ⚠️ Max minutes of basal to limit SMB (and the UAM version): upper limit | 120 | **600** | The default is unchanged; only the allowed range is wider |
+| Loop-not-running alarm | – | **on, 15 min** | New |
+| Watch-face bolus ball | – | **off** | Opt-in |
+| Home-widget quick bolus | – | **off** (build option) | Not yet device-tested |
+
+## What is different from the port
+
+| Area | AAPS 4 + AutoISF port | This mod |
 |---|---|---|
-| ⭐ [`aaps4-autoisf`](https://github.com/blaqone/AAPS-autoISF/tree/aaps4-autoisf) | **Normal version – recommended.** AutoISF 3.2.1 on AAPS 4.0.0, as close to the original as possible. Only features that were tested. | **Everyone who wants to use AutoISF. Start here.** |
-| [`aaps4-autoisf-dev`](https://github.com/blaqone/AAPS-autoISF/tree/aaps4-autoisf-dev) | **Test version.** The normal version plus features that are still being tested. Changes often. | Only for testers. |
-| [`aaps4-autoisf-sport`](https://github.com/blaqone/AAPS-autoISF/tree/aaps4-autoisf-sport) | **Sport version – my personal mode.** The normal version plus my changes for sport: steps from a Garmin watch for the activity monitor, SMB threshold, ketoacidosis protection. More will follow. | Mainly for me. Use it only if you know what these changes do. |
+| Home screen | Stock widgets | Adds the "Luft" glass widget. The stock widgets stay. |
+| Lock screen | – | Text-only lock-screen widget |
+| Watch | Stock faces and screens | Adds Halo, Glass and Orbit, the bolus ball and picker, and a confirm screen with effect, timing and warnings. The tile starts with Insulin, and the watch Treatment screen has no carbs page. |
+| ⚠️ Loop timing | At interval 1, some readings are skipped around SMBs. At 2 to 4, the trigger counts the SMB interval without the gate's 6 s tolerance. | Every reading at interval 1. At 2 to 4, the trigger uses the gate's 6 s tolerance. 5 to 10 unchanged. |
+| Loop health | – | Loop-not-running alarm. The watch shows the real loop run time. |
+| ⚠️ Database cleanup | Can delete a profile, running mode or temp target that is still in force. Fixed 186 days. | Records still in force are kept. Retention can be set from 16 to 186 days. |
+| ⚠️ AutoISF inputs | Watch steps count even when the watch is not worn. An undefined automation state stops the APS run. | Not-worn and start-up guards for watch steps. An undefined state is logged and skipped. |
+| ⚠️ Fixes | 4.0.0 | Plus 17 upstream commits from AndroidAPS `dev` (15 fixes for crashes, lost data, the queue and Nightscout sync, and 2 test fixes), and the Omnipod DASH 16.15 U bolus fix |
+| ⚠️ Battery | NSClient keeps the CPU awake for the whole service life | Wake lock only around socket work. Fewer flash writes from UKF and on the watch. |
+| Logs | Tokens can appear in log files | Nightscout tokens masked in the HTTP log; the settings export no longer logs secret values. 7 days / 500 MB of logs. Logs still hold health data: share them only privately. |
 
-How new things get in:
+All changes, grouped by area, with their status: **[KUSI_CHANGES.md](KUSI_CHANGES.md)**.
 
-1. A new feature or fix is made on its own branch (`feature/...` or `fix/...`), starting from the
-   normal version.
-2. It is tested in `aaps4-autoisf-dev`.
-3. Only when it works well, it goes into `aaps4-autoisf` (and `aaps4-autoisf-sport`).
+## Status
 
-Changes for sport are made only in `aaps4-autoisf-sport`. They do not go into the normal or the dev version.
+- **Not released.** This is a private repository and a personal build. There is no APK and no
+  release tag.
+  The version name is still the port's `4.0.0-aisf3.2.1`, and the versionCode is 1600. The planned
+  public scheme is `4.0.0-aisf3.2.1-kusi.<n>`.
+- **Tested with:** Omnipod DASH; FreeStyle Libre 3 through Juggluco (1-minute readings); a Samsung
+  phone with One UI and Good Lock LockStar; a Samsung Galaxy Watch (3.4 line) and a Wear OS 4
+  emulator (4.x faces). Nothing else has been tried.
+- **The 4.x line is new.** It replaces the 3.4 line on the maintainer's own setup from late November
+  2026. Nobody else has run it yet.
+- **Still in progress** (on branches, not merged): carrying the 3.4 home-widget tint, the overview
+  graph setup and the overview buttons over to 4.x; widget texts in the phone's language; clipping
+  fixes for large fonts; German texts and polish on the watch. Three dosing-relevant changes ⚠️ are
+  also waiting: starting the new home widget with the 3.4 widget's quick-bolus amounts, running the
+  loop right after the IOB/COB step, and uploading carbs to Nightscout as "Carb Correction".
+  [KUSI_CHANGES.md](KUSI_CHANGES.md#in-flight) lists them.
+- **Known limitations:**
+  - With Omnipod DASH, for 3 hours after a daylight-saving change, AAPS 4.0.0 refuses manual boluses
+    and temp basals from the phone. Upstream's automatic DASH time handling (PR #5506) is not in this
+    build.
+  - The faces are classic Wear OS watch faces. A Wear OS 5 emulator image did not accept them, so
+    newer watches may not.
+  - The texts this mod adds exist in English and German only. Other languages fall back to English.
+  - The NSClient wake-lock change can delay the 1 s SMB-fallback temp basal to the next wake-up. While
+    CGM readings arrive, that is at most about one reading later.
+  - This mod does not make the port identical to AutoISF 3.2.1. The remaining differences are
+    measured and listed in [KUSI_CHANGES.md](KUSI_CHANGES.md#measured-not-changed).
+- **Developed with AI assistance** (Claude). Changes to this mod's own dosing code, limits and loop
+  timing are separate `DOSING:` commits with a written review and tests, merged only on the
+  maintainer's decision. The Objectives switch, the history retention setting and the insulin-first
+  watch input were decided by the maintainer without a dosing review; they are recorded in
+  [KUSI_PATCHES.md](KUSI_PATCHES.md). The upstream fixes keep their upstream authors
+  ([KUSI_BACKPORTS.md](KUSI_BACKPORTS.md)).
 
-The dev version is never merged into the normal version as a whole, so the normal version only
-gets features that were tested.
+## Build it yourself
 
-## Guide
+No ready-made APK is provided. You build and sign it yourself.
 
-**New to AutoISF on AAPS 4.0.0?** Read the guide: [docs/AutoISF-v4-Guide.md](docs/AutoISF-v4-Guide.md) –
-what is different from AutoISF on AAPS 3.x, where the settings are and how to use the new parts.
+1. Install Android Studio or a JDK 21, and clone this repository.
+2. Build the phone app and the watch app together, signed with **your own** key. For an in-place
+   update, use the same key as the AAPS you have installed now:
 
-For AutoISF itself see the original documents: the AutoISF Quick Guide and BerNie's guide for Full Closed
-Loop in [ga-zelle/autoISF](https://github.com/ga-zelle/autoISF), and the official AutoISF branch
-[T-o-b-i-a-s/AndroidAPS 3.4.2.6+aisf3.2.1](https://github.com/T-o-b-i-a-s/AndroidAPS/tree/3.4.2.6+aisf3.2.1).
+   ```sh
+   ./gradlew :app:assembleFullRelease :wear:assembleFullRelease \
+     -I kusi/version-code.init.gradle -PkusiVersionCode=1600 \
+     -Pandroid.injected.signing.store.file=/path/to/your.keystore \
+     -Pandroid.injected.signing.store.password=… \
+     -Pandroid.injected.signing.key.alias=… \
+     -Pandroid.injected.signing.key.password=…
+   ```
 
-<img src="docs/images/main-screen.png" alt="Main screen with the AutoISF chip opened" width="400">
+   The init script sets the same versionCode on both APKs, without editing a build file. Use at
+   least 1600 and raise it for every build you install. The `Makefile` in this tree is set up for
+   the maintainer's machine and will be made generic before a release.
+3. **Test app (optional):** `kusi/testapp` builds "AAPS 4 Test", a separate package that runs next
+   to your real AAPS. It allows only the virtual pump and switches off Nightscout, SMS, cloud and
+   watch. See [kusi/testapp/README.md](kusi/testapp/README.md).
 
-*Screenshot from the app, AutoISF chip opened. The two parabola lines at the bottom of the chip (raw and
-smoothed) are only in the dev version.*
+### Install, update and go back
 
-## Features
+- **Export your settings first.**
+- **Install the phone app and the watch app as a matched pair.** They share the phone–watch data
+  contract.
+- **From AutoISF 3.2.1 on AAPS 3.4** (same package, same key): an in-place update keeps the database,
+  and the carry-over above applies. Place the home widget again as "AAPS kusi". The lock-screen
+  widget and the selected watch face keep their place.
+- **From the port (`4.0.0-aisf3.2.1`, signed with your key):** an in-place update is possible. The
+  migrations are meant to do nothing there, but this path is untested. ⚠️ **The changed defaults do
+  apply:** every setting you never saved takes this mod's default after the update. That is loop
+  interval 1 instead of 5 (the loop then runs on every reading of a 1-minute CGM), SMB delivery ratio
+  0.2 instead of 0.5 (in simple mode always), and step source phone instead of automatic. The
+  Objectives are off for everyone. See [Defaults that differ](#defaults-that-differ), and check
+  these settings before you close the loop.
+- **Going back is a one-way door.** Because the versionCode is 1600, going back to an official AAPS
+  or port build (1500) is a downgrade, which Android does not allow in place. You would have to
+  export, deal with the running pod, uninstall (this wipes the database and the pod pairing),
+  reinstall and import.
 
-### AutoISF 3.2.1
-- acce_ISF, bg_ISF, pp_ISF, dura_ISF, iobTH – as in the original
-- can be enabled without engineering mode
-- activity monitor (steps, as in the original) with safety limits: activity never gives more
-  insulin than autosens, inactivity never overrules an autosens that says "more sensitive"
-- steps from the phone or from a watch (Wear OS, Garmin with a watch face that sends steps):
-  setting **"Steps from"** – Phone / Watch / Automatic (watch when it sent steps in the last 10
-  minutes, else phone)
-- update straight from AutoISF 3.4.2.6 (AAPS 3.x) keeps the database
-- AutoISF values are stored in the loop result, no own database table
+## More documents
 
-### One-minute values and loop interval
-- the loop uses the **newest reading**, not the 5-minute grid
-- UKF filter with the real one-minute readings
-- **loop interval 1–10 minutes** (default 5) – at 1 the loop runs on every new value
-- the **SMB interval** stays a separate setting
-- BG display, trend arrow, widgets and bolus wizard use the newest value
+- [KUSI_CHANGES.md](KUSI_CHANGES.md): what this mod changes, by area, with ⚠️ and status
+- [docs/README_AAPS4_AUTOISF.md](docs/README_AAPS4_AUTOISF.md): the README of the base port
+  (features, branches, guide)
+- [CHANGELOG-autoISF.md](CHANGELOG-autoISF.md): the base port's changelog (German)
+- Engineering records: [KUSI_PATCHES.md](KUSI_PATCHES.md) (every core touch and its test),
+  [KUSI_BACKPORTS.md](KUSI_BACKPORTS.md) (every upstream fix considered), the `DOSING_REVIEW*.md`
+  files and [REPLAY_RESULTS.md](REPLAY_RESULTS.md) (the port measured against AutoISF 3.2.1)
 
-### Parabola (acce_ISF)
-- default as in the original: parabola fit on raw values
-- switch: parabola on **UKF-smoothed values** (calmer, but later)
-- slider: **shortest parabola** 5–20 minutes (default 10)
-- when the switch is on, the APS tab shows which values the parabola uses
+## Credits
 
-### CGM correction
-- **Only slope and offset – no calibration, no extra smoothing**
-- `BG = value × slope + offset` for every value that comes in through xDrip (also Juggluco)
-- example: the sensor always reads 30 mg/dL too low → offset +30
-- set in the xDrip source settings or in the AutoISF settings; it always applies and is also
-  stored and uploaded (Nightscout)
+This mod is a small layer on top of years of other people's work. Thank you:
 
-### Scenes and automations
-- scenes can change **AutoISF on/off, acce weight and iobTH** while they run –
-  the old values come back automatically at the end
-- automation actions: enable/disable AutoISF, set acce weight, set iobTH
-- automation triggers: acce weight, iobTH (compatible with rules from AutoISF 3.2.1)
-
-### Display
-- BG age in seconds
-- AutoISF chip on the main screen, under the BG: closed one line with the values you pinned, a tap
-  opens all values (pin up to 4), a long press opens the AutoISF screen with the calculation;
-  under the open values: AutoISF version and how many values are pinned
-- the ISF row names "AutoISF" on the right while AutoISF runs
-- **SMB triangle** at the loop chip turns **yellow** when SMB is on but the last AutoISF run did not
-  allow it (odd target, max IOB 0, IOB above iobTH …) – display only
-- **basal rate as a number** in the temp basal chip: profile rate in grey, a temp basal with its percent
-- the COB chip is hidden at 0 g when no carbs are required
-- settings sheets scroll, so the last rows are reachable also with a large font
-- pink BG parabola on the BG graph, as in AutoISF 3.2.1: solid over the fitted minutes, dashed
-  20 minutes ahead
-- holding a point of the BG graph shows the smoothed value and the raw value in brackets
-- coloured BG dots every minute with a 1 minute CGM and UKF smoothing (display only)
-- graphs for the AutoISF factors and iobTH (also in the IOB graph); duISF is blue, so it is not mixed
-  up with the green acISF
-- German texts for everything this fork added
-
-Everything that only concerns AutoISF (graph lines, scene section, automations, main screen
-lines) is hidden when AutoISF is not the active APS plugin.
-
-## Building
-
-1. Install Android Studio, clone this repository, check out the branch you want –
-   **normally `aaps4-autoisf`**
-   (see [Branches](#branches--which-one-is-for-me))
-2. Build `fullDebug` (for testing) or a signed `fullRelease` with your own keystore
-3. Copy the APK to the phone and install it
-
-No ready-made APK is provided.
-
-## Before your first test
-
-- export the settings of your current app
-- best use a second phone or the virtual pump
-- start in **Open Loop**; move to Closed Loop only after several days that made sense
-- choose careful limits (max IOB, max SMB, AutoISF min/max)
-
-## Feedback
-
-Bugs and ideas are welcome as an [issue](https://github.com/blaqone/AAPS-autoISF/issues) –
-ideally with a screenshot of the APS tab and the time.
+- **The AndroidAPS team and contributors** ([nightscout/AndroidAPS](https://github.com/nightscout/AndroidAPS)),
+  maintained by Milos Kozak. That includes the authors of the upstream fixes ported here (Milos Kozak,
+  Philoul and, on the 3.4 line, Ruud van den Brink). Thanks also to **OpenAPS** (oref0/oref1), the
+  algorithm base, and the **Nightscout** project.
+- **AutoISF** by [ga-zelle](https://github.com/ga-zelle/autoISF) and
+  [T-o-b-i-a-s](https://github.com/T-o-b-i-a-s/AndroidAPS), with the testers and contributors named
+  there, among them [swissalpine](https://github.com/swissalpine).
+- **bjr** ([blaqone/AAPS-autoISF](https://github.com/blaqone/AAPS-autoISF)) for the AAPS 4.0.0 +
+  AutoISF 3.2.1 port this mod is built on, and **JetFoxy** for the `autoisf-3.2.1` branch that port
+  started from.
+- **Juggluco** (Jaap Korthals Altes) and **xDrip+**, the CGM data paths this was used with. No code
+  was copied from them.
 
 ## License
 
-Same as AndroidAPS: GNU Affero General Public License v3.0 (AGPL-3.0).
-This program comes with ABSOLUTELY NO WARRANTY, to the extent permitted by applicable law.
+Same as AndroidAPS: **GNU Affero General Public License v3.0** ([LICENSE.txt](LICENSE.txt)). This
+mod is a modified version of AndroidAPS and of the AutoISF port, and is licensed as a whole under the
+AGPL-3.0. The modifications are marked `// KUSI:` in core files and listed in
+[KUSI_PATCHES.md](KUSI_PATCHES.md) and [KUSI_BACKPORTS.md](KUSI_BACKPORTS.md).
 
----
-
-<!-- changelog:start -->
-## Changelog (German)
-
-The newest changes. ⚠ = this change can affect insulin dosing.
-
-### 2026-11-17 (42) – duISF-Linie in Blau
-
-- **AutoISF-Graph:** die **duISF-Linie** ist jetzt **blau** statt cyan. Cyan war im hellen Design auf Weiß zu blass.
-  Blau ist gut zu sehen, auf dunklem und hellem Hintergrund, und keine andere Linie dieses Graphen ist blau.
-
-### 2026-11-17 (40) – BZ-Alter: Sekunden nur unter 2 Minuten
-
-- **Hauptbildschirm:** das Alter des letzten BZ-Werts steht nur noch **unter 2 Minuten in Sekunden**
-  („Vor 119s“), ab 2 Minuten in Minuten („Vor 2m“, „Vor 3m“ …). Vorher zählte es bis 10 Minuten in Sekunden.
-  Ein 1-Minuten-Sensor zeigt so weiter immer Sekunden, bei einem 5-Minuten-Sensor ist weniger Bewegung.
-  Nur Anzeige.
-
-### 2026-11-16 (38) – Normale Version: Oberfläche, SMB-Dreieck, duISF-Farbe, Basalrate
-
-Aus dev übernommen:
-
-- **AutoISF-Chip:** kein Titel mehr in der geschlossenen Zeile, die Werte verteilen sich über die Breite (der letzte
-  wurde vorher abgeschnitten). Unter den offenen Werten steht „AutoISF v3.2.1 · 3 von 4 angeheftet“.
-- **ISF-Zeile:** rechts steht „AutoISF“, wenn AutoISF läuft.
-- **COB-Chip** fällt weg bei 0 g und wenn keine Carbs nötig sind.
-- **Einstellungs-Fenster scrollen** (AAPS #5564): die letzten Zeilen sind auch bei großer Schrift erreichbar.
-- **SMB-Dreieck gelb** am Loop-Chip, wenn SMB eingeschaltet ist, der letzte AutoISF-Lauf aber kein SMB erlaubt hat
-  (ungerades Ziel, max IOB 0, IOB über iobTH …). Nur Anzeige.
-- **duISF-Linie cyan** statt mintgrün (Issue #4).
-- **Basal-Chip zeigt die Basalrate als Zahl:** ohne TBR die Profilrate grau, mit TBR die Rate mit Prozent.
-  Nur Anzeige.
-- **Deutsche Übersetzung** für alle Texte, die AutoISF4 selbst eingebaut hat.
-
-### 2026-11-12 (34) – Activity Classifier entfernt
-
-- ⚠ **Der Activity Classifier ist ganz entfernt** – Code, die Einstellungen „Use ActivityClassifier“,
-  „activity target offset“, „ActivityClassifier sensitivity“ und „Resting heart rate“ sowie die
-  Aktivitätserkennung des Handys (Gehen/Laufen/Rad), die nur er genutzt hat. Er gehörte nicht zu AutoISF 3.4
-  (kam mit der AAPS-4-Basis) und hat Ziel und SMB-Größe verändert.
-- Der **Activity Monitor** (Schritte, Original AutoISF) bleibt unverändert, ebenso der Schrittzähler des Handys
-  und die Uhr-Schritte.
-- Der letzte Stand des Classifiers liegt weiter auf GitHub im Zweig `fix/activity-classifier-steps`,
-  wird aber in keine Version eingebaut.
-
-### 2026-11-12 (33) – Normale Version: Classifier-Fix, Schritt-Automation, Uhr-Schritte
-
-Aus dev übernommen (dort getestet):
-
-- ⚠ **Activity Classifier** (standardmäßig aus): wenn eingeschaltet, zählt er die Schritte der ganzen letzten
-  15 Minuten statt eines 5-Minuten-Blocks; Empfindlichkeit wählbar: hoch 450/90, **mittel 600/45**, niedrig 750/30.
-- **Automation „Schritte“ (AAPS #5499 von Milos):** liest die neueste Zeile, löst also auch mit Handy-Schritten aus;
-  von der Wear-Uhr sind 10 und 15 min jetzt Summen. **Eigene Automationen mit Schritten bitte prüfen.**
-- ⚠ **Activity Monitor mit Uhr-Schritten:** neue Einstellung **„Steps from“** – Phone / Watch (Garmin, Wear OS) /
-  **Automatic** (Standard: Uhr, wenn sie in den letzten 10 Minuten Schritte geschickt hat, sonst Handy). Es zählt
-  immer nur die neueste Uhr-Zeile, nichts doppelt. Die Monitor-Logik bleibt wie im Original AutoISF.
-  Garmin nur mit einem Watchface, das die Schritte mitschickt. Ohne Uhr bleibt alles wie bisher.
-
-All changes: [CHANGELOG-autoISF.md](CHANGELOG-autoISF.md)
-<!-- changelog:end -->
+This program comes with ABSOLUTELY NO WARRANTY, to the extent permitted by applicable law (see
+sections 15 and 16 of the license). AndroidAPS, AAPS and Nightscout are names of their projects. They
+are used here only to describe what this mod is built on.
