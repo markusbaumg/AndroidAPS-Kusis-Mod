@@ -3,7 +3,10 @@
      values-de-rDE/strings.xml), so the German watch shows no English on the wizard and bolus confirm, the wizard input,
      the loop status, running mode, scene and profile switch screens, the tile settings and the watch's notifications.
      In values-de (as the other kusi German strings), so de-CH and de-AT get them too; a later stock translation in
-     values-de-rDE wins on de-DE only. Terms as in the phone's German (core/ui values-de-rDE). Strings that read the same
+     values-de-rDE wins on de-DE only. Where the phone has the term, it is the phone's German word for word (core/ui,
+     core/interfaces and plugins/sync values-de-rDE; KusiGermanStringsTest checks the pairs). Own wording only where
+     the phone has no such string ("IOB danach", "Temporäre Basalrate läuft weiter") or a watch label must stay short
+     ("KH-Zeit [min]" for the phone's "Zeitpunkt der KH-Aufnahme", "Verschiebung [Std.]"). Strings that read the same
      in German (formats such as "%1$d g", "COB (%1$.1f g)", "IC: %1$s | ISF: %2$s", "Rate", "SMB") are not repeated
      here. Not translated on purpose: the names of the complication data sources and the Data Layer channel name (the
      notification text below names that channel). -->
@@ -26,9 +29,9 @@
     <string name="loop_status_tbr_continues">Temporäre Basalrate läuft weiter</string>
     <string name="loop_status_tbr_cancel">Normale Basalrate wird gesetzt</string>
     <string name="loop_status_no_last_run">k. A.</string>
-    <string name="loop_status_lgs">Unterbrechung bei Tief (LGS)</string>
-    <string name="loop_status_dst_suspended">Pausiert (Zeitumstellung)</string>
-    <string name="loop_status_last_enact">Letzte Ausführung</string>
+    <string name="loop_status_lgs">Unterbrechung bei niedrigem BZ (LGS)</string>
+    <string name="loop_status_dst_suspended">Loop wegen Zeitumstellung pausiert</string>
+    <string name="loop_status_last_enact">Letzte Abgabe</string>
     <string name="loop_status_oaps_reason">OpenAPS-Begründung</string>
     <string name="loop_status_scene_until_ended">Bis beendet</string>
     <string name="loop_status_scene_follow_up">Folgeszene</string>

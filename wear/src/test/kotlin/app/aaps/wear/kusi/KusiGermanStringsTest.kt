@@ -21,6 +21,7 @@ import javax.xml.parsers.DocumentBuilderFactory
  *   (values-de or values-de-rDE), except the listed names (complication data source names and the Data Layer
  *   channel name, kept in English on purpose). A port update that adds an English-only string fails here.
  * - [confirmPageResolvesGermanOnASwissWatch]: the calculation card of the wizard confirm page in de-CH.
+ * - [termsAreThePhonesGerman]: a mode or label the phone also names reads the same on the watch, word for word.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "de-rCH")
@@ -47,6 +48,17 @@ class KusiGermanStringsTest {
         assertThat(context.getString(R.string.wizard_calculation)).isEqualTo("Berechnung")
     }
 
+    @Test
+    fun termsAreThePhonesGerman() {
+        val watch = strings(res.resolve("values-de-rDE")) + strings(res.resolve("values-de"))
+        val phone = PHONE_GERMAN.map { strings(File(it).absoluteFile) }.reduce { acc, m -> acc + m }
+        PHONE_TERMS.forEach { (watchName, phoneName) ->
+            assertWithMessage("watch $watchName vs phone $phoneName").that(watch[watchName]).isEqualTo(phone[phoneName])
+        }
+        val context = RuntimeEnvironment.getApplication()
+        assertThat(context.getString(R.string.loop_status_lgs)).isEqualTo("Unterbrechung bei niedrigem BZ (LGS)")
+    }
+
     /** name -> text of the translatable <string>s of all xml files in [dir]. */
     private fun strings(dir: File): Map<String, String> {
         val out = HashMap<String, String>()
@@ -63,6 +75,25 @@ class KusiGermanStringsTest {
     }
 
     private companion object {
+
+        /** The phone's German (the wear module's tests run in wear/). */
+        val PHONE_GERMAN = listOf(
+            "../core/ui/src/androidMain/res/values-de-rDE",
+            "../core/interfaces/src/androidMain/res/values-de-rDE",
+            "../plugins/sync/src/androidMain/res/values-de-rDE",
+        )
+
+        /** watch string -> the phone string for the same thing. */
+        val PHONE_TERMS = mapOf(
+            "loop_status_lgs" to "lowglucosesuspend",
+            "loop_status_dst_suspended" to "loop_suspended_by_dst",
+            "loop_status_suspended" to "loopsuspended",
+            "loop_status_pump_suspended" to "pumpsuspended",
+            "loop_status_last_enact" to "last_enact",
+            "running_mode_resume" to "resumeloop",
+            "wizard_result_subtotal" to "wizard_subtotal",
+            "constraint_applied" to "constraint_applied",
+        )
 
         /** Three letters in a row outside a format specifier: a word that would show in English. */
         val WORD = Regex("""(?<!%\d\$)(?<![%\d$.])[A-Za-z]{3,}""")
