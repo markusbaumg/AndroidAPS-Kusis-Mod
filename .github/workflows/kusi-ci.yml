@@ -125,6 +125,33 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
+      # Robolectric fetches its Android runtime jars (about 200 MB each) from Maven Central while the
+      # tests run, separately in each test JVM that needs them. On the first run, parallel test JVMs
+      # got HTTP 429 (rate limit) and 112 tests failed in initialization. So fetch them once, with
+      # retries and a checksum check, into the local Maven repository Robolectric reads, and cache
+      # them. Add a version here when a Robolectric update needs a new runtime.
+      - name: Cache Robolectric runtimes
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-android-all-14-10818077-15-13954326-i7
+
+      - name: Fetch Robolectric runtimes
+        run: |
+          base=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented
+          for v in 14-robolectric-10818077-i7 15-robolectric-13954326-i7; do
+            dir="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$v"
+            name="android-all-instrumented-$v"
+            mkdir -p "$dir"
+            for ext in jar jar.sha512 pom pom.sha512; do
+              if [ ! -s "$dir/$name.$ext" ]; then
+                curl -fsSL --retry 6 --retry-all-errors --retry-delay 15 \
+                  -o "$dir/$name.$ext" "$base/$v/$name.$ext"
+              fi
+            done
+            echo "$(head -c 128 "$dir/$name.jar.sha512")  $dir/$name.jar" | sha512sum -c -
+          done
+
       # As upstream unit-tests.yml: the repo's gradle.properties is tuned for a 64 GB machine (8g,
       # 12 workers), which oversubscribes the 16 GB hosted runner and gets it killed (exit 143).
       # gradle.properties in GRADLE_USER_HOME wins over the project one. The Kotlin daemon keeps its
