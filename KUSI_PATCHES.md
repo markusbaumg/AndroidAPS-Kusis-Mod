@@ -704,3 +704,23 @@ Branch `kusi/4.0.0-r6-widget`. No core file is touched: every change is inside `
 A widget that is already placed keeps its rows (seen on the Pixel launcher): after the update it has to be removed
 and placed again ("AAPS kusi"). Whether One UI then gives 5 x 2 has to be read off the phone; also try to drag it
 down to 1 row there (it should not be possible; if it is, raise `minResizeHeight`).
+
+<!-- from track r8-homewidget -->
+
+# KUSI patches: track r8-homewidget (28 Nov, clipping audit of the home widget)
+
+Branch `kusi/4.0.0-r8-homewidget`. No core file is touched: every change is inside `kusi/widgets` (layout XML and
+tests). No code, string, threshold or data source changed; `KusiWidget.kt` / `WidgetLogic.kt` untouched.
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `kusi/widgets/src/main/res/layout/kusi_widget_layout.xml` | `bg_status`: `13sp` -> `13dp`, `maxLines` 2 -> 3; `bg_block`: `marginEnd` 6 dp | At font scale 1.3 (and at 360 / 340 dp already at 1.0) the date form "Keine Daten seit 17.11., 15:06" wrapped and "zuletzt 3,4 tief" was not shown; at 360 x 170 the extra line pushed IOB / KH / TDD into the padding. The status line now follows the BG block (dp, sized by the widget). English "...3:06 PM" came within 1.8 dp of "30 d" | `KusiWidgetLayoutTest` audit |
+| same | header: profile / target / ISF in a weighted container, profile `layout_weight=1`; basal chip `marginStart` 12 dp; spacer removed | the basal chip ("Getrennt noch 1 h 30") ran past the right edge at 340 dp from 1.15 and at 360 dp in English at 1.3; now the profile name is ellipsized first | same |
+| same | bottom row: right group weighted (`0dp`, weight 1, `marginStart` 6 dp, content `layout_gravity=end`); `bolus1`, `bolus2`, `bolus_locked` weighted; pill and lock texts autosized | quick-bolus build only (the real build shows no pills): the second pill was cut at 340 dp and with a long TDD at 1.3; the lock text lost its reason ("gesperrt · keine ...") at 1.15 / 1.3 | same, run with `-Pkusi.widget.quickBolus=true` |
+| `kusi/widgets/src/test/.../KusiWidgetLayoutTest.kt`, new `HomeWidgetClipCheck.kt` | audit: 39 states x 7 sizes x de / en / app-en-launcher-de x font scale 1.0 / 1.15 / 1.3 (273 cases per run, 350 with the quick bolus) | the check measures lines, ellipsis, glyph ink against every clipping ancestor and text-to-text / text-to-pill distances; it fails on the old layout of 43536c6b76 (371 findings at de 1.0) | itself (synthetic self-test) |
+| `kusi/widgets/build.gradle.kts` | `-Pkusi.widget.renderDir=<dir>` passed to the tests as a system property | PNG per case for looking at them; nothing is written without it | - |
+
+Real build (no quick bolus), before / after pixel compare of 1911 renders: all 39 states at 406 x 207 in de at 1.0,
+and every in-range / low / high render at every size, language and scale, are identical. What changed: the stale /
+no-data / never renders at 1.15 / 1.3 (status line in dp), the date form on 340 / 360 dp widgets at 1.0, and the
+disconnected / paused header at 340 / 360 dp at 1.15 / 1.3 (profile name ellipsized instead of the chip cut).
