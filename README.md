@@ -555,6 +555,8 @@ No ready-made APK is provided. You build and sign it yourself.
 ## More documents
 
 - [KUSI_CHANGES.md](KUSI_CHANGES.md): what this mod changes, by area, with ⚠️ and status
+- [docs/kusi/my-setup.md](docs/kusi/my-setup.md): my own setup on one page: devices, loop and AutoISF
+  values, automations and maintenance (one person's setup, not a recommendation)
 - [docs/kusi/design-record.md](docs/kusi/design-record.md): the design record behind "How it is
   designed" (research, judges, simulated testers, render audits)
 - [docs/kusi/showcase/README.md](docs/kusi/showcase/README.md): how the images on this page are
