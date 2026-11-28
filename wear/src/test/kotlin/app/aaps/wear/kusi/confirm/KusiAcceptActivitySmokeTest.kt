@@ -64,6 +64,36 @@ class KusiAcceptActivitySmokeTest {
         return out
     }
 
+    /** The first page's scrolling column (top, bottom) and the screen height, in px. */
+    private fun scrollArea(activity: AcceptActivity): Triple<Float, Float, Int> {
+        val composeView = activity.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as androidx.compose.ui.platform.ComposeView
+        val root = composeView.getChildAt(0) as androidx.compose.ui.node.RootForTest
+        var area: androidx.compose.ui.geometry.Rect? = null
+        fun walk(n: SemanticsNode) {
+            if (area == null && n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null) area = n.boundsInRoot
+            n.children.forEach(::walk)
+        }
+        walk(root.semanticsOwner.unmergedRootSemanticsNode)
+        return Triple(area?.top ?: -1f, area?.bottom ?: -1f, composeView.height)
+    }
+
+    @Test
+    fun `the page dots never sit on a line of the first page`() {
+        val density = RuntimeEnvironment.getApplication().resources.displayMetrics.density
+        val bolus = open(intent(EventData.ActionBolusConfirmed(42L), listOf("BOLUS" to "Bolus: 4,50 U", "CARBS" to "KH: 20 g"), worried))
+        val (top, bottom, height) = scrollArea(bolus)
+        assertThat(bottom).isGreaterThan(0f)
+        // the content ends (and scrolls) above the 12 dp dots with their 4 dp margin
+        assertThat(bottom).isAtMost(height - 16 * density)
+        // and starts (and scrolls) below the curved title "Behandlung"
+        assertThat(top).isAtLeast(22 * density - 0.5f)
+        assertThat(kusiCurvedTitleClearance(false).value).isEqualTo(0f)
+        assertThat(kusiLinesTopPadding(false).value).isEqualTo(16f)
+        assertThat(kusiPageDotsClearance(0, isError = false).value).isEqualTo(22f)
+        assertThat(kusiPageDotsClearance(1, isError = false).value).isEqualTo(0f)
+        assertThat(kusiPageDotsClearance(0, isError = true).value).isEqualTo(0f)
+    }
+
     private fun string(id: Int) = RuntimeEnvironment.getApplication().getString(id)
     private val effectHeader get() = string(R.string.kusi_confirm_section_effect).uppercase()
 

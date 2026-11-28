@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Text
@@ -47,6 +48,29 @@ object KusiConfirmColors {
 
 /** The top warning of the confirm page: its word and colour, or null without warnings. */
 data class KusiConfirmTop(val word: String, val color: Color)
+
+/**
+ * KUSI: watch confirm screen. Space kept free under the content of the first page (the master's lines, or the
+ * wizard's calculation) so the page dots never sit on a line: the page ends above the dots and scrolls instead. The
+ * dots are 12 dp high with 4 dp under them; 22 dp leaves 6 dp air. The confirm page (page 1) keeps its full height:
+ * its button and total are centred well above the dots. No dots on an error page, so no space there either.
+ */
+fun kusiPageDotsClearance(page: Int, isError: Boolean): Dp = if (page == 0 && !isError) PAGE_DOTS_CLEARANCE else 0.dp
+
+internal val PAGE_DOTS_CLEARANCE = 22.dp
+
+/**
+ * KUSI: watch confirm screen. The lines page has the curved title ("Bestätigen") at the top edge, drawn under the
+ * scrolling lines: scrolled, "Bolus: 0,50 U" ran over it. With a title the scrolling area starts below it
+ * ([kusiCurvedTitleClearance]: the title's ink ends ~19 dp from the top, 3 dp air) and the lines lose their own
+ * 16 dp top padding ([kusiLinesTopPadding]), so the first line moves only 6 dp down. Without a title: stock.
+ */
+fun kusiCurvedTitleClearance(hasCurvedTitle: Boolean): Dp = if (hasCurvedTitle) CURVED_TITLE_CLEARANCE else 0.dp
+
+fun kusiLinesTopPadding(hasCurvedTitle: Boolean): Dp = if (hasCurvedTitle) 0.dp else LINES_TOP_PADDING
+
+internal val CURVED_TITLE_CLEARANCE = 22.dp
+private val LINES_TOP_PADDING = 16.dp
 
 @Composable
 fun kusiConfirmTop(d: KusiConfirmDetails?): KusiConfirmTop? {

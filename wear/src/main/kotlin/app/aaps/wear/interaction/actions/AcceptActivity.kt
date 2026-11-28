@@ -157,6 +157,7 @@ class AcceptActivity : AppCompatActivity() {
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     HorizontalPager(state = pagerState) { page ->
+                        Box(modifier = Modifier.fillMaxSize().padding(bottom = app.aaps.wear.kusi.confirm.kusiPageDotsClearance(page, isError))) { // KUSI: watch confirm screen (page dots never on a line)
                         when (page) {
                             0 -> if (wizardDetail != null) {
                                 // The other lines repeat what the detail page shows. A warning is the one thing the
@@ -172,8 +173,9 @@ class AcceptActivity : AppCompatActivity() {
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxSize()
+                                                .padding(top = app.aaps.wear.kusi.confirm.kusiCurvedTitleClearance(curvedTitle != null)) // KUSI: watch confirm screen (lines never under the curved title)
                                                 .verticalScroll(linesScroll)
-                                                .padding(horizontal = 24.dp, vertical = 16.dp),
+                                                .padding(horizontal = 24.dp).padding(top = app.aaps.wear.kusi.confirm.kusiLinesTopPadding(curvedTitle != null), bottom = 16.dp), // KUSI: watch confirm screen (lines never under the curved title)
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center,
                                         ) {
@@ -250,6 +252,7 @@ class AcceptActivity : AppCompatActivity() {
                                 kusiTop = app.aaps.wear.kusi.confirm.kusiConfirmTop(kusi?.let { app.aaps.wear.kusi.confirm.KusiConfirm.details(it, adjustedTotal) }), // KUSI: watch confirm screen
                             )
                         }
+                        } // KUSI: watch confirm screen (page dots never on a line)
                     }
                     if (!isError) HorizontalPageIndicator(
                         pagerState = pagerState,

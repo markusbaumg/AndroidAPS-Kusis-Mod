@@ -711,3 +711,23 @@ Branch `kusi/4.0.0-r6-widget`. No core file is touched: every change is inside `
 A widget that is already placed keeps its rows (seen on the Pixel launcher): after the update it has to be removed
 and placed again ("AAPS kusi"). Whether One UI then gives 5 x 2 has to be read off the phone; also try to drag it
 down to 1 row there (it should not be possible; if it is, raise `minResizeHeight`).
+
+<!-- from track r8-wear-polish -->
+
+# KUSI patches: track r8-wear-polish (28 Nov, watch text and fit before the 4.x switch)
+
+Branch `kusi/4.0.0-r8-wear-polish`. Display and text only: no dosing, amount, gesture, SEND gate, timing or weardata
+contract change. Four stock lines in one file are touched; everything else is in kusi files.
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `wear/src/main/kotlin/app/aaps/wear/interaction/actions/AcceptActivity.kt` | `HorizontalPager` page content | 2 lines: an opening `Box(Modifier.fillMaxSize().padding(bottom = kusiPageDotsClearance(page, isError))) {` and its closing brace, both marked `// KUSI: watch confirm screen (page dots never on a line)`; the stock `when (page)` between them is not re-indented | The page dots (`HorizontalPageIndicator`, bottom centre) sat on the last visible line of the first page ("Profil: ISF 2,5 · IC 13" of the bolus confirm, "Total" of the wizard calculation). The first page now ends 22 dp above the bottom and scrolls there; the confirm page (page 1) and an error page keep their full height. `confirm()` and the confirm button are untouched | `KusiAcceptActivitySmokeTest` (`the page dots never sit on a line of the first page`), `KusiConfirmMatchTest` (hooks, `confirm()` free of kusi code) |
+| same file | lines page `Column` modifier | 2 lines: `.padding(top = kusiCurvedTitleClearance(curvedTitle != null))` before `.verticalScroll(...)`, and the stock `.padding(horizontal = 24.dp, vertical = 16.dp)` as `.padding(horizontal = 24.dp).padding(top = kusiLinesTopPadding(...), bottom = 16.dp)`, both marked `// KUSI: watch confirm screen (lines never under the curved title)` | Scrolled, the master's lines ("Bolus: 0,50 U") ran over the curved title "Bestätigen" (the title is drawn under the lines). With a title the scrolling area now starts 22 dp from the top, below the title's ink (~19 dp), and the lines drop their own 16 dp top padding, so the first line moves only 6 dp down. Without a title (error page path is separate): stock values | `KusiAcceptActivitySmokeTest` (same test: scroll area top >= 22 dp), `KusiConfirmMatchTest` |
+
+New kusi files: `wear/src/main/res/values-de/strings_kusi_stock_de.xml` (German for stock wear strings the port has
+none for: wizard confirm "IOB danach", "KH (30 g)", "Zwischensumme", loop status, running mode, notifications; guarded
+by `KusiGermanStringsTest`), `wear/src/debug/.../kusi/debug/KusiDebugInjectReceiver.kt` (debug source set only, not in
+the release APK). Changed kusi files: `KusiFaceSettings.kt` (amounts in the watch locale, German cancel, round list
+padding and dialog title), `kusi_preference_multiline.xml`, `strings_face_bolus.xml`, `kusi/confirm/KusiConfirmUi.kt`
+(`kusiPageDotsClearance`), `halo/HaloLayout.kt` + `HaloWatchface.kt` (loop badge at 30 deg, ball rings with a top gap),
+`common/FaceState.kt` (`deltaText`: "±0,0" on all three faces), `orbit/OrbitWatchface.kt` (`PAUSE_GAP` 5 -> 9).
