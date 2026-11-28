@@ -352,7 +352,7 @@ private fun HeaderCard(mode: LoopStatusData.LoopMode, apsName: String?, modeEndT
     val context = LocalContext.current
 
     StatusCard {
-        Text(
+        app.aaps.wear.kusi.KusiRoundHeaderText( // KUSI: language / clipping (a long mode name fits the round top edge)
             text = when (mode) {
                 LoopStatusData.LoopMode.CLOSED       -> stringResource(R.string.loop_status_closed).uppercase()
                 LoopStatusData.LoopMode.OPEN         -> stringResource(R.string.loop_status_open).uppercase()
