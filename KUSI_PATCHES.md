@@ -704,3 +704,17 @@ Branch `kusi/4.0.0-r6-widget`. No core file is touched: every change is inside `
 A widget that is already placed keeps its rows (seen on the Pixel launcher): after the update it has to be removed
 and placed again ("AAPS kusi"). Whether One UI then gives 5 x 2 has to be read off the phone; also try to drag it
 down to 1 row there (it should not be possible; if it is, raise `minResizeHeight`).
+
+<!-- from track r8-lockwidget -->
+
+# KUSI patches: track r8-lockwidget (28 Nov, lock-screen widget clip audit)
+
+Branch `kusi/4.0.0-r8-lockwidget`. No core file is touched: every change is inside `kusi/widgets`. `LockWidget.kt`
+(provider, language) is unchanged. Display only: no dosing, no data source, no threshold.
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `kusi/widgets/src/main/res/layout/kusi_widget_lock_{l,m,s}_{light,ink}.xml`, `kusi_widget_lock_preview.xml` | `lock_meta`, `lock_line3`, `lock_line4`: `paddingStart="3dp"`; in the ink layouts also a transparent shadow (`#00FFFFFF`, radius 8); `lock_pill`: transparent shadow | TextView clips its text to its padded box widened by the shadow, and the column clips each line to its bounds. The hook of the "j" in "jetzt" lost 2-3 px on the left (German, whenever the meta line is the widest line: 644 of 2484 audit cases), the last letter of the English pill "LOW" / "NO DATA" about 2 px at font scale 1.3. `#00000000` would not work: TextView ignores a shadow whose colour is 0 | `LockWidgetClipAuditTest` |
+| `kusi/widgets/.../LockWidgetLogic.kt` | `LINE_PAD_START_DP` (3) counted in `lineWidthDp`; `Model.fontScale`; `fit()` last resort: `shrinkToFit` (font scale down in 0.05 steps to at least 0.7 until hero row, height and first item of the S line fit) and `dropTooWideItems` (a later item wider than the whole line is left out with the rest) | S at 160 x 72 from font scale 1.15 and at 192 x 80 at 1.3 is taller than the slot: the meta line was cut at the bottom; "since yesterday 11:39 PM" was broken inside ("since yesterd"). Only the last resort changes: where S fitted, nothing moves. In German at 192 x 99 and 1.0 no state shrinks; in English only "no data since yesterday" (0.95) | `LockWidgetLogicTest` (`the owner's 192 x 99 slot keeps the system font size`, `the last resort shrinks the font until S fits`, `an item wider than the whole line is left out, not broken inside`) |
+| `kusi/widgets/.../LockWidgetRenderer.kt` | `build()` draws with `model.fontScale ?: systemFontScale` | carries the shrink to the views | `LockWidgetClipAuditTest` |
+| `kusi/widgets/src/test/.../LockWidgetClipAuditTest.kt` | new (Robolectric, test only) | Renders the real provider (`LockWidget.onUpdate` with read-only mocks, host size options min = max) through `RemoteViews.apply` at density 2.8125, 23 states x 9 sizes x 2 wallpapers (palettes) x de/en x font scale 1.0/1.15/1.3 = 2484 cases, and fails on any cut: ellipsis, a line hidden by maxLines unless whole items were left out at a " · ", a view lower than its lines, glyphs outside the view's clip, a clipping parent or the widget, the pill background or the arrow outside, overlapping texts. Also: component name and provider sizes as in 3.4, the initial layout after the update shows no value, the picker preview. PNGs and `summary.tsv` when `KUSI_CLIPAUDIT_OUT` is set | itself: 3 self checks (L digits at 160 x 72, M with line 3 at 192 x 99, overlapping texts); on the old code 1010 of 2484 cases fail, with `fit()` stepping switched off 1438 |
