@@ -20,7 +20,7 @@
     android:minHeight="110dp"
     android:minResizeWidth="360dp"
     android:minResizeHeight="110dp"
-    android:previewLayout="@layout/kusi_widget_layout"
+    android:previewLayout="@layout/kusi_widget_preview"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
