@@ -729,15 +729,19 @@
                 android:textColor="@color/kusi_widget_glass_txt3"
                 android:textSize="11sp" />
 
-            <!-- Full width and autosized: at large font sizes "gesperrt · keine Daten" gets smaller instead of losing its reason to "…" -->
+            <!-- Full width and autosized: at large font sizes "gesperrt · keine Daten" gets smaller instead of losing its reason to "…".
+                 paddingStart: when the row is full the text still keeps 12 dp to TDD, more than the " · " inside it
+                 (with 9 dp "34,2 U gesperrt · Daten alt" read as one phrase at 340 dp). 8 sp: the longest reason
+                 ("gesperrt · gerade Bolus") in a full row at 340 dp and font size 1.3. -->
             <TextView
                 android:id="@+id/bolus_locked_text"
                 style="@style/KusiWidgetGlassText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
+                android:paddingStart="6dp"
                 android:autoSizeMaxTextSize="12.5sp"
-                android:autoSizeMinTextSize="8.5sp"
+                android:autoSizeMinTextSize="8sp"
                 android:autoSizeStepGranularity="0.5sp"
                 android:autoSizeTextType="uniform"
                 android:ellipsize="end"
@@ -748,7 +752,10 @@
                 tools:text="gesperrt · tief" />
         </LinearLayout>
 
-        <!-- Quick-bolus pills: they may give way to the row (weight) and their amount then gets smaller (autosize) -->
+        <!-- Quick-bolus pills: they may give way to the row (weight) and their amount then gets smaller (autosize).
+             paddingHorizontal: the amount keeps 6 dp to the rounded ends; without it autosize filled the pill edge to edge
+             ("+0,5 U" with its "+" on the left curve at font size 1.3, "+2,75 U" at 406 dp). Down to 8.5 sp: the widest
+             amount ("+2,75 U") in a pill at 340 dp and font size 1.3. -->
         <FrameLayout
             android:id="@+id/bolus1"
             android:layout_width="64dp"
@@ -771,8 +778,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:paddingHorizontal="6dp"
                 android:autoSizeMaxTextSize="14sp"
-                android:autoSizeMinTextSize="10sp"
+                android:autoSizeMinTextSize="8.5sp"
                 android:autoSizeStepGranularity="0.5sp"
                 android:autoSizeTextType="uniform"
                 android:fontFamily="sans-serif-medium"
@@ -803,8 +811,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:paddingHorizontal="6dp"
                 android:autoSizeMaxTextSize="14sp"
-                android:autoSizeMinTextSize="10sp"
+                android:autoSizeMinTextSize="8.5sp"
                 android:autoSizeStepGranularity="0.5sp"
                 android:autoSizeTextType="uniform"
                 android:fontFamily="sans-serif-medium"
