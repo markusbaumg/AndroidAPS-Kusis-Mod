@@ -1,0 +1,124 @@
+# Calm home, design "Glass" (B) renders (29 Nov 2026)
+
+The setting Calm home → Design = Glass (`kusi_calm_home_design` = `glass`; Family stays the default). Distinct
+designs, step 2 (private design record): the home widget's look. A soft, low-saturation aurora on
+the field (`#090B12`; teal top left, indigo right, blue low; × 0,2 at night, pale tints in the light palette) and one
+large frosted read card (radius 28) holding the number zone, the loop line and the 3 h curve, in that order. The number
+is 72 dp / 600 with the round trend chip beside it (a 36 dp frosted disc, the arrow in it; no chip without a trend,
+spec check 6). The curve sits inside the card, inset 16 / 20, 200 dp at most, on a tinted band (3,9–10 with a dashed
+10 edge). Facts are a second frosted card with a divider; Insulin and Target are frosted tiles (radius 20), the chips
+and the capsule frost too. The card is top-anchored (air above 24 dp at most, X3: nothing sits low). Only while lit
+(`CalmLight`): the bloom inside the card behind the digits (16 %, clipped to the card's top corners), the pale-mint
+digits and their glow, the band in mint, the chip's mint arrow and the now-dot halo. Unlit, the aurora and both cards
+stay. The banner and the rows stand on the shared opaque base, never on the aurora (spec check 1); red, amber and
+`text2` keep 4,5 : 1 on the capsule's frost over the brightest aurora layer (spec check 2). Robolectric renders of
+`CalmRedesignRenderTest` from the ship fixtures, synthetic data only.
+
+The number zone changes its form with the state, never its colour alone (DESIGN_AND_PLAN §7): **LOW** = the LOW tile
+inset 8 dp in the card (a darker fill, a 2 dp vermilion edge, red digits, the LOW pill), **URGENT LOW** = the deep-red
+block (the white number with its arrow beside it, the inverted pill), **stale, no data and frozen** = the grey card
+(grey 56 dp digits, struck when old, no bloom, the word and "last reading 14:12" under them). The card stays under an
+URGENT banner and a red row (compact 56 dp under a banner, unlit) and yields to the banner's text first (spec check
+11); the LOW tile and the URGENT LOW block are safety shapes and stay.
+
+| File | State (brief) | Pane | Light |
+|---|---|---|---|
+| `S1_in_range.png` | S1: in range 7,1 steady, 1 min (ship `01_in_range`) | calm card | lit |
+| `S1a_reading_8min.png` | S1 with the reading 8 min old: "8 min ago" under the number inside the pane (P2), glow and bloom out | calm card | unlit (age) |
+| `S1n_in_range_night.png` | S1 at night: the aurora at 20 %, the frost halved, bloom 6 % | calm card | lit |
+| `S2_above_range.png` | S2: 14,0 rising, amber digits, the HIGH pill inside, no glow (ship `02_high_rising`) | calm card | unlit |
+| `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin locked (ship `03b`) | LOW tile | unlit |
+| `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night palette (ship `03_urgent_low_night`) | URGENT LOW block | unlit |
+| `S5_no_glucose.png` | S5: no glucose for 20 min, struck grey number, NO DATA and "last reading 14:12" inside (ship `04`) | grey card | unlit |
+| `S18_no_data_45min.png` | No glucose for 45 min: "– –", NO DATA and "last reading 13:47" inside, never the old value | grey card | unlit |
+| `S6_pod_fault.png` | S6: pod fault, the URGENT banner owns the top, its text first (ship `05_pod_fault`) | calm card (compact) | unlit |
+| `S7_bolus_running.png` | S7: bolus running with Stop (ship `06c`) | calm card | unlit |
+| `S8_tt_loop_not_running.png` | S8: temp target + loop not running 16 min (ship `07c` without the profile switch); the loop line inside the card | calm card | unlit |
+| `S8b_tt_running_loop_fine.png` | Temp target running, loop fine (ship `07b`) | calm card | lit |
+| `S9_curve_12h.png` | S9: 0,5 s after a double tap on the curve: the 12 h chip over the plot inside the card | calm card | lit |
+| `S9b_curve_12h_caption.png` | S9b: the chip has faded, the settled "12 h" caption under the plot | calm card | lit |
+| `S11_bg_frozen.png` | BG frozen (ship `01q_bg_flat`): grey number, FROZEN? inside | grey card | unlit |
+| `S12_pod_not_reached.png` | Pod not reached in the banner, said once (ship `05e`) | calm card (compact) | unlit |
+| `S13_loop_paused.png` | Loop paused by you (ship `05b`) | calm card | unlit |
+| `S1l_in_range_light.png` | S1 in the light palette: the pale aurora, white frost, no bloom | calm card | lit |
+| `S3l_low_carbs_light.png` | S3 in the light palette | LOW tile | unlit |
+| `S5l_no_glucose_light.png` | S5 in the light palette | grey card | unlit |
+| `S10_de_f130_745.png` | S10: S6 in German at font 1,3 and 745 dp, the tightest frame; the banner keeps "Okklusion um 14:27." | calm card (compact) | unlit |
+| `S1_de_f130_745.png` | S1 in German at font 1,3 and 745 dp | calm card | lit |
+| `S3_de_f130_745.png` | S3 in German at font 1,3 and 745 dp | LOW tile | unlit |
+| `S4_de_f130_745.png` | S4 in German at font 1,3 and 745 dp, night | URGENT LOW block | unlit |
+| `S5_de_f130_745.png` | S5 in German at font 1,3 and 745 dp: "KEINE DATEN · letzter Wert 14:12" in the grey card | grey card | unlit |
+| `S7_de_f130_745.png` | S7 in German at font 1,3 and 745 dp (Stop at 48 dp) | calm card | unlit |
+| `S8_de_f130_745.png` | S8 in German at font 1,3 and 745 dp | calm card | unlit |
+| `S11_de_f130_745.png` | BG frozen in German at font 1,3 and 745 dp ("FRAGLICH") | grey card | unlit |
+| `S14_de_f130_745_banner_low.png` | URGENT banner + LOW: the LOW tile stays under the banner, the LOW row with KH gegessen | LOW tile | unlit |
+| `S17_de_f130_745_banner_no_readings.png` | URGENT banner + no readings: the grey card, compact; the curve is its summary line inside the card, the zone's pads shrink before the number does | grey card (compact) | unlit |
+| `S12_de_f130_745.png` | Pod not reached in German at 1,3 / 745: "Pod nicht erreicht" once with what the pod runs, no "Pod öffnen" row | calm card (compact) | unlit |
+| `S13_de_f130_745.png` | Loop paused in German at 1,3 / 745: "Loop von dir pausiert bis 15:32" with what the pump delivers; the pane stays (a normal event) | calm card | unlit |
+| `S15_de_f130_745_banner_bolus.png` | URGENT banner + running bolus in German at 1,3 / 745: "Keine Glukosewerte" said once (R3: AAPS's "BZ-Werte fehlen" is not repeated under it), Stopp at 48 dp | grey card (compact) | unlit |
+| `S16_de_f130_745_banner_loop_low.png` | "Loop läuft nicht" in the banner during the LOW: the LOW tile stays, the banner keeps its whole AAPS text, without the repeated title (X1: "Seit 16 min keine Loop-Entscheidung, obwohl BZ-Werte ankommen"), the LOW row keeps its slot with what the pump delivers | LOW tile | unlit |
+| `S19_carbs_needed.png` | S19: in range 5,0 falling, AAPS asks for 7 g; the "Carbs needed" row with Carbs eaten and the quiet OK puts the light out, the aurora and both cards stay | calm card | unlit (row) |
+| `S19n_carbs_needed_night.png` | S19 at night | calm card | unlit (row) |
+| `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone and the screen is calm (no row, no loop line); the number stays unlit while AAPS still asks for carbs | calm card | unlit (carbs) |
+| `S19c_carbs_ok_more.png` | The OK was given for 7 g ten minutes ago, AAPS now asks for 15 g (5 g or more above): the row is back, with its OK | calm card | unlit (row) |
+| `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and has no OK (a low is never acknowledged away) | LOW tile | unlit (LOW) |
+| `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen under the text, both whole, the OK at least 48 dp | calm card | unlit (row) |
+| `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the card's caption takes three lines and shrinks before "Nachmittagsspaziergang" would split | calm card | lit |
+
+Read card (measured, never a per-state flag): the card is sized to the number zone, the loop line and the curve;
+the plot keeps 10 dp under it. Fit: the curve becomes its summary line inside the card (4 dp under it) before the
+number zone compacts; then the zone's pads and the words' gap shrink, then the number is drawn smaller down to the
+fit floor (the words never shrink). The facts card sits 10 dp from the row above and the buttons below (its own
+padding parts it). Every frame passes the clip audit, the fit check, the light check (mint only while lit), the
+zone check (the form drawn is the state's) and the card check (number, loop line and curve or its summary inside
+the card, in that order; no read card in another design).
+
+## History
+
+Review fixes (29 Nov 2026, "Calm home designs: review fixes"): the pane stays 112 dp when a word shows (the
+number's line box is trimmed to its size, 4 dp above it; it grew to 130 before); the short range chip sits centred
+between the pane and the 10 line, at least 8 dp above the line (it sat 3,5 dp above it). The overlap strip belongs
+to the curve (B/SPEC O1): a single tap there does nothing, a double tap cycles the range, a hold reads a value.
+New: S18 (45 min without data), the light palette (S1l, S3l, S5l) and the German S12, S13, S15 and S16. The
+pane's modifier is remembered per look.
+
+## Distinct designs, step 1 (29 Nov 2026): the layout
+
+The status row is the full-width top element (344 dp, one line in German at font 1,3); Full AAPS (left) and More
+(right) are the bottom row's matching add-on pair, the notes chip between them (amber with "!" when important);
+a red capsule segment with an action carries a chevron. Every frame without a sheet checks that Full AAPS is whole
+on the screen and that the context row's fill is the shared, opaque soft tone.
+
+## Distinct designs, step 2 (29 Nov 2026): Glass gets its own look
+
+Built through the style slots (`CalmStyle`: backdrop, hero type, read group, curve frame, facts, controls, palette) on
+the one shared screen; the status row, the banner and the rows (on the shared opaque base), the safety shapes, Insulin
+and Target (stock dialogs only), Full AAPS and More are the shared ones, and the light rule is unchanged. New frames:
+CR and CRn (the contact sheet's "carbs needed" rows, unlit) and S8s (a scene's long name in the facts, spec check 13).
+The 120 px contact sheet of all four designs: `../COMPARE.png`.
+
+## Carbs needed: OK, panel nits (29 Nov 2026, "Calm home: one-tap OK for Carbs needed, panel nits")
+
+The "Carbs needed" row (AAPS's carbsReq while glucose is not low) has a quiet OK beside Carbs eaten (no dialog). The OK
+hides the row and dismisses AAPS's in-app CARBS_REQUIRED notification, as a dismiss in AAPS does; the row comes back
+after 30 min, when AAPS asks for 5 g more, when glucose goes LOW or URGENT LOW, or after a carbs entry once AAPS asks
+again (`CarbsAck`). The light stays out while AAPS asks for carbs. LOW and URGENT LOW rows have no OK. New frames:
+S19 (was CR), S19n (was CRn), S19b, S19c, S19d and S19 in German at font 1,3; each checks the OK on the screen or
+its absence (at least 48 × 48 dp). Panel nits: the banner's AAPS text drops a leading "<title>:" (X1, S16); the
+missed-readings banner no longer repeats AAPS's "BZ-Werte fehlen" under "Keine Glukosewerte" (R3, S15, S17). The
+Full AAPS and row-fill checks now run in every frame without a sheet (before, a sheet test that was always false
+skipped them).
+
+## Polish review fixes (29 Nov 2026, "Calm home polish: review fixes")
+
+- Carbs OK: the loop's re-posted CARBS_REQUIRED note does not bring the notes chip back while the OK holds (S19 has
+  AAPS's note and "1 note"; S19b has the re-posted note and no chip, checked). The OK also ends when a reading the
+  screen has was below LOW since the OK (a low while the screen was off), when AAPS stops asking, and only a new
+  carbs entry ends it (an extended-carbs part falling due does not).
+- Halo: the curve's band lane at the spec's 42 % / 30 % / 55 % (it was about twice as strong); LOW is the closed 10 dp
+  track with its threshold cuts, URGENT LOW a disc inside the closed track (Halo and Orbit no longer look alike in
+  a low).
+- Halo and Orbit: a LOW or URGENT LOW ring that would draw its digits smaller than Family's gives way to the shared
+  alarm form (Family's tile or block at Family's size), so under an URGENT banner the banner's AAPS text is as
+  whole as in Family (S16 checks it in every design; S10 too). Orbit's "last reading 14:12" and the age of a
+  frozen value are the shared 13 sp line, not 11 sp caps.
