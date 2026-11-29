@@ -5,9 +5,9 @@
 <p align="center"><a href="https://github.com/markusbaumg/AndroidAPS-Kusis-Mod/actions/workflows/kusi-ci.yml"><img src="https://github.com/markusbaumg/AndroidAPS-Kusis-Mod/actions/workflows/kusi-ci.yml/badge.svg?branch=feature/kusi/4.0.0" alt="Kusi CI"></a></p>
 
 <p align="center">
-An unofficial mod of AndroidAPS 4.0.0 with AutoISF 3.2.1, designed screen by screen: a glass home
-widget, a lock-screen widget, three native watch faces and a watch bolus flow that shows what a dose
-will do. Underneath, the loop runs on every 1-minute reading.
+An unofficial mod of AndroidAPS 4.0.0 with AutoISF 3.2.1, designed screen by screen: an optional calm
+start screen, a glass home widget, a lock-screen widget, three native watch faces and a watch bolus flow
+that shows what a dose will do. Underneath, the loop runs on every 1-minute reading.
 </p>
 
 <p align="center">
@@ -24,8 +24,8 @@ will do. Underneath, the loop runs on every 1-minute reading.
   <a href="#credits">Credits</a>
 </p>
 
-<p align="center"><sub>Every image on this page uses synthetic data. The widgets and watch faces are rendered
-from their real code (<a href="docs/kusi/showcase/README.md">how</a>); Calm home is shown as design mock-ups.</sub></p>
+<p align="center"><sub>Every image on this page uses synthetic data. Calm home, the widgets and the watch
+faces are rendered from their real code (<a href="docs/kusi/showcase/README.md">how</a>).</sub></p>
 
 > [!CAUTION]
 > **This is an unofficial personal build. It is not a medical device, and it can dose insulin.**
@@ -38,9 +38,57 @@ from their real code (<a href="docs/kusi/showcase/README.md">how</a>); Calm home
 
 AAPS can do a great deal, and its screens show a great deal. This mod asks a different question:
 **what do you need to see in one second?** It keeps everything AAPS and AutoISF do, and changes what
-you meet on the home screen, under the lock-screen clock and on your wrist. Every surface shares the
-same meanings: green is in range, amber and red warn, and every warning also carries a word or a
-shape.
+you meet when you open the app, on the home screen, under the lock-screen clock and on your wrist.
+Every surface shares the same meanings: green is in range, amber and red warn, and every warning also
+carries a word or a shape.
+
+### Calm home
+
+<img src="docs/kusi/img/calm-home-designs.webp" width="100%"
+     alt="Calm home in its four designs side by side: Family, a bare number on black; Halo, the number inside a watch-style ring; Glass, the number and the curve in one frosted card on a soft aurora; Orbit, thin digits in a lens with a lit rim. Top row lit: 7,1, fresh, in range and steady, in pale-mint digits with a soft glow. Bottom row unlit: 5,0 falling while AAPS asks for 7 g of carbs, with an amber Carbs needed row offering OK and Carbs eaten. Every screen has the status row across the top, a 3-hour curve, active insulin and the target, the Insulin and Target buttons, and Full AAPS bottom left and More bottom right">
+
+An optional start screen for the phone, for the moments when you only want to know that all is well,
+or give insulin without hunting for it. It started from one sentence: *"A very good AAPS with minimal
+information, like we did for the watch."* It is **off by default**: switch it on under Settings →
+Calm home → **Show Calm home**.
+
+- **Read at the top, act at the bottom.** A status row across the top says how old the last loop run
+  is and how long the pod and the sensor have left. The number and a quiet 3-hour curve fill the
+  middle. **Insulin** and **Target** sit in the thumb zone and never move.
+- **Four designs, one meaning.** **Family**, a lit number on black; **Halo**, the ring of the Halo
+  watch face around the number; **Glass**, the number and the curve in one frosted card on a soft
+  aurora; **Orbit**, thin digits in a lens whose rim catches the light. You pick one under Calm home →
+  Design. Each has its own background, number, curve and buttons; the values, words, alarms and
+  controls are the same in all four. In a low, Halo's ring and Orbit's rim close, in an urgent low
+  they fill; where a ring would make the number smaller, Family's tile or block takes its place.
+- **Lit only when all is well.** The number glows only while the reading is fresh, in range, and
+  nothing about glucose, the loop or the pump needs attention; anything of that kind puts the light
+  out. Reminders such as an amber reservoir or sensor-life warning, unread notes or a running temp
+  target leave it lit. The light only goes out; it never hides a word, a shape or a button.
+- **Insulin opens only the stock AAPS dialogs:** the calculator or the insulin dialog, with their own
+  checks, protection and confirm. Target and pause also end in the existing AAPS paths. Calm home has
+  no dosing code of its own; the only pump command it gives directly is Stop on a running bolus.
+- **Full AAPS is one tap away,** bottom left, with **More** as its twin bottom right. An open sheet
+  covers both; Back or Cancel closes it. Everything else is one level away, behind More or a tap on
+  the thing it belongs to.
+- **"Carbs needed" has an OK.** When AAPS asks for carbs, the row offers **Carbs eaten** and **OK**.
+  OK hides the row for up to 30 minutes. It ends sooner when AAPS asks for 5 g more, AAPS stops
+  asking, new carbs are entered, or glucose goes low, even a low that came and went while the app was
+  in the background. An OK that ended does not come back. OK also clears AAPS's own "Carbs required"
+  note, as a dismiss in its notification list does; the loop posts it again on its next run. A LOW
+  row never has an OK, and the number stays unlit while AAPS asks.
+
+<img src="docs/kusi/img/calm-home-safety.webp" width="100%"
+     alt="Four Calm home screens, one per design, where trouble stays on screen: in Halo an urgent low of 2,9 at night as a filled red disc inside the closed ring with the words URGENT LOW, a Carbs eaten row and Insulin locked; in Orbit no glucose for 20 minutes, the old 7,1 struck through in grey inside a dashed rim with NO DATA, and the temp basal the pump still runs; in Glass a red pod fault banner saying insulin stopped, with Change the pod, Record pen dose and both buttons locked; and in Family the loop not running for 16 minutes, with the temp basal it left running and Check loop">
+
+**Never hidden.** A minimal screen must not hide trouble. A low and an urgent low (by word and shape,
+never by colour alone), old or missing glucose, a pod fault, a loop that stopped deciding, a pause and
+a running bolus with Stop stay on the screen in every design, with what the pump delivers right now.
+They cannot be configured away, and AAPS's own alarms and sounds work exactly as before.
+
+**A view on the side.** Calm home lives in its own module, with thin hooks where AAPS draws its
+overview and lists its settings; switched off, AAPS shows exactly the stock overview. The
+[design and build plan](docs/kusi/calm-home/DESIGN_AND_PLAN.md) has every state and every rule.
 
 ### Home widget "AAPS kusi"
 
@@ -177,31 +225,6 @@ always-on mode or when Wear control is off on the phone; a disabled ball while t
 reach, the data is old or the amount is above max bolus; and in the picker, every amount turns off
 while BG is low or falling fast.
 
-### Coming next: Calm home
-
-<img src="docs/kusi/img/calm-home-preview.webp" width="100%"
-     alt="Three screens of Calm home, an optional minimal start screen: calm and in range, an urgent low at night that owns the screen, and the temporary target sheet, where AAPS asks before anything changes">
-
-An optional start screen for the phone, for the moments when you only want to know that all is well,
-or give insulin without hunting for it. It started from one sentence: *"A very good AAPS with minimal
-information, like we did for the watch."*
-
-- **Read at the top, act at the bottom.** The thumb zone never moves.
-- **Two big buttons:** Insulin and Target.
-- **Everything else is one level away,** behind More or a tap on the thing it belongs to.
-- **Full AAPS is always one tap away.**
-- **A view only.** Every action ends in an existing AAPS dialog, with that dialog's checks and confirm.
-
-<img src="docs/kusi/img/calm-home-safety.webp" width="100%"
-     alt="Four Calm home screens where safety states stay visible: no glucose for 20 minutes with the running temp basal, a pod fault with insulin stopped, the loop not running, and the loop paused by the user with normal basal continuing">
-
-**Never hidden.** A minimal screen must not hide trouble. Old or missing glucose, a pod fault, a loop
-that stopped deciding and a pause are always on screen, each with what the pump delivers right now.
-They cannot be configured away.
-
-Calm home is at the design stage. The screens above are HTML mock-ups, not part of this build. A first,
-read-only step is being built on its own branch, and it will be merged only after review.
-
 ---
 
 ## How it is designed
@@ -236,7 +259,7 @@ That was the whole brief. Everything on this page grew from briefs like it.
 - **An old value never looks current.** Once a reading is old, it is dimmed or greyed and loses its
   arrow; the lock screen labels it OLD and the faces strike it through. An old low must not look
   current, and an old in-range value must not look safe.
-- **Safety states are never hidden.** See [Calm home](#coming-next-calm-home) above.
+- **Safety states are never hidden.** See [Calm home](#calm-home) above.
 - **Quiet until it matters.** Chips and extra lines appear only when they carry news: the basal chip
   when basal differs from the profile, one extra line on the lock screen, a status slot on the faces
   that is empty most of the time.
@@ -257,8 +280,9 @@ code, user needs), drawn from [17 groups of external sources](docs/kusi/design-r
 CamAPS FX, Loop and Trio to Material 3, Nielsen Norman Group and work on colour blindness and alarm
 fatigue.
 
-**3 · Alternatives.** Never just one design. Calm home had five competing designs. The home widget and
-each watch face went through several rounds.
+**3 · Alternatives.** Never just one design. Calm home started from five competing designs, and later
+four looks for the finished screen were all built, so you pick one. The home widget and each watch face
+went through several rounds.
 
 **4 · Judges.** Three judges score the alternatives for safety, UX and feasibility, weighted 0.5,
 0.3 and 0.2. Safety decides. For Calm home, the design the UX judge liked best lost, partly because it
@@ -275,7 +299,10 @@ in the design record.
 reading glasses, a 19-year-old diagnosed four months ago, a night-shift paramedic and a tester with
 deuteranopia. Each one lives through a day with the design, from 07:00 through the night to a pod
 error, and scores confidence, ease and calm. For Calm home, 26 of their findings changed the design
-([the panel and its changes](docs/kusi/design-record.md#fifteen-simulated-testers)).
+([the panel and its changes](docs/kusi/design-record.md#fifteen-simulated-testers)). The builds went
+back to the panel too: one round failed because a tester misread a critical state; the fixed build
+passed at 7.57 out of 10. The four designs then passed with a mean confidence of 7.7 to 7.9 each
+and no critical misreading.
 
 <img src="docs/kusi/img/persona-panel.webp" width="100%"
      alt="Fifteen simulated test personas (AI, not real people), each with first name, age, role, what they look for, and their confidence, ease and calm scores">
@@ -293,6 +320,10 @@ states at nine sizes, on a dark and a bright wallpaper, in both languages and at
 The watch faces are drawn in 112 states each, 47 of them always-on, plus 17 states of the bolus picker,
 and the harness fails if anything comes within 14 px of the bezel
 ([`WatchfaceRenderHarness`](wear/src/test/kotlin/app/aaps/wear/watchfaces/render/WatchfaceRenderHarness.kt)).
+Calm home is rendered in all four designs, in English and German, down to font size 1.3 on the smallest
+frame; each frame must also fit without scrolling, carry its safety texts and be lit only when the light
+rule says so
+([`CalmRedesignRenderTest`](kusi/calmhome/src/test/kotlin/app/aaps/kusi/calmhome/ui/CalmRedesignRenderTest.kt)).
 
 <img src="docs/kusi/img/widget-clip-audit.webp" width="100%"
      alt="Contact sheet of the clipping audit: the widget at seven launcher sizes, three font sizes and two languages, all passing; next to it one deliberately broken case at 406 × 110 dp, 12 findings: the IOB, KH and TDD values cut off and the calculator pill outside the card, framed in red">
@@ -304,7 +335,9 @@ to "Luft", German for air: much more space, no clock, and glass like the Glass f
 <img src="docs/kusi/img/home-widget-before-after.webp" width="100%"
      alt="An earlier, denser widget design with a clock, two bolus buttons and week dots, next to the chosen frosted-glass widget Luft at the same moment">
 
-Each watch face went from a first concept to the shipped design over several panel rounds.
+Each watch face went from a first concept to the shipped design over several panel rounds. Calm home's
+four designs went through the same loop: my first verdict on the phone was *"The different designs all
+look the same?!"*, and the next round made them four clearly different looks.
 
 <img src="docs/kusi/img/watch-concept-to-final.webp" width="100%"
      alt="First concept and shipped design of each face: Halo, size chosen from three variants; Glass, 8 rounds, final panel 8.5 out of 10; Orbit, redesigned, final panel about 8.5 out of 10">
@@ -313,11 +346,10 @@ Each watch face went from a first concept to the shipped design over several pan
 
 > [!NOTE]
 > This is AI-assisted design. The testers are simulated personas, not real people, and their panels
-> are not a clinical or usability study, and the final Calm home screens have not been re-tested with
-> the panel yet. The render audits prove that nothing is cut off or overlapping; they do not prove that
-> a design is safe. Changes that can affect dosing get their own written review and tests (the
-> `DOSING_REVIEW*.md` files), and each one is merged only on my decision. The numbers on this page are
-> backed by the [design record](docs/kusi/design-record.md).
+> are not a clinical or usability study. The render audits prove that nothing is cut off or overlapping;
+> they do not prove that a design is safe. Changes that can affect dosing get their own written review
+> and tests (the `DOSING_REVIEW*.md` files), and each one is merged only on my decision. The numbers on
+> this page are backed by the [design record](docs/kusi/design-record.md).
 
 ---
 
@@ -326,7 +358,7 @@ Each watch face went from a first concept to the shipped design over several pan
 ```
 nightscout/AndroidAPS 4.0.0
  └─ AutoISF 3.2.1 on AAPS 4: the community port by bjr (blaqone/AAPS-autoISF, branch aaps4-autoisf)
-     └─ this mod: widgets, watch faces, watch bolus flow, loop timing, safety guards,
+     └─ this mod: Calm home, widgets, watch faces, watch bolus flow, loop timing, safety guards,
                   settings carry-over from AutoISF 3.2.1 on AAPS 3.4, early upstream fixes
 ```
 
@@ -349,12 +381,12 @@ BG keeps arriving but the loop has made no decision for 15 minutes (settable, ne
 interval plus 5 minutes). It counts from the first reading the loop did not handle, so a sensor gap
 does not cause a false alarm. Neither AAPS 3.4 nor AAPS 4 has it. It only reads data.
 
-**Additive by design.** New code lives in new modules (`:kusi:widgets`, `:kusi:safety`,
+**Additive by design.** New code lives in new modules (`:kusi:calmhome`, `:kusi:widgets`, `:kusi:safety`,
 `:kusi:replay`, `:kusi:testapp`) and in `kusi` packages. A core file gets at most a thin hook marked
 `// KUSI: <topic>`, and every hook is listed with its guarding test in [KUSI_PATCHES.md](KUSI_PATCHES.md).
 `git grep "KUSI:"` shows them all. Upstream fixes ported unchanged carry no marker; they are listed in
-[KUSI_BACKPORTS.md](KUSI_BACKPORTS.md). On top of the port, that is about 150 commits and 430 files,
-of which 333 are new.
+[KUSI_BACKPORTS.md](KUSI_BACKPORTS.md). On top of the port, that is about 200 commits and 570 files
+outside the documentation, of which 470 are new.
 
 **Tests and records.** Render harnesses for both widgets and every watch-face state; a replay harness
 that runs AutoISF 3.2.1 and the port side by side, reading by reading
@@ -377,6 +409,7 @@ pump, queue and history fixes. Each of these is marked ⚠️.
 | ⚠️ Activity monitor step source | Automatic | **Phone** | AutoISF 3.2.1 behaviour. Watch steps are used only when the watch is worn and has been counting for an hour. |
 | ⚠️ Max minutes of basal to limit SMB (and the UAM version): upper limit | 120 | **600** | The default is unchanged; only the allowed range is wider |
 | Loop-not-running alarm | – | **on, 15 min** | New |
+| Calm home | – | **off** | Opt-in; the stock overview stays the start screen |
 | Watch-face bolus ball | – | **off** | Opt-in |
 | Home-widget quick bolus | – | **off** (build option) | Not yet device-tested |
 
@@ -386,6 +419,7 @@ pump, queue and history fixes. Each of these is marked ⚠️.
 
 | Area | AAPS 4 + AutoISF port | This mod |
 |---|---|---|
+| Start screen | Stock overview | Optional Calm home in four designs, off by default. The stock overview stays, one tap away as Full AAPS. |
 | Home screen | Stock widgets | Adds the "AAPS kusi" glass widget. The stock widgets stay. |
 | Lock screen | – | Text-only lock-screen widget |
 | Watch | Stock faces and screens | Adds Halo, Glass and Orbit, the bolus ball and picker, and a confirm screen with effect, timing and warnings. The tile starts with Insulin, and the watch Treatment screen has no carbs page. |
@@ -437,10 +471,11 @@ All changes, grouped by area, with their status: **[KUSI_CHANGES.md](KUSI_CHANGE
   phone with One UI and Good Lock LockStar; a Samsung Galaxy Watch (3.4 line) and a Wear OS 4
   emulator (4.x faces). Nothing else has been tried.
 - **The 4.x line is new.** It replaces the 3.4 line on the maintainer's own setup from late November
-  2026. Nobody else has run it yet.
-- **Still in progress** (on branches, not merged): Calm home, and two dosing-relevant changes ⚠️:
-  running the loop right after the IOB/COB step, and uploading carbs to Nightscout as "Carb
-  Correction". [KUSI_CHANGES.md](KUSI_CHANGES.md#in-flight) lists them.
+  2026. Nobody else has run it yet. Calm home came at the end of November 2026 and has run only on the
+  maintainer's phone.
+- **Still in progress** (on branches, not merged): two dosing-relevant changes ⚠️: running the loop
+  right after the IOB/COB step, and uploading carbs to Nightscout as "Carb Correction".
+  [KUSI_CHANGES.md](KUSI_CHANGES.md#in-flight) lists them.
 - **Developed with AI assistance** (Claude). Changes to this mod's own dosing code, limits and loop
   timing are separate `DOSING:` commits with a written review and tests, merged only on the
   maintainer's decision. The Objectives switch, the history retention setting and the insulin-first
@@ -458,6 +493,8 @@ All changes, grouped by area, with their status: **[KUSI_CHANGES.md](KUSI_CHANGE
 - The faces are classic Wear OS watch faces. A Wear OS 5 emulator image did not accept them, so newer
   watches may not.
 - The lock-screen widget is made for Samsung Good Lock LockStar. Other lock screens are untested.
+- Calm home is fitted and checked for one phone (384 dp wide, 776 or 745 dp tall) and at 360 dp width.
+  Other screen sizes are untested.
 - The home-widget quick bolus has not been tested on a device and is off.
 - The texts this mod adds exist in English and German only. Other languages fall back to English.
 - The NSClient wake-lock change can delay the 1 s SMB-fallback temp basal to the next wake-up. While
@@ -560,6 +597,8 @@ No ready-made APK is provided. You build and sign it yourself.
 - [docs/kusi/CI.md](docs/kusi/CI.md): what Kusi CI checks on every push, and why it publishes no APK
 - [docs/kusi/my-setup.md](docs/kusi/my-setup.md): my own setup on one page: devices, loop and AutoISF
   values, automations and maintenance (one person's setup, not a recommendation)
+- [docs/kusi/calm-home/DESIGN_AND_PLAN.md](docs/kusi/calm-home/DESIGN_AND_PLAN.md): Calm home's
+  design and build plan: the layout, every state, what is hidden and what never is, the four designs
 - [docs/kusi/design-record.md](docs/kusi/design-record.md): the design record behind "How it is
   designed" (research, judges, simulated testers, render audits)
 - [docs/kusi/showcase/README.md](docs/kusi/showcase/README.md): how the images on this page are

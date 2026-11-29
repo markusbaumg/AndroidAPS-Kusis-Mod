@@ -11,8 +11,10 @@ tester is a **simulated persona (AI), not a real person**. The panels are not a 
 
 ## Calm home
 
-An optional, minimal start screen for the phone. **Design stage: it is not part of this build.** A first,
-read-only step is being built on its own branch and will be merged only after review.
+An optional, minimal start screen for the phone, **in this build and off by default** (see the
+[README](../../README.md#calm-home)). This section records how its design was found, on HTML mock-ups. The
+screen as built, with the later rounds (re-panels of the builds, the light rule and the four designs), is in the
+[design and build plan](calm-home/DESIGN_AND_PLAN.md).
 
 ### The brief
 
@@ -120,7 +122,8 @@ Three panels of five. Each persona lived through one day with the design in seve
 All three panels praised the same things, and they were kept: read at the top and act at the bottom; active insulin
 and the last bolus directly above Insulin; no preselected amount and hold to deliver; a big Stop; a filled block for
 an urgent low and an outlined tile for a low, which works in greyscale; strike-through and a hollow dot for old data;
-Full AAPS always one tap away.
+Full AAPS always one tap away. (Quick amounts with hold to deliver were later left out of the build: Insulin opens
+only the stock AAPS dialogs.)
 
 <details>
 <summary><b>The 26 changes after the panel</b></summary>
@@ -162,7 +165,9 @@ Not changed, with the reason:
   says what it does, and the red "Carbs eaten" row is the brightest control.
 - **Carbs stay two taps away before sport.** One more big button would break the minimal brief.
 
-The final screens have **not** been re-tested with the panel yet.
+These mock-ups were not re-tested. The built screens went back to the panel later: one round failed because a tester
+misread a critical state; the fixed build passed at 7.57 out of 10. The four designs of the final build then passed
+with a mean confidence of 7.7 (Family), 7.9 (Halo), 7.7 (Glass) and 7.9 (Orbit), with no critical misreading.
 
 </details>
 

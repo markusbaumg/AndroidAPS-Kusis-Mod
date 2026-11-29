@@ -1,25 +1,20 @@
-"""Batch C of the README showcase: Calm home screens and the design-process figures.
+"""Batch C of the README showcase: the design-process figures.
 
-    python3 -I c_process.py RAW OUT [--html-src DIR] [--rerender] [--only C1,C3]
+    python3 -I c_process.py RAW OUT [--only C3,C5]
 
-RAW   raw folder of this batch (outside the repository). RAW/html holds copies of the Calm home mock-ups
-      (self-contained HTML, synthetic values); --html-src DIR copies the needed ones there first.
+RAW   raw folder of this batch (outside the repository; not read by C3 to C5, kept for the shared call shape)
 OUT   docs/kusi/img
 
-The copies get Roboto instead of the system font (Apple's SF fonts are not licensed for Android mock-ups), are
-rendered with headless Chrome at 384 x 832 dp and scale 2.8125 (1080 x 2340 px) into RAW/png, then framed with the
-shared style (kstyle.py). Chrome: the CHROME environment variable, else the macOS default location.
+Calm home's own images (calm-home-designs.webp, calm-home-safety.webp) are made by calm_home_images.py from the
+renders of the real screens. The two Calm home figures this script made from the HTML design mock-ups (C1, C2) are
+gone with them.
 
-Every figure in C3 to C5 comes from the Calm home design record (DESIGN_AND_PLAN.md, sections 3, 8 and 9 on branch
-kusi/4.0.0-simple-home, summarised in docs/kusi/design-record.md) or from the widget audits in KUSI_PATCHES.md.
-Nothing is invented.
-Screen 09 (Full AAPS) is never used.
+Every figure in C3 to C5 comes from the Calm home design record (docs/kusi/calm-home/DESIGN_AND_PLAN.md, sections 3,
+8 and 9, summarised in docs/kusi/design-record.md) or from the widget audits in KUSI_PATCHES.md. Nothing is invented.
 """
 import argparse
 import os
 import re
-import shutil
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,88 +22,11 @@ import kstyle as K  # noqa: E402
 
 from PIL import Image, ImageDraw  # noqa: E402
 
-CHROME_DEFAULT = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-
-SCREENS = ["01_in_range_dark", "03_urgent_low_night_dark", "07_target_sheet_dark",
-           "04_no_glucose_20min_dark", "05_pod_fault_dark", "05c_loop_not_running_dark", "05b_loop_paused_dark"]
-
-FOOT_MOCKUP = "HTML design mock-up · synthetic values"
 FOOT_RECORD = "Design record figures"
 
 GREY_BAR = (112, 121, 142)        # criteria bars in C5, persona tracks
 TRACK = (255, 255, 255, 20)       # unfilled track of a 0-10 bar
 ACCENT_SOFT = (167, 145, 255)     # a lighter step of ACCENT for strokes on the dark stage
-
-
-# ------------------------------------------------------------------------------------------------ render
-
-def copy_sources(src, raw):
-    os.makedirs(os.path.join(raw, "html"), exist_ok=True)
-    for name in SCREENS:
-        shutil.copyfile(os.path.join(src, name + ".html"), os.path.join(raw, "html", name + ".html"))
-
-
-def roboto_copy(raw, name):
-    """Writes RAW/html_roboto/<name>.html: the mock-up with every font stack replaced by local Roboto files.
-    Weight ranges keep the mock-up's semibold (550/600) on Medium and 650+ on Bold."""
-    if name.startswith("09"):
-        raise SystemExit(f"{name}: screen 09 (Full AAPS) is not used in the showcase")
-    s = open(os.path.join(raw, "html", name + ".html"), encoding="utf-8").read()
-    fd = K.font_dir()
-    faces = [("Light", "100 349"), ("Regular", "350 449"), ("Medium", "450 649"), ("Bold", "650 1000")]
-    css = "".join(
-        f"@font-face{{font-family:'KRoboto';src:url('file://{os.path.join(fd, 'Roboto-' + w + '.ttf')}');"
-        f"font-weight:{rng};font-style:normal}}" for w, rng in faces)
-    s = re.sub(r"font-family:[^;}]*", "font-family:'KRoboto',sans-serif", s)
-    s = re.sub(r'font-family="[^"]*"', "font-family=\"'KRoboto',sans-serif\"", s)
-    s = s.replace("<style>", "<style>" + css, 1)
-    out_dir = os.path.join(raw, "html_roboto")
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, name + ".html")
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(s)
-    return path
-
-
-def render(raw, rerender=False):
-    chrome = os.environ.get("CHROME") or CHROME_DEFAULT
-    os.makedirs(os.path.join(raw, "png"), exist_ok=True)
-    for name in SCREENS:
-        png = os.path.join(raw, "png", name + ".png")
-        if os.path.isfile(png) and not rerender:
-            continue
-        page = roboto_copy(raw, name)
-        subprocess.run([chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
-                        "--user-data-dir=" + os.path.join(raw, "chrome-prof"), "--window-size=384,832",
-                        "--force-device-scale-factor=2.8125", "--screenshot=" + png, "file://" + page],
-                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
-        with Image.open(png) as im:
-            if im.size != K.PHONE_SCREEN:
-                raise SystemExit(f"{png}: {im.size}, expected {K.PHONE_SCREEN}")
-        print("rendered", name)
-
-
-def screen(raw, name):
-    return Image.open(os.path.join(raw, "png", name + ".png")).convert("RGBA")
-
-
-def erase_mock_camera(scr):
-    """The mock-ups draw their own camera dot (13 dp plus a 1.5 dp ring, centred at 192 x 15.5 dp). kstyle.phone
-    draws the punch hole, so the mock-up's dot is painted over with the status-bar background on either side."""
-    k = scr.width / 384
-    cx, cy, r = 192 * k, 15.5 * k, 8.5 * k
-    x0, x1 = int(cx - r - 3), int(cx + r + 3)
-    px = scr.load()
-    for y in range(int(cy - r - 3), int(cy + r + 4)):
-        a, b = px[x0 - 1, y], px[x1 + 1, y]
-        for x in range(x0, x1 + 1):
-            t = (x - x0 + 1) / (x1 - x0 + 2)
-            px[x, y] = tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(4))
-    return scr
-
-
-def framed(raw, name, height):
-    return K.phone(erase_mock_camera(screen(raw, name)), height)
 
 
 # ------------------------------------------------------------------------------------------------ drawing helpers
@@ -133,23 +51,6 @@ def glass_card(img, box, radius=K.TILE_RADIUS):
     edge = aa((w, h), lambda d, s: d.rounded_rectangle((s, s, w * s - s - 1, h * s - s - 1), radius * s,
                                                          outline=(255, 255, 255, 40), width=int(1.5 * s)))
     img.alpha_composite(edge, (x0, y0))
-
-
-def pill(img, xy, s, f=None, h=44):
-    """A small outlined pill with an ACCENT dot (status of the design, not of the glucose)."""
-    f = f or K.font(22, "Medium")
-    pad, dot = 20, 10
-    w = int(pad + dot + 12 + f.getlength(s) + pad)
-
-    def draw(d, k):
-        d.rounded_rectangle((k, k, w * k - k - 1, h * k - k - 1), h * k / 2, fill=(255, 255, 255, 10),
-                            outline=ACCENT_SOFT + (255,), width=2 * k)
-        cy = h * k / 2
-        d.ellipse((pad * k, cy - dot * k / 2, (pad + dot) * k, cy + dot * k / 2), fill=K.ACCENT + (255,))
-    x, y = int(xy[0]), int(xy[1])
-    img.alpha_composite(aa((w, h), draw), (x, y))
-    K.text(img, (x + pad + dot + 12, y + h / 2), s, f, K.TXT1, "lm")
-    return w
 
 
 NUM = re.compile(r"^\d[\d.,]*$")
@@ -197,55 +98,6 @@ def wrap(s, f, width):
         else:
             cur = t
     return out + [cur]
-
-
-# ------------------------------------------------------------------------------------------------ C1, C2: Calm home
-
-def phone_row(img, raw, items, ph, top, pitch):
-    """Phones of height ph on one baseline, centred as a group, caption 16 px under each."""
-    devs = [framed(raw, n, ph) for n, _, _ in items]
-    pw = devs[0].width
-    cx0 = img.width / 2 - pitch * (len(items) - 1) / 2
-    for i, (dev, (_, title, sub)) in enumerate(zip(devs, items)):
-        cx = cx0 + i * pitch
-        K.place(img, dev, (cx - pw / 2, top))
-        K.caption(img, cx, top + ph + 16, title, sub)
-    return pw
-
-
-def c1(raw, out):
-    img = K.stage(K.W_FULL, 1000)
-    items = [("01_in_range_dark", "Calm, in range", None),
-             ("03_urgent_low_night_dark", "Urgent low at night", "the low owns the screen"),
-             ("07_target_sheet_dark", "A target in one tap", None)]
-    ph = 762
-    pw = K.phone(Image.new("RGBA", K.PHONE_SCREEN), ph).width
-    phone_row(img, raw, items, ph, top=104, pitch=pw + 130)
-    pill(img, (K.PAD, 40), "Design stage · not in this build")
-    K.footnote(img, FOOT_MOCKUP)
-    K.save_webp(img, os.path.join(out, "calm-home-preview.webp"))
-
-
-def c2(raw, out):
-    img = K.stage(K.W_FULL, 1000)
-    # what the pump does now, in the mock-up's own words
-    items = [("04_no_glucose_20min_dark", "No glucose for 20 min", "Temp basal 0,60 U/h until 14:42"),
-             ("05_pod_fault_dark", "Pod fault", "Insulin stopped"),
-             ("05c_loop_not_running_dark", "Loop not running", "Temp basal 1,40 U/h until 14:46"),
-             ("05b_loop_paused_dark", "Loop paused by you", "Normal basal continues")]
-    f_t, f_s = K.font(30, "Medium"), K.font(22)
-    pw = (K.W_FULL - 2 * K.PAD - 3 * K.GAP) / 4
-    pitch = pw + K.GAP
-    cap_w = max(max(f_t.getlength(t), f_s.getlength(s)) for _, t, s in items)
-    if cap_w > pitch - 24:
-        raise SystemExit(f"C2: captions too wide ({cap_w:.0f} px for a {pitch:.0f} px pitch)")
-    probe = K.phone(Image.new("RGBA", K.PHONE_SCREEN), 1000)
-    ph = int(pw * probe.height / probe.width)
-    block = ph + 16 + 42 + 26                  # phone, gap, title line, descriptor line
-    top = int((1000 - 24 - block) / 2)         # centred, a little above the footnote line
-    phone_row(img, raw, items, ph, top, pitch)
-    K.footnote(img, FOOT_MOCKUP)
-    K.save_webp(img, os.path.join(out, "calm-home-safety.webp"))
 
 
 # ------------------------------------------------------------------------------------------------ C3: the process
@@ -572,17 +424,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("raw")
     ap.add_argument("out")
-    ap.add_argument("--html-src", help="Calm home html folder to copy the needed mock-ups from")
-    ap.add_argument("--rerender", action="store_true")
-    ap.add_argument("--only", default="", help="comma-separated ids, e.g. C1,C4")
+    ap.add_argument("--only", default="", help="comma-separated ids, e.g. C3,C4")
     a = ap.parse_args()
-    if a.html_src:
-        copy_sources(a.html_src, a.raw)
-    render(a.raw, a.rerender)
     os.makedirs(a.out, exist_ok=True)
-    jobs = {"C1": c1, "C2": c2, "C3": c3, "C4": c4, "C5": c5}
+    jobs = {"C3": c3, "C4": c4, "C5": c5}
     only = [x.strip().upper() for x in a.only.split(",") if x.strip()] or list(jobs)
     for key in only:
+        if key not in jobs:
+            raise SystemExit(f"--only: unknown id {key} ({', '.join(jobs)}; Calm home images: calm_home_images.py)")
         jobs[key](a.raw, a.out)
 
 

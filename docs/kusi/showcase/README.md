@@ -1,12 +1,13 @@
 # README showcase: how the images are made
 
-The images in [`docs/kusi/img`](../img) are made in two steps. First the app's real code draws the widgets, the watch
-faces and the watch confirm screen off-device, with [Robolectric](https://robolectric.org/) (Android's framework
-code running on a computer). Then small Python scripts put those renders on one shared stage: wallpapers, device
-frames, captions and callouts. Nothing in the images comes from a phone, a watch or an emulator.
+The images in [`docs/kusi/img`](../img) are made in two steps. First the app's real code draws Calm home, the
+widgets, the watch faces and the watch confirm screen off-device, with [Robolectric](https://robolectric.org/)
+(Android's framework code running on a computer). Then small Python scripts put those renders on one shared stage:
+wallpapers, device frames, captions and callouts. Nothing in the images comes from a phone, a watch or an emulator.
 
 **All data is synthetic.** Every value comes from the story below and is set explicitly in the render code; the
-profile is called "Default". The render tests reuse no fixture of the other tests.
+profile is called "Default". The render tests reuse no fixture of the other tests. Calm home has its own render test
+and fixtures (below): a 14:32 moment with 7,1 in range, and 03:12 for the night.
 
 ## The synthetic story
 
@@ -43,7 +44,8 @@ always show a decimal comma. The watch shows numbers as the phone formats them: 
 | [`tools/kstyle.py`](tools/kstyle.py) | The shared look: stage, type (Roboto), meaning colours, phone and watch frames, footnote, WebP output without metadata and under 400 KB |
 | [`tools/a_widgets.py`](tools/a_widgets.py) | Home widget and lock-screen widget images |
 | [`tools/b_watch.py`](tools/b_watch.py) | Watch faces, always-on, language, bolus flow, guards, confirm screen, concept to final |
-| [`tools/c_process.py`](tools/c_process.py) | Calm home screens (HTML mock-ups rendered with headless Chrome) and the design-process figures |
+| [`tools/calm_home_images.py`](tools/calm_home_images.py) | Calm home: the four designs lit and unlit (`calm-home-designs.webp`) and the states that are never hidden (`calm-home-safety.webp`), from the renders of its real screens |
+| [`tools/c_process.py`](tools/c_process.py) | The design-process figures: process, personas, judge scores |
 | [`tools/z_hero.py`](tools/z_hero.py) | The hero at the top of the README |
 
 The render code is test-only and is skipped unless its output variable is set, so normal test runs do not change:
@@ -55,6 +57,10 @@ The render code is test-only and is skipped unless its output variable is set, s
   states `show_*`: Halo, Glass, Orbit and the bolus picker.
 - [`KusiConfirmShowcaseRender`](../../../wear/src/test/kotlin/app/aaps/wear/kusi/confirm/KusiConfirmShowcaseRender.kt):
   the watch confirm screen.
+- [`CalmRedesignRenderTest`](../../../kusi/calmhome/src/test/kotlin/app/aaps/kusi/calmhome/ui/CalmRedesignRenderTest.kt):
+  Calm home in every design, written to
+  [`docs/kusi/calm-home/renders/redesign`](../calm-home/renders/redesign/INDEX.md) with an index per design. The test
+  also checks every frame (cut text, fit, the safety texts, the light rule); its renders are kept in the repository.
 
 ## Re-running them
 
@@ -71,10 +77,20 @@ JAVA_TOOL_OPTIONS=--add-opens=java.base/java.nio=ALL-UNNAMED WATCHFACE_RENDER_OU
 
 python3 -I docs/kusi/showcase/tools/a_widgets.py $RAW/A docs/kusi/img
 python3 -I docs/kusi/showcase/tools/b_watch.py $RAW/B docs/kusi/img
-python3 -I docs/kusi/showcase/tools/c_process.py $RAW/C docs/kusi/img --html-src <calm-home html folder>
+python3 -I docs/kusi/showcase/tools/c_process.py $RAW/C docs/kusi/img
 python3 -I docs/kusi/showcase/tools/z_hero.py $RAW docs/kusi/img
 ```
 
-Three inputs come from the design records rather than from this repository: the earlier home-widget design
-(`$RAW/A/v1_4x2_de.png`), the first watch-face concepts (`$RAW/B/concepts/`), and the Calm home HTML mock-ups, which
-are published with Calm home. They were re-rendered with the same synthetic story and Roboto.
+Calm home renders into the repository, and its script reads them from there (add `--stamp "…"` for a visible draft
+note, `--unlit`, `--safety` or `--dirs` to pick other frames or folders; `--help` lists them):
+
+```sh
+./gradlew :kusi:calmhome:testDebugUnitTest --tests '*CalmRedesignRenderTest*' \
+  -Pkusi.calmhome.renderDir=$PWD/docs/kusi/calm-home/renders/redesign
+python3 -I docs/kusi/showcase/tools/calm_home_images.py
+```
+
+Two inputs come from the design records rather than from this repository: the earlier home-widget design
+(`$RAW/A/v1_4x2_de.png`) and the first watch-face concepts (`$RAW/B/concepts/`). They were re-rendered with the same
+synthetic story and Roboto. Calm home's HTML design mock-ups are kept in
+[`docs/kusi/calm-home/html`](../calm-home/html) as part of its design record; the README no longer shows them.

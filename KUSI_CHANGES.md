@@ -16,7 +16,7 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 **Legend**
 
 - ⚠️ This change can affect how much insulin is given, or when. Read it before you install.
-- **4.x**: in this branch (integration round 7 of the AAPS 4 line).
+- **4.x**: in this branch, the AAPS 4 line.
 - **in flight**: on a work branch, not merged yet. It may change or be dropped.
 - **3.4 only**: was in the 3.4 build of this mod and is not ported.
 - **stock 4.0.0**: was a 3.4 change of this mod that AAPS 4.0.0 now has itself.
@@ -25,12 +25,14 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 
 | Area | What is new or different | | Status |
 |---|---|---|---|
+| Start screen | Calm home: an optional, minimal start screen in four designs, off by default | | 4.x |
 | Home widget | Glass widget "Luft": BG, ISF, basal, time in range, IOB/COB, 14-day mean | | 4.x |
 | Lock screen | Text-only lock-screen widget for Good Lock LockStar | | 4.x |
 | Watch faces | AAPS Halo, AAPS Glass, AAPS Orbit; real loop run time on the watch | | 4.x |
 | Watch bolus | Opt-in bolus ball and picker on the faces; Insulin-first tile | ⚠️ | 4.x |
 | Watch confirm | Effect, timing and warnings shown before you confirm | | 4.x |
 | Widget bolus | Wizard pill on; quick-bolus pills compiled in, switched off | ⚠️ | 4.x |
+| Calm home actions | Insulin, Target and pause only through the stock AAPS dialogs and confirms | ⚠️ | 4.x |
 | Loop timing | Loop on every 1-minute reading; SMB interval tolerance in the trigger at intervals 2 to 4; loop interval default 1 | ⚠️ | 4.x |
 | Loop health | Loop-not-running alarm | | 4.x |
 | History | Cleanup keeps records still in force; retention setting | ⚠️ | 4.x |
@@ -46,6 +48,58 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 ---
 
 ## 1. Look and feel
+
+### Calm home (4.x)
+
+An optional, minimal start screen, composed instead of the stock overview while it is on. **Off by default:**
+Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock overview, is one tap away, and Back returns.
+
+- **The screen:** a full-width status row (loop age, pod and sensor time left, in words); the glucose number with
+  its arrow; a quiet 3-hour curve (a double tap shows 12 h and 24 h); at most one context row, with the verb that
+  fixes it; active insulin and the last bolus above **Insulin**, the target above **Target**; **Full AAPS** bottom
+  left and **More** bottom right, a matching pair. An open sheet covers the pair; Back, Cancel or a tap above the
+  sheet closes it. Everything else is one level away, behind More or a tap on the thing it belongs to.
+- **Four designs** (Calm home → Design): Family (a lit number on black, the default), Halo (the Halo watch face's
+  ring open at the bottom, with the in-range band and a value arc; solid pills on pure black), Glass (one frosted
+  card with the number and the curve on a soft aurora; frosted tiles) and Orbit (thin digits in a dark lens whose rim
+  catches the light; outline pills). A design owns only the look: the background, the shape around the number, the
+  curve's style and the material of the buttons and chips. The state, every word, the alarms, the banner, the rows,
+  the place and action of every control, the sheets and the safety colours are shared. A change shows at once,
+  without a restart.
+- **Lows in every design:** an outlined tile for LOW and a filled block for URGENT LOW in Family and Glass; in Halo
+  and Orbit the ring or rim closes for LOW and fills for URGENT LOW. Where a ring would draw the number smaller than
+  Family's (an URGENT banner on a small screen), Family's tile or block takes its place at Family's size.
+- **The light rule:** the number is lit (pale-mint digits, a small glow) only while the reading is under 6 minutes
+  old, in range, and nothing about glucose, the loop or the pump needs attention; reminders such as an amber
+  reservoir or sensor-life warning, unread notes or a running temp target leave it lit. One pure function
+  (`CalmLight`) decides it for all four designs. The light only goes out; it never hides a word, a shape, a row or
+  a button.
+- **Never hidden:** AAPS URGENT notifications as a banner that cannot be dismissed here; pod and pump errors with
+  their consequence; the loop state in words; what the pump delivers now in any abnormal state; old or missing
+  glucose with one age; LOW and URGENT LOW by word and shape; a running bolus with Stop; a running temp target with
+  its source and end; the unread-notes chip. An open sheet closes when a safety state starts. AAPS's own alarms and
+  sounds are unchanged.
+- **"Carbs needed" OK:** the amber row offers **OK** next to **Carbs eaten**. OK hides the row for up to 30 minutes.
+  It ends at the first of: glucose LOW or URGENT LOW, also a low in the last 3 hours of readings that came and went
+  while Calm home was not on the screen; a new carbs entry; AAPS asking for 5 g more; AAPS no longer asking; 30
+  minutes. An OK that ended never comes back, so AAPS's next request shows the row again. The LOW and URGENT LOW rows
+  never have an OK. OK also clears AAPS's own "carbs required" notification with the stock call; the loop posts it
+  again on its next run, and the notes chip leaves it out while the OK holds. The number stays unlit while AAPS asks
+  for carbs. One pure rule (`CarbsAck`); the OK lives in memory only, so after a restart the row is back.
+- **Settings:** Design; Insulin opens (Insulin menu, AAPS calculator or AAPS insulin dialog); Dark at night
+  (22:00 to 07:00, on); AAPS forecast (off); In range 24 h (off); Remember Full AAPS (off); Sensor life (Calm
+  home only). They are display settings of this screen: no loop, dialog, constraint or stock screen reads them.
+- **Additive:** module `:kusi:calmhome`. The core gets the module include, one dependency line, a hook of 8 marked
+  lines in the overview slot of `ComposeMainActivity` and 2 lines in the settings list (`AllPreferencesScreen`),
+  all listed in [KUSI_PATCHES.md](KUSI_PATCHES.md). With the switch off, AAPS composes exactly the stock overview.
+- **Tests:** unit tests for the state mapper, the light rule, the context-row ladder, the loop words, the carbs OK,
+  the design styles (no design can change a safety colour) and the Insulin availability (never looser than the
+  widget's bolus locks); Robolectric tests for the host, the carbs OK, the bottom row, the sheets, fit and TalkBack; and renders of every design (`CalmRedesignRenderTest`) in English at 776 dp and in German at 745 dp and
+  font size 1.3, each checked for cut text, fit, the safety texts and the light.
+- Texts in English and German. Fitted and checked at 384 dp wide (776 and 745 dp tall) and at 360 dp.
+
+See the [README](README.md#calm-home) and the
+[design and build plan](docs/kusi/calm-home/DESIGN_AND_PLAN.md).
 
 ### Home widget "Luft" (4.x)
 
@@ -172,6 +226,22 @@ bolus pre-check.
 - On 4.x the quick bolus is compiled in, but **switched off** in the real build (build property
   `kusi.widget.quickBolus`). It is switched on only in the virtual-pump test app, until a supervised
   test on a device has been done. On 3.4 it was on.
+
+### Calm home: Insulin, Target and pause through the stock paths ⚠️ (4.x)
+
+Calm home adds entry points, not dosing code.
+
+- **Insulin** opens the stock bolus wizard or the stock insulin dialog (setting "Insulin opens"), behind the AAPS
+  bolus protection and with their own checks and confirm. There are no quick amounts. It is locked, with its
+  reason, during LOW and URGENT LOW, a running or very recent bolus, a pod fault, a suspended or disconnected pump
+  and the other stock bolus locks; it never allows what the widget's bolus locks block.
+- **Target** presets go through the stock quick-launch temp-target path with exactly one stock confirm; a custom
+  target and ending one through the stock temp-target dialog. A temp target is a loop input.
+- **Pause loop 1 h** and **Disconnect pump** (in More) call the stock running-mode actions with the stock
+  arguments and the stock confirm.
+- **Stop** on a running bolus uses the stock cancel. It is the only pump command Calm home gives directly.
+- **OK** on "Carbs needed" records nothing. Besides hiding the row, it clears AAPS's "carbs required" notification
+  with the stock call that the loop itself uses when carbs are no longer needed.
 
 ---
 
@@ -457,8 +527,9 @@ from Nightscout. Branch `kusi/4.0.0-r6-ns-bolus`, not merged.
   status, AutoISF factors, the activity monitor and exercise mode, loop cadence, and `determine_basal`
   end to end on 2898 grid inputs. It also re-adds upstream's Libre golden test, which the port had
   dropped. 107 `determine_basal` results are pinned. Results: [REPLAY_RESULTS.md](REPLAY_RESULTS.md).
-- **Render harnesses:** every watch-face state is drawn offline (Robolectric, native canvas), and the
-  real widget views are laid out at several sizes. They check design states without a device, and
+- **Render harnesses:** every watch-face state is drawn offline (Robolectric, native canvas), the
+  real widget views are laid out at several sizes, and Calm home is drawn in all four designs
+  (`CalmRedesignRenderTest`), each frame checked for cut text, fit, its safety texts and the light rule. They check design states without a device, and
   they make privacy-safe screenshots possible.
 - **Additive ledger:** every core touch is a thin hook marked `// KUSI: <topic>`, listed in
   [KUSI_PATCHES.md](KUSI_PATCHES.md) with its guarding test. Every upstream port is listed in
@@ -504,6 +575,8 @@ shows up. So this mod does not make the port identical to AutoISF 3.2.1.
 - **Watch faces** are classic Wear OS faces. A Wear OS 5 emulator image did not accept them, so
   newer watches may not.
 - **Lock-screen widget** placement is specific to Samsung Good Lock LockStar.
+- **Calm home** is fitted and checked for one phone size (384 dp wide, 776 or 745 dp tall) and at 360 dp width.
+  Other screen sizes are untested.
 - **Widget quick bolus** on 4.x has not been tested on a device and is off.
 - **Language:** the texts this mod adds exist in English and German only; other languages fall back
   to English. This mod adds German for the stock AAPS 4 watch strings that the port had none for.
@@ -519,7 +592,6 @@ Work branches that are not merged into this branch. The list will change.
 
 | Branch | What | |
 |---|---|---|
-| `kusi/4.0.0-simple-home` | Calm home: an optional, minimal start screen (designed; a first read-only step, off by default) | |
 | `kusi/4.0.0-r4-loop-before-graph` | Loop right after IOB/COB; graph-only work only while someone looks | ⚠️ |
 | `kusi/4.0.0-r6-ns-bolus` | Carbs uploaded to Nightscout as "Carb Correction" | ⚠️ |
 | `kusi/4.0.0-r2-real-replay` | Replay of logged 3.4 loop runs (test only; reads data from outside the repo) | |
