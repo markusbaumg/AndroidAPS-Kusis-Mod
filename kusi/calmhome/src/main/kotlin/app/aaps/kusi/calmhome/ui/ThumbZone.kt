@@ -1,0 +1,552 @@
+package app.aaps.kusi.calmhome.ui
+
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.filled.PriorityHigh
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import app.aaps.kusi.calmhome.R
+import app.aaps.kusi.calmhome.model.Facts
+
+/**
+ * Facts above the thumb zone (§4.1, §7): Active insulin (and carbs from 5 g) with the last bolus on the left, the
+ * target on the right. Read-only.
+ *
+ * Ship round: a "›" after every tappable fact (Loop adoption 8); for 15 min after a carbs entry "Carbs 45 g · 3 min
+ * ago" under the last bolus (adoption 6); a modified profile on its own purple line under the target (C06, AAPS's
+ * profile name verbatim, wrapped, never cut).
+ *
+ * Redesign 29 Nov 2026 (SCALE_REVIEW §5.1, D mockups): labels 13 sp text2, values 20 sp / 600 with the unit at 13 sp,
+ * the last bolus 13 sp; no "›" after the facts (they stay tappable, TalkBack names the action); the plain target in
+ * text2, a running TT at 13 / 20 purple / 13.
+ *
+ * Distinct designs ([FactsStyle], [CalmStyle.facts]): the content, its order, the taps and TalkBack are the same in all
+ * four; only the container and the type differ. PLAIN two columns (Family); COMPLICATIONS two centred watch
+ * complications, the value first and its caption in caps under it (Halo); CARD the plain columns in a frosted card with
+ * a divider (Glass); STRIP one quiet strip under an edge-to-edge hairline, the value and its caps caption on one
+ * baseline (Orbit). A caption wraps, it is never cut.
+ *
+ * @param onTarget a tap on the target fact: the same as the Target button (null = not tappable)
+ */
+@Composable
+internal fun FactsRow(
+    facts: Facts,
+    now: Long,
+    modifier: Modifier = Modifier,
+    mmol: Boolean = true,
+    onIobInfo: (() -> Unit)? = null,
+    onTarget: (() -> Unit)? = null,
+    style: FactsStyle = FactsStyle.PLAIN
+) {
+    val c = LocalCalmColors.current
+    val f = LocalCalmFormat.current
+    val container = when (style) {
+        FactsStyle.PLAIN, FactsStyle.COMPLICATIONS -> Modifier
+        // Glass: the frosted card with a divider between the columns
+        FactsStyle.CARD                            -> Modifier
+            .drawBehind {
+                drawFrost(c, Frost.card(c), GlassCard.FACTS_RADIUS)
+                val x = size.width / 2f
+                val inset = GlassCard.FACTS_PAD_V.toPx()
+                drawLine((if (c.dark) Color.White else c.text).copy(alpha = 0.12f), Offset(x, inset), Offset(x, size.height - inset), 1.dp.toPx())
+            }
+            .padding(horizontal = GlassCard.FACTS_PAD_H, vertical = GlassCard.FACTS_PAD_V)
+        // Orbit: a hairline edge to edge (into the gutter) above the strip
+        FactsStyle.STRIP                           -> Modifier
+            .drawBehind {
+                val g = CalmSize.GUTTER.toPx()
+                drawLine((if (c.dark) Color.White else c.text).copy(alpha = 0.10f), Offset(-g, 0f), Offset(size.width + g, 0f), 1.dp.toPx())
+            }
+            .padding(top = 10.dp)
+    }
+    // review fix: two equal columns with the buttons' gap, so "Target" starts where the Target button starts and the
+    // last bolus never runs into a temp target's value (ThumbButtons uses the same split)
+    val gap = if (style == FactsStyle.CARD) GlassCard.FACTS_PAD_H * 2 else CalmSize.BUTTON_GAP
+    Row(modifier.fillMaxWidth().then(container), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(gap)) {
+        // a tap on Active insulin: the stock IOB split (design §6 row 15)
+        val iobInfo = stringResource(R.string.kusi_calm_a11y_iob_info)
+        val unitU = stringResource(R.string.kusi_calm_unit_u)
+        val unitG = stringResource(R.string.kusi_calm_unit_g)
+        FactColumn(
+            style = style,
+            caption = stringResource(if (facts.cob != null) R.string.kusi_calm_active_insulin_carbs else R.string.kusi_calm_active_insulin),
+            value = { unit ->
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = c.text)) { append(f.insulin(facts.iob)) }
+                    // the units and the dot in the regular weight, the numbers in the value's
+                    withStyle(SpanStyle(color = c.text2, fontSize = unit, fontWeight = FontWeight.Normal)) { append("\u00A0" + unitU) }
+                    facts.cob?.let { cob ->
+                        withStyle(SpanStyle(color = c.text3, fontSize = unit, fontWeight = FontWeight.Normal)) { append("  ·  ") }
+                        withStyle(SpanStyle(color = c.text)) { append(f.grams(cob)) }
+                        withStyle(SpanStyle(color = c.text2, fontSize = unit, fontWeight = FontWeight.Normal)) { append("\u00A0" + unitG) }
+                    }
+                }
+            },
+            // Family: only the insulin line shrinks to fit (13 sp at the least)
+            valueFit = true,
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    // no rounded clip here: it would cut the corner glyphs ("Last bolus")
+                    if (onIobInfo != null) Modifier.clickable(onClickLabel = iobInfo, onClick = onIobInfo).testTag(CalmTags.FACTS_IOB)
+                    else Modifier
+                )
+        ) {
+            val align = factAlign(style)
+            when {
+                facts.bolusRunningTotal != null -> FitText(
+                    stringResource(if (facts.bolusStarting) R.string.kusi_calm_bolus_starting_fact else R.string.kusi_calm_bolus_running, f.insulin(facts.bolusRunningTotal)),
+                    c.blue, CalmType.BODY, minSize = 10.sp, textAlign = align
+                )
+                // MF5: the sent bolus, unconfirmed, never the earlier one as if nothing had happened
+                // two lines at most in the equal-width column (font 1,3); the amount, the dot and the next word stay together
+                facts.bolusUnconfirmed != null  -> FitText(
+                    stringResource(R.string.kusi_calm_last_bolus_unconfirmed, f.insulin(facts.bolusUnconfirmed)), c.blue, CalmType.BODY, minSize = 10.sp, maxLines = 2, textAlign = align
+                )
+                // two lines at most: in a narrow column (German, font 1,3) it wraps after "Last bolus"; the amount, the
+                // dot and the age are held together, so a dot never ends a line
+                facts.lastBolus != null         -> FitText(
+                    stringResource(R.string.kusi_calm_last_bolus, f.bolus(facts.lastBolus.amount), agoText(facts.lastBolus.at, now)),
+                    c.text2, CalmType.BODY, minSize = 10.sp, maxLines = 2, textAlign = align
+                )
+            }
+            // Loop adoption 6: the stored carbs, so a second entry is not made by mistake
+            facts.carbsTrace?.let { carbs ->
+                FitText(
+                    stringResource(R.string.kusi_calm_carbs_trace, f.grams(carbs.grams), agoText(carbs.at, now)),
+                    c.text2, CalmType.BODY, minSize = 10.sp, modifier = Modifier.testTag(CalmTags.CARBS_TRACE), textAlign = align
+                )
+            }
+        }
+        val tt = facts.tt
+        val targetClick = onTarget?.let { Modifier.clickable(onClick = it) } ?: Modifier
+        // A running temp target: its reason and source, the value in purple, the end (design 07b)
+        if (tt != null) FactColumn(
+            style = style,
+            caption = ttTitle(tt),
+            // a TT's reason may take two lines; the labels one
+            captionLines = 2,
+            value = { _ -> buildAnnotatedString { withStyle(SpanStyle(color = c.purple)) { append(f.ttValue(tt, mmol)) } } },
+            modifier = Modifier.weight(1f).then(targetClick).semantics(mergeDescendants = true) { }
+        ) {
+            FitText(ttEndText(tt, now, f), c.text2, CalmType.BODY, maxLines = 2, minSize = 10.sp, textAlign = factAlign(style))
+            ProfileLine(facts.profileText, factAlign(style))
+        }
+        else if (facts.target.isNotEmpty() || facts.profileText != null) FactColumn(
+            style = style,
+            caption = if (facts.target.isNotEmpty()) stringResource(R.string.kusi_calm_target) else null,
+            value = if (facts.target.isNotEmpty()) { _ ->
+                buildAnnotatedString { withStyle(SpanStyle(color = if (facts.targetActive) c.purple else c.text2)) { append(f.stockNumbers(facts.target)) } }
+            } else null,
+            // Family: a running target's value is the smaller title size (it wraps to two lines)
+            valueSmall = facts.targetActive,
+            valueLines = 2,
+            modifier = Modifier.weight(1f).then(targetClick)
+        ) {
+            ProfileLine(facts.profileText, factAlign(style))
+        }
+    }
+}
+
+/** How a fact's lines align: centred in Halo's complications, else at the start */
+private fun factAlign(style: FactsStyle): TextAlign? = if (style == FactsStyle.COMPLICATIONS) TextAlign.Center else null
+
+/** The facts' type per container ([FactsStyle]) */
+private object FactType {
+
+    /** Halo: the complication's value 22 sp / 500, its unit 14 sp; the caption 11 sp / 500 in caps, +4 % */
+    val COMPLICATION_VALUE = 22.sp
+    val COMPLICATION_UNIT = 14.sp
+    val CAPS_CAPTION = 11.sp
+    val COMPLICATION_TRACKING = 0.04.em
+
+    /** Orbit: the strip's value 17 sp / 500, the caption 11 sp caps +8 % on the value's baseline */
+    val STRIP_VALUE = 17.sp
+    val STRIP_UNIT = 12.sp
+    val STRIP_TRACKING = 0.08.em
+}
+
+/**
+ * One fact's column in the design's container: [caption] (the label: "Active insulin", "Target", the TT's reason) and
+ * [value] (its value, the unit at the size it is given), then [lines] (the last bolus, the TT's end, the profile).
+ * [valueSmall]: Family's running target value at the title size.
+ */
+@Composable
+private fun FactColumn(
+    style: FactsStyle,
+    caption: String?,
+    value: ((TextUnit) -> AnnotatedString)?,
+    modifier: Modifier,
+    valueSmall: Boolean = false,
+    /** the plain caption's lines (Family: a TT's reason 2, the labels 1, as before the slots) */
+    captionLines: Int = 1,
+    /** the plain value shrinks to fit its line ([valueLines] = 1), else it is drawn at the value size in [valueLines] */
+    valueFit: Boolean = false,
+    valueLines: Int = 1,
+    lines: @Composable () -> Unit
+) {
+    val c = LocalCalmColors.current
+    when (style) {
+        FactsStyle.PLAIN, FactsStyle.CARD -> Column(modifier) {
+            caption?.let {
+                // Glass's card is narrower: a TT's reason may take a third line and shrinks so a long scene name is never
+                // cut or split
+                if (style == FactsStyle.CARD) Text(
+                    it, color = c.text2, maxLines = if (captionLines > 1) 3 else 1, overflow = TextOverflow.Ellipsis,
+                    lineHeight = (CalmType.BODY.value * 1.15f).sp, autoSize = WholeWords(8.sp, CalmType.BODY)
+                )
+                // Family, as before the slots: the labels at FitText's own floor, a TT's reason down to 10 sp
+                else if (captionLines > 1) FitText(it, c.text2, CalmType.BODY, maxLines = captionLines, minSize = 10.sp)
+                else FitText(it, c.text2, CalmType.BODY)
+            }
+            value?.let { v ->
+                // sizes relative to the line (em), so the whole line shrinks together at a large font size
+                if (valueSmall) Text(v(CalmType.UNIT_OF_VALUE), fontSize = CalmType.TITLE, lineHeight = CalmType.TITLE_LINE, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                else if (valueFit) Text(
+                    v(CalmType.UNIT_OF_VALUE), maxLines = 1, lineHeight = CalmType.VALUE_LINE, fontWeight = FontWeight.SemiBold,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = CalmType.VALUE, stepSize = 0.5.sp)
+                )
+                else Text(v(CalmType.UNIT_OF_VALUE), fontSize = CalmType.VALUE, lineHeight = CalmType.VALUE_LINE, fontWeight = FontWeight.SemiBold, maxLines = valueLines)
+            }
+            lines()
+        }
+
+        // Halo: the watch's complication: the value first, its caps caption under it, centred
+        FactsStyle.COMPLICATIONS          -> Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+            value?.let { v ->
+                Text(
+                    v(FactType.COMPLICATION_UNIT), maxLines = 2, textAlign = TextAlign.Center, fontWeight = FontWeight.Medium, lineHeight = 26.sp,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = FactType.COMPLICATION_VALUE, stepSize = 0.5.sp)
+                )
+            }
+            caption?.let { CapsText(it, c.text2, FactType.CAPS_CAPTION, FactType.COMPLICATION_TRACKING, TextAlign.Center) }
+            lines()
+        }
+
+        // Orbit: the value and its caps caption on one baseline, wrapping as a whole, never cut
+        FactsStyle.STRIP                  -> Column(modifier) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.Bottom) {
+                value?.let { v -> Text(v(FactType.STRIP_UNIT), fontSize = FactType.STRIP_VALUE, lineHeight = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.alignByBaseline()) }
+                caption?.let { CapsText(it, c.text2, FactType.CAPS_CAPTION, FactType.STRIP_TRACKING, null, Modifier.alignByBaseline()) }
+            }
+            lines()
+        }
+    }
+}
+
+/**
+ * A caption in tracked caps (Halo's complications, Orbit's strip): drawn upper case, read by TalkBack as written ("Active
+ * insulin", not spelled out); it wraps to three lines at word ends and shrinks (down to 8 sp) before a long word (a
+ * scene's name) would be split or cut
+ */
+@Composable
+internal fun CapsText(text: String, color: Color, size: TextUnit, tracking: TextUnit, align: TextAlign?, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(), color = color, lineHeight = (size.value * 1.3f).sp, fontWeight = FontWeight.Medium, letterSpacing = tracking,
+        textAlign = align, maxLines = 3, autoSize = WholeWords(8.sp, size), modifier = modifier.semantics { contentDescription = text }
+    )
+}
+
+/**
+ * The largest size from [max] down to [min] (in [step]s) at which the text neither overflows nor breaks a line inside a
+ * word; [min] when none does
+ */
+internal data class WholeWords(val min: TextUnit, val max: TextUnit, val step: TextUnit = 0.5.sp) : TextAutoSize {
+
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        var size = max.value
+        while (size > min.value) {
+            val r = performLayout(constraints, text, size.sp)
+            if (!r.hasVisualOverflow && breaksAtWords(r, text.text)) return size.sp
+            size -= step.value
+        }
+        return min
+    }
+
+    companion object {
+
+        /** Every line but the last ends at a space or after a separator ("·", "-", "/"), never inside a word */
+        fun breaksAtWords(r: TextLayoutResult, t: String): Boolean = (0 until r.lineCount - 1).all { l ->
+            val end = r.getLineEnd(l)
+            end <= 0 || end >= t.length || t[end - 1].isWhitespace() || t[end].isWhitespace() || t[end - 1] in "·-/–"
+        }
+    }
+}
+
+/** C06: "Profile Default (130%) · 1 h 20 min", purple, 13 sp, wraps to two lines, never cut; no source */
+@Composable
+private fun ProfileLine(text: String?, align: TextAlign? = null) {
+    if (text == null) return
+    val c = LocalCalmColors.current
+    // ship round: shrinks before it is cut (the 776 dp render at font 1,3 needed a third line at 14 sp)
+    FitText(
+        stringResource(R.string.kusi_calm_profile_line, LocalCalmFormat.current.keepUnits(text)), c.purple, CalmType.BODY, minSize = 10.sp, maxLines = 2,
+        modifier = Modifier.testTag(CalmTags.PROFILE_LINE), textAlign = align
+    )
+}
+
+/**
+ * The bottom row (distinct designs, 29 Nov 2026, owner: "aaps full and more are the add ons"), at the old dock's place
+ * and height ([ThumbMetrics.DOCK_HEIGHT]): **Full AAPS** on the left and **More** on the right, the add-on pair, and
+ * between them the quiet "n notes" chip and the stock pump-activity button ([pumpActivity]), 8 dp apart.
+ *
+ * - The pair looks the same: the same pill (36 dp drawn, 48 dp touched, radius 18), the same material (the design's
+ *   [chips] slot), label 13 sp in text2, a 16 dp icon in text2 (Full AAPS a grid, More a chevron up). Clearly secondary
+ *   to Insulin and Target (36 against 56 dp, 13 sp text2 against 15 sp text).
+ * - Full AAPS stays one tap from the home screen in every state (§7), on the left gutter.
+ * - N3: an IMPORTANT or URGENT note gives the notes chip an amber outline, amber text and a leading "!" (a shape, not
+ *   colour alone); plain notes have the chips' outline and text2.
+ * - Fit, measured, never cut ([BottomRowFit]): both chips as wide as the wider one (at least 104 dp); then their natural
+ *   widths; then Full AAPS says "AAPS"; then both drop their icons together; then the notes text goes to 11 sp. Full
+ *   AAPS, More and the notes chip never leave the row.
+ */
+@Composable
+internal fun BottomRow(
+    notesCount: Int,
+    notesImportant: Boolean,
+    onNotes: () -> Unit,
+    pumpActivity: @Composable () -> Unit,
+    onFullAaps: () -> Unit,
+    modifier: Modifier = Modifier,
+    onMore: (() -> Unit)? = null,
+    chips: ControlStyle = CalmStyles.FAMILY.chips
+) {
+    val fullLong = stringResource(R.string.kusi_calm_full_aaps_short)
+    val fullShort = stringResource(R.string.kusi_calm_aaps_short)
+    val fullA11y = stringResource(R.string.kusi_calm_full_aaps)
+    val moreText = stringResource(R.string.kusi_calm_more)
+    val moreA11y = stringResource(R.string.kusi_calm_a11y_more)
+    val notesText = if (notesCount > 0) pluralStringResource(R.plurals.kusi_calm_notes, notesCount, notesCount) else null
+    val tm = rememberTextMeasurer()
+    SubcomposeLayout(modifier.fillMaxWidth().height(ThumbMetrics.DOCK_HEIGHT)) { constraints ->
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val gap = CalmSize.PAIR_GAP.roundToPx()
+        // the stock button first: it is there only while the pump is busy, its width is its own
+        val pumpP = subcompose(BottomSlot.PUMP, pumpActivity).map { it.measure(Constraints(maxWidth = w, maxHeight = h)) }
+        fun label(text: String, size: TextUnit, weight: FontWeight) =
+            tm.measure(text, TextStyle(fontSize = size, fontWeight = weight), maxLines = 1, softWrap = false).size.width + 2
+        val measured = BottomRowFit.Measured(
+            fullLong = label(fullLong, CalmType.BODY, chips.labelWeight),
+            fullShort = label(fullShort, CalmType.BODY, chips.labelWeight),
+            more = if (onMore != null) label(moreText, CalmType.BODY, chips.labelWeight) else null,
+            pads = (CalmSize.PAIR_PAD_START + CalmSize.PAIR_PAD_END).roundToPx(),
+            icon = (CalmSize.PAIR_ICON + CalmSize.PAIR_ICON_GAP).roundToPx(),
+            minPair = CalmSize.PAIR_MIN_WIDTH.roundToPx(),
+            notes = notesText?.let { label(it, CalmType.BODY, FontWeight.Medium) },
+            notesSmall = notesText?.let { label(it, BottomRowFit.NOTES_SMALL, FontWeight.Medium) },
+            notesPads = (CalmSize.NOTES_PAD * 2).roundToPx() + if (notesImportant) (CalmSize.NOTES_GLYPH + CalmSize.NOTES_GLYPH_GAP).roundToPx() else 0,
+            pump = pumpP.maxOfOrNull { it.width } ?: 0,
+            gap = gap
+        )
+        val level = BottomRowFit.level(w) { measured.widths(it).total(gap) }
+        val m = measured.widths(level)
+        val icons = level < BottomRowFit.NO_ICONS
+        val fullP = subcompose(BottomSlot.FULL) {
+            PairChip(
+                icon = Icons.Outlined.GridView.takeIf { icons }, label = if (level >= BottomRowFit.SHORT_FULL) fullShort else fullLong, a11y = fullA11y,
+                tag = CalmTags.FULL_AAPS_PILL, style = chips, onClick = onFullAaps
+            )
+        }.map { it.measure(Constraints.fixed(m.full, h)) }
+        val moreP = if (onMore == null) emptyList() else subcompose(BottomSlot.MORE) {
+            PairChip(icon = Icons.Filled.KeyboardArrowUp.takeIf { icons }, label = moreText, a11y = moreA11y, tag = CalmTags.MORE, style = chips, onClick = onMore)
+        }.map { it.measure(Constraints.fixed(m.more, h)) }
+        // the centre group gets the room between the pair; at the last level the notes text shrinks before it is cut
+        val pumpW = measured.pump
+        val notesRoom = (w - m.full - m.more - 2 * gap - (if (pumpW > 0) pumpW + gap else 0)).coerceAtLeast(0)
+        val notesP = if (notesText == null) emptyList() else subcompose(BottomSlot.NOTES) {
+            NotesChip(notesText, notesImportant, small = level >= BottomRowFit.SMALL_NOTES, style = chips, onClick = onNotes)
+        }.map { it.measure(Constraints(maxWidth = notesRoom, maxHeight = h)) }
+        layout(w, h) {
+            fun Placeable.centredY() = (h - height) / 2
+            fullP.forEach { it.place(0, it.centredY()) }
+            moreP.forEach { it.place(w - it.width, it.centredY()) }
+            // centred between the pair's inner edges, the notes chip first, then the pump activity
+            val notesW = notesP.maxOfOrNull { it.width } ?: 0
+            val centreW = notesW + pumpW + if (notesW > 0 && pumpW > 0) gap else 0
+            val left = m.full + gap
+            val right = w - m.more - gap
+            var x = (left + ((right - left) - centreW) / 2).coerceAtLeast(left)
+            notesP.forEach { it.place(x, it.centredY()) }
+            if (notesW > 0) x += notesW + gap
+            pumpP.forEach { it.place(x, it.centredY()) }
+        }
+    }
+}
+
+private enum class BottomSlot { PUMP, FULL, MORE, NOTES }
+
+/**
+ * The bottom row's fit (pure, unit-tested): the first level whose widths fit, in this order. [EQUAL]: both chips as
+ * wide as the wider one, at least [Measured.minPair]; [NATURAL]: each its own width; [SHORT_FULL]: Full AAPS says
+ * "AAPS"; [NO_ICONS]: both chips without their icons, together; [SMALL_NOTES]: the notes text at 11 sp. Nothing leaves
+ * the row and nothing is cut.
+ */
+internal object BottomRowFit {
+
+    const val EQUAL = 0
+    const val NATURAL = 1
+    const val SHORT_FULL = 2
+    const val NO_ICONS = 3
+    const val SMALL_NOTES = 4
+
+    /** The notes text at the last level */
+    val NOTES_SMALL: TextUnit = 11.sp
+
+    /** The first level whose total width ([width]) fits [maxWidth]; [SMALL_NOTES] when none does */
+    fun level(maxWidth: Int, width: (Int) -> Int): Int = (EQUAL until SMALL_NOTES).firstOrNull { width(it) <= maxWidth } ?: SMALL_NOTES
+
+    /**
+     * What the row measures, px: the labels ([fullLong], [fullShort], [more] null = no More), the chip's paddings
+     * ([pads]) and its icon with its gap ([icon]), the pair's smallest width ([minPair]), the notes text at 13 and 11 sp
+     * (null = no notes) with its paddings and glyph ([notesPads]), the pump-activity button ([pump], 0 = not shown), the
+     * gap between the groups ([gap])
+     */
+    data class Measured(
+        val fullLong: Int, val fullShort: Int, val more: Int?, val pads: Int, val icon: Int, val minPair: Int,
+        val notes: Int?, val notesSmall: Int?, val notesPads: Int, val pump: Int, val gap: Int
+    ) {
+
+        fun widths(level: Int): Widths {
+            val icon = if (level < NO_ICONS) icon else 0
+            val full = pads + icon + if (level >= SHORT_FULL) fullShort else fullLong
+            val more = more?.let { pads + icon + it } ?: 0
+            val pair = if (level == EQUAL) maxOf(full, more, minPair) else 0
+            val notesW = (if (level >= SMALL_NOTES) notesSmall else notes)?.let { notesPads + it } ?: 0
+            val centre = notesW + pump + if (notesW > 0 && pump > 0) gap else 0
+            return Widths(full = maxOf(full, pair), more = if (this.more == null) 0 else maxOf(more, pair), centre = centre)
+        }
+    }
+
+    /** The widths at a level, px: the two chips and the centre group (notes chip, pump activity and the gap between) */
+    data class Widths(val full: Int, val more: Int, val centre: Int) {
+
+        /** The row's width with [gap] between the groups */
+        fun total(gap: Int): Int = full + more + if (centre > 0) centre + 2 * gap else gap
+    }
+}
+
+/**
+ * One chip of the add-on pair: the design's material ([style]), 36 dp drawn in its 48 dp target, the icon (null = the
+ * fit dropped it) and the label centred; TalkBack reads [a11y] as a button
+ */
+@Composable
+private fun PairChip(icon: ImageVector?, label: String, a11y: String, tag: String, style: ControlStyle, onClick: () -> Unit) {
+    val c = LocalCalmColors.current
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(style.radius))
+            .clickable(onClick = onClick)
+            .testTag(tag)
+            .clearAndSetSemantics { role = Role.Button; contentDescription = a11y },
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(CalmSize.PAIR_CHIP)
+                .calmControl(style, c, fallbackEdge = c.hair2)
+                .padding(start = CalmSize.PAIR_PAD_START, end = CalmSize.PAIR_PAD_END),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = c.text2, modifier = Modifier.size(CalmSize.PAIR_ICON))
+                Spacer(Modifier.width(CalmSize.PAIR_ICON_GAP))
+            }
+            Text(label, color = c.text2, fontSize = CalmType.BODY, fontWeight = style.labelWeight, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/**
+ * The "n notes" chip: 32 dp drawn in a 48 dp target. Plain notes: the chips' outline ([style], edge only) and text2.
+ * N3: IMPORTANT or URGENT notes: an amber 1 dp outline, amber text and a leading "!" glyph (a shape, not colour alone).
+ * [small]: the fit's last level, 11 sp.
+ */
+@Composable
+private fun NotesChip(text: String, important: Boolean, small: Boolean, style: ControlStyle, onClick: () -> Unit) {
+    val c = LocalCalmColors.current
+    val shape = RoundedCornerShape(CalmSize.CHIP_RADIUS)
+    Box(
+        Modifier
+            .heightIn(min = CalmSize.TOUCH)
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .semantics { role = Role.Button }
+            .testTag(CalmTags.NOTES_CHIP),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            Modifier
+                .heightIn(min = CalmSize.TEXT_BUTTON)
+                .then(
+                    if (important) Modifier.border(1.dp, c.amber, shape)
+                    else Modifier.calmControl(style.copy(radius = CalmSize.CHIP_RADIUS), c, fill = false, fallbackEdge = c.hair2)
+                )
+                .padding(horizontal = CalmSize.NOTES_PAD),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (important) {
+                Icon(Icons.Filled.PriorityHigh, contentDescription = null, tint = c.amber, modifier = Modifier.size(CalmSize.NOTES_GLYPH).testTag(CalmTags.NOTES_GLYPH))
+                Spacer(Modifier.width(CalmSize.NOTES_GLYPH_GAP))
+            }
+            val size = if (small) BottomRowFit.NOTES_SMALL else CalmType.BODY
+            FitText(text, if (important) c.amber else c.text2, size, fontWeight = FontWeight.Medium)
+        }
+    }
+}

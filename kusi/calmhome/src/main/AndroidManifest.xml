@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: calm home. The manifests of :ui and :app are not edited. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- "Open Juggluco" in the no-glucose row: the CGM apps Calm home may start, so that
+         getLaunchIntentForPackage sees them (package visibility, Android 11+). Nothing is read from them. -->
+    <queries>
+        <package android:name="tk.glucodata" />
+        <package android:name="com.eveningoutpost.dexdrip" />
+    </queries>
+
+</manifest>

@@ -522,6 +522,13 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                 },
                 onRequestPermission = { group -> permissionsViewModel.requestPermission(group) },
                 overview = {
+                    app.aaps.kusi.calmhome.host.CalmHomeHook( // KUSI: calm home (off by default: then exactly the OverviewScreen below)
+                        activePlugin, mainViewModel, graphViewModel, chipsViewModel, pumpCommunicationStatus, stringResource(R.string.authorizationfailed), // KUSI: calm home
+                        autoShowNotificationSheet = _autoShowNotifications.value, onAutoShowConsumed = { _autoShowNotifications.value = false }, // KUSI: calm home
+                        onAuthorizationFailed = { finish() }, onNavigate = { request -> handleNavigationRequest(request, navController) }, // KUSI: calm home
+                        onQuickLaunchActionClick = { action -> handleQuickLaunchAction(action, navController) }, // KUSI: calm home
+                        onNotificationActionClick = { notification -> handleNotificationAction(notification.id, navController) } // KUSI: calm home
+                    ) { // KUSI: calm home
                     OverviewScreen(
                         mainViewModel = mainViewModel,
                         manageViewModel = manageViewModel,
@@ -584,6 +591,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                         autoShowNotificationSheet = _autoShowNotifications.value,
                         onAutoShowConsumed = { _autoShowNotifications.value = false }
                     )
+                    } // KUSI: calm home
                 },
             )
         }

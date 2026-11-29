@@ -133,6 +133,9 @@ fun AllPreferencesScreen(
             getPreferenceContentIfEnabled(plugin)?.let { add(it) }
         }
 
+        // KUSI: settings-list - GENERAL kusi plugins with their own screen (Calm home, loop watchdog), same gate as above
+        addAll(app.aaps.ui.kusi.KusiSettingsList.extraScreens(activePlugin, this) { getPreferenceContentIfEnabled(it) }) // KUSI: settings-list
+
         // 11. Automation settings (standalone feature, from BuiltInSearchables; master-only — the
         // location-provider setting only has effect where automation executes).
         if (config.APS) add(builtInSearchables.automation)

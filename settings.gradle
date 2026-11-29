@@ -71,3 +71,4 @@ include ':ios:shell'
 // KUSI: safety (loop watchdog, log file fallback)
 include ':kusi:safety'
 include ':kusi:widgets' // KUSI: phone widgets
+include ':kusi:calmhome' // KUSI: calm home

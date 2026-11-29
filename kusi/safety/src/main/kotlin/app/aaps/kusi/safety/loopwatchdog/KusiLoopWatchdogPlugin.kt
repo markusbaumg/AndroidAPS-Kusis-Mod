@@ -7,7 +7,6 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.plugin.EnforcedState
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginBaseWithPreferences
 import app.aaps.core.interfaces.plugin.PluginDescription
@@ -38,7 +37,10 @@ import dev.zacsweers.metro.IntKey as MetroIntKey
  * Kusi: runs the [LoopWatchdog].
  *
  * Always on in an APS build (the alarm itself has a switch in the plugin's settings, on by
- * default, as on the kusi 3.4.2.6 build). Registers itself in the plugin map, so no core file
+ * default, as on the kusi 3.4.2.6 build), always off in every other build: no loop runs there,
+ * [onStart] does nothing and both settings are hidden on a client and in pump control, so an
+ * enabled plugin would only put an empty card into Settings. Stored or imported state cannot turn
+ * it on there. Registers itself in the plugin map, so no core file
  * names it. @IntKey 254 is the next free number of the fork-only block (252-253 are taken by the
  * AutoISF port).
  *
@@ -66,7 +68,7 @@ class KusiLoopWatchdogPlugin @Inject constructor(
         .mainType(PluginType.GENERAL)
         .pluginName(TextRef.AndroidRes(R.string.kusi_loop_watchdog))
         .description(TextRef.AndroidRes(R.string.kusi_loop_watchdog_description))
-        .enforce(EnforcedState.Enabled) { config.APS },
+        .enforceEnabledOnlyWhen { config.APS },
     ownPreferences = LoopWatchdogBooleanKey.entries + LoopWatchdogIntKey.entries + LoopWatchdogLongKey.entries,
     aapsLogger, rh, preferences, notificationManager
 ) {

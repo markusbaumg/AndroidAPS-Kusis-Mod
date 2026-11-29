@@ -946,6 +946,131 @@ Sp widths do not help: since Android 14 sp from 30 up does not grow with the fon
 301 cases per run (43 states), 0 findings in all 7 runs; quick bolus 378 per run, 0 findings. At 406 x 207 and 1.0 all
 39 old states are pixel-identical to r6 (de and en); at 1.0 and 1.15 the only changed renders at any size are the
 re-wrapped "no data since yesterday" states at 340 / 360 dp.
+
+---
+
+<!-- from track calm-home -->
+
+# KUSI patches: track calm-home (steps 1–5: Calm home, Insulin through the stock dialogs, temporary target, hidden controls, accessibility)
+
+Every touch of a core (non-kusi) file in branch `kusi/4.0.0-simple-home`. Calm home, the optional simple start screen,
+lives in the new module `:kusi:calmhome` (`kusi/calmhome`, packages `app.aaps.kusi.calmhome*`). Plan and design:
+`docs/kusi/calm-home/DESIGN_AND_PLAN.md`. Every core touch is an added line marked `// KUSI: calm home`:
+`git diff ff75d65fba -- app settings.gradle` shows additions only, no changed core line.
+
+Display and navigation only. The setting `kusi_calm_home` is **off by default**; off, the overview slot composes the
+stock `OverviewScreen` exactly as before. Nothing here changes dosing math, SMB/AutoISF logic, limits, loop inputs or
+loop timing, `simple_mode` or any stock setting. Calm home has no action code: every control opens an existing AAPS
+screen or dialog through the activity's own `handleNavigationRequest` (stock protection applies), is the stock bolus
+Stop, or (step 3) hands a TT preset id to the activity's own `handleQuickLaunchAction`, the stock quick-launch tile
+path with its BOLUS protection and its one stock master confirm.
+
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `settings.gradle` | `include ':kusi:calmhome'` | build include, `// KUSI: calm home` | new module | `:kusi:calmhome:testDebugUnitTest`, `CalmHomeHookTest` |
+| `app/build.gradle.kts` | `implementation(project(":kusi:calmhome"))` | one dependency line, `// KUSI: calm home` | puts the module (plugin 255, composables, resources) into the app | `CalmHomeHookTest` (plugin 255 is `CalmHomePlugin` in the real graph) |
+| `app/src/main/kotlin/app/aaps/ComposeMainActivity.kt` | `overview = { … }` slot of `AppNavGraph` | hook: 8 added lines, all marked (step 3 added `onQuickLaunchActionClick = { action -> handleQuickLaunchAction(action, navController) }`, the same handler the stock `OverviewScreen` call below gets). `app.aaps.kusi.calmhome.host.CalmHomeHook(…) { … }` wraps the **unchanged** stock `OverviewScreen(…)` call, whose arguments are not touched | Calm home is composed *instead of* the stock overview while on, never beside it; Full AAPS shows the stock overview with a "‹ Calm home" pill and Back returns. The hook passes only what the activity already passes to `OverviewScreen` (view models, `pumpCommunicationStatus`, `authorizationfailed`, `_autoShowNotifications`, `finish()`, `handleNavigationRequest`, `handleNotificationAction`, `handleQuickLaunchAction`) | `CalmHomeHookTest` (hook wraps the unchanged call, 8 marked lines, the quick-launch handler inside the hook call), `CalmHomeHostTest` (off → stock only, on → calm only, Full AAPS and back by pill and by Back), compile of `:app` |
+| `app/src/test/kotlin/app/aaps/di/metro/ContributedPluginsTest.kt` | `255` in the expected plugin keys | test data | `CalmHomePlugin` registers itself under `@MetroIntKey(255)` (next free number of the fork block after 254, the kusi loop watchdog) | itself |
+| `app/src/testFull/resources/prefs-schema.txt` | 8 `kusi_calm_home*` lines | test data | the seven settings (exported; step 2 added `kusi_calm_home_insulin_opens`, "Insulin opens": menu / calculator / insulin dialog) and `kusi_calm_home_last_full` (not exported: which screen this phone showed last) | `PreferenceKeySnapshotTest` |
+| `app/src/test/kotlin/app/aaps/kusi/CalmHomeHookTest.kt` | new test file | additive | guards the hook, the wiring and plugin 255 | itself (`:app:testFullDebugUnitTest --tests 'app.aaps.kusi.*'`) |
+
+## Re-hosted while Calm home is shown (design §7)
+
+Calm home replaces the whole stock overview (`MainScreen`), so it hosts what that screen hosts, with the stock
+composables and callbacks (`kusi/calmhome/.../host/ReHost.kt`, `CalmHomeHost.kt`): the failed-protection `OkDialog`
+(`setShowAuthFailedDialog(false)` + `finish()`), the auto-open of the notification sheet for IMPORTANT / URGENT
+(consumed once), the stock `NotificationBottomSheet` (dismiss by handle), `PumpActivityFab` + non-modal
+`PumpActivityDialog` (SMB Stop) with the stock 3 s close, the shared `actionConfirmation` (OkCancel / ThreeButton),
+`EatReminderBanner` (in the context slot) and `ActiveSceneBanner` (end / expired). The root `BolusProgressOverlay` is
+outside the slot and unchanged. The re-hosts are safety-relevant and need the owner's review before step 1 ships.
+
+## Inside the module (no core touch)
+
+- `model/` (pure, unit-tested): `CalmStateMapper` (thresholds only from `WidgetLogic` / `LockWidgetLogic`, in mg/dL),
+  `LoopWords` (one word per running mode, a pause is never worded as "insulin stops"), `ContextSlot` (priority
+  ladder), `DeviceLife` (pod / sensor time left = life − age), `ForecastRule`, `CurveModel`.
+- `host/CalmHomeSource`: one read-only snapshot (last BG, trend, running mode, last loop run, TBR, last bolus, therapy
+  events, status-light ages) on the stock 30 s tick and on each new reading, mode or bolus change, the same reads as
+  the kusi lock widget. It never invokes the loop, the queue or the pump and writes no setting.
+- Sensor "left": `kusi_calm_home_sensor_life_h` (0 = follow `statuslights_sage_critical`) is a display rule of this
+  screen only; the AAPS sensor critical age is never written.
+- Text in Calm home grows with the phone font size up to 1.3, then stops (the lock widget's cap); the hero is in dp.
+  Full AAPS (row 1) shows everything at the full font size. Step 5: one-line texts shrink to fit instead of being cut.
+- Step 2, `model/InsulinAvailability`, `nav/CalmActions`, `ui/CalmHome`, `ui/sheets/`: the Insulin button opens only
+  `Element(BOLUS_WIZARD)` (Calculator) and `Element(INSULIN)` (Any amount, Record pen dose); "Carbs eaten" opens
+  `Element(CARBS)`. Availability is Normal / AAPS dialogs only / Locked with a reason and is never looser than the
+  kusi widget's quick-bolus lock (`WidgetLogic.bolusBlock`, property test). In-window sheets below row 1 ignore every
+  touch until 400 ms after they settled and show only text where the home buttons are; a 1 s latch opens a screen
+  once on a double tap (the bolus Stop is never latched). A control the phone's role does not allow
+  (`ElementType.isAvailable`) is not shown. No quick amounts, no delivery code.
+- Step 3, `model/TargetModel`, `ui/sheets/TargetSheets`: Target → the owner's presets
+  (`StringNonKey.TempTargetPresets`, read only) → `QuickLaunchAction.TempTargetPreset(id)` → the activity's
+  `handleQuickLaunchAction` (`guarded(TEMP_TARGET_MANAGEMENT.protection)` → `requestTempTargetPresetConfirmation`, the
+  one stock master OkCancel). Custom target… and Change or end → `Element(TEMP_TARGET_MANAGEMENT)`. The running TT
+  (`getTemporaryTargetActiveAt`, read only) is shown on the button, in the facts with its source and end, and as a
+  purple curve line. Target is locked on a pod fault. **This changes a loop input (the target) through the stock
+  path; review the preset ids and the single confirm before it ships.**
+- Steps 4 and 5 add **no core touch**: the hook, `settings.gradle`, `app/build.gradle.kts` and `prefs-schema.txt` are
+  unchanged (`CalmHomeHookTest` still sees 8 marked lines). New stock reads inside the module:
+  - `nav/LoopPump`, `host/CalmHomeHost`: More → Loop and pump uses the activity's own
+    `RunningModeManagementViewModel` (`ViewModelProvider(activity)`, the instance `ComposeMainActivity` creates with
+    `by viewModels()`): `loadState()` and its `uiState` for the allowed modes and durations, `executeAction(mode,
+    action, minutes)` with exactly the stock screen's arguments (Pause 1 h = `SUSPENDED_BY_USER`/`SUSPEND`/60,
+    Disconnect = `DISCONNECTED_PUMP`/`DISCONNECT`/n, Resume and Reconnect = `RESUME`), which prepares the stock
+    `BatchExecutor` batch and shows the **stock OkCancel**; only its OK commits. Before that, `ProtectionCheck` asks the
+    RUNNING_MODE protection (BOLUS), as `ElementNavigator` does for the stock screen. `LoopPumpTest` drives the real
+    view model: no commit before OK, nothing on Cancel or denied protection. **This changes the running mode through
+    the stock path; review it before it ships.**
+  - `host/CalmHomeSource`: `TddCalculator.calculateToday()` (read only, on the IO dispatcher, only while More is open)
+    for "insulin so far today"; `pump.reservoirLevel` for the reservoir; `Loop.lastRun` for the Glance sheet
+    (`host/GlanceReader`: the run's own RT and the result after the constraints, nothing recomputed).
+  - `nav/CalmActions`: new `Element` requests (BG check, Note, Sensor change, Scenes, Profile, Running mode) and
+    `PluginPreferences("CalmHomePlugin")` for the gear, all through the activity's `handleNavigationRequest`.
+  - Tests: `MoreSheetTest`, `GlanceSheetTest`, `GlanceReaderTest`, `HiddenMapAcceptanceTest` (the 19 rows of design §6
+    by taps, at most 2 levels deep), `CalmA11yTest` (TalkBack order and labels, 48 dp targets, no clipped text at font
+    scale 2, no endless animation, the curve plot not recomposed on the age tick), renders in
+    `docs/kusi/calm-home/renders/step4-5/`.
+- Review of steps 1–5 (fix-first, 28 Nov) adds **no core touch** either (`CalmHomeHookTest` unchanged, 8 marked lines).
+  All inside `:kusi:calmhome`, display and sheet state only; no dosing, loop, constraint, pump or `simple_mode` code:
+  - Fit on the real S24 (edge to edge: 776 dp with gesture bar, 745 dp with three buttons): row 1 and the thumb zone
+    are measured first and keep their size; the middle (`ui/CalmLayout.kt`: `CalmMiddle`, `HeroGroup`) gives way in a
+    fixed order (curve to a 40 dp strip, then off; the hero number down to half its size; the URGENT banner's AAPS text
+    cut with "…" under its full title, a tap opens the notes). `CalmFitTest` checks every screen at 776 and 745 dp,
+    font 1,0 / 1,15 / 1,3, English and German (More, notes chip, Full AAPS ≥ 48 dp, Insulin / Target 72 dp).
+  - Sheets never stay over a safety state (`model/SheetGuard`, `ui/CalmHome`): a sheet closes on ON_STOP and when a
+    LOW / URGENT LOW, old or no glucose, a red or not-running loop, no insulin, a pod fault or a suspended pod, or a
+    context row of priority 1–4 starts while it is open; the sheet state is `remember`, never restored. More and
+    Glance show the glucose (value, arrow, state word, age) in their header.
+  - Pod suspended is not a pod fault (`CalmStateMapper.podFault` = the OMNIPOD_POD_FAULT notification only,
+    `podSuspended` = `pump.isSuspended()` or SUSPENDED_BY_PUMP without it): row "Pod suspended · No insulin until
+    delivery is resumed" with Open pod, Insulin / Target locked "Suspended". `notDelivering` is unchanged (both stop the
+    loop segment red). Display words only.
+  - Until the first read returns, `ui/CalmLoading` shows Full AAPS at once and, after 10 s, that AAPS has not answered.
+  - Renders: `docs/kusi/calm-home/renders/review-fixes/`.
+- Ship round (28 Nov, design §11.5) adds **no core touch**: the hook still has 8 marked lines, `settings.gradle`,
+  `app/build.gradle.kts`, `prefs-schema.txt` and `ContributedPluginsTest` are unchanged (`app.aaps.keys.*` green). It
+  builds the decision panel's C01–C37 and the iOS Loop display adoptions 1–10 inside `:kusi:calmhome`, display and
+  navigation only; no dosing, SMB/AutoISF, limit, loop timing, pump, constraint, `simple_mode` or global setting code:
+  - Defaults of Calm home's own settings: its forecast line is **off** (C01), the "In range 24 h" line stays off (C37).
+    Calm home keys only; the AAPS prediction itself and every stock preference are untouched.
+  - New stock reads (read only, nothing recomputed, nothing written): `BgQualityCheck.stateFlow` (C05, the flag behind
+    the stock overview badge), the overview view model's `profileName` / `isProfileModified` (C06), the carbs records
+    the screen already reads, for a 15 min trace (Loop adoption 6), the stock pump-activity banner state for "working"
+    (Loop adoption 9), and `Loop.lastRun` (already read for Glance) for the Loop status sheet (adoption 2).
+  - Navigation (finding a): every route also asks the stock `ElementAvailability` besides `ElementType.isAvailable`, so
+    a phone never sees a control the stock UI hides. The gear's `PluginPreferences` key is
+    `CalmHomePlugin::class.simpleName` (finding d), the same match the stock `AppNavGraph` uses.
+  - Running mode (finding b): while the loop is paused More offers the stock Resume with the pause's end, never a second
+    "Pause loop 1 h"; the view-model actions and the stock confirm are unchanged (`LoopPumpTest`).
+  - Target (C07): presets that lower the target are locked in a LOW (also a stale one); a tap explains and sends
+    nothing. This only narrows the stock path of step 3.
+  - `app/src/test/kotlin/app/aaps/kusi/CalmHomeHookTest.kt` (kusi test file, finding e): the plugin is matched by its
+    class name and the sources are found from the test class's own location, so it passes alone, in the kusi filter and
+    in one fork after `app.aaps.di.*` / `app.aaps.implementations.*`. No harness or upstream test changed.
+  - Tests: `:kusi:calmhome:testDebugUnitTest` 339 (new `CurveModelTest`, `PodTimersBolusTest`,
+    `CalmStateMapperShipTest`, `CalmShipRulesTest`, `ForecastLineTest`, `CalmShipUiTest`, `CalmShipRenderTest`),
+    `:app:testFullDebugUnitTest --tests 'app.aaps.kusi.*'` 36. Renders: `docs/kusi/calm-home/renders/ship/` (268,
+    `INDEX.md`).
 <!-- from track r9-objectives-badge -->
 
 # KUSI patches: track r9-objectives-badge (28 Nov, no Objectives item in the bottom bar)
@@ -1012,3 +1137,63 @@ the `getIdentifier` fallback of `ConfigurationActivity`.
 
 Install: the fix is in the phone APK. No watch file and no weardata-contract file changes on this branch; build and
 install the pair from the same commit as always.
+
+---
+
+<!-- from track calm-settings-list -->
+
+# KUSI patches: track calm-settings-list (28 Nov, Calm home missing from the Settings list)
+
+Branch `kusi/4.0.0-calm-settings-list` (from `integration/kusi-4.0.0-r10` at `524aae4c08`). Display only: no setting,
+default, dosing, SMB/AutoISF, limit or loop timing changes. Plugin state is unchanged on a full (APS) build; on an AAPS
+client or pump-control build the loop watchdog is now forced off (see below).
+
+Bug on the phone (r10): Settings (gear) did not list Calm home, so "Show Calm home" was reachable only through the top
+search or Configuration. `AllPreferencesScreen` builds its plugin cards by plugin type (safety, BG source, LOOP, APS,
+sensitivity, pump, SYNC) plus automation and autotune (by its interface); a GENERAL plugin has no block there. The kusi
+plugins with their own screen are both GENERAL and register themselves: `CalmHomePlugin` (`kusi_calm_home_settings`)
+and `KusiLoopWatchdogPlugin` (`kusi_loop_watchdog_settings`, "Alarm when the loop is not running"). Both were missing.
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `ui/src/commonMain/.../compose/preferences/AllPreferencesScreen.kt` | `pluginContents` | hook: 2 added lines after the SYNC block (one comment, one `addAll(app.aaps.ui.kusi.KusiSettingsList.extraScreens(activePlugin, this) { getPreferenceContentIfEnabled(it) })`), fully qualified, no import, both marked `// KUSI: settings-list`; no stock line changed | adds the cards of the GENERAL plugins whose screen key starts with `kusi_`, each through the screen's own `getPreferenceContentIfEnabled` (simple mode, enabled state), so they follow the stock rules. Order now: ... SYNC, loop watchdog, Calm home, automation, autotune | `KusiSettingsListTest` (`:ui:testAndroidHostTest`: selection, gate, no duplicates, hook position and markers), `KusiSettingsListGraphTest` (`:app`, real plugins and real search) |
+
+New files (no core touch): `ui/src/commonMain/kotlin/app/aaps/ui/kusi/KusiSettingsList.kt` (the rule),
+`ui/src/androidHostTest/kotlin/app/aaps/ui/kusi/KusiSettingsListTest.kt`,
+`app/src/test/kotlin/app/aaps/kusi/KusiSettingsListGraphTest.kt`.
+
+Nothing is listed twice:
+- Screen keys starting with `kusi_` in the code base: `kusi_calm_home_settings` and `kusi_loop_watchdog_settings`, both
+  GENERAL. No stock plugin screen and no built-in screen (`BuiltInSearchables`) has one.
+- GENERAL plugins with a screen: autotune (`autotune_settings`, already listed by its interface; no `kusi_` key, so not
+  picked), Calm home, loop watchdog. The other GENERAL plugins (persistent notification, automation state, DST helper,
+  IOB/COB calculator) have no screen.
+- A plugin has one type, so a kusi plugin of another type (none today) would be listed by its type block, not here.
+- As a guard, a screen whose key is already in the list is not added again: the list's `LazyColumn` keys each card by
+  screen key, and a second card with the same key would crash the screen.
+- Search is unchanged: `SearchIndexBuilder` reads every plugin's screen itself, not this list. "Show Calm home" is found
+  once (`KusiSettingsListGraphTest`).
+- The loop watchdog's two settings (`enable_loop_not_running_alert`, `loop_not_running_threshold`) are on no other screen
+  (the stock Alerts card has none of them), so no setting is shown twice.
+
+Calm home's own More sheet gear (`PluginPreferences`) and Configuration's plugin gear are unchanged.
+
+New on the phone besides Calm home: a second card, "Alarm when the loop is not running" (loop watchdog), between the
+SYNC cards and Automation. Same bug, fixed on purpose.
+
+Gate checks: `KusiSettingsListGraphTest` asserts that in the full APS graph both kusi plugins are forced on
+(`enforcedState() == Enabled`, `isEnabled()`) and visible in simple mode (`preferencesVisibleInSimpleMode`), the facts
+`getPreferenceContentIfEnabled` reads, and that its conditions in simple mode still pick both cards. The gate itself is a
+local function of the composable, so the hook stays checked as source (`KusiSettingsListTest`).
+
+Loop watchdog on other builds (kusi module only, no core touch): `KusiLoopWatchdogPlugin` declared
+`.enforce(EnforcedState.Enabled) { config.APS }`, so on an AAPS client or pump-control build the user, or an imported
+APS settings file (`ConfigBuilder_GENERAL_KusiLoopWatchdogPlugin_Enabled`), could turn it on. Its two settings are hidden
+there (`showInNsClientMode` / `showInPumpControlMode` false), so the new block would show an empty card. It now declares
+`.enforceEnabledOnlyWhen { config.APS }` (as `LoopPlugin`): forced on in a full build, as before; forced off and not
+listed elsewhere, where `onStart` already did nothing. `config.APS` is the build flavour (`full`), so the owner's build
+behaves exactly as before. Test: `KusiLoopWatchdogPluginTest` (`:kusi:safety`), `PluginEnforcementTest` unchanged.
+
+Revert: drop the two marked lines. Port update: if upstream reorders `pluginContents` or renames
+`getPreferenceContentIfEnabled`, `KusiSettingsListTest` fails on the hook position; re-add the line after the block
+that lists the SYNC plugins. If upstream adds a GENERAL block of its own, check it does not list these plugins too.

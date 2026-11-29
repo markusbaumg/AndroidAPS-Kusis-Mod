@@ -6,6 +6,7 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.interfaces.plugin.EnforcedState
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.tests.AAPSLoggerTest
@@ -82,6 +83,26 @@ class KusiLoopWatchdogPluginTest {
         plugin().onStart()
 
         verifyNoInteractions(loopWatchdog, persistenceLayer)
+    }
+
+    @Test
+    fun `on in an APS build, off and not listed in any other, whatever is stored`() {
+        whenever(config.APS).thenReturn(true)
+        val aps = plugin()
+        assertThat(aps.enforcedState()).isEqualTo(EnforcedState.Enabled)
+        assertThat(aps.isEnabled()).isTrue()
+        assertThat(aps.showInList()).isTrue()
+
+        // client or pump control: the settings are hidden there, so an enabled plugin would only show an empty card
+        whenever(config.APS).thenReturn(false)
+        val other = plugin()
+        assertThat(other.enforcedState()).isEqualTo(EnforcedState.Disabled)
+        assertThat(other.isEnabled()).isFalse()
+        assertThat(other.showInList()).isFalse()
+        assertThat(LoopWatchdogBooleanKey.AlertLoopNotRunning.showInNsClientMode).isFalse()
+        assertThat(LoopWatchdogBooleanKey.AlertLoopNotRunning.showInPumpControlMode).isFalse()
+        assertThat(LoopWatchdogIntKey.AlertsLoopNotRunningThreshold.showInNsClientMode).isFalse()
+        assertThat(LoopWatchdogIntKey.AlertsLoopNotRunningThreshold.showInPumpControlMode).isFalse()
     }
 
     @Test

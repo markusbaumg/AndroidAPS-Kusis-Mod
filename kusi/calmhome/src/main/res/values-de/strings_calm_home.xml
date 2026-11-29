@@ -1,0 +1,484 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: calm home. German texts of the simple start screen (the watch's words: TIEF, HOCH, Keine Daten). -->
+<resources>
+
+    <!-- plugin and settings -->
+    <string name="kusi_calm_home">Calm home</string>
+    <string name="kusi_calm_home_description">Der einfache Startbildschirm: Glukose, Kurve, Loop und Geräte auf einen Blick. Jede Aktion öffnet die bekannten AAPS-Bildschirme.</string>
+    <string name="kusi_calm_home_pref_enabled">Calm home zeigen</string>
+    <string name="kusi_calm_home_pref_enabled_summary">Einfacher Startbildschirm. Statt der vollen Übersicht; volles AAPS bleibt einen Tipp entfernt, unten links auf dem Startbildschirm. AAPS-Alarme und -Töne funktionieren genau wie bisher. Immer gezeigt, nicht abschaltbar: dringende Alarme, Pod- und Pumpenfehler, der Loop-Zustand, alte Glukose, TIEF und SEHR TIEF, ein laufender Bolus mit Stopp.</string>
+    <string name="kusi_calm_home_pref_remember_full">Volles AAPS merken</string>
+    <string name="kusi_calm_home_pref_remember_full_summary">Den zuletzt benutzten Bildschirm öffnen. Aus: jeder Start öffnet Calm home.</string>
+    <string name="kusi_calm_home_pref_dark_night">Nachts dunkel</string>
+    <string name="kusi_calm_home_pref_dark_night_summary">Calm home ist von 22:00 bis 07:00 dunkel, auch wenn das Telefon hell ist.</string>
+    <string name="kusi_calm_home_pref_forecast">AAPS-Prognose</string>
+    <string name="kusi_calm_home_pref_forecast_summary">Die 30-Minuten-Vorhersage des letzten Loop-Laufs als gepunktete Linie. Nie bei tiefer oder auf tief fallender Glukose, bei Glukose von 6\u00A0Min. oder älter, wenn der Loop 6\u00A0Min. verspätet oder pausiert ist, oder während ein Bolus läuft.</string>
+    <string name="kusi_calm_home_pref_tir">Im Bereich 24\u00A0h</string>
+    <string name="kusi_calm_home_pref_sensor_life">Sensor-Laufzeit (Calm home)</string>
+    <string name="kusi_calm_home_pref_sensor_life_summary">Zählt mit 360 auf 15 Tage herunter (nur Calm home) · die AAPS-Statusanzeige behält ihr eigenes Sensoralter (z. B. 14 Tage). Mit 0: zählt auf das kritische Sensoralter von AAPS herunter.</string>
+
+    <!-- capsule -->
+    <string name="kusi_calm_capsule_loop">Loop</string>
+    <string name="kusi_calm_capsule_pod">Pod</string>
+    <string name="kusi_calm_capsule_cannula">Kanüle</string>
+    <string name="kusi_calm_capsule_sensor">Sensor</string>
+    <string name="kusi_calm_minutes">%1$d\u00A0Min.</string>
+    <string name="kusi_calm_left">übrig</string>
+    <string name="kusi_calm_old">alt</string>
+    <string name="kusi_calm_span_days">%1$dT</string>
+    <string name="kusi_calm_span_days_hours">%1$dT\u00A0%2$dh</string>
+    <string name="kusi_calm_span_hours">%1$dh</string>
+    <string name="kusi_calm_span_minutes">%1$d\u00A0Min.</string>
+    <string name="kusi_calm_loop_paused">Pausiert</string>
+    <string name="kusi_calm_loop_stopped">Gestoppt</string>
+    <string name="kusi_calm_loop_off">Aus</string>
+    <string name="kusi_calm_loop_open">Offen</string>
+    <string name="kusi_calm_loop_lgs">LGS</string>
+    <string name="kusi_calm_pod_fault">Fehler</string>
+    <string name="kusi_calm_full_aaps">Volles AAPS</string>
+    <string name="kusi_calm_full_aaps_short">AAPS</string>
+    <string name="kusi_calm_back_to_calm">Calm home</string>
+    <string name="kusi_calm_a11y_loop">Loop, %1$s</string>
+    <string name="kusi_calm_a11y_loop_unknown">Loop, noch kein Lauf seit dem App-Start</string>
+    <string name="kusi_calm_a11y_life">%1$s, %2$s</string>
+
+    <!-- URGENT banner -->
+    <string name="kusi_calm_banner_pod_fault">Pod-Fehler · Insulin gestoppt</string>
+    <string name="kusi_calm_banner_pod_fault_consequence">Der Loop bleibt aus, bis ein neuer Pod aktiv ist.</string>
+    <string name="kusi_calm_banner_pod_alert">Pod-Alarm</string>
+    <string name="kusi_calm_banner_pump_unreachable">Pumpe nicht erreicht</string>
+    <string name="kusi_calm_banner_pump_unreachable_consequence">Die Pumpe behält ihre letzte Einstellung. Der Loop kann sie nicht ändern.</string>
+    <string name="kusi_calm_banner_pod_unreachable">Pod nicht erreicht</string>
+    <string name="kusi_calm_banner_pod_unreachable_consequence">Der Pod behält seine letzte Einstellung. Der Loop kann sie nicht ändern.</string>
+    <string name="kusi_calm_banner_bolus_failed">Bolus nicht abgegeben</string>
+    <string name="kusi_calm_banner_no_readings">Keine Glukosewerte</string>
+    <string name="kusi_calm_banner_no_readings_consequence">Der Loop reagiert nicht auf alte Werte.</string>
+    <string name="kusi_calm_banner_loop_not_running">Loop läuft nicht</string>
+    <string name="kusi_calm_banner_other">AAPS-Alarm</string>
+    <string name="kusi_calm_banner_more">+%1$d weitere</string>
+
+    <!-- hero and meta line -->
+    <string name="kusi_calm_word_in_range">Im Bereich</string>
+    <string name="kusi_calm_word_above_range">Über Ziel</string>
+    <string name="kusi_calm_word_high">HOCH</string>
+    <string name="kusi_calm_word_low">TIEF</string>
+    <string name="kusi_calm_word_urgent_low">SEHR TIEF</string>
+    <string name="kusi_calm_word_no_data">KEINE DATEN</string>
+    <string name="kusi_calm_word_last_low">zuletzt TIEF</string>
+    <string name="kusi_calm_delta">%1$s in 5\u00A0Min.</string>
+    <!-- redesign review fix: the delta behind a tap on the number, in Glance -->
+    <string name="kusi_calm_glance_delta">Änderung</string>
+    <string name="kusi_calm_age_now">gerade eben</string>
+    <string name="kusi_calm_age_minutes">vor %1$d\u00A0Min.</string>
+    <string name="kusi_calm_last_reading">letzter Wert %1$s</string>
+    <string name="kusi_calm_no_reading">noch kein Wert</string>
+
+    <!-- loop line -->
+    <string name="kusi_calm_line_adding">Loop gibt mehr Insulin</string>
+    <string name="kusi_calm_line_temp_basal">Temp. Basal %1$s\u00A0U\u2060/\u2060h</string>
+    <string name="kusi_calm_line_smb">SMB %1$s\u00A0U vor %2$d\u00A0Min.</string>
+    <string name="kusi_calm_line_zero_since">seit %1$s</string>
+    <string name="kusi_calm_line_zero_long">seit mehr als 4\u00A0h</string>
+    <string name="kusi_calm_line_pump_tbr_until">Pumpe: temp. Basal %1$s\u00A0U\u2060/\u2060h bis %2$s</string>
+    <string name="kusi_calm_line_pump_tbr">Pumpe: temp. Basal %1$s\u00A0U\u2060/\u2060h</string>
+    <string name="kusi_calm_line_then_normal">danach normales Basal</string>
+    <string name="kusi_calm_line_pump_normal">Pumpe: normales Basal</string>
+    <string name="kusi_calm_line_open">Offener Loop · AAPS schlägt vor, du bestätigst</string>
+    <string name="kusi_calm_line_lgs">Nur Abschaltung bei tiefer Glukose</string>
+    <string name="kusi_calm_line_disabled">Loop deaktiviert · normales Basal läuft, keine automatische Dosierung</string>
+
+    <!-- context rows -->
+    <string name="kusi_calm_row_delivering">Abgabe %1$s\u00A0von\u00A0%2$s\u00A0U</string>
+    <string name="kusi_calm_row_stop">Stopp</string>
+    <string name="kusi_calm_row_pod_fault">Pod wechseln</string>
+    <string name="kusi_calm_row_open_pod">Pod öffnen</string>
+    <string name="kusi_calm_row_open_pump">Pumpe öffnen</string>
+    <string name="kusi_calm_row_then_normal_no_smb">Danach normales Basal · kein neuer SMB</string>
+    <string name="kusi_calm_row_no_smb_no_tbr">Kein neuer SMB und kein temp. Basal</string>
+    <string name="kusi_calm_row_check_loop">Loop prüfen</string>
+    <string name="kusi_calm_row_pump_not_reached">Pumpe nicht erreicht</string>
+    <string name="kusi_calm_row_pump_not_reached_sub">Die Pumpe behält ihre letzte Einstellung</string>
+    <string name="kusi_calm_row_very_low">Glukose sehr tief</string>
+    <string name="kusi_calm_row_low">Glukose tief</string>
+    <string name="kusi_calm_row_last_low">Letzter Wert war tief</string>
+    <string name="kusi_calm_row_carbs_needed">AAPS: %1$d\u00A0g Kohlenhydrate nötig</string>
+    <string name="kusi_calm_row_carbs_needed_title">KH nötig</string>
+    <string name="kusi_calm_row_no_glucose">Keine Glukose seit %1$d\u00A0Min.</string>
+    <string name="kusi_calm_row_no_glucose_never">Noch keine Glukose</string>
+    <string name="kusi_calm_row_no_glucose_sub">Der Loop reagiert nicht auf alte Werte</string>
+    <string name="kusi_calm_row_open_app">%1$s öffnen</string>
+    <string name="kusi_calm_row_paused_until">Loop von dir pausiert bis %1$s</string>
+    <string name="kusi_calm_row_paused">Loop von dir pausiert</string>
+    <string name="kusi_calm_row_paused_sub">Normales Basal läuft · kein SMB, kein temp. Basal</string>
+    <string name="kusi_calm_row_resume">Fortsetzen</string>
+    <string name="kusi_calm_row_clock_change_until">Pausiert nach Zeitumstellung · weiter um %1$s</string>
+    <string name="kusi_calm_row_clock_change">Pausiert nach Zeitumstellung</string>
+    <string name="kusi_calm_row_super_bolus_until">Superbolus bis %1$s</string>
+    <string name="kusi_calm_row_super_bolus">Superbolus läuft</string>
+    <string name="kusi_calm_row_super_bolus_sub">Basal ist bis dann 0 · kein SMB</string>
+    <string name="kusi_calm_row_disconnected_until">Pumpe getrennt bis %1$s</string>
+    <string name="kusi_calm_row_disconnected">Pumpe getrennt</string>
+    <string name="kusi_calm_row_disconnected_sub">Gar kein Insulin</string>
+    <string name="kusi_calm_row_reconnect">Verbinden</string>
+
+    <!-- facts -->
+    <string name="kusi_calm_active_insulin">Aktives Insulin</string>
+    <string name="kusi_calm_active_insulin_carbs">Aktives Insulin · KH</string>
+    <string name="kusi_calm_unit_u">U</string>
+    <string name="kusi_calm_unit_g">g</string>
+    <string name="kusi_calm_last_bolus">Letzter Bolus %1$s\u00A0U\u00A0·\u00A0%2$s</string>
+    <string name="kusi_calm_bolus_running">Bolus läuft · %1$s\u00A0U</string>
+    <string name="kusi_calm_target">Ziel</string>
+    <string name="kusi_calm_ago_minutes">%1$d\u00A0Min.</string>
+    <string name="kusi_calm_ago_hours">%1$d\u00A0h</string>
+    <string name="kusi_calm_ago_hours_minutes">%1$d\u00A0h\u00A0%2$d\u00A0Min.</string>
+
+    <!-- thumb zone and dock -->
+    <string name="kusi_calm_viewing_only">Nur ansehen</string>
+    <string name="kusi_calm_viewing_only_sub">Dieses Telefon ist ein AAPS-Client. Insulin und Ziele werden auf dem Haupttelefon gesetzt.</string>
+    <plurals name="kusi_calm_notes">
+        <item quantity="one">%1$d Meldung</item>
+        <item quantity="other">%1$d Meldungen</item>
+    </plurals>
+
+    <!-- curve -->
+    <!-- step 2: setting "Insulin opens" -->
+    <string name="kusi_calm_home_pref_insulin_opens">Insulin öffnet</string>
+    <string name="kusi_calm_home_pref_insulin_opens_summary">Was die Insulin-Taste öffnet. Jede Wahl ist ein AAPS-Dialog mit seinen eigenen Prüfungen und seiner Bestätigung. Eine gesperrte Taste zeigt zuerst den Grund.</string>
+    <string name="kusi_calm_home_pref_insulin_opens_menu">Insulin-Menü (Rechner, Beliebige Menge)</string>
+    <string name="kusi_calm_home_pref_insulin_opens_calculator">AAPS-Bolusrechner</string>
+    <string name="kusi_calm_home_pref_insulin_opens_dialog">AAPS-Insulindialog</string>
+    <!-- redesign: setting "Design" (the owner: all four directions, selectable) -->
+    <string name="kusi_calm_home_pref_design">Design</string>
+    <string name="kusi_calm_home_pref_design_summary">Wie die Zahl aussieht. Jede Wahl zeigt dieselben Werte, Alarme und Warnungen.</string>
+    <string name="kusi_calm_home_pref_design_family">Family (die leuchtende Zahl)</string>
+    <string name="kusi_calm_home_pref_design_halo">Halo (der Ring der Uhr)</string>
+    <string name="kusi_calm_home_pref_design_glass">Glass (eine Glaskarte)</string>
+    <string name="kusi_calm_home_pref_design_orbit">Orbit (ein leuchtender Linsenrand)</string>
+
+    <!-- step 2: Insulin button -->
+    <string name="kusi_calm_insulin">Insulin</string>
+    <string name="kusi_calm_target_change_or_end">Ändern, beenden</string>
+    <string name="kusi_calm_just_bolused">%1$s\u00A0U · vor %2$d\u00A0Min.</string>
+    <string name="kusi_calm_locked_low">Gesperrt · tief</string>
+    <string name="kusi_calm_lock_starting">AAPS startet</string>
+    <string name="kusi_calm_lock_bolus_running">Bolus läuft</string>
+    <string name="kusi_calm_lock_pod_fault">Pod-Fehler</string>
+    <string name="kusi_calm_lock_no_pod">Kein Pod</string>
+    <string name="kusi_calm_lock_pump_not_ready">Pumpe nicht bereit</string>
+    <string name="kusi_calm_lock_disconnected">Pumpe getrennt</string>
+    <string name="kusi_calm_lock_super_bolus">Superbolus</string>
+    <string name="kusi_calm_lock_clock_change">Zeitumstellung</string>
+    <string name="kusi_calm_lock_just_given">Eben abgegeben</string>
+    <string name="kusi_calm_lock_not_allowed">Nicht auf diesem Telefon</string>
+    <string name="kusi_calm_lock_other">Gesperrt</string>
+    <string name="kusi_calm_a11y_locked">%1$s, gesperrt: %2$s</string>
+
+    <!-- step 2: sheets -->
+    <string name="kusi_calm_sheet_cancel">Abbrechen</string>
+    <string name="kusi_calm_sheet_nothing_given">Noch nichts abgegeben</string>
+    <string name="kusi_calm_sheet_calculator">Rechner</string>
+    <string name="kusi_calm_sheet_calculator_sub">Mahlzeit mit KH oder Korrektur</string>
+    <string name="kusi_calm_sheet_calculator_sub_fingerstick">Mahlzeit mit KH · Blutzucker von Hand eingeben</string>
+    <string name="kusi_calm_sheet_any_amount">Beliebige Menge</string>
+    <string name="kusi_calm_sheet_any_amount_sub">AAPS-Insulindialog · auch für eine Pen-Dosis</string>
+    <string name="kusi_calm_sheet_insulin_spot">AAPS prüft jede Menge und zeigt sie dir, bevor etwas gesendet wird.</string>
+    <string name="kusi_calm_dialogs_only_client">Das Haupttelefon prüft jede Dosis</string>
+    <string name="kusi_calm_dialogs_only_paused">Loop von dir pausiert · normales Basal läuft weiter</string>
+    <string name="kusi_calm_dialogs_only_glucose_old">Keine aktuelle Glukose · der Rechner nimmt einen Blutzuckerwert</string>
+    <string name="kusi_calm_dialogs_only_loop_late">Loop seit %1$d\u00A0Min. nicht gelaufen · vor dem Dosieren prüfen</string>
+    <string name="kusi_calm_dialogs_only_loop_unknown">Loop seit dem AAPS-Start nicht gelaufen · vor dem Dosieren prüfen</string>
+    <string name="kusi_calm_strip_glucose">Glukose</string>
+    <string name="kusi_calm_strip_insulin">Insulin</string>
+    <string name="kusi_calm_strip_carbs">KH</string>
+    <string name="kusi_calm_strip_active">aktiv</string>
+    <string name="kusi_calm_strip_last_bolus">Letzter Bolus</string>
+    <string name="kusi_calm_strip_none">keiner</string>
+    <string name="kusi_calm_lock_title_insulin">Insulin ist gesperrt</string>
+    <string name="kusi_calm_lock_long_starting">AAPS startet noch. Insulin öffnet, sobald es bereit ist.</string>
+    <string name="kusi_calm_lock_long_bolus_running">Ein Bolus wird abgegeben. Insulin öffnet wieder, wenn er fertig ist.</string>
+    <string name="kusi_calm_lock_long_pod_fault">Der Pod gibt kein Insulin ab. Wechsle zuerst den Pod. Eine Pen-Dosis lässt sich mit \"Pen-Dosis erfassen\" eintragen.</string>
+    <string name="kusi_calm_lock_long_no_pod">Es ist kein Pod aktiv. Aktiviere zuerst einen neuen Pod.</string>
+    <string name="kusi_calm_lock_long_pump_not_ready">Die Pumpe ist nicht bereit.</string>
+    <string name="kusi_calm_lock_long_disconnected">Die Pumpe ist getrennt: gar kein Insulin. Verbinde sie zuerst.</string>
+    <string name="kusi_calm_lock_long_super_bolus">Ein Superbolus läuft. Insulin öffnet wieder, wenn er vorbei ist.</string>
+    <string name="kusi_calm_lock_long_clock_change">Der Loop ist nach einer Zeitumstellung pausiert. Insulin öffnet wieder, wenn der Loop weiterläuft.</string>
+    <string name="kusi_calm_lock_long_low">Die Glukose ist tief. Behandle zuerst das Tief. Insulin öffnet wieder, wenn die Glukose über %1$s liegt.</string>
+    <string name="kusi_calm_lock_long_just_given">Vor weniger als einer Minute wurde ein Bolus abgegeben. Insulin öffnet gleich wieder, damit nichts doppelt abgegeben wird.</string>
+    <string name="kusi_calm_lock_long_not_allowed">Die Rolle dieses Telefons erlaubt kein Insulin.</string>
+    <string name="kusi_calm_lock_long_other">Insulin ist im Moment gesperrt.</string>
+    <string name="kusi_calm_lock_spot">Insulin öffnet von selbst wieder, sobald das vorbei ist.</string>
+    <string name="kusi_calm_lock_spot_not_allowed">Insulin wird auf dem Haupttelefon abgegeben.</string>
+
+    <!-- step 2: context rows -->
+    <string name="kusi_calm_row_carbs_eaten">KH gegessen</string>
+    <!-- the quiet OK on "Carbs needed" (CarbsAck): hides that row, no dialog -->
+    <string name="kusi_calm_row_carbs_ok">OK</string>
+    <string name="kusi_calm_a11y_carbs_ok">OK, KH nötig ausblenden. Kommt nach 30 Minuten wieder, wenn AAPS 5 g mehr verlangt, wenn die Glukose tief wird oder wenn KH erfasst werden.</string>
+    <string name="kusi_calm_row_carbs_recorded">%1$s\u00A0g erfasst %2$s</string>
+    <string name="kusi_calm_row_record_pen">Pen-Dosis erfassen</string>
+    <string name="kusi_calm_row_pod_fault_sub_pen">Inzwischen mit dem Pen gespritzt? Trag es ein.</string>
+
+    <!-- step 3: temporary target -->
+    <string name="kusi_calm_tt_reason_eating_soon">Bald essen</string>
+    <string name="kusi_calm_tt_reason_activity">Aktivität</string>
+    <string name="kusi_calm_tt_reason_hypo">Hypo</string>
+    <string name="kusi_calm_tt_reason_other">Temporäres Ziel</string>
+    <string name="kusi_calm_tt_by_you">von dir gesetzt</string>
+    <string name="kusi_calm_tt_by_automation">durch Automation</string>
+    <string name="kusi_calm_tt_from_watch">von der Uhr</string>
+    <string name="kusi_calm_tt_by_scene">Szene %1$s</string>
+    <string name="kusi_calm_tt_by_a_scene">durch eine Szene</string>
+    <string name="kusi_calm_tt_title">%1$s · %2$s</string>
+    <string name="kusi_calm_tt_until">Bis %1$s · %2$s</string>
+    <string name="kusi_calm_tt_no_end">Ohne Ende</string>
+    <string name="kusi_calm_tt_sheet_title">Temporäres Ziel</string>
+    <string name="kusi_calm_tt_strip_now">Ziel jetzt</string>
+    <string name="kusi_calm_tt_strip_profile">Profil</string>
+    <string name="kusi_calm_tt_preset_lower">Niedrigeres Ziel %1$s · %2$s</string>
+    <string name="kusi_calm_tt_preset_higher">Höheres Ziel %1$s · %2$s</string>
+    <string name="kusi_calm_tt_preset_after_low">Höheres Ziel nach einer Hypo %1$s · %2$s</string>
+    <string name="kusi_calm_tt_preset_same">Ziel %1$s · %2$s</string>
+    <string name="kusi_calm_tt_custom">Eigenes Ziel</string>
+    <string name="kusi_calm_tt_custom_sub">AAPS-Bildschirm für temporäre Ziele</string>
+    <string name="kusi_calm_tt_no_presets">Noch keine Vorlagen für temporäre Ziele in AAPS.</string>
+    <string name="kusi_calm_tt_spot">Tippe ein Ziel an. AAPS fragt nach einer Bestätigung. Vorher ändert sich nichts.</string>
+    <string name="kusi_calm_lock_title_target">Ziel ist gesperrt</string>
+    <string name="kusi_calm_lock_long_target_pod_fault">Der Pod gibt kein Insulin ab, ein temporäres Ziel ändert jetzt nichts. Wechsle zuerst den Pod.</string>
+    <string name="kusi_calm_lock_long_target_not_allowed">Die Rolle dieses Telefons erlaubt keine temporären Ziele.</string>
+    <string name="kusi_calm_lock_spot_target">Ziel öffnet wieder von selbst, sobald das vorbei ist.</string>
+    <string name="kusi_calm_lock_spot_target_not_allowed">Ziele werden auf dem Haupttelefon gesetzt.</string>
+
+    <!-- step 4: More, Glance, curve range, hold shortcuts -->
+    <string name="kusi_calm_more">Mehr</string>
+    <string name="kusi_calm_a11y_more">Mehr: Loop und Pumpe, Aktionen, Geräte, letzte 24 Stunden</string>
+    <string name="kusi_calm_more_spot">Jede Aktion öffnet den AAPS-Bildschirm oder die AAPS-Bestätigung, die du kennst.</string>
+    <string name="kusi_calm_more_loop_pump">Loop und Pumpe</string>
+    <string name="kusi_calm_more_mode_now">Jetzt: %1$s</string>
+    <string name="kusi_calm_more_last_run">Letzter Loop-Lauf vor %1$s</string>
+    <string name="kusi_calm_more_last_run_none">Kein Loop-Lauf seit dem AAPS-Start</string>
+    <string name="kusi_calm_more_modes">Modi</string>
+    <string name="kusi_calm_more_loading">Loop-Zustand wird gelesen…</string>
+    <string name="kusi_calm_more_pause_1h">Loop 1\u00A0h pausieren</string>
+    <string name="kusi_calm_more_pause_1h_sub">Kein SMB, keine temporäre Basalrate. Die normale Basalrate läuft weiter. AAPS fragt zuerst.</string>
+    <string name="kusi_calm_more_resume">Loop fortsetzen</string>
+    <string name="kusi_calm_more_confirm_sub">AAPS fragt zuerst.</string>
+    <string name="kusi_calm_more_disconnect">Pumpe trennen</string>
+    <string name="kusi_calm_more_disconnect_sub">Kein Insulin, solange getrennt. Dauer wählen.</string>
+    <string name="kusi_calm_more_disconnect_for">Trennen für %1$s</string>
+    <string name="kusi_calm_more_reconnect">Pumpe wieder verbinden</string>
+    <string name="kusi_calm_more_actions">Aktionen</string>
+    <string name="kusi_calm_more_carbs">Kohlenhydrate</string>
+    <string name="kusi_calm_more_bg_check">BZ-Messung</string>
+    <string name="kusi_calm_more_note">Notiz</string>
+    <string name="kusi_calm_more_sensor_insert">Sensorwechsel</string>
+    <string name="kusi_calm_more_scenes">Szenen</string>
+    <string name="kusi_calm_more_profile" formatted="false">Profil %</string>
+    <string name="kusi_calm_more_notifications">Meldungen</string>
+    <string name="kusi_calm_more_devices">Geräte</string>
+    <string name="kusi_calm_more_reservoir">%1$s %2$s im Reservoir</string>
+    <string name="kusi_calm_more_age">%1$s alt</string>
+    <string name="kusi_calm_more_due">Wechsel fällig %1$s</string>
+    <string name="kusi_calm_more_left">noch %1$s</string>
+    <string name="kusi_calm_more_overdue">Wechsel überfällig</string>
+    <string name="kusi_calm_more_no_change_recorded">Kein Wechsel erfasst</string>
+    <string name="kusi_calm_more_open_full">Volles AAPS öffnen</string>
+    <string name="kusi_calm_more_settings">Calm-home-Einstellungen</string>
+    <string name="kusi_calm_glance_title">Letzter Loop-Lauf</string>
+    <string name="kusi_calm_glance_spot">Werte aus dem letzten Loop-Lauf. Hier wird nichts berechnet.</string>
+    <string name="kusi_calm_glance_isf">ISF</string>
+    <string name="kusi_calm_glance_isf_unit_mmol">mmol/L pro U</string>
+    <string name="kusi_calm_glance_isf_unit_mgdl">mg/dL pro U</string>
+    <string name="kusi_calm_glance_autoisf">AutoISF</string>
+    <string name="kusi_calm_glance_autoisf_parts">acce %1$s · bg %2$s · pp %3$s · dura %4$s</string>
+    <string name="kusi_calm_glance_autosens">Autosens</string>
+    <string name="kusi_calm_glance_iob">IOB beim Lauf</string>
+    <string name="kusi_calm_glance_smb">SMB</string>
+    <string name="kusi_calm_glance_smb_on">an</string>
+    <string name="kusi_calm_glance_smb_off">aus</string>
+    <string name="kusi_calm_glance_smb_off_reason">aus: %1$s</string>
+    <string name="kusi_calm_glance_asked">Der Lauf verlangte</string>
+    <string name="kusi_calm_glance_tbr">Temporäre Basalrate %1$s\u00A0U\u2060/\u2060h für %2$d\u00A0Min.</string>
+    <string name="kusi_calm_glance_tbr_percent">Temporäre Basalrate %1$d %% für %2$d\u00A0Min.</string>
+    <string name="kusi_calm_glance_smb_amount">SMB %1$s\u00A0U</string>
+    <string name="kusi_calm_glance_no_change">Keine Änderung</string>
+    <string name="kusi_calm_glance_carbs">%1$d\u00A0g Kohlenhydrate nötig</string>
+    <string name="kusi_calm_a11y_glance">Details zum letzten Loop-Lauf</string>
+    <string name="kusi_calm_a11y_iob_info">Details zum aktiven Insulin</string>
+    <string name="kusi_calm_a11y_hold_insulin">Rechner öffnen</string>
+    <string name="kusi_calm_a11y_hold_target">Temporäres-Ziel-Bildschirm öffnen</string>
+    <string name="kusi_calm_curve_range_hours">%1$d\u00A0h</string>
+    <string name="kusi_calm_a11y_curve_range">Kurve, %1$d Stunden</string>
+    <string name="kusi_calm_a11y_curve_empty">Glukose, letzte %1$d Stunden: keine Werte</string>
+
+    <!-- step 5: gesprochene Wörter für TalkBack -->
+    <plurals name="kusi_calm_a11y_days">
+        <item quantity="one">%d Tag</item>
+        <item quantity="other">%d Tage</item>
+    </plurals>
+    <plurals name="kusi_calm_a11y_hours">
+        <item quantity="one">%d Stunde</item>
+        <item quantity="other">%d Stunden</item>
+    </plurals>
+    <plurals name="kusi_calm_a11y_minutes">
+        <item quantity="one">%d Minute</item>
+        <item quantity="other">%d Minuten</item>
+    </plurals>
+    <plurals name="kusi_calm_a11y_minutes_ago">
+        <item quantity="one">vor %d Minute</item>
+        <item quantity="other">vor %d Minuten</item>
+    </plurals>
+    <string name="kusi_calm_a11y_span_left">noch %1$s</string>
+    <string name="kusi_calm_a11y_span_old">%1$s alt</string>
+    <string name="kusi_calm_a11y_unit_mmol">Millimol pro Liter</string>
+    <string name="kusi_calm_a11y_unit_mgdl">Milligramm pro Deziliter</string>
+    <string name="kusi_calm_a11y_no_glucose">Kein Glukosewert</string>
+    <string name="kusi_calm_a11y_trend_flat">stabil</string>
+    <string name="kusi_calm_a11y_trend_up_slow">steigt langsam</string>
+    <string name="kusi_calm_a11y_trend_up">steigt</string>
+    <string name="kusi_calm_a11y_trend_up_fast">steigt schnell</string>
+    <string name="kusi_calm_a11y_trend_down_slow">fällt langsam</string>
+    <string name="kusi_calm_a11y_trend_down">fällt</string>
+    <string name="kusi_calm_a11y_trend_down_fast">fällt schnell</string>
+
+    <!-- Review-Korrekturen: ein angehaltener Pod ist kein Fehler (kein Insulin, bis die Abgabe fortgesetzt wird) -->
+    <!-- das Wort der Kapsel für einen angehaltenen Pod: kurz, die Zeile sagt "Pod angehalten" -->
+    <string name="kusi_calm_pod_suspended">Angehalten</string>
+    <string name="kusi_calm_row_pod_suspended">Pod angehalten</string>
+    <string name="kusi_calm_row_pump_suspended">Pumpe angehalten</string>
+    <string name="kusi_calm_row_pod_suspended_sub">Kein Insulin, bis die Abgabe fortgesetzt wird</string>
+    <string name="kusi_calm_lock_pod_suspended">Pod angehalten</string>
+    <string name="kusi_calm_more_delivery_suspended">Abgabe unterbrochen</string>
+    <string name="kusi_calm_lock_long_pod_suspended">Die Insulinabgabe ist unterbrochen: kein Insulin, bis sie fortgesetzt wird. Das ist kein Pod-Fehler. Setze die Abgabe zuerst im Pumpen-Bildschirm fort.</string>
+    <string name="kusi_calm_lock_long_target_pod_suspended">Die Insulinabgabe ist unterbrochen, ein temporäres Ziel ändert jetzt nichts. Setze die Abgabe zuerst im Pumpen-Bildschirm fort.</string>
+
+    <!-- Review-Korrekturen: bis AAPS das erste Mal geantwortet hat -->
+    <string name="kusi_calm_loading">AAPS wird gelesen…</string>
+    <string name="kusi_calm_loading_slow">AAPS hat noch nicht geantwortet. Volles AAPS zeigt alles.</string>
+
+    <!-- ship round: C01–C37 and the Loop adoptions -->
+    <string name="kusi_calm_home_pref_tir_summary">Eine ruhige Zeile \"Im Bereich 24\u00A0h · 87 %\" in der leeren Zeile über den Fakten, dieselbe Zahl wie in den Widgets. Jeder echte Zustand ersetzt sie.</string>
+    <string name="kusi_calm_aaps_short">AAPS</string>
+    <string name="kusi_calm_word_last_high">zuletzt HOCH</string>
+    <string name="kusi_calm_line_holds_basal">Loop hält Basal bei 0\u00A0U\u2060/\u2060h</string>
+    <string name="kusi_calm_line_lowered_basal_to">Loop hat Basal auf %1$s\u00A0U\u2060/\u2060h gesenkt</string>
+    <string name="kusi_calm_row_bg_flat">Sensorwerte wirken eingefroren</string>
+    <string name="kusi_calm_row_bg_flat_sub">Miss vor dem Dosieren per Fingerstich nach</string>
+    <string name="kusi_calm_row_bg_doubled">Glukosewerte kommen doppelt</string>
+    <string name="kusi_calm_row_bg_doubled_sub">AAPS beschränkt den Loop auf Abschaltung bei tiefer Glukose</string>
+    <string name="kusi_calm_profile_line">Profil %1$s</string>
+    <string name="kusi_calm_tt_locked_low">Gesperrt · tief</string>
+    <string name="kusi_calm_tt_locked_low_reason">Ein tieferes Ziel lässt den Loop mehr dosieren, sobald die Glukose steigt. Behandle zuerst die Unterzuckerung.</string>
+    <string name="kusi_calm_pod_none">Keiner</string>
+    <string name="kusi_calm_pod_not_reached">Nicht erreicht</string>
+    <string name="kusi_calm_pod_empty">Leer</string>
+    <string name="kusi_calm_pod_units">%1$s\u00A0U</string>
+    <string name="kusi_calm_pod_stops">stoppt %1$s</string>
+    <string name="kusi_calm_a11y_pod_units_low">noch %1$s, wenig</string>
+    <string name="kusi_calm_a11y_pod_units_very_low">noch %1$s, sehr wenig</string>
+    <string name="kusi_calm_age_just_now">gerade eben</string>
+    <string name="kusi_calm_age_min_ago">vor %1$d\u00A0Min.</string>
+    <string name="kusi_calm_age_min_ago_at">vor %1$s · um %2$s</string>
+    <string name="kusi_calm_age_date_at">%1$s um %2$s</string>
+    <string name="kusi_calm_loop_spot">Dieses Blatt erklärt nur. Modi öffnet den AAPS-Bildschirm.</string>
+    <string name="kusi_calm_loop_title_running">Geschlossener Loop · läuft</string>
+    <string name="kusi_calm_loop_title_late">Loop ist verspätet</string>
+    <string name="kusi_calm_loop_title_not_run">Loop seit %1$d\u00A0Min. nicht gelaufen</string>
+    <string name="kusi_calm_loop_title_paused">Von dir pausiert</string>
+    <string name="kusi_calm_loop_title_paused_until">Von dir pausiert bis %1$s</string>
+    <string name="kusi_calm_loop_title_disabled">Loop deaktiviert · keine automatische Dosierung</string>
+    <string name="kusi_calm_loop_title_waiting">Warten auf den ersten Loop-Lauf</string>
+    <string name="kusi_calm_loop_title_stopped">Kein Insulin fliesst · Pod oder Pumpe gestoppt</string>
+    <string name="kusi_calm_loop_title_no_aps">Der Loop läuft nicht auf diesem Telefon</string>
+    <string name="kusi_calm_loop_last_run">Letzter Lauf %1$s</string>
+    <string name="kusi_calm_loop_pump_tbr_until">Temp. Basal %1$s\u00A0U\u2060/\u2060h bis %2$s, danach normales Basal</string>
+    <string name="kusi_calm_loop_pump_nothing">Gar kein Insulin</string>
+    <string name="kusi_calm_loop_cause_no_glucose_since">Keine Glukose seit %1$s</string>
+    <string name="kusi_calm_loop_decision">Letzte Entscheidung: %1$s</string>
+    <string name="kusi_calm_loop_decision_tbr">temp. Basal %1$s\u00A0U\u2060/\u2060h</string>
+    <string name="kusi_calm_loop_decision_tbr_percent">temp. Basal %1$d\u00A0%%</string>
+    <string name="kusi_calm_loop_modes_sub">Pausieren, fortsetzen, offener oder geschlossener Loop · AAPS fragt zuerst</string>
+    <string name="kusi_calm_row_bolus_starting">Bolus %1$s\u00A0U startet</string>
+    <string name="kusi_calm_row_bolus_stopping">Stoppt · %1$s\u00A0von\u00A0%2$s\u00A0U</string>
+    <string name="kusi_calm_row_bolus_delivered">%1$s\u00A0U abgegeben</string>
+    <string name="kusi_calm_row_bolus_stopped_of">Gestoppt · %1$s von %2$s\u00A0U abgegeben</string>
+    <string name="kusi_calm_row_bolus_waiting">Warten auf die Bestätigung des Pods</string>
+    <string name="kusi_calm_carbs_trace">KH %1$s\u00A0g · vor %2$s</string>
+    <string name="kusi_calm_strip_carbs_entered">%1$s\u00A0g · vor %2$s</string>
+    <string name="kusi_calm_row_in_range_24h">Im Bereich 24\u00A0h · %1$d\u00A0%%</string>
+    <string name="kusi_calm_a11y_curve_cycle">3, 12 oder 24 Stunden zeigen</string>
+    <string name="kusi_calm_range_title">Kurve</string>
+    <string name="kusi_calm_range_spot">Abkürzung: Doppeltipp auf die Kurve. Zurück auf 3\u00A0h, wenn du die App verlässt oder nach 2\u00A0Min.</string>
+    <string name="kusi_calm_legend_title">Was die Zeichen bedeuten</string>
+    <string name="kusi_calm_legend_spot">Nur Anzeige. Nichts hier ändert eine Dosis.</string>
+    <string name="kusi_calm_legend_bolus">Tropfen: ein Bolus (Kurve gedrückt halten für die Menge)</string>
+    <string name="kusi_calm_legend_smb">Kurzer Strich: ein SMB; dünne Linie: mehrere SMB dicht beieinander</string>
+    <string name="kusi_calm_legend_carbs">Hohle Raute: Kohlenhydrate (Kurve gedrückt halten für die Gramm)</string>
+    <string name="kusi_calm_legend_tt">Violette Linie: temporäres Ziel</string>
+    <string name="kusi_calm_legend_band">Durchgezogene Linie: 10, oberes Ende des Zielbereichs; gepunktete Linie: 3,9, unteres Ende</string>
+    <string name="kusi_calm_legend_colours">Rot unter dem Zielbereich, orange darüber</string>
+    <string name="kusi_calm_legend_forecast">Gepunktete Linie: AAPS-Prognose</string>
+    <string name="kusi_calm_legend_hatch">Schraffur: keine Daten</string>
+    <string name="kusi_calm_a11y_curve_long">Glukose, letzte %1$d Stunden: tiefster Wert %2$s um %3$s, höchster %4$s um %5$s, jetzt %6$s</string>
+    <string name="kusi_calm_a11y_curve_all_in_range">alles zwischen %1$s und %2$s</string>
+    <string name="kusi_calm_a11y_curve_forecast">AAPS-Prognose gezeigt</string>
+    <string name="kusi_calm_curve_summary">Letzte %1$d\u00A0h: %2$s bis %3$s · jetzt %4$s</string>
+    <string name="kusi_calm_curve_summary_empty">Letzte %1$d\u00A0h: keine Werte</string>
+    <string name="kusi_calm_more_last24h">Letzte 24\u00A0h · Bereich %1$s–%2$s</string>
+    <string name="kusi_calm_more_tir_24h">Im Bereich 24\u00A0h</string>
+    <string name="kusi_calm_more_tdd_24h">TDD 24\u00A0h</string>
+    <string name="kusi_calm_more_mean_days">Mittel %1$d Tage</string>
+    <string name="kusi_calm_more_pause_ends_low_temp">Beendet die %1$s\u00A0U\u2060/\u2060h des Loops · normales Basal %2$s\u00A0U\u2060/\u2060h startet wieder. AAPS fragt zuerst.</string>
+    <string name="kusi_calm_more_paused_until">Pausiert bis %1$s · AAPS fragt zuerst.</string>
+    <string name="kusi_calm_glance_from_run">Vom Loop-Lauf um %1$s · %2$s</string>
+    <string name="kusi_calm_glance_may_be_outdated">evtl. veraltet</string>
+    <string name="kusi_calm_glance_loop_not_running">Loop läuft nicht</string>
+    <string name="kusi_calm_glance_eventual_estimate">AAPS-Endwert (Schätzung)</string>
+    <string name="kusi_calm_glance_autoisf_factor">AutoISF ×%1$s</string>
+    <string name="kusi_calm_glance_profile_isf">Profil-ISF %1$s</string>
+    <string name="kusi_calm_glance_last_smbs">Letzte SMBs</string>
+
+    <!-- fixer round: beta panels, safety review, compliance -->
+    <string name="kusi_calm_curve_summary_stale">Letzte %1$d\u00A0h: %2$s bis %3$s · letzter Wert %4$s um %5$s</string>
+    <string name="kusi_calm_a11y_curve_long_stale">Glukose, letzte %1$d Stunden: tiefster Wert %2$s um %3$s, höchster %4$s um %5$s, letzter Wert %6$s um %7$s</string>
+    <string name="kusi_calm_row_loop_not_running_min">Loop läuft nicht · %1$d\u00A0Min.</string>
+    <string name="kusi_calm_row_loop_sub_tbr_until">Pumpe: temp. Basal %1$s\u00A0U\u2060/\u2060h bis %2$s, danach normales Basal · kein neuer SMB</string>
+    <string name="kusi_calm_row_loop_sub_tbr">Pumpe: temp. Basal %1$s\u00A0U\u2060/\u2060h · kein neuer SMB</string>
+    <string name="kusi_calm_row_loop_sub_normal">Pumpe: normales Basal · kein neuer SMB und kein temp. Basal</string>
+    <string name="kusi_calm_row_bolus_sent_waiting">%1$s\u00A0U gesendet · wartet auf die Bestätigung des Pods</string>
+    <string name="kusi_calm_lock_waiting_for_pod">Wartet auf Pod</string>
+    <string name="kusi_calm_lock_long_waiting_for_pod">Der Bolus wurde gesendet, der Pod hat ihn aber noch nicht bestätigt. Insulin öffnet wieder, sobald AAPS den Eintrag hat, damit nichts doppelt abgegeben wird.</string>
+    <string name="kusi_calm_dialogs_only_pod_not_reached">Pod nicht erreicht · vor dem Dosieren prüfen</string>
+    <string name="kusi_calm_dialogs_only_pump_not_reached">Pumpe nicht erreicht · vor dem Dosieren prüfen</string>
+    <string name="kusi_calm_dialogs_only_bg_quality">AAPS markiert die Sensorwerte · vor dem Dosieren den Sensor prüfen</string>
+    <string name="kusi_calm_row_pod_not_reached">Pod nicht erreicht</string>
+    <string name="kusi_calm_row_pod_not_reached_since">Pod nicht erreicht seit %1$s</string>
+    <string name="kusi_calm_row_pump_not_reached_since">Pumpe nicht erreicht seit %1$s</string>
+    <string name="kusi_calm_sheet_close">Schließen</string>
+    <string name="kusi_calm_pod_units_left">übrig</string>
+    <string name="kusi_calm_legend_bolus_running">Hohler Tropfen: ein Bolus, der noch abgegeben wird</string>
+    <string name="kusi_calm_legend_urgent_line">Gepunktete Linie im Tief: Grenze für sehr tief</string>
+    <string name="kusi_calm_legend_last_reading">Hohler Punkt am Ende: der letzte Wert ist alt</string>
+    <string name="kusi_calm_last_bolus_unconfirmed">Bolus %1$s\u00A0U\u00A0·\u00A0unbestätigt</string>
+    <string name="kusi_calm_bolus_starting_fact">Bolus startet · %1$s\u00A0U</string>
+    <string name="kusi_calm_line_waits_for_glucose">der Loop wartet auf Glukose</string>
+
+    <!-- re-panel 1603: BG flat (readings look frozen) and pod not reached say what is true -->
+    <string name="kusi_calm_row_bg_flat_loop_holds">der Loop gibt solange keinen SMB und kein erhöhtes temp. Basal</string>
+    <string name="kusi_calm_row_bg_flat_loop_acts">der Loop handelt weiter nach diesen Werten</string>
+    <string name="kusi_calm_word_frozen">FRAGLICH</string>
+    <string name="kusi_calm_a11y_frozen">letzter Wert %1$s, wirkt eingefroren</string>
+    <string name="kusi_calm_curve_summary_frozen">Letzte %1$d\u00A0h: %2$s bis %3$s · letzter Wert %4$s (wirkt eingefroren)</string>
+    <string name="kusi_calm_a11y_curve_long_frozen">Glukose, letzte %1$d Stunden: tiefster Wert %2$s um %3$s, höchster %4$s um %5$s, letzter Wert %6$s, wirkt eingefroren</string>
+    <string name="kusi_calm_dialogs_only_bg_frozen">Werte wirken eingefroren · vor dem Dosieren per Fingerstich nachmessen</string>
+    <string name="kusi_calm_dialogs_only_short_frozen">Erst Fingerstich</string>
+    <string name="kusi_calm_dialogs_only_short_pod">Erst Pod prüfen</string>
+    <string name="kusi_calm_dialogs_only_short_pump">Erst Pumpe prüfen</string>
+    <string name="kusi_calm_device_pod">Pod</string>
+    <string name="kusi_calm_device_pump">Pumpe</string>
+    <string name="kusi_calm_runs_tbr_until">%1$s: temp. Basal %2$s\u00A0U\u2060/\u2060h bis %3$s, danach normales Basal</string>
+    <string name="kusi_calm_runs_tbr">%1$s: temp. Basal %2$s\u00A0U\u2060/\u2060h</string>
+    <string name="kusi_calm_runs_normal">%1$s: normales Basal</string>
+    <string name="kusi_calm_banner_unreachable_runs">%1$s. Der Loop kann das nicht ändern.</string>
+
+</resources>
