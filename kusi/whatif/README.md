@@ -18,7 +18,7 @@ the apps depends on it.
   one (see [Guard](#guard)).
 
 Status: milestone 1 (replay of database exports). Nightscout as a source and a full rebuild of the inputs
-(IOB, COB, parabola) are milestone 2.
+(IOB, COB, parabola) are milestone 2. Results on a real 4.0 export (aggregates only): [docs/M1B_RESULTS.md](docs/M1B_RESULTS.md).
 
 ## Build
 
@@ -274,6 +274,7 @@ over the same loops give identical bytes, in any input order and with any `--thr
 | `ReportOutputTest` | exact CSV columns, byte-identical CSV files (shuffled input, 1 and 4 threads), self-contained report without path, user or host name, files 600 / folders 700, check, run and show on the CLI |
 | `EchoParserTest` | each console text the tool reads, also against what the real code prints |
 | `RowDecoderTest`, `ImportControlE2ETest` | 4.0 and 3.4 rows, tar and folder import, merge of overlapping exports |
+| `BuildErasTest` | build eras: 7-character phone hashes against the listed prefixes, 3.4 and legacy rows, every installed 4.0 build listed |
 | `DeterminismTest` | the order of the loops never changes a result |
 | `:kusi:whatif:checkDosingEquivalence` | every build in `dosing-equivalent-builds.txt` has HEAD's dosing code (whole comment lines may differ) |
 | `:kusi:whatif:privacyCheck` | no database, tar, file over 1 MB, home-folder path, user name or denied string is tracked here |

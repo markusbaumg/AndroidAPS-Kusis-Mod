@@ -2,6 +2,10 @@
 # One per line: commit prefix, then optional label and versionCode. Rows from these builds are SAME_CODE.
 2d30cc1ece r7 1600
 02d8383 r9 1601
+0306a1cbd4 calm-r9 1602
+524aae4c08 r10 1603
+72d272955f r11-calm 1606
+fe82967bf6 r12-designs 1607
 7cd8115633 r13-polish 1608
 4e17ce2e27 r14-calm1609 1609
 a54cef5e08
