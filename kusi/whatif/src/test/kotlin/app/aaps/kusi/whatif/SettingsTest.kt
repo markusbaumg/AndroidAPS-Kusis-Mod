@@ -9,12 +9,15 @@ import app.aaps.kusi.whatif.engine.PatientType
 import app.aaps.kusi.whatif.engine.PhoneSettings
 import app.aaps.kusi.whatif.engine.Settings
 import app.aaps.kusi.whatif.engine.WhatIfEngine
+import app.aaps.kusi.whatif.golden.SyntheticLoops
 import app.aaps.kusi.whatif.input.ActivityCategory
 import app.aaps.kusi.whatif.input.EchoParser
 import app.aaps.kusi.whatif.variants.Knobs
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -57,7 +60,36 @@ class SettingsTest {
     fun useSmbFalseTurnsOffAllFiveSwitches() {
         val s = Settings.build(input, listOf(KnobChange(Knobs.useSmb, Op.SET, false)), null)
         for (k in Knobs.smbSwitches) assertEquals(false, k.read!!(s.profile), k.name)
+        assertEquals(false, s.microBolusAllowed)
+        assertEquals(null, Settings.baseline(input).microBolusAllowed)
         assertFailsWith<IllegalArgumentException> { Settings.build(input, listOf(KnobChange(Knobs.useSmb, Op.SET, true)), null) }
+    }
+
+    /**
+     * use_smb off makes isSMBModeEnabled() false on the phone, so microBolusAllowed is false and loop_smb returns "AAPS".
+     * Without that, an even target with enableSMB_EvenOn_OddOff_always still says "enforced" and SMB stays on.
+     */
+    @Test
+    fun useSmbFalseStopsSmbAlsoWithAnEvenTargetAndEvenOnOddOff() {
+        val e = WhatIfEngine()
+        // EVEN_TARGET with target 100 (the second round of scenarios): even target, enableSMB_EvenOn_OddOff_always
+        val at = SyntheticLoops.START + SyntheticLoops.STEP_MS * SyntheticLoops.Scenario.entries.size
+        val loop = (0L until 400L).asSequence().map { SyntheticLoops.loop(SyntheticLoops.Scenario.EVEN_TARGET, at, Random(it)) }
+            .first { l -> e.run(l).let { it.loopWantedSmb == "enforced" && (it.rt.units ?: 0.0) > 0.0 } }
+        assertTrue(loop.profile.enableSMB_EvenOn_OddOff_always && loop.profile.target_bg == 100.0 && loop.microBolusAllowed)
+        val off = e.run(loop, Settings.build(loop, listOf(KnobChange(Knobs.useSmb, Op.SET, false)), null))
+        assertEquals("AAPS", off.loopWantedSmb)
+        assertEquals(null, off.rt.units)
+    }
+
+    @Test
+    fun autosensMaxIsApproximateOnlyWithAutosensOn() {
+        val change = listOf(KnobChange(Knobs.autosensMax, Op.SET, 1.5))
+        val off = input.copy(autosens = input.autosens.copy(ratio = 1.0, sensResult = Settings.AUTOSENS_DISABLED))
+        assertFalse(Settings.build(off, change, null).approx)
+        val on = input.copy(autosens = input.autosens.copy(ratio = 1.1, sensResult = "synthetic"))
+        assertTrue(Settings.build(on, change, null).approx)
+        assertFalse(Settings.build(on, listOf(KnobChange(Knobs.autoIsfMax, Op.SET, 1.5)), null).approx)
     }
 
     @Test

@@ -190,8 +190,9 @@ jobs:
             -I kusi/testapp/kusi4test.init.gradle :kusi:testapp:testDebugUnitTest
 
       # What-If AutoISF (kusi/whatif): runs the jvm variant of the dosing code, which no other job builds.
+      # Runs whenever the tests ran, also when they or the test-app step failed, so its result is never hidden.
       - name: What-If AutoISF smoke run
-        if: ${{ matrix.shard == 'kusi-loop' && (success() || steps.tests.outcome == 'failure') }}
+        if: ${{ matrix.shard == 'kusi-loop' && !cancelled() && steps.tests.outcome != 'skipped' }}
         run: |
           ./gradlew --console=plain --no-daemon :kusi:whatif:installDist
           W=kusi/whatif/build/install/whatif/bin/whatif

@@ -19,10 +19,14 @@ import kotlin.random.Random
 
 /**
  * Fabricated loops (no personal data) for the oracle: GlueParityTest, `whatif selftest` and the synthetic
- * exports. Every glue branch of invoke() is reached: no TT, exercise TT, resistance TT, autosens above and
- * below 1, activity, partial activity, inactivity, partial inactivity, iob_threshold_percent 100 and 70,
- * microBolusAllowed false, flat BGs, mmol/L, even/odd target SMB switch. Steps reach the real activity monitor
- * through the oracle's watch records (profile recent_steps fields).
+ * exports. Every glue branch of invoke() is reached: no TT, exercise TT, resistance TT (the ratio formula, the
+ * `c * (c + target - 100) <= 0` floor and the 1.5 cap), autosens above and below 1, activity, partial activity,
+ * inactivity, partial inactivity (also with autosens 0.85 and 1.15), iob_threshold_percent 100 and 70,
+ * profile_percentage 80, microBolusAllowed false, flat BGs, mmol/L, even/odd target SMB switch. Steps reach the
+ * real activity monitor through the oracle's watch records (profile recent_steps fields).
+ *
+ * The glue's sensitivityRatio reaches the result only through iobTHvirtual, and only when iob_threshold_percent is
+ * not 100, so every scenario that sets that ratio runs at 70 (GlueParityTest checks that it shows in iobThEffective).
  */
 object SyntheticLoops {
 
@@ -33,8 +37,16 @@ object SyntheticLoops {
 
     enum class Scenario {
         PLAIN, EXERCISE_TT, RESISTANCE_TT, AUTOSENS_HIGH, AUTOSENS_LOW, ACTIVITY, PARTIAL_ACTIVITY, INACTIVITY, PARTIAL_INACTIVITY,
-        IOB_TH_70, NO_MICRO_BOLUS, FLAT, MMOL, EVEN_TARGET, IOB_TH_ACTIVITY_AUTOSENS, LOW_TT_SMB
+        IOB_TH_70, NO_MICRO_BOLUS, FLAT, MMOL, EVEN_TARGET, IOB_TH_ACTIVITY_AUTOSENS, LOW_TT_SMB,
+        RESISTANCE_TT_FLOOR, RESISTANCE_TT_CAP, INACTIVITY_AUTOSENS_LOW, INACTIVITY_AUTOSENS_HIGH
     }
+
+    /** The scenarios in which the glue sets a sensitivityRatio other than 1 (GlueParityTest). */
+    val GLUE_BRANCHES = listOf(
+        Scenario.EXERCISE_TT, Scenario.RESISTANCE_TT, Scenario.RESISTANCE_TT_FLOOR, Scenario.RESISTANCE_TT_CAP, Scenario.ACTIVITY,
+        Scenario.PARTIAL_ACTIVITY, Scenario.INACTIVITY, Scenario.PARTIAL_INACTIVITY, Scenario.INACTIVITY_AUTOSENS_LOW,
+        Scenario.INACTIVITY_AUTOSENS_HIGH, Scenario.IOB_TH_ACTIVITY_AUTOSENS
+    )
 
     val SYNTHETIC_ERA = BuildEra(EraKind.SAME_CODE, "synthetic", 0, null)
 
@@ -46,7 +58,7 @@ object SyntheticLoops {
 
     fun loop(s: Scenario, at: Long, rnd: Random, sourceId: String = "synthetic"): LoopInput {
         val bg = when (s) {
-            Scenario.INACTIVITY, Scenario.PARTIAL_INACTIVITY -> 130.0 + rnd.nextInt(0, 90)
+            Scenario.INACTIVITY, Scenario.PARTIAL_INACTIVITY, Scenario.INACTIVITY_AUTOSENS_LOW, Scenario.INACTIVITY_AUTOSENS_HIGH -> 130.0 + rnd.nextInt(0, 90)
             else                                             -> 75.0 + rnd.nextInt(0, 180)
         }
         val delta = rnd.nextInt(-8, 11).toDouble()
@@ -64,15 +76,38 @@ object SyntheticLoops {
         var flat = false
         when (s) {
             Scenario.PLAIN                    -> {}
-            Scenario.EXERCISE_TT              -> p = p.copy(temptargetSet = true, min_bg = 140.0, max_bg = 140.0, target_bg = 140.0, high_temptarget_raises_sensitivity = true)
-            Scenario.RESISTANCE_TT            -> p = p.copy(temptargetSet = true, min_bg = 80.0, max_bg = 80.0, target_bg = 80.0, low_temptarget_lowers_sensitivity = true)
+            Scenario.EXERCISE_TT              -> p = p.copy(temptargetSet = true, min_bg = 140.0, max_bg = 140.0, target_bg = 140.0, high_temptarget_raises_sensitivity = true, iob_threshold_percent = 70)
+            Scenario.RESISTANCE_TT            -> p = p.copy(temptargetSet = true, min_bg = 80.0, max_bg = 80.0, target_bg = 80.0, low_temptarget_lowers_sensitivity = true, iob_threshold_percent = 70)
+            // c = 120 - 100 = 20, c + 75 - 100 = -5: c * (c + target - 100) <= 0, so the ratio is resistanceMax
+            Scenario.RESISTANCE_TT_FLOOR      -> p = p.copy(
+                temptargetSet = true, min_bg = 75.0, max_bg = 75.0, target_bg = 75.0, low_temptarget_lowers_sensitivity = true, half_basal_exercise_target = 120,
+                iob_threshold_percent = 70
+            )
+            // 60 / (60 - 25) = 1.71, above min(1.5, autosens_max 2.0): the 1.5 cap
+            Scenario.RESISTANCE_TT_CAP        -> p = p.copy(
+                temptargetSet = true, min_bg = 75.0, max_bg = 75.0, target_bg = 75.0, low_temptarget_lowers_sensitivity = true, autosens_max = 2.0,
+                iob_threshold_percent = 70
+            )
             Scenario.AUTOSENS_HIGH            -> autosens = AutosensResult(ratio = 1.15, sensResult = "synthetic")
             Scenario.AUTOSENS_LOW             -> autosens = AutosensResult(ratio = 0.85, sensResult = "synthetic")
-            Scenario.ACTIVITY                 -> p = p.copy(activity_detection = true, recent_steps_5_minutes = 420, recent_steps_10_minutes = 380, recent_steps_15_minutes = 350)
-            Scenario.PARTIAL_ACTIVITY         -> p = p.copy(activity_detection = true, recent_steps_5_minutes = 250, recent_steps_10_minutes = 0, recent_steps_15_minutes = 0)
-            Scenario.INACTIVITY               -> p = p.copy(activity_detection = true, recent_steps_5_minutes = 10)
-            Scenario.PARTIAL_INACTIVITY       -> p = p.copy(activity_detection = true, recent_steps_5_minutes = 10, recent_steps_60_minutes = 150)
-            Scenario.IOB_TH_70                -> p = p.copy(iob_threshold_percent = 70, enableSMB_EvenOn_OddOff_always = true)
+            Scenario.ACTIVITY                 -> p = p.copy(activity_detection = true, recent_steps_5_minutes = 420, recent_steps_10_minutes = 380, recent_steps_15_minutes = 350, iob_threshold_percent = 70)
+            Scenario.PARTIAL_ACTIVITY         -> p = p.copy(activity_detection = true, recent_steps_5_minutes = 250, recent_steps_10_minutes = 0, recent_steps_15_minutes = 0, iob_threshold_percent = 70)
+            Scenario.INACTIVITY               -> p = p.copy(activity_detection = true, recent_steps_5_minutes = 10, iob_threshold_percent = 70)
+            Scenario.PARTIAL_INACTIVITY       -> p = p.copy(activity_detection = true, recent_steps_5_minutes = 10, recent_steps_60_minutes = 150, iob_threshold_percent = 70)
+            // inactivity with autosens on either side of 1: activitySensitivityRatio(autosens, activity, ...) is not symmetric in them
+            Scenario.INACTIVITY_AUTOSENS_LOW  -> {
+                p = p.copy(activity_detection = true, recent_steps_5_minutes = 10, iob_threshold_percent = 70)
+                autosens = AutosensResult(ratio = 0.85, sensResult = "synthetic")
+            }
+
+            Scenario.INACTIVITY_AUTOSENS_HIGH -> {
+                // max(1.15, inactivity ratio) is above autosens_max 1.18, so the autosens_max argument decides
+                p = p.copy(activity_detection = true, recent_steps_5_minutes = 10, iob_threshold_percent = 70, autosens_max = 1.18)
+                autosens = AutosensResult(ratio = 1.15, sensResult = "synthetic")
+            }
+
+            // profile_percentage 80 (a profile switch to 80 %) enters iobTH_reduction_ratio
+            Scenario.IOB_TH_70                -> p = p.copy(iob_threshold_percent = 70, enableSMB_EvenOn_OddOff_always = true, profile_percentage = 80)
             Scenario.NO_MICRO_BOLUS           -> mba = false
             Scenario.FLAT                     -> flat = true
             Scenario.MMOL                     -> p = p.copy(out_units = "mmol/L", sens = 2.8 * Constants.MMOLL_TO_MGDL, min_bg = 99.0, max_bg = 99.0, target_bg = 99.0)

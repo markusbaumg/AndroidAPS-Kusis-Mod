@@ -1,11 +1,15 @@
 package app.aaps.kusi.whatif.engine.oracle
 
+import app.aaps.core.data.model.EPS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.SC
 import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TT
+import app.aaps.core.data.model.data.Block
+import app.aaps.core.data.model.data.TargetBlock
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.interfaces.aps.APS
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.AutosensData
 import app.aaps.core.interfaces.aps.AutosensResult
@@ -30,6 +34,7 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.constraints.ConstraintObject
+import app.aaps.core.objects.profile.ProfileSealed
 import app.aaps.kusi.whatif.engine.fakes.ClampHardLimits
 import app.aaps.kusi.whatif.engine.fakes.strict
 import java.lang.reflect.Proxy
@@ -53,17 +58,29 @@ internal class OracleFakes(private val logger: AAPSLogger, private val run: () -
         override fun maxBasal() = 10.0
     }
 
-    private fun profileOf(r: OracleRun): EffectiveProfile = object : EffectiveProfile by strict<EffectiveProfile>() {
+    /** The active APS as ProfileSealed sees it: no dynamic ISF or IC, so ISF and IC come from the blocks (= the stored values). */
+    private val aps: APS = object : APS by strict<APS>() {
+        override fun usingDynamicIsf() = false
+        override fun supportsDynamicIc() = false
+    }
+
+    /**
+     * A real ProfileSealed.EPS, as on the phone: invoke() takes profile_percentage from it (originalPercentage, else
+     * 100), so the stored profile_percentage reaches the glue (iobTH_reduction_ratio). One 24 h block per value, in
+     * mg/dL: ISF = stored sens, IC = stored carb_ratio, basal = stored max_daily_basal; the target block is placed so
+     * that invoke() reads back exactly the stored min_bg, max_bg (rounded to 0.1) and target_bg.
+     */
+    private fun profileOf(r: OracleRun): EffectiveProfile {
         val p = r.input.profile
-        override val iCfg: ICfg = ICfg("oracle", 6 * 3_600_000L, 45 * 60_000L)
-        override fun getIcTimeFromMidnight(timeAsSeconds: Int) = p.carb_ratio
-        override fun getIsfMgdl(caller: String) = p.sens
-        override fun getProfileIsfMgdl() = p.sens
-        override fun getMaxDailyBasal() = p.max_daily_basal
-        override fun getTargetLowMgdl() = p.min_bg
-        override fun getTargetHighMgdl() = p.max_bg
-        override fun getTargetMgdl() = p.target_bg
-        override fun getIc() = p.carb_ratio
+        val day = 24 * 3_600_000L
+        val mid = (p.min_bg + p.max_bg) / 2
+        val eps = EPS(
+            timestamp = r.input.timestamp, basalBlocks = listOf(Block(day, p.max_daily_basal)), isfBlocks = listOf(Block(day, p.sens)),
+            icBlocks = listOf(Block(day, p.carb_ratio)), targetBlocks = listOf(TargetBlock(day, p.target_bg + (p.min_bg - mid), p.target_bg + (p.max_bg - mid))),
+            glucoseUnit = GlucoseUnit.MGDL, originalProfileName = "oracle", originalCustomizedName = "oracle", originalTimeshift = 0L,
+            originalPercentage = p.profile_percentage, originalDuration = 0L, originalEnd = 0L, iCfg = ICfg("oracle", 6 * 3_600_000L, 45 * 60_000L)
+        )
+        return ProfileSealed.EPS(eps, activePlugin)
     }
 
     val profileFunction: ProfileFunction = object : ProfileFunction by strict<ProfileFunction>() {
@@ -79,6 +96,7 @@ internal class OracleFakes(private val logger: AAPSLogger, private val run: () -
 
     val activePlugin: ActivePlugin = object : ActivePlugin by strict<ActivePlugin>() {
         override val activePump: PumpWithConcentration get() = pump
+        override val activeAPS: APS get() = aps
     }
 
     /** U100. */

@@ -14,9 +14,7 @@ data class GlueResult(
     val sensitivityRatio: Double,
     val targetBg: Double,
     val useIobTh: Boolean,
-    val iobTHvirtual: Double,
-    val exerciseModeActive: Boolean,
-    val resistanceModeActive: Boolean
+    val iobTHvirtual: Double
 ) {
 
     /** The effective iobTH in U that loop_smb receives: iobTHvirtual / iobTHtolerance * 100. */
@@ -85,6 +83,6 @@ object InvokeGlue {
         val iobTHvirtual = iobThresholdPercent * iobTHtolerance / 10000.0 * oapsProfile.max_iob * iobTH_reduction_ratio
         // ---- end of copy ----
 
-        return GlueResult(sensitivityRatio, target_bg, use_iobTH, iobTHvirtual, exerciseModeActive, resistanceModeActive)
+        return GlueResult(sensitivityRatio, target_bg, use_iobTH, iobTHvirtual)
     }
 }

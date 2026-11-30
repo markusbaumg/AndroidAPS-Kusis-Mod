@@ -24,6 +24,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import java.time.ZoneId
+import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.io.path.readBytes
@@ -269,6 +270,26 @@ class ReportOutputTest {
         assertEquals(5, dir.resolve("o2").listDirectoryEntries().size)
         val html = dir.resolve("o2/report.html").readText()
         assertTrue(html.contains("computed anyway (--force)"), html.substringAfter("<section id=\"gate\">").take(600))
+    }
+
+    @Test
+    fun helpAnywherePrintsTheUsageAndRunsNothing() {
+        for (argv in listOf(arrayOf("run", "missing.yaml", "--help"), arrayOf("import", "missing.tar", "--help"), arrayOf("--help"))) {
+            val (code, text) = cli(*argv)
+            assertEquals(0, code, argv.joinToString(" "))
+            assertTrue(text.contains("whatif import <export.tar"), text)
+        }
+        assertFalse(home.resolve("exports").exists())
+    }
+
+    @Test
+    fun selftestKeepsItsFilesPrivate() {
+        val (code, text) = cli("selftest")
+        assertEquals(0, code, text)
+        assertEquals("rwx------", perms(home.resolve("selftest-sources")))
+        val report = home.resolve("selftest-report")
+        assertEquals("rwx------", perms(report))
+        report.listDirectoryEntries().forEach { assertEquals("rw-------", perms(it), it.name) }
     }
 
     @Test

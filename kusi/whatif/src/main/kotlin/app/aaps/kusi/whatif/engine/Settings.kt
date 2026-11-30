@@ -38,14 +38,22 @@ data class LoopSettings(
     val targetMgdl: Double,
     /** Text notes per clamped value, e.g. "autoISF_max 3.6 -> 3.0 (AAPS limit)"; CSV column `clamps`. */
     val clamps: List<String>,
-    /** Knobs of class D were applied to this loop. */
+    /**
+     * The what-if is approximate in this loop: a class D knob applied, or `autosens_max` changed in a loop where autosens
+     * was on (the stored autosens ratio was limited with the phone's autosens_max, and v1 cannot recompute it).
+     */
     val approx: Boolean,
     /** Knobs that matched the loop but could not apply to it (e.g. target_low in a temp-target loop). */
     val notApplied: List<String>,
     /** Knobs that apply to this loop (a variant is in its window only when this is not empty). */
     val applied: List<String>,
     /** A `scale` result was clamped to the AAPS range (warning W04). */
-    val scaleClamped: Boolean = false
+    val scaleClamped: Boolean = false,
+    /**
+     * microBolusAllowed for loop_smb and determine_basal, null = the stored one. `use_smb: false` sets it to false, as
+     * the phone's constraint chain does (isSMBModeEnabled is false when use_smb is off).
+     */
+    val microBolusAllowed: Boolean? = null
 )
 
 /**
@@ -72,6 +80,7 @@ object Settings {
         var maxBasalSetting: Double? = null
         var maxIobSetting: Double? = null
         var reclampBasal = false
+        var microBolusAllowed: Boolean? = null
 
         var scaleClamped = false
         for (change in changes) {
@@ -83,11 +92,13 @@ object Settings {
                     resolveNumber(knob, change, stored, clamps).also { if (change.op == Op.SCALE && clamps.size > before) scaleClamped = true }
                 }
             }
-            if (knob.cls == KnobClass.D) approx = true
+            if (knob.cls == KnobClass.D || (knob == Knobs.autosensMax && autosensOn(input))) approx = true
             when (knob) {
                 Knobs.useSmb                -> {
                     require(value == false) { "use_smb: true is not supported (the stored SMB switches already hold use_smb)" }
+                    // as on the phone with use_smb off: the switches are AND-ed with it, and isSMBModeEnabled() is false
                     Knobs.smbSwitches.forEach { it.write!!(p, false) }
+                    microBolusAllowed = false
                 }
 
                 Knobs.maxIob                -> maxIobSetting = value as Double
@@ -138,8 +149,13 @@ object Settings {
         }
 
         val activity = if (activityScale != null || inactivityScale != null) ActivityRecalc.apply(input.activity, activityScale, inactivityScale) else input.activity
-        return LoopSettings(p, activity, p.sens, p.target_bg, clamps, approx, notApplied, applied, scaleClamped)
+        return LoopSettings(p, activity, p.sens, p.target_bg, clamps, approx, notApplied, applied, scaleClamped, microBolusAllowed)
     }
+
+    /** invoke() stores sensResult "autosens disabled" when autosens is off; then the ratio is 1.0 whatever autosens_max is. */
+    fun autosensOn(input: LoopInput): Boolean = input.autosens.sensResult != AUTOSENS_DISABLED
+
+    const val AUTOSENS_DISABLED = "autosens disabled"
 
     /** `set` or `scale` of a numeric knob, rounded for Int knobs and clamped to the AAPS range. */
     private fun resolveNumber(knob: Knob, change: KnobChange, stored: OapsProfileAutoIsf, clamps: MutableList<String>): Double {

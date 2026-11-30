@@ -43,7 +43,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
-import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.readText
 
@@ -243,7 +242,7 @@ class Commands(private val args: Args, private val out: PrintStream, private val
                 String.format(
                     Locale.ROOT, "variant %-24s in window %,d, gated OK %,d; changed: SMB %,d, TBR %,d, insulinReq %,d, ISF %,d, loop level %,d; SMB %s%s",
                     s.variant.name, m.loopsInWindow, m.loopsGatedOk, m.smbChanged, m.tbrChanged, m.insreqChanged, m.isfChanged, m.loopLevelChanged,
-                    m.dSmbPct?.let { String.format(Locale.ROOT, "%+.1f %%", it) } ?: "-", if (s.variant.approx) " APPROX" else ""
+                    m.dSmbPct?.let { String.format(Locale.ROOT, "%+.1f %%", it) } ?: "-", if (s.approx) " APPROX" else ""
                 )
             )
         }
@@ -284,7 +283,7 @@ class Commands(private val args: Args, private val out: PrintStream, private val
         val at = try {
             LocalDateTime.parse(text).atZone(zone).toInstant().toEpochMilli()
         } catch (_: DateTimeParseException) {
-            throw CliExit(ExitCode.USAGE, "show takes a local time YYYY-MM-DDTHH:MM, for example 2026-12-01T14:05")
+            throw CliExit(ExitCode.USAGE, "show takes a local time YYYY-MM-DDTHH:MM, for example 2026-01-01T13:05")
         }
         val vf = args.option("variants")?.let { loadVariants(it) }
         val source = source()
@@ -414,7 +413,7 @@ class Commands(private val args: Args, private val out: PrintStream, private val
         val dir = given ?: Files.createTempDirectory("whatif-selftest")
         try {
             ExportStore.privateDir(dir)
-            val src = dir.resolve("selftest-sources").createDirectories()
+            val src = ExportStore.privateDir(dir.resolve("selftest-sources"))
             val selfStore = ExportStore(dir.resolve("home"))
             val oracle = InvokeOracle()
             for (schema in listOf(36, 32)) {
@@ -447,7 +446,7 @@ class Commands(private val args: Args, private val out: PrintStream, private val
                 ReportContext("selftest", "whatif selftest", zone, result.records, result.gate, summaries, sample, true, false,
                     result.checks.warnings().values.flatten(), listOf(CsvWriter.CONTROL, CsvWriter.RUNS, CsvWriter.SUMMARY, CsvWriter.DAILY, REPORT), source.manifests.map { it.id })
             )
-            Files.writeString(outDir.resolve(REPORT), html)
+            ExportStore.privateFile(Files.writeString(outDir.resolve(REPORT), html))
             val lines = Files.readAllLines(outDir.resolve(CsvWriter.RUNS)).size - 1
             val selfContained = SELF_CONTAINED_DENY.none { html.contains(it, ignoreCase = true) } && html.length < MAX_REPORT_BYTES && !html.contains(dir.toString())
             val anyChange = summaries.any { it.total.smbChanged + it.total.isfChanged > 0 }

@@ -110,8 +110,13 @@ class VariantSummary(
     val finalBase: LongArray,
     val finalVar: LongArray,
     val top: List<TopLoop>,
-    val warnings: List<Diagnostic>
+    val warnings: List<Diagnostic>,
+    /** Loops in the window whose what-if is approximate (class D knob, or autosens_max with autosens on). */
+    val approxLoops: Long = 0L
 ) {
+
+    /** APPROX: the variant uses a class D knob, or was approximate in at least one loop of its window. */
+    val approx: Boolean get() = variant.approx || approxLoops > 0
 
     companion object {
 
@@ -131,9 +136,11 @@ class VariantSummary(
                 val fb = LongArray(FINAL_BINS)
                 val fv = LongArray(FINAL_BINS)
                 val tops = ArrayList<TopLoop>()
+                var approxLoops = 0L
                 for (r in records) {
                     val run = r.variants.getOrNull(i) ?: continue
                     total.add(r, run)
+                    if (run.inWindow && run.approx) approxLoops++
                     val local = Instant.ofEpochMilli(r.timestamp).atZone(zone)
                     days.getOrPut(local.toLocalDate()) { Metrics() }.add(r, run)
                     if (!total.counts(r, run)) continue
@@ -145,7 +152,7 @@ class VariantSummary(
                     if (d.smb != b.smb) tops += TopLoop(r, run)
                 }
                 val top = tops.sortedWith(compareBy<TopLoop>({ -kotlin.math.abs(it.dSmb) }, { it.record.timestamp })).take(TOP)
-                VariantSummary(v, total, days, byHour, fb, fv, top, warnings[v.name] ?: emptyList())
+                VariantSummary(v, total, days, byHour, fb, fv, top, warnings[v.name] ?: emptyList(), approxLoops)
             }
     }
 }

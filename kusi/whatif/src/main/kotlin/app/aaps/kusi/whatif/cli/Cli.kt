@@ -23,7 +23,7 @@ object Cli {
 
         Options: --home DIR (default ${'$'}WHATIF_HOME or ~/.local/share/whatif-autoisf), --out DIR (default <home>/reports/<time>-<cmd>),
                  --tz ZONE (default Europe/Zurich), --threads N, --csv-sep , or ;, --force (variants even after a gate FAIL),
-                 --limit N, --allow-dirty (dosing tree changed since the build; development only). Dates are local and inclusive.
+                 --limit N, --allow-dirty (dosing tree changed since the build; development only), --help. Dates are local and inclusive.
         Exit codes: 0 ok / PASS / WARN, 1 unexpected error, 2 usage or variants file error, 3 control gate FAIL, 4 input error.
     """.trimIndent()
 
@@ -31,7 +31,9 @@ object Cli {
         try {
             val args = Args(argv.toList())
             val c = Commands(args, out, zone, argv.toList())
-            val exit = when (args.command) {
+            // --help anywhere (e.g. `whatif run v.yaml --help`) prints the usage and runs nothing
+            val command = if (args.flag("help")) "help" else args.command
+            val exit = when (command) {
                 null, "help", "-h"   -> {
                     out.println(USAGE)
                     ExitCode.OK
@@ -48,7 +50,7 @@ object Cli {
                 "check"              -> c.check()
                 "run"                -> c.run()
                 "show"               -> c.show()
-                else                 -> throw CliExit(ExitCode.USAGE, "unknown command '${args.command}'\n\n$USAGE")
+                else                 -> throw CliExit(ExitCode.USAGE, "unknown command '$command'\n\n$USAGE")
             }
             exit.code
         } catch (e: CliExit) {

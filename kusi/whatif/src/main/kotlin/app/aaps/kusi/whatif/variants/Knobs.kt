@@ -43,7 +43,10 @@ object Knobs {
     val smbMaxRangeExtension = dbl("smb_max_range_extension", KnobClass.A, DoubleKey.ApsAutoIsfSmbMaxRangeExtension, OapsProfileAutoIsf::smb_max_range_extension, "determine_basal argument")
     val evenOnOddOff = bool("enableSMB_EvenOn_OddOff_always", KnobClass.A, BooleanKey.ApsAutoIsfSmbOnEvenTarget, OapsProfileAutoIsf::enableSMB_EvenOn_OddOff_always, "loop_smb")
     val iobThresholdPercent = int("iob_threshold_percent", KnobClass.A, IntKey.ApsAutoIsfIobThPercent, OapsProfileAutoIsf::iob_threshold_percent, "glue (iobTHvirtual), loop_smb, determine_basal")
-    val autosensMax = dbl("autosens_max", KnobClass.A, DoubleKey.AutosensMax, OapsProfileAutoIsf::autosens_max, "glue: resistanceMax, activitySensitivityRatio")
+    val autosensMax = dbl(
+        "autosens_max", KnobClass.A, DoubleKey.AutosensMax, OapsProfileAutoIsf::autosens_max, "glue: resistanceMax, activitySensitivityRatio",
+        note = "APPROX in loops where autosens was on: the stored autosens ratio was limited with the phone's autosens_max; exact with autosens off"
+    )
     val lowTtLowersSens = bool("low_temptarget_lowers_sensitivity", KnobClass.A, BooleanKey.ApsAutoIsfLowTtLowersSens, OapsProfileAutoIsf::low_temptarget_lowers_sensitivity, "glue resistance mode, autoISF()")
 
     // ---- class B: determine_basal profile fields (exact) ----
@@ -70,10 +73,13 @@ object Knobs {
     val smbWithHighTt = bool("allowSMB_with_high_temptarget", KnobClass.B, BooleanKey.ApsUseSmbWithHighTt, OapsProfileAutoIsf::allowSMB_with_high_temptarget, "determine_basal enable_smb", SMB_SWITCH_NOTE)
     val smbAfterCarbs = bool("enableSMB_after_carbs", KnobClass.B, BooleanKey.ApsUseSmbAfterCarbs, OapsProfileAutoIsf::enableSMB_after_carbs, "determine_basal enable_smb", SMB_SWITCH_NOTE)
 
-    /** Shortcut: `use_smb: false` sets the five SMB switches above to false (`true` is E02). */
+    /**
+     * Shortcut: `use_smb: false` turns SMB off as the phone does: microBolusAllowed false (isSMBModeEnabled) and the
+     * five SMB switches above false (`true` is E02).
+     */
     val useSmb = Knob(
         "use_smb", KnobClass.B, KnobType.BOOLEAN, BooleanKey.ApsUseSmb, null, null, null, null, null,
-        "shortcut for the five SMB switches", note = "only false; true is refused (the stored switches already hold use_smb)"
+        "microBolusAllowed (loop_smb, determine_basal) and the five SMB switches", note = "only false; true is refused (the stored switches already hold use_smb)"
     )
     val enableUam = bool("enableUAM", KnobClass.B, BooleanKey.ApsUseUam, OapsProfileAutoIsf::enableUAM, "determine_basal")
     val maxSmbBasalMinutes = int("maxSMBBasalMinutes", KnobClass.B, IntKey.ApsMaxMinutesOfBasalToLimitSmb, OapsProfileAutoIsf::maxSMBBasalMinutes, "determine_basal SMB cap")

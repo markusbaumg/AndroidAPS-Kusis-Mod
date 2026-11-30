@@ -68,7 +68,7 @@ tasks.withType<Test>().configureEach {
     systemProperty("user.language", "en")
     systemProperty("user.country", "US")
     jvmArgs("-XX:+EnableDynamicAgentLoading", "-Xshare:off", "--enable-native-access=ALL-UNNAMED")
-    maxHeapSize = "2g"
+    maxHeapSize = "1536m"   // CI budgets 3 test JVMs of 1536m (kusi-ci.yml, "Size the JVMs for a hosted runner")
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -202,35 +202,54 @@ tasks.register("checkDosingEquivalence") {
 }
 
 // privacyCheck (DESIGN 7.4): no export, database, tar or personal string may be tracked under kusi/whatif.
-// The check holds no personal string itself: the deny list comes from WHATIF_DENY (comma separated) or
-// the untracked ~/.config/whatif-autoisf/deny.txt, plus the host of WHATIF_NS_URL when that is set.
+// The check holds no personal string itself. It fails on
+// - a SQLite or tar file, a file over 1 MB;
+// - a home-folder path (macOS and Linux), this machine's home folder or user name (built in, no personal data);
+// - any string of the deny list: WHATIF_DENY (comma separated), the untracked ~/.config/whatif-autoisf/deny.txt,
+//   and the host of WHATIF_NS_URL when that is set.
+// The shared files this module adds a line to (README.md, KUSI_CHANGES.md, the CI workflow) get the file and path
+// checks too; the deny list is for the module only, as those files name the public repository and its owner.
 tasks.register("privacyCheck") {
     group = "verification"
     description = "Fails when a tracked file under kusi/whatif looks like health data or holds a denied string."
     val root = rootDir
     val home = System.getProperty("user.home")
+    val user = System.getProperty("user.name") ?: ""
     val denyEnv = providers.environmentVariable("WHATIF_DENY").orElse("")
     val nsUrl = providers.environmentVariable("WHATIF_NS_URL").orElse("")
     doLast {
-        val proc = ProcessBuilder("git", "ls-files", "-z", "kusi/whatif").directory(root).start()
-        val tracked = proc.inputStream.readBytes().toString(Charsets.UTF_8).split('\u0000').filter { it.isNotEmpty() }
-        proc.waitFor()
-        val deny = (denyEnv.get().split(',') + File(home, ".config/whatif-autoisf/deny.txt").let { if (it.isFile) it.readLines() else emptyList() })
+        fun tracked(vararg paths: String): List<String> {
+            val proc = ProcessBuilder(listOf("git", "ls-files", "-z", "--") + paths).directory(root).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+            val out = proc.inputStream.readBytes().toString(Charsets.UTF_8).split('\u0000').filter { it.isNotEmpty() }
+            if (proc.waitFor() != 0) throw GradleException("privacyCheck: git ls-files failed, nothing was checked")
+            return out
+        }
+        val module = tracked("kusi/whatif")
+        if (module.isEmpty()) throw GradleException("privacyCheck: no tracked file under kusi/whatif, nothing was checked")
+        val shared = tracked("README.md", "KUSI_CHANGES.md", ".github/workflows/kusi-ci.yml")
+        val deny = (denyEnv.get().split(',') + File(home, ".config/whatif-autoisf/deny.txt").let { if (it.isFile) it.readLines(Charsets.UTF_8) else emptyList() })
             .map { it.trim() }.filter { it.length >= 3 && !it.startsWith("#") }.toMutableList()
         nsUrl.get().takeIf { it.isNotBlank() }?.let { url -> runCatching { URI(url).host }.getOrNull()?.let { deny += it } }
+        // built in: the folder names are joined here so this file does not match itself
+        val paths = listOf("Users", "home").map { "/$it/" } + listOfNotNull(home?.takeIf { it.length >= 4 && it != "/root" })
+        // the user name as a whole word; generic CI and system accounts are skipped (they are common words)
+        val userWord = user.takeIf { it.length >= 4 && it.lowercase() !in setOf("runner", "root", "user", "admin", "build", "builder", "jenkins", "gradle", "ubuntu", "github", "docker") }
+            ?.let { Regex("(?<![A-Za-z0-9_])" + Regex.escape(it) + "(?![A-Za-z0-9_])", RegexOption.IGNORE_CASE) }
         val problems = mutableListOf<String>()
-        for (path in tracked) {
+        for (path in module + shared) {
             val f = File(root, path)
             if (!f.isFile) continue
             val bytes = f.readBytes()
             if (bytes.size > 1_000_000) problems += "$path: larger than 1 MB"
             if (bytes.size >= 15 && String(bytes, 0, 15, Charsets.ISO_8859_1) == "SQLite format 3") problems += "$path: SQLite database"
             if (bytes.size >= 262 && String(bytes, 257, 5, Charsets.ISO_8859_1) == "ustar") problems += "$path: tar archive"
-            val text = String(bytes, Charsets.ISO_8859_1)
-            deny.forEachIndexed { i, d -> if (text.contains(d, ignoreCase = true)) problems += "$path: contains denied string number ${i + 1}" }
+            val text = String(bytes, Charsets.UTF_8)
+            paths.forEachIndexed { i, p -> if (text.contains(p)) problems += "$path: contains a home-folder path (pattern ${i + 1})" }
+            if (userWord != null && userWord.containsMatchIn(text)) problems += "$path: contains this machine's user name"
+            if (path in module) deny.forEachIndexed { i, d -> if (text.contains(d, ignoreCase = true)) problems += "$path: contains denied string number ${i + 1}" }
         }
         if (problems.isNotEmpty()) throw GradleException("privacyCheck failed:\n" + problems.joinToString("\n"))
-        logger.lifecycle("privacyCheck: ${tracked.size} tracked files under kusi/whatif, ${deny.size} denied strings, OK")
+        logger.lifecycle("privacyCheck: ${module.size} tracked files under kusi/whatif and ${shared.size} shared files, ${deny.size} denied strings, OK")
     }
 }
 

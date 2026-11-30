@@ -205,7 +205,7 @@ object HtmlReport {
 
     private fun flags(s: VariantSummary): String {
         val out = ArrayList<String>()
-        if (s.variant.approx) out += "<span class=\"badge warn\">APPROX</span>"
+        if (s.approx) out += "<span class=\"badge warn\">APPROX</span>"
         s.warnings.map { it.code }.distinct().forEach { out += "<span class=\"badge muted\">${e(it)}</span>" }
         return out.joinToString(" ")
     }
@@ -219,8 +219,12 @@ object HtmlReport {
         sb.append("<p class=\"muted\">").append(n(m.loopsTotal)).append(" loops, ").append(n(m.loopsInWindow)).append(" in the window, ").append(n(m.loopsGatedOk))
             .append(" gated OK. SMB in the window ").append(u(m.baseSmb)).append(" &rarr; ").append(u(m.varSmb)).append(" U (").append(pct2(m.dSmbPct))
             .append("); baseline SMB over all gated-OK loops ").append(u(m.allGatedOkBaseSmb)).append(" U.</p>")
-        if (v.approx) sb.append("<p class=\"banner warn\">APPROX: this variant uses ").append(e(v.rules.flatMap { r -> r.changes }.filter { it.knob.cls == KnobClass.D }.map { it.knob.name }.distinct().joinToString()))
-            .append(". The code runs exactly, but some stored inputs were computed with the phone's value.</p>")
+        if (s.approx) {
+            val classD = v.rules.flatMap { r -> r.changes }.filter { it.knob.cls == KnobClass.D }.map { it.knob.name }.distinct()
+            val what = if (v.approx) "this variant uses " + classD.joinToString() else "autosens_max changed in " + n(s.approxLoops) + " loops where autosens was on"
+            sb.append("<p class=\"banner warn\">APPROX: ").append(e(what))
+                .append(". The code runs exactly, but some stored inputs were computed with the phone's value.</p>")
+        }
         for (w in s.warnings) sb.append("<p class=\"warnline\">").append(e(w.code + " " + w.message)).append("</p>")
 
         sb.append("<div class=\"charts\"><figure>")
@@ -271,8 +275,8 @@ object HtmlReport {
         val skips = LinkedHashMap<String, Long>()
         c.gate.eras.values.forEach { g -> g.skipReasons.forEach { (k, v) -> skips[k] = (skips[k] ?: 0L) + v } }
         sb.append("<li>Skipped rows: ").append(if (skips.isEmpty()) "none" else e(skips.entries.joinToString { "${it.key} ${n(it.value)}" })).append(" (time-zone mismatches, conflicting exports, decode errors, non-finite inputs).</li>")
-        val approx = c.variants?.variants?.filter { it.approx }?.map { it.name }.orEmpty()
-        sb.append("<li>Approximate knobs (class D, APPROX): ").append(if (approx.isEmpty()) "none in use" else "used by " + e(approx.joinToString())).append(".</li>")
+        val approx = c.variants?.variants?.filter { v -> v.approx || c.summaries.any { it.variant === v && it.approx } }?.map { it.name }.orEmpty()
+        sb.append("<li>Approximate knobs (class D, or autosens_max with autosens on; APPROX): ").append(if (approx.isEmpty()) "none in use" else "used by " + e(approx.joinToString())).append(".</li>")
         val phone = c.variants?.phone
         val phoneText = when {
             phone == null || (phone.patientType == null && phone.maxBasalSetting == null && phone.maxIobSetting == null) -> "no phone: values given (no knob needed them)"

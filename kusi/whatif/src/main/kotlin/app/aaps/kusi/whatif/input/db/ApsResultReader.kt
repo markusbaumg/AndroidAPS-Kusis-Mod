@@ -43,8 +43,6 @@ object ApsResultReader {
     const val QUERY = "SELECT id, timestamp, utcOffset, algorithm, glucoseStatusJson, currentTempJson, iobDataJson, " +
         "profileJson, autosensDataJson, mealDataJson, resultJson FROM apsResults WHERE $WHERE ORDER BY timestamp, id"
 
-    fun count(db: Db, from: Long = Long.MIN_VALUE, to: Long = Long.MAX_VALUE): Long = db.scalarLong("SELECT count(*) FROM apsResults WHERE $WHERE", from, to) ?: 0L
-
     fun range(db: Db): Pair<Long, Long>? =
         db.query("SELECT min(timestamp), max(timestamp) FROM apsResults WHERE $WHERE", Long.MIN_VALUE, Long.MAX_VALUE) {
             if (it.isNull(0)) null else it.getLong(0) to it.getLong(1)

@@ -54,21 +54,21 @@ object VariantCompiler {
         val compiled = compile(variant, input, zone)
         if (!compiled.matched) return VariantSettings(compiled, null, emptySet(), false)
         val s = Settings.build(input, compiled.changes, phone)
-        val changed = compiled.changes.map { it.knob }.filter { it.name in s.applied && effective(it, s) != baseline(it, input) }.map { it.name }.toSet()
+        val changed = compiled.changes.map { it.knob }.filter { it.name in s.applied && effective(it, s, input) != baseline(it, input) }.map { it.name }.toSet()
         val switchesStoredOff = Knobs.smbSwitches.all { it.read!!(input.profile) == false }
         val smbOn = compiled.changes.any { it.knob in Knobs.smbSwitches && it.value == true }
         return VariantSettings(compiled, s, changed, smbOn && switchesStoredOff)
     }
 
     /** The value of a knob as this loop's settings have it (for the no-op warning W02). */
-    private fun effective(k: Knob, s: LoopSettings): Any? = when (k) {
-        Knobs.useSmb                                       -> Knobs.smbSwitches.map { it.read!!(s.profile) }
+    private fun effective(k: Knob, s: LoopSettings, input: LoopInput): Any? = when (k) {
+        Knobs.useSmb                                       -> Knobs.smbSwitches.map { it.read!!(s.profile) } + (s.microBolusAllowed ?: input.microBolusAllowed)
         Knobs.activityScaleFactor, Knobs.inactivityScaleFactor -> s.activity.state.ratio
         else                                               -> k.read?.invoke(s.profile)
     }
 
     private fun baseline(k: Knob, input: LoopInput): Any? = when (k) {
-        Knobs.useSmb                                       -> Knobs.smbSwitches.map { it.read!!(input.profile) }
+        Knobs.useSmb                                       -> Knobs.smbSwitches.map { it.read!!(input.profile) } + input.microBolusAllowed
         Knobs.activityScaleFactor, Knobs.inactivityScaleFactor -> input.activity.state.ratio
         else                                               -> k.read?.invoke(input.profile)
     }
@@ -103,8 +103,8 @@ object VariantCompiler {
 
 /**
  * The warnings and E12 that need loops (DESIGN 5.6), collected over the selected loops in timestamp order:
- * W01 (a rule matched nothing), W02 (no-op), W04 (scale clamped), W05 (rules overlap), W06 (SMB switch on
- * where use_smb was off), E12 (phone values do not reproduce the loops).
+ * W01 (a rule matched nothing), W02 (no-op), W03 (autosens_max in loops with autosens on), W04 (scale clamped),
+ * W05 (rules overlap), W06 (SMB switch on where use_smb was off), E12 (phone values do not reproduce the loops).
  */
 class VariantChecks(private val file: VariantFile, private val zone: ZoneId) {
 
@@ -115,6 +115,7 @@ class VariantChecks(private val file: VariantFile, private val zone: ZoneId) {
     private val overlaps = LongArray(file.variants.size)
     private val smbWithoutUseSmb = LongArray(file.variants.size)
     private val engineErrors = LongArray(file.variants.size)
+    private val approxLoops = LongArray(file.variants.size)
     private val mismatch = LinkedHashMap<String, Pair<Long, Triple<Long, Double, Double>>>()
     var loops = 0L
         private set
@@ -130,6 +131,7 @@ class VariantChecks(private val file: VariantFile, private val zone: ZoneId) {
             if (v.overlap) overlaps[i]++
             if (v.smbSwitchWithoutUseSmb) smbWithoutUseSmb[i]++
             if (v.engineError) engineErrors[i]++
+            if (v.inWindow && v.approx) approxLoops[i]++
         }
         for (m in record.phoneMismatches) {
             val prev = mismatch[m.field]
@@ -160,7 +162,7 @@ class VariantChecks(private val file: VariantFile, private val zone: ZoneId) {
         )
     }
 
-    /** W01, W02, W04, W05, W06 (and engine errors in variant runs), per variant. */
+    /** W01, W02, W03, W04, W05, W06 (and engine errors in variant runs, W07), per variant. */
     fun warnings(): Map<String, List<Diagnostic>> = file.variants.withIndex().associate { (i, v) ->
         val w = ArrayList<Diagnostic>()
         if (loops > 0) {
@@ -173,6 +175,12 @@ class VariantChecks(private val file: VariantFile, private val zone: ZoneId) {
         v.rules.flatMap { it.changes }.filter { it.knob.cls == KnobClass.D }.map { it.knob.name }.distinct().forEach { k ->
             w += Diagnostic("W03", v.pos, "variant '${v.name}': '$k' is approximate (class D, labelled APPROX)")
         }
+        if (!v.approx && approxLoops[i] > 0) w += Diagnostic(
+            "W03", v.pos, String.format(
+                Locale.ROOT, "variant '%s': 'autosens_max' is approximate in %,d loops where autosens was on (labelled APPROX): the stored ratio was limited with the phone's autosens_max",
+                v.name, approxLoops[i]
+            )
+        )
         if (scaleClamped[i] > 0) w += Diagnostic("W04", v.pos, String.format(Locale.ROOT, "variant '%s': a scale result was clamped to the AAPS range in %,d loops", v.name, scaleClamped[i]))
         if (overlaps[i] > 0) w += Diagnostic("W05", v.pos, String.format(Locale.ROOT, "variant '%s': rules overlap on the same knob in %,d loops (the later rule wins)", v.name, overlaps[i]))
         if (smbWithoutUseSmb[i] > 0) w += Diagnostic("W06", v.pos, String.format(Locale.ROOT, "variant '%s': an SMB switch was set to true in %,d loops where the phone had use_smb off", v.name, smbWithoutUseSmb[i]))

@@ -104,19 +104,20 @@ class ControlGateTest {
         assertNull(RaceClassifier.classify(input, d.replay!!, TtBoundaries.NONE))
     }
 
+    /** The phone's autoISF() result (stored variable_sens) differs from the replay's: what a race can cause. */
+    private fun preStepChanged(i: LoopInput) = i.copy(profile = i.profile.copy(variable_sens = i.profile.variable_sens + 5.0))
+
     @Test
     fun aDifferenceWithoutEvidenceIsEngine() {
-        val phone = input.phone!!.copy(units = (input.phone!!.units ?: 0.0) + 0.5)
-        val r = Pipeline(zone).detail(input.copy(phone = phone), WhatIfEngine()).record
+        val r = Pipeline(zone).detail(preStepChanged(input), WhatIfEngine()).record
         assertEquals(RowStatus.ENGINE, r.status)
-        assertEquals("units", r.firstDiff)
-        assertEquals("no race evidence", r.evidence)
+        assertEquals("variable_sens", r.firstDiff)
+        assertEquals(RaceClassifier.NO_EVIDENCE, r.evidence)
     }
 
     @Test
     fun aTempTargetBoundaryAtTheLoopIsRaceTt() {
-        val phone = input.phone!!.copy(units = (input.phone!!.units ?: 0.0) + 0.5)
-        val changed = input.copy(phone = phone)
+        val changed = preStepChanged(input)
         val inside = TtBoundaries(listOf(input.timestamp + RaceClassifier.AFTER_LOOP_MS), emptyList())
         val r = Pipeline(zone, tt = inside).detail(changed, WhatIfEngine()).record
         assertEquals(RowStatus.RACE_TT, r.status)
@@ -124,6 +125,17 @@ class ControlGateTest {
         // just outside the window: no evidence
         val outside = TtBoundaries(emptyList(), listOf(input.glucoseStatus.date - RaceClassifier.BEFORE_GS_MS - 1))
         assertEquals(RowStatus.ENGINE, Pipeline(zone, tt = outside).detail(changed, WhatIfEngine()).record.status)
+    }
+
+    /** A race only changes what autoISF() computed; a decision that differs with an equal pre-step is ENGINE, even at a TT boundary. */
+    @Test
+    fun aDecisionDifferenceWithAnEqualPreStepIsEngineEvenAtATtBoundary() {
+        val phone = input.phone!!.copy(units = (input.phone!!.units ?: 0.0) + 0.5)
+        val inside = TtBoundaries(listOf(input.timestamp + RaceClassifier.AFTER_LOOP_MS), emptyList())
+        val r = Pipeline(zone, tt = inside).detail(input.copy(phone = phone), WhatIfEngine()).record
+        assertEquals(RowStatus.ENGINE, r.status)
+        assertEquals("units", r.firstDiff)
+        assertEquals(RaceClassifier.PRE_STEP_EQUAL, r.evidence)
     }
 
     @Test

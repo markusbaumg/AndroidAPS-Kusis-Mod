@@ -26,7 +26,7 @@ data class Pos(val line: Int, val column: Int)
  * | E14 | BG unit not "mmol/L" or "mg/dL" |
  * | W01 | a rule's window matches no loop in the selected range |
  * | W02 | a knob's value equals the phone's in every matching loop (no-op) |
- * | W03 | an approximate knob (class D) is used |
+ * | W03 | an approximate knob (class D) is used, or autosens_max in loops where autosens was on |
  * | W04 | a scale result was clamped to the AAPS range in N loops |
  * | W05 | rules overlap on the same knob in N loops (the later rule wins) |
  * | W06 | an SMB switch was set to true in N loops where the phone had use_smb off |

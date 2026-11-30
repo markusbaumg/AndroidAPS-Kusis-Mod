@@ -65,7 +65,7 @@ class CsvWriter(private val sep: Char = ',', private val zone: ZoneId) {
     fun summary(summaries: List<VariantSummary>, file: Path) = write(file, SUMMARY_COLUMNS) { w ->
         for (s in summaries) {
             val m = s.total
-            row(w, *(listOf(s.variant.name, s.variant.note ?: "") + metrics(m) + listOf(b(s.variant.approx), s.warnings.map { it.code }.distinct().joinToString("|"))).toTypedArray())
+            row(w, *(listOf(s.variant.name, s.variant.note ?: "") + metrics(m) + listOf(b(s.approx), s.warnings.map { it.code }.distinct().joinToString("|"))).toTypedArray())
         }
     }
 

@@ -1,7 +1,7 @@
 package app.aaps.kusi.whatif
 
 import app.aaps.kusi.whatif.cli.Cli
-import app.aaps.kusi.whatif.control.ControlRun
+import app.aaps.kusi.whatif.control.Verdict
 import app.aaps.kusi.whatif.golden.SyntheticExport
 import app.aaps.kusi.whatif.golden.SyntheticLoops
 import app.aaps.kusi.whatif.input.EraKind
@@ -13,11 +13,13 @@ import app.aaps.kusi.whatif.input.db.DbExportSource
 import app.aaps.kusi.whatif.input.db.ExportImporter
 import app.aaps.kusi.whatif.input.db.ExportStore
 import app.aaps.kusi.whatif.input.db.ImportException
+import app.aaps.kusi.whatif.pipeline.Pipeline
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
+import java.time.ZoneId
 import kotlin.io.path.readBytes
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -60,10 +62,11 @@ class ImportControlE2ETest {
         // the same file again is recognised
         assertTrue(ExportImporter(store).import(dir.resolve("v36.db")).alreadyImported)
 
-        val run = ControlRun()
-        run.run(DbExportSource(store), TimeRange())
-        val same = run.eras.getValue(EraKind.SAME_CODE)
-        val cross = run.eras.getValue(EraKind.CROSS_VERSION)
+        // the control replay as `whatif control` runs it: no variants, the temp target boundaries of the exports
+        val source = DbExportSource(store)
+        val gate = Pipeline(ZoneId.systemDefault(), null, 1, source.tempTargetBoundaries(TimeRange())).run(source, TimeRange()).gate
+        val same = gate.eras.getValue(EraKind.SAME_CODE)
+        val cross = gate.eras.getValue(EraKind.CROSS_VERSION)
         assertEquals(32, same.rows)
         assertEquals(32, cross.rows)
         assertEquals(32, cross.legacyPatched)
@@ -73,7 +76,7 @@ class ImportControlE2ETest {
             assertTrue(s.gated().isNotEmpty() && s.gated().values.all { it.equal == it.total }, s.format())
             assertTrue(s.pass)
         }
-        assertTrue(run.pass)
+        assertEquals(Verdict.PASS, gate.verdict)
     }
 
     @Test

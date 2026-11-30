@@ -36,8 +36,8 @@ class PipelineResult(
     val seconds: Double
 )
 
-/** The full replay of one loop for `show`: inputs, the replay, its comparison and the variants. */
-class LoopDetail(val input: LoopInput, val replay: EngineResult?, val row: ControlRow?, val record: LoopRecord, val variantResults: List<EngineResult?>)
+/** The full replay of one loop for `show`: inputs, the replay, its comparison and the variants (in [record]). */
+class LoopDetail(val input: LoopInput, val replay: EngineResult?, val row: ControlRow?, val record: LoopRecord)
 
 /**
  * One pass over the selected loops (DESIGN 4.6, 6): the control replay of every loop (route A, no change), its
@@ -129,29 +129,31 @@ class Pipeline(
         // windows only, no engine (skipped rows and engine failures keep their in_window in runs.csv)
         fun windowsOnly(): List<VariantRun> = variantsWithoutEngine(input)
 
-        if (input.flags.any { it in SKIP }) return LoopDetail(input, null, null, record(RowStatus.SKIPPED, null, null, null, null, windowsOnly()), emptyList())
+        if (input.flags.any { it in SKIP }) return LoopDetail(input, null, null, record(RowStatus.SKIPPED, null, null, null, null, windowsOnly()))
 
         val base = try {
             engine.run(input)
         } catch (e: Exception) {
             val why = "${e::class.simpleName}: ${e.message?.lineSequence()?.firstOrNull()?.take(160) ?: ""}"
-            return LoopDetail(input, null, null, record(RowStatus.ENGINE, EraGate.ENGINE_EXCEPTION, why, null, null, windowsOnly()), emptyList())
+            return LoopDetail(input, null, null, record(RowStatus.ENGINE, EraGate.ENGINE_EXCEPTION, why, null, null, windowsOnly()))
         }
         val row = Compare.row(input, base)
         val cross = input.build.kind == EraKind.CROSS_VERSION
         var evidence: String? = null
-        val status = if (row.gatedOk) (if (cross) RowStatus.NOT_COMPARABLE else RowStatus.OK)
-        else RaceClassifier.classify(input, base, tt)?.let { evidence = it.text; it.status } ?: RowStatus.ENGINE.also {
-            evidence = "no race evidence"
+        // a race can only change what autoISF() computed (variable_sens, factors); with an equal pre-step a differing
+        // decision is an engine failure, whatever happened around the loop (DESIGN 6.3)
+        val status = when {
+            row.gatedOk                         -> if (cross) RowStatus.NOT_COMPARABLE else RowStatus.OK
+            !RaceClassifier.preStepDiffers(row) -> RowStatus.ENGINE.also { evidence = RaceClassifier.PRE_STEP_EQUAL }
+            else                                -> RaceClassifier.classify(input, base, tt)?.let { evidence = it.text; it.status }
+                ?: RowStatus.ENGINE.also { evidence = RaceClassifier.NO_EVIDENCE }
         }
         val replay = Decision.replay(base)
 
-        val results = ArrayList<EngineResult?>()
         val runs = variants?.variants?.map { v ->
             val vs = VariantCompiler.settings(v, input, zone, variants.phone)
             val s = vs.settings
             if (!vs.inWindow || s == null) {
-                results += base
                 VariantRun(false, vs.compiled.rules, v.approx, s?.clamps ?: emptyList(), replay, appliedKnobs = s?.applied?.toSet() ?: emptySet())
             } else {
                 val r = try {
@@ -159,14 +161,13 @@ class Pipeline(
                 } catch (_: Exception) {
                     null
                 }
-                results += r
                 VariantRun(
-                    true, vs.compiled.rules, v.approx, s.clamps, r?.let { Decision.replay(it) }, vs.changedKnobs, s.applied.toSet(),
+                    true, vs.compiled.rules, v.approx || s.approx, s.clamps, r?.let { Decision.replay(it) }, vs.changedKnobs, s.applied.toSet(),
                     s.scaleClamped, vs.compiled.overlap, vs.smbSwitchWithoutUseSmb, engineError = r == null
                 )
             }
         } ?: emptyList()
-        return LoopDetail(input, base, row, record(status, row.firstDiff?.label, evidence, replay, row, runs), results)
+        return LoopDetail(input, base, row, record(status, row.firstDiff?.label, evidence, replay, row, runs))
     }
 
     /** The variants of one loop up to the settings, without running the engine (`check`, skipped rows). */
@@ -174,7 +175,7 @@ class Pipeline(
         val vs = VariantCompiler.settings(v, input, zone, variants.phone)
         val s = vs.settings
         VariantRun(
-            vs.inWindow, vs.compiled.rules, v.approx, s?.clamps ?: emptyList(), null, vs.changedKnobs, s?.applied?.toSet() ?: emptySet(),
+            vs.inWindow, vs.compiled.rules, v.approx || (vs.inWindow && s?.approx == true), s?.clamps ?: emptyList(), null, vs.changedKnobs, s?.applied?.toSet() ?: emptySet(),
             s?.scaleClamped == true, vs.compiled.overlap, vs.smbSwitchWithoutUseSmb
         )
     } ?: emptyList()

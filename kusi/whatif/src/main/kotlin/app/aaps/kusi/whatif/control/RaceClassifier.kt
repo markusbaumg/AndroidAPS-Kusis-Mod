@@ -48,7 +48,8 @@ class RaceEvidence(val status: RowStatus, val text: String)
  * The race classifier (DESIGN 6.3). autoISF() re-reads the glucose-status calculator and the active temp target
  * after invoke() captured the inputs that were stored, so a new reading or a temp target change in between makes
  * the phone's pre-step differ from a replay of the stored inputs. A differing row is a race only when the phone's
- * own record shows it; otherwise it is ENGINE, a real failure.
+ * own record shows it, and only when the pre-step itself differs ([preStepDiffers]); otherwise it is ENGINE, a real
+ * failure.
  *
  * - RACE_TT: a temp target starts or ends between glucoseStatus.date - 60 s and the loop + 10 s, or autoISF()
  *   printed a target other than the stored profile.target_bg.
@@ -60,6 +61,16 @@ object RaceClassifier {
 
     const val BEFORE_GS_MS = 60_000L
     const val AFTER_LOOP_MS = 10_000L
+    const val NO_EVIDENCE = "no race evidence"
+    const val PRE_STEP_EQUAL = "pre-step equal: a race cannot explain a decision difference"
+
+    /**
+     * Whether the row differs in what autoISF() computed: variable_sens, the RT.autoIsf factors (4.0 rows) or the printed
+     * factors (3.4 rows). Only such a row can be a race; a difference in the other columns alone is ENGINE.
+     */
+    fun preStepDiffers(row: ControlRow): Boolean =
+        row.columns[Column.VARIABLE_SENS] == false || row.columns[Column.AUTOISF_FACTORS] == false ||
+            (row.crossVersion && row.columns[Column.PRINTED_FACTORS] == false)
 
     fun classify(input: LoopInput, replay: EngineResult, tt: TtBoundaries): RaceEvidence? {
         val phoneLines = input.phone?.consoleError ?: emptyList()

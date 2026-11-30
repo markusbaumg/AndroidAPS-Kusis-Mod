@@ -33,11 +33,22 @@ JDK 21 builds it; the launcher also runs on 25.
 
 ## From the phone to a report
 
-1. **Export.** AAPS > Maintenance > Export databases, or a full backup tar. Copy the file to the computer, not
-   into a repository.
-2. **Import.** `whatif import ~/Downloads/export.tar` copies `databases/androidaps.db` (and `-wal`/`-shm`) into
-   the private home folder, checks it and prints the export id. Nothing else in the tar is extracted. Several
-   exports may be imported; overlapping loops are kept once (`CONFLICT` when they differ).
+1. **Export.** AAPS has no menu item that exports its database yet (an "Export database copy" action, a
+   non-dosing `VACUUM INTO` copy, is planned). Until then the export is a copy of `databases/androidaps.db`
+   with its `-wal` and `-shm` files, taken once with the owner's go at a quiet moment (no bolus running, last
+   loop finished, pump queue empty):
+   - build a **debuggable** APK of the exact installed commit with the same signing key and version code;
+   - install it over the running app (`adb install -r`), then
+     `adb exec-out run-as info.nightscout.androidaps tar c databases/androidaps.db databases/androidaps.db-wal databases/androidaps.db-shm > export.tar`;
+   - put the original APK back **at once**: while the debuggable build is installed, anyone with adb can read
+     the pod keys. Check that the loop runs again.
+
+   Copy only these three files (never `shared_prefs`, `files` or `no_backup`: pod keys and logins), and keep
+   the tar outside every repository (`chmod 600`).
+2. **Import.** `whatif import export.tar` copies `databases/androidaps.db` (and `-wal`/`-shm`) into the private
+   home folder, checks it and prints the export id. Nothing else in the tar is extracted; a folder or a single
+   `.db` file works too. Several exports may be imported; overlapping loops are kept once (`CONFLICT` when they
+   differ).
 3. **Control.** `whatif control` replays every loop unchanged and writes `control.csv` and `report.html`.
    `PASS` or `WARN` means the tool reproduces the phone; `FAIL` means it does not (see
    [Control gate](#control-gate)).
@@ -76,6 +87,7 @@ whatif forget <export-id>                           delete an imported export
 | `--force` | compute the variants even after a control gate FAIL (the report says so) |
 | `--limit N` | the first N loops only |
 | `--allow-dirty` | the dosing code changed since the build (development only) |
+| `--help` | the usage, with any command; nothing runs |
 
 Exit codes: 0 ok (PASS or WARN), 1 unexpected error, 2 usage or variants file error (E codes, E12 included),
 3 control gate FAIL (or golden, selftest, selfcheck failed), 4 input error (no export, unreadable export,
@@ -115,7 +127,10 @@ variants:
   stop with E12.
 - `whatif knobs` lists every knob with its class, AAPS key and range:
   - **A** the AutoISF pre-step: autoISF(), the glue, loop_smb and determine_varSMBratio run again.
-  - **B** a determine_basal profile field (SMB switches, limits, targets).
+    `autosens_max` is exact only in loops where autosens was off; where it was on, the stored autosens ratio
+    was limited with the phone's value, so those loops are APPROX (W03 gives their count).
+  - **B** a determine_basal profile field (SMB switches, limits, targets). `use_smb: false` turns SMB off as
+    the phone does: microBolusAllowed false (loop_smb answers "AAPS") and the five SMB switches off.
   - **C** the activity ratio, recomputed from the stored category.
   - **D** APPROX (`isf`, `half_basal_exercise_target`, `high_temptarget_raises_sensitivity`): exact code, but some
     stored inputs keep the phone's value. Every line of such a variant says APPROX.
@@ -146,7 +161,7 @@ Every error names the file, line and column, the problem and a fix, e.g.
 | E14 | BG unit not "mmol/L" or "mg/dL" |
 | W01 | a rule's window matches no loop in the selected range |
 | W02 | a knob equals the phone's value in every matching loop (no-op) |
-| W03 | an approximate knob (class D) is used |
+| W03 | an approximate knob (class D) is used, or `autosens_max` in N loops where autosens was on |
 | W04 | a scale result was clamped to the AAPS range in N loops |
 | W05 | rules overlap on the same knob in N loops (the later rule wins) |
 | W06 | an SMB switch was set to true in N loops where the phone had use_smb off |
@@ -160,13 +175,15 @@ Each loop gets one status:
 |---|---|
 | OK | every gated column equal (4.0 rows: units, rate, duration, insulinReq, eventualBG, variable_sens, sensitivityRatio, carbsReq, the autoISF factors, iobTH, smbOn, loop power level, SMB ratio) |
 | NOT_COMPARABLE | a 3.4 row (`CROSS_VERSION`) whose pre-step agrees (variable_sens, loop power level, SMB ratio); its decisions came from 3.4 code and are not compared. Counts as gated OK. |
-| RACE_TT | differs, and a temp target started or ended between the glucose reading − 60 s and the loop + 10 s, or autoISF() printed another target than the stored one |
-| RACE_GS | differs, and the lines autoISF() printed about the glucose status (parabola fit, extrapolation kind, low correlation, dura inputs; on 3.4 rows the printed factors) differ from the replay's for the stored status |
-| ENGINE | differs with no race evidence: a real failure, listed first in the report |
+| RACE_TT | the pre-step differs, and a temp target started or ended between the glucose reading − 60 s and the loop + 10 s, or autoISF() printed another target than the stored one |
+| RACE_GS | the pre-step differs, and the lines autoISF() printed about the glucose status (parabola fit, extrapolation kind, low correlation, dura inputs; on 3.4 rows the printed factors) differ from the replay's for the stored status |
+| ENGINE | differs with no race evidence, or only the decision differs while the pre-step agrees: a real failure, listed first in the report |
 | SKIPPED | not compared: decode error, non-finite input, time zone mismatch, conflicting exports |
 
 The two RACE classes exist because autoISF() on the phone re-reads the glucose status and the temp target a
-moment after `invoke()` stored its inputs. The verdict is per build era; the run takes the worst:
+moment after `invoke()` stored its inputs. Such a race can only change what autoISF() computed (variable_sens
+and the AutoISF factors), so a row is RACE only when one of those differs. The verdict is per build era; the
+run takes the worst:
 
 - **PASS**: ENGINE 0, every gated column ≥ 99.5 %, RACE ≤ 0.5 % of the rows, SKIPPED ≤ 0.1 %.
 - **WARN**: 0 < ENGINE ≤ 0.1 %, or RACE ≤ 1 %. Report with a yellow banner, exit 0.
@@ -229,7 +246,7 @@ over the same loops give identical bytes, in any input order and with any `--thr
 | Check | What it guards |
 |---|---|
 | `GoldenCasesTest` | the jvm build decides the 11 cases of `kusi/replay` as the androidHostTest build does |
-| `GlueParityTest` | the copied glue equals the real `invoke()` on every RT field, over every glue branch |
+| `GlueParityTest` | the copied glue equals the real `invoke()` on every RT field, over every glue branch, and each branch shows in iobThEffective (iobTH 70 %, profile 80 %) |
 | `ReflectionPointsTest` | the private fields and the internal function `AapsInternals` reaches still exist |
 | `KnobRegistryTest`, `SettingsTest` | knob keys, ranges and profile fields; how a variant's settings are applied |
 | `VariantFileTest`, `WindowTest` | every error E00-E14 with its place, the loop warnings, time windows over midnight, days, dates |
@@ -239,7 +256,7 @@ over the same loops give identical bytes, in any input order and with any `--thr
 | `RowDecoderTest`, `ImportControlE2ETest` | 4.0 and 3.4 rows, tar and folder import, merge of overlapping exports |
 | `DeterminismTest` | the order of the loops never changes a result |
 | `:kusi:whatif:checkDosingEquivalence` | every build in `dosing-equivalent-builds.txt` has HEAD's dosing code (whole comment lines may differ) |
-| `:kusi:whatif:privacyCheck` | no database, tar, file over 1 MB or denied string is tracked here |
+| `:kusi:whatif:privacyCheck` | no database, tar, file over 1 MB, home-folder path, user name or denied string is tracked here |
 | `whatif selfcheck --oracle` | run after every AAPS upgrade, on real imported rows |
 
 When the phone gets a new build: rebuild the tool from that commit, run `checkDosingEquivalence`, and add the
@@ -251,7 +268,9 @@ commit to `src/main/resources/whatif/dosing-equivalent-builds.txt`. Rows of buil
 To see the guard work, add `implementation(project(":kusi:whatif"))` to any other module and run
 `./gradlew help`: the build stops with "... depends on :kusi:whatif. What-If AutoISF must stay out of the
 apps." Remove the line again. `./gradlew -q :app:dependencies --configuration fullReleaseRuntimeClasspath |
-grep -c whatif` prints 0.
+grep -c whatif` prints 0. The guard sees every project dependency in any configuration (Android and
+multiplatform modules alike); a dependency on the module's jar file, or a build with `--configure-on-demand`,
+would get past it, and neither is used in this repository.
 
 ## Privacy
 
@@ -259,7 +278,10 @@ Exports are personal health data. They, the imported copies, the CSV files and t
 private home folder (folders 700, files 600); `.gitignore` here also blocks databases, tars, CSV files and
 reports in case `--out` points into the tree. Reports and manifests hold no file path, user or host name.
 The console prints aggregates only (counts, percentages, totals), except `show`, which the owner calls for one
-loop. Tests use fabricated loops only. `privacyCheck` reads its deny list from `$WHATIF_DENY` (comma
-separated) or the untracked `~/.config/whatif-autoisf/deny.txt`, so the check itself holds no personal string.
+loop. Tests use fabricated loops only. `privacyCheck` fails on a tracked database, tar or file over 1 MB, on
+a home-folder path (macOS or Linux) or this machine's user name, and on any string of the deny list, which it
+reads from `$WHATIF_DENY` (comma separated) or the untracked `~/.config/whatif-autoisf/deny.txt`, so the check
+itself holds no personal string. It also fails when `git ls-files` fails or lists nothing. The shared files
+this module adds a line to (`README.md`, `KUSI_CHANGES.md`, the CI workflow) get the file and path checks too.
 
 Licence: AGPL-3.0, as AAPS.

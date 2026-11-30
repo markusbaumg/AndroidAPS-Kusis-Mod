@@ -64,7 +64,8 @@ class WhatIfEngine(val host: PluginHost = PluginHost()) {
         // 2. invoke() glue, copied from OpenAPSAutoISFPlugin.kt:379-406
         val g = InvokeGlue.compute(plugin, host.preferences, oapsProfile, isTempTarget = input.tempTarget != null, autosensRatio = input.autosens.ratio, activity = activity.state)
         // 3. OpenAPSAutoISFPlugin.kt:948 and :1018, with the arguments invoke() passes at :407 and :409
-        val loopWantedSmb = plugin.loop_smb(input.microBolusAllowed, oapsProfile, input.iob[0].iob, g.useIobTh, g.iobThEffective)
+        val microBolusAllowed = settings.microBolusAllowed ?: input.microBolusAllowed
+        val loopWantedSmb = plugin.loop_smb(microBolusAllowed, oapsProfile, input.iob[0].iob, g.useIobTh, g.iobThEffective)
         val smbRatio = plugin.determine_varSMBratio(input.glucoseStatus.glucose.toInt(), g.targetBg, loopWantedSmb)
         val consoleError = AapsInternals.consoleError(plugin)
         val consoleLog = AapsInternals.consoleLog(plugin)
@@ -78,7 +79,7 @@ class WhatIfEngine(val host: PluginHost = PluginHost()) {
             profile = oapsProfile,
             autosens_data = input.autosens.copy(),
             meal_data = input.meal.copy(),
-            microBolusAllowed = input.microBolusAllowed,
+            microBolusAllowed = microBolusAllowed,
             currentTime = input.currentTime,
             flatBGsDetected = input.flatBGsDetected,
             autoIsfMode = plugin.usingDynamicIsf(),
