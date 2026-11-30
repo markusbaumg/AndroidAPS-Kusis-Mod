@@ -43,7 +43,7 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Logs | Token masking, log file fallback, 7 days / 500 MB, AUTOISF log tag | | 4.x |
 | Overview | Zero-temp rate shown; unknown SMB state not drawn as allowed | | 4.x |
 | Objectives | Switched off in this build | ⚠️ | 4.x |
-| Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses | | 4.x |
+| Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses; What-If AutoISF, a desktop replay tool | | 4.x |
 
 ---
 
@@ -536,11 +536,15 @@ from Nightscout. Branch `kusi/4.0.0-r6-ns-bolus`, not merged.
   [kusi/testapp/README.md](kusi/testapp/README.md).
 - **What-If AutoISF** (`:kusi:whatif`, desktop tool): runs the phone's own AutoISF pre-step and
   `determine_basal` (the jvm build of `:plugins:aps`) on loops from a phone database export. A control gate
-  first replays every loop unchanged and compares it with what the phone decided (race classes for temp
-  target and glucose status changes during a loop); then the variants of a strict YAML file (settings with
-  time, day, date and temp target windows) show how each decision would change. Output: four CSV files and
-  one self-contained HTML report in a private folder. Replay only: no dosing code changed, not part of the
-  phone or watch app (a build guard enforces it). See [kusi/whatif/README.md](kusi/whatif/README.md).
+  first replays every loop unchanged and compares it with what the phone decided; a loop that differs
+  counts as a race (a temp target or glucose status change during the loop) only when the phone's record
+  shows it and a replay with that state reproduces the phone. Then the variants of a strict YAML file
+  (settings with time, day, date and temp target windows) show how each decision would change. Output:
+  four CSV files and one self-contained HTML report in a private folder. Replay only: no dosing code
+  changed, not part of the phone or watch app (a build guard enforces it). The database export still
+  needs a short debuggable swap of the installed build; an in-app export is planned. See
+  [kusi/whatif/README.md](kusi/whatif/README.md) and the results on a real export (counts only):
+  [kusi/whatif/docs/M1B_RESULTS.md](kusi/whatif/docs/M1B_RESULTS.md).
 - **Replay harness** (`:kusi:replay`, test-only): reference copies of the AutoISF 3.2.1 code. Synthetic
   1-minute Libre series are run through 3.2.1 and the port, reading by reading. It compares glucose
   status, AutoISF factors, the activity monitor and exercise mode, loop cadence, and `determine_basal`

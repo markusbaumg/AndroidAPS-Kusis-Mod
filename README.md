@@ -25,6 +25,7 @@ Underneath, the loop runs on every 1-minute reading.
   <a href="docs/kusi/UX_IMPROVEMENTS.md">UI/UX changes</a> ·
   <a href="#how-it-is-designed">How it is designed</a> ·
   <a href="#under-the-hood">Under the hood</a> ·
+  <a href="#what-if-replay-your-own-loops-with-other-autoisf-settings">What if?</a> ·
   <a href="#safety-notice">Safety</a> ·
   <a href="#build-it-yourself">Build</a> ·
   <a href="#credits">Credits</a>
@@ -424,12 +425,13 @@ BG keeps arriving but the loop has made no decision for 15 minutes (settable, ne
 interval plus 5 minutes). It counts from the first reading the loop did not handle, so a sensor gap
 does not cause a false alarm. Neither AAPS 3.4 nor AAPS 4 has it. It only reads data.
 
-**Additive by design.** New code lives in new modules (`:kusi:calmhome`, `:kusi:widgets`, `:kusi:safety`,
-`:kusi:replay`, `:kusi:testapp`) and in `kusi` packages. A core file gets at most a thin hook marked
-`// KUSI: <topic>`, and every hook is listed with its guarding test in [KUSI_PATCHES.md](KUSI_PATCHES.md).
-`git grep "KUSI:"` shows them all. Upstream fixes ported unchanged carry no marker; they are listed in
-[KUSI_BACKPORTS.md](KUSI_BACKPORTS.md). On top of the port, that is about 200 commits and 570 files
-outside the documentation, of which 470 are new.
+**Additive by design.** New code lives in new modules (`:kusi:calmhome`, `:kusi:widgets`,
+`:kusi:safety`, `:kusi:replay`, `:kusi:testapp`, and the desktop tool `:kusi:whatif`) and in `kusi`
+packages. A core file gets at most a thin hook marked `// KUSI: <topic>`, and every hook is listed with
+its guarding test in [KUSI_PATCHES.md](KUSI_PATCHES.md). `git grep "KUSI:"` shows them all. Upstream
+fixes ported unchanged carry no marker; they are listed in [KUSI_BACKPORTS.md](KUSI_BACKPORTS.md). On
+top of the port, that is about 200 commits and 650 files outside the documentation, of which 550 are
+new.
 
 **Tests and records.** Render harnesses for both widgets and every watch-face state; a replay harness
 that runs AutoISF 3.2.1 and the port side by side, reading by reading
@@ -502,6 +504,76 @@ Coming from the 3.4 build of this mod, you also keep these:
 </details>
 
 All changes, grouped by area, with their status: **[KUSI_CHANGES.md](KUSI_CHANGES.md)**.
+
+---
+
+## What if? Replay your own loops with other AutoISF settings
+
+<img src="kusi/whatif/docs/img/report-selftest.webp" width="100%"
+     alt="Excerpt of a What-If AutoISF report in the dark theme, made from the tool's synthetic self-test data: 128 fabricated loops on 31 December 2025 and 1 January 2026. At the top the period, the time zone, the two synthetic export ids, the engine build and the two synthetic phone builds, then the open-loop notice: each loop is recomputed on the inputs the phone recorded, it shows how that decision would change, not how BG would have developed. Below, the control gate for the 4.0 rows, PASS: 64 rows, OK 64, RACE_GS 0, RACE_TT 0, ENGINE 0, SKIPPED 0, and every gated column (units, rate, duration, insulinReq, eventualBG, variable_sens, sensitivityRatio, carbsReq, carbsReqWithin, the AutoISF factors, iobTH, smbOn, loop power level, SMB ratio) agrees in 100 % of the rows. At the bottom the variants table with eight sample variants, for example smb-ratio-max-x1.5 changes the SMB in 12 loops, 44.55 to 45.25 U, and even-odd-off changes the loop power level in 18">
+
+<p align="center"><sub>An excerpt of the report from the tool's synthetic self-test (<code>whatif selftest</code>),
+not from real data. The 3.4 rows' gate and the charts per variant are left out.</sub></p>
+
+"What would my loop have done last week with autoISF_max 20 % lower at night?" **What-If AutoISF**
+answers that from your own phone's records, without touching the loop. It is a command-line tool for
+the computer (macOS or Linux, Java 21), in [`kusi/whatif`](kusi/whatif/README.md).
+
+- **The phone's real AutoISF code.** It runs the classes the app runs: the AutoISF pre-step of
+  `OpenAPSAutoISFPlugin` (`autoISF()`, the SMB switch and the SMB ratio) and
+  `DetermineBasalAutoISF.determine_basal()`, built for the desktop from the same source. Only about 25
+  lines of glue between them are copied, and a test compares the copy with the real `invoke()` on
+  every field.
+- **A replay, not a simulation.** The phone stores one row per loop: glucose status, temp basal, IOB,
+  profile, autosens, meal data and its own decision. The tool computes each of these loops again with
+  other settings. It shows how that one decision would change; it does not predict how BG would have
+  gone afterwards. Later loops still see the phone's real IOB and BG.
+- **Control gate first.** Before any variant, every loop is replayed unchanged and compared with what
+  the phone decided, column by column. Only loops that pass enter the results; if the gate fails, no
+  variant results are written. A few loops differ because autoISF() reads the temp target and the
+  glucose status a moment after the inputs were stored. Such a loop counts as a race only when the
+  phone's record shows it and a replay with that other state reproduces the phone; otherwise it is a
+  failure.
+- **Variants in a YAML file.** Set a value or scale it, for every loop or in windows: time of day,
+  weekdays, dates, with or without a temp target. The tool checks every name, value and window, refuses
+  settings it cannot replay (DIA or insulin change the stored IOB), and marks the few loops where a
+  result is approximate.
+- **CSV files and an offline HTML report.** Four CSV files (per loop, per variant and loop, per variant,
+  per day) and one report file that needs no internet: no fonts, scripts or images from the web. Both
+  stay in a private folder on your computer.
+- **Not part of the apps, no dosing code changed.** The tool never doses and never talks to a pump,
+  a phone or Nightscout. A build guard stops any app module from depending on it, and it uses the
+  dosing code exactly as it is; a Gradle check confirms that each phone build it accepts has the same
+  dosing code.
+
+```yaml
+version: 1
+variants:
+  night-max-x0.8:
+    note: autoISF_max 20 % lower at night
+    scale: { autoISF_max: 0.8 }
+    when: { time: "22:00-06:00" }
+```
+
+On my own export (about 23,000 loops from the 3.4 build and the first 4.0 builds), the control gate
+passes. Every 4.0 loop is reproduced in every column the gate checks, except 7 races (0.2 %), each
+confirmed by a replay; no loop differs without an explanation. The 3.4 loops pass on the AutoISF
+pre-step. With autoISF_max 20 % lower, the algorithm's SMB requests, summed over all loops, would have
+been about a third lower. Counts and percentages only:
+[kusi/whatif/docs/M1B_RESULTS.md](kusi/whatif/docs/M1B_RESULTS.md).
+
+**Getting the database today ⚠️.** AAPS has no menu item that exports its database yet; an "Export
+database copy" action that does not touch dosing is planned. Until then the copy needs a debuggable
+build of exactly the installed version (same commit, same signing key, same versionCode), installed
+over the running app at a quiet moment: no bolus running, the last loop finished, the pump queue
+empty. `adb run-as` then copies `androidaps.db` with its `-wal` and `-shm` files, and the original APK
+goes back right away, because while the debuggable build is installed anyone with adb can read the
+pod keys. Afterwards check that the loop runs and IOB looks right. Copy only those three files and keep
+them outside every repository: they are your health data. Step by step:
+[From the phone to a report](kusi/whatif/README.md#from-the-phone-to-a-report).
+
+The tool is at milestone 1: replay of database exports. Nightscout as a source, and rebuilding IOB and
+COB so that settings like DIA can change, come later.
 
 ---
 
@@ -650,7 +722,8 @@ No ready-made APK is provided. You build and sign it yourself.
   rendered, and the synthetic data they use
 - [kusi/whatif/README.md](kusi/whatif/README.md): What-If AutoISF, a desktop tool that replays recorded
   loops through the phone's own AutoISF code and shows how other settings would change each decision (replay
-  only, not part of the apps)
+  only, not part of the apps); results on a real export, counts only:
+  [kusi/whatif/docs/M1B_RESULTS.md](kusi/whatif/docs/M1B_RESULTS.md)
 - [docs/README_AAPS4_AUTOISF.md](docs/README_AAPS4_AUTOISF.md): the README of the base port
   (features, branches, guide)
 - [CHANGELOG-autoISF.md](CHANGELOG-autoISF.md): the base port's changelog (German)
