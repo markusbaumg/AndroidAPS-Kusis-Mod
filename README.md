@@ -22,6 +22,7 @@ Underneath, the loop runs on every 1-minute reading.
   <a href="#calm-home">Calm home</a> ·
   <a href="#home-widget-aaps-kusi">Widgets</a> ·
   <a href="#watch-faces-halo-glass-and-orbit">Watch</a> ·
+  <a href="docs/kusi/UX_IMPROVEMENTS.md">UI/UX changes</a> ·
   <a href="#how-it-is-designed">How it is designed</a> ·
   <a href="#under-the-hood">Under the hood</a> ·
   <a href="#safety-notice">Safety</a> ·
@@ -47,6 +48,9 @@ AAPS can do a great deal, and its screens show a great deal. This mod asks a dif
 you meet when you open the app, on the home screen, under the lock-screen clock and on your wrist.
 Every surface shares the same meanings: green is in range, amber and red warn, and every warning also
 carries a word or a shape.
+
+Every UI and UX change, surface by surface, with its default and where to switch it:
+**[UI/UX changes](docs/kusi/UX_IMPROVEMENTS.md)**.
 
 ### Calm home
 
@@ -155,8 +159,8 @@ is adjustable.
 <img src="docs/kusi/img/home-widget-sizes.webp" width="100%"
      alt="The same widget at four launcher sizes: 406 × 207, 406 × 321, 360 × 170 and 340 × 200 dp">
 
-The layout gives up the least important parts first: a low widget drops the mean and the
-calculator, a narrow one the calculator.
+The layout gives up the least important parts first: a low widget drops the 14-day mean and HbA1c,
+and one narrower than 396 dp drops the calculator.
 
 </details>
 
@@ -618,6 +622,8 @@ No ready-made APK is provided. You build and sign it yourself.
 ## More documents
 
 - [KUSI_CHANGES.md](KUSI_CHANGES.md): what this mod changes, by area, with ⚠️ and status
+- [docs/kusi/UX_IMPROVEMENTS.md](docs/kusi/UX_IMPROVEMENTS.md): every UI and UX change on one page, by surface
+  (Calm home, widgets, watch, phone screens, accessibility, safety), with defaults, switches and pictures
 - [docs/kusi/CI.md](docs/kusi/CI.md): what Kusi CI checks on every push, and why it publishes no APK
 - [docs/kusi/my-setup.md](docs/kusi/my-setup.md): my own setup on one page: devices, loop and AutoISF
   values, automations and maintenance (one person's setup, not a recommendation)

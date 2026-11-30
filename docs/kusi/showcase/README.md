@@ -55,6 +55,7 @@ always show a decimal comma. The watch shows numbers as the phone formats them: 
 | [`tools/calm_home_images.py`](tools/calm_home_images.py) | Calm home, from the renders of its real screens: the four designs (`calm-home-designs.webp`), the light rule and the "Carbs needed" OK (`calm-home-lit.webp`), the states that are never hidden (`calm-home-safety.webp`), and night, light and German at font size 1.3 (`calm-home-variants.webp`) |
 | [`tools/c_process.py`](tools/c_process.py) | The design-process figures: process, personas, judge scores |
 | [`tools/z_hero.py`](tools/z_hero.py) | The hero at the top of the README (`hero.webp`): Calm home (Halo), the home widget on a home screen and the three watch faces, all at S1, 14:27 |
+| [`tools/ux_page_images.py`](tools/ux_page_images.py) | The four Calm home pictures of the [UI/UX page](../UX_IMPROVEMENTS.md), from `CalmShipRenderTest` renders in the default design, Family: the sheets behind the buttons (`ux-calm-home-sheets.webp`), states in words (`ux-calm-home-words.webp`), the views one level away (`ux-calm-home-views.webp`) and the safety guards (`ux-safety-guards.webp`) |
 
 The render code is test-only and is skipped unless its output variable is set, so normal test runs do not change:
 
@@ -71,6 +72,9 @@ The render code is test-only and is skipped unless its output variable is set, s
   also checks every frame (cut text, fit, the safety texts, the light rule); its renders are kept in the repository.
   Its test "README hero" renders the hero's Calm home (Halo, S1 at 14:27) with the same checks, only when
   `KUSI_SHOWCASE_OUT` is set, to `calm_halo_s1_en.png` there.
+- [`CalmShipRenderTest`](../../../kusi/calmhome/src/test/kotlin/app/aaps/kusi/calmhome/ui/CalmShipRenderTest.kt):
+  Calm home's states and sheets (Insulin, Target, More, Glance, loop status, legend) in the default design, with the
+  same clip check, written only with `-Pkusi.calmhome.renderDir`. The UI/UX page's Calm home pictures come from it.
 
 ## Re-running them
 
@@ -107,6 +111,16 @@ again when the fixtures change.
 ./gradlew :kusi:calmhome:testDebugUnitTest --tests '*CalmRedesignRenderTest*' \
   -Pkusi.calmhome.renderDir=$PWD/docs/kusi/calm-home/renders/redesign
 python3 -I docs/kusi/showcase/tools/calm_home_images.py
+```
+
+The UI/UX page's Calm home pictures come from the ship-round render test, rendered on the current code into `$RAW`
+(outside the repository; the test's own renders in `docs/kusi/calm-home/renders/ship` show the look before the
+29 November redesign and are not used):
+
+```sh
+./gradlew :kusi:calmhome:testDebugUnitTest --tests '*CalmShipRenderTest*776 dp English dark font 1,0*' \
+  -Pkusi.calmhome.renderDir=$RAW/ship --rerun
+python3 -I docs/kusi/showcase/tools/ux_page_images.py $RAW/ship docs/kusi/img
 ```
 
 Two inputs come from the design records rather than from this repository: the earlier home-widget design
