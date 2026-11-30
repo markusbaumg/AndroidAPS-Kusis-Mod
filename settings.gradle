@@ -66,6 +66,7 @@ include ':appshell'
 include ':ui'
 include ':workflow'
 include ':kusi:replay' // KUSI: replay harness (test-only module)
+include ':kusi:whatif' // KUSI: What-If AutoISF desktop tool (never part of the apps)
 include ':desktop:shell'
 include ':ios:shell'
 // KUSI: safety (loop watchdog, log file fallback)

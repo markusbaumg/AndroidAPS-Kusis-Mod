@@ -1,0 +1,8 @@
+# Paths whose diff decides "same dosing code" (BuildInfo fingerprint, checkDosingEquivalence).
+plugins/aps/src/commonMain
+plugins/aps/src/jvmMain
+plugins/aps/src/androidMain
+core/data/src/commonMain
+core/interfaces/src/commonMain/kotlin/app/aaps/core/interfaces/aps
+core/keys/src/commonMain
+core/objects/src/commonMain

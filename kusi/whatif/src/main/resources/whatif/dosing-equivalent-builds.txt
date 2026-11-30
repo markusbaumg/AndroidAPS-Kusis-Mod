@@ -1,0 +1,6 @@
+# Phone builds whose dosing code is identical to the engine's (checked with checkDosingEquivalence).
+# One per line: commit prefix, then optional label and versionCode. Rows from these builds are SAME_CODE.
+2d30cc1ece r7 1600
+02d8383 r9 1601
+7cd8115633 r13-polish 1608
+a54cef5e08

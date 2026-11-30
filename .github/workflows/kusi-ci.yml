@@ -66,6 +66,8 @@ jobs:
               :kusi:safety:testDebugUnitTest
               :kusi:widgets:testDebugUnitTest
               :kusi:replay:testAndroidHostTest
+              :kusi:whatif:test
+              :kusi:whatif:privacyCheck
               :plugins:aps:testAndroidHostTest
               :workflow:testAndroidHostTest
               :core:keys:testAndroidHostTest
@@ -186,6 +188,15 @@ jobs:
         run: |
           ./gradlew --console=plain --no-daemon \
             -I kusi/testapp/kusi4test.init.gradle :kusi:testapp:testDebugUnitTest
+
+      # What-If AutoISF (kusi/whatif): runs the jvm variant of the dosing code, which no other job builds.
+      - name: What-If AutoISF smoke run
+        if: ${{ matrix.shard == 'kusi-loop' && (success() || steps.tests.outcome == 'failure') }}
+        run: |
+          ./gradlew --console=plain --no-daemon :kusi:whatif:installDist
+          W=kusi/whatif/build/install/whatif/bin/whatif
+          $W golden
+          $W selftest --home "$RUNNER_TEMP/whatif"   # synthetic v36 + v32 DB -> real invoke() -> import -> control (must PASS)
 
       - name: Test summary
         if: always()
