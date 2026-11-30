@@ -1216,7 +1216,7 @@ banner, the context row (on the shared opaque base), the loop line, the safety s
 | **Family** (D, the default) | The baseline: the lit number on the black field, the 3 h curve under it, plain facts, glass-edge controls | pale-mint digits, a tiny glow, one soft bloom, mint arrow and now-dot halo | the neutral number, nothing else changes | outlined vermilion tile + LOW pill / filled deep-red block, inverted pill / grey number, struck when old |
 | **Halo** (A) | The owner's Halo watch face: one big ring open at the bottom (R 108, 10 dp track, round caps) around the 76 dp number, the 3,9–10 band arc with its two cuts, a value arc to a white knob; arrow and words inside. The curve is a short band lane (a soft moss strip, 2,5 dp trace). Facts are two centred complications; Insulin and Target are solid pills on a pure black field | the value arc's blue → mint sweep, the knob's mint dot, a mint backdrop in the ring, pale-mint digits | the arc neutral grey (amber when HIGH), the knob dot grey; the ring, the lane and the pills stay | the ring **closes** (the 10 dp track in vermilion with the two threshold cuts) / **fills** (deep-red disc inside the closed track, a 4 dp gap) / **beads** (grey beads, no knob); under an URGENT banner with no room, Family's tile or block at Family's size |
 | **Glass** (B) | The home widget's look: a soft low-saturation aurora on the field and one large frosted read card (radius 28) with the 72 dp number, a round frosted trend chip, the loop line and the curve on a tinted band; a second frosted card for the facts; frosted tiles for Insulin and Target. The card is top-anchored (air above 24 dp at most, X3: nothing sits low); the free room sits between the read card and the facts | a bloom inside the card behind the digits, pale-mint digits, the band in mint, the chip's mint arrow | the aurora and both cards stay | the **LOW tile** in the card (2 dp vermilion edge) / the deep-red **block** / the **grey card** |
-| **Orbit** (C) | The owner's Orbit watch face, **with its satellites** (§11.15, 30 Nov): one ring R 172 at the gutters around the SemiBold number (100 dp at R 172, §11.16) with the arrow beside it, the delta · age row under them and the 3 h curve inside the ring; four discs on the ring (COB 10 o'clock, BASAL 1, IOB 7 over Insulin, TARGET / TT 5 over Target) in the watch's ball look; the facts are a foot line (active insulin, the last bolus, the TT's source and end); Insulin and Target are outline pills with a sphere well | the highlight on the rim at 10:30, pale-mint digits; IOB lit blue, BASAL slate-blue, COB sand from 5 g, a TT violet | the ring, the discs and their values stay, without light | the ring **closes** (3 dp vermilion, every disc a dark well) / URGENT LOW: the compact form with Family's block, the disc row, the curve / the ring is **dashed** (or the struck grey number in the compact form); under an URGENT banner or where the ring does not fit, the compact form (line 1, a row of four discs, the curve) |
+| **Orbit** (C) | The owner's Orbit watch face, **with its satellites** (§11.15, 30 Nov): one ring R 172 at the gutters around the SemiBold number (100 dp at R 172, §11.16) with the arrow beside it, the delta · age row under them and the 3 h curve inside the ring; four discs on the ring (COB 11 o'clock, BASAL 1, IOB 7 over Insulin, TARGET / TT 5 over Target) in the watch's ball look; the facts are a foot line (active insulin, the last bolus, the TT's source and end); Insulin and Target are outline pills with a sphere well | the highlight on the rim at 10:30, pale-mint digits; IOB lit blue, BASAL slate-blue, COB sand from 5 g, a TT violet | the ring, the discs and their values stay, without light | the ring **closes** (3 dp vermilion, every disc a dark well) / URGENT LOW: the compact form with Family's block, the disc row, the curve / the ring is **dashed** (or the struck grey number in the compact form); under an URGENT banner or where the ring does not fit, the compact form (line 1, a row of four discs, the curve) |
 
 Under an URGENT banner each calm device steps back first (Halo's compact ring, Glass's compact card, Orbit's compact
 form with its disc row, then the compact number); LOW, URGENT LOW and the old-data forms are safety shapes and stay.
@@ -1336,14 +1336,15 @@ through the style slots: `ReadGroup.Ring` (the middle hands the ring all its roo
 
 | Disc | Shows | From (the mapped state, nothing new from AAPS) | Tap |
 |---|---|---|---|
-| **COB** (10 o'clock) | grams, "0" quiet under 5 g, "–" when AAPS has no COB yet | `Facts.cobAll` / `cobKnown` (the chips' COB) | none |
+| **COB** (11 o'clock) | grams, "0" quiet under 5 g, "–" when AAPS has no COB yet | `Facts.cobAll` / `cobKnown` (the chips' COB) | none |
 | **BASAL** (1 o'clock) | what the pump delivers now (U/h), the Loop sheet's pump line order (M3) | `BasalNow.of(loop status, temp basal, profile basal, pump initialized)`: stopped or disconnected "0" in text, a temp basal its rate (a zero temp "0"), no APS, no profile or the pump not initialized "–", else the profile basal | the Loop sheet |
 | **IOB** (7 o'clock, over Insulin) | units, the sign kept (−1,25); "–" until the chips have a value | `Facts.iob` / `iobKnown` | the IOB split (as the facts row's IOB) |
 | **TARGET** (5 o'clock, over Target) | the profile target, quiet; while a TT runs: **TT** in violet, its value (a range on two lines when one does not fit) | `Facts.tt` (running TT) or `Facts.target` | the Target action (as the Target button); none while viewing only |
 
 - **Ring:** R from min(172, half the width) down to 120 in 2 dp steps, the largest that fits: the upper discs 2 dp over
-  the digits' cap, the curve at its full size (`CurveMetrics.fullMinPx`, in px). The number 84 dp (R/2, 64–84; 1609:
-  SemiBold 100 dp, 0,44 R, see 11.16), its cap centre 0,42 R above the ring's centre, the arrow beside it at 0,36 of the size. The delta · age row is at least 10 dp
+  the digits' cap, the curve at its full size (`CurveMetrics.fullMinPx`, in px). The number Light 84 dp (R/2, 64–84)
+  with its cap centre 0,42 R above the ring's centre (1609: SemiBold clamp(0,58 R, 64, 100) dp, 100 at R 172, its cap
+  centre 0,44 R, see 11.16), the arrow beside it at 0,36 of the size. The delta · age row is at least 10 dp
   under the digits' lowest ink (the comma), from the font's real metrics and the laid-out baseline (M2; checked at font
   1,0 and 1,3: 11 dp). The curve ±0,68 R wide, down to 0,66 R under the centre; no fade at its right end (M4: the now
   dot, the forecast and the LOW lines keep full contrast). The air under the ring is at most 48 dp and never more
@@ -1361,8 +1362,9 @@ through the style slots: `ReadGroup.Ring` (the middle hands the ring all its roo
   number with its row, or the state's shared form: Family's LOW tile, URGENT LOW block or the struck grey number, M5),
   a row of four discs r 22 (COB, IOB, TARGET, BASAL, 84 dp apart), the curve full width under it. Line 1 goes down to
   the fit floor first so the banner keeps its whole AAPS text (S10 in German). There is no "drop the row" step (M8).
-- **Facts → foot line:** the last bolus (a bolus running or starting in blue, the carbs trace) on the left; the TT's
-  source and end, or the profile, on the right (while a TT runs, a tap there is the Target action). "In range 24 h" (C37) stays a
+- **Facts → foot line:** the last bolus (a bolus running or starting in blue, the carbs trace) on the left (1609: after
+  "IOB 1,25 U", see 11.16); the TT's source and end and a modified profile on the right (while a TT runs, a tap there
+  is the Target action). "In range 24 h" (C37) stays a
   context row, unchanged.
 - **TalkBack:** the ring is one traversal group: the number, COB, BASAL, the curve, IOB, TARGET. Each disc one node
   in words ("Active insulin, 1,25 units", "Temp target 7,8, <its source>, until 15:44, <time> left", "Carbs on board,
@@ -1375,10 +1377,10 @@ through the style slots: `ReadGroup.Ring` (the middle hands the ring all its roo
   known, S21 range TT, S22 negative IOB and a zero temp, S23 compact with a TT). Renders: `renders/redesign/C/`,
   `COMPARE.png`.
 - **For the owner:** (M9) IOB sits above the context row, over Insulin, not directly above it: the last bolus stays
-  in the foot line between them. The stations differ from the watch (the watch: LOOP at 1–2, IOB at 3, BASAL at 4–5,
-  KH at 7–8, the time and date top and bottom); on the phone the Loop is in the status row and the lower discs sit over
-  the thumb buttons they belong to. The watch's progress arcs on the discs (loop age, IOB) and its unit "0g" are not
-  on the phone.
+  in the foot line between them. The stations differ from the watch (the watch: LOOP at 10:30, IOB at 1:30, BASAL at
+  4:30, KH at 7:30, the TT at 3 and the bolus ball at 9, the time and date top and bottom); on the phone the Loop is
+  in the status row and the lower discs sit over the thumb buttons they belong to. The watch's LOOP ball and its
+  bolus ball are not on the phone.
 
 ### 11.16 Orbit 1609: review fixes (30 Nov)
 
@@ -1430,7 +1432,7 @@ chip labels, no empty band", "Calm home: Orbit with satellites like the watch" a
 
 | # | On the phone (in short) | Root cause | In 1609 |
 |---|---|---|---|
-| 1 | Halo: the arrow under the glucose is too close | The arrow sat 0,39 R under the ring's centre and at least 4 dp under the digits (Orbit 6 dp): its ink only about 11 dp under the comma's tail | 0,445 R and at least 10 dp: its ink about 28 dp under the baseline, 17 dp under the comma's tail. Orbit's arrow sits beside the number, as on the watch (§11.15–11.16) |
+| 1 | Halo: the arrow under the glucose is too close | The arrow sat 0,39 R under the ring's centre and at least 4 dp under the digits (Orbit 6 dp): its ink only about 11 dp under the comma's tail | 0,445 R and at least 10 dp: its ink about 28 dp under the baseline, 17 dp under the comma's tail. Orbit's arrow sits beside the number (§11.15–11.16; the watch leads its delta row with it) |
 | 2 | Full AAPS and More too close to the buttons above | The drawn 36 dp pills sat 6 dp under Insulin and Target; 6 dp lower, they ended flush on the navigation bar | 32 dp pills (the notes chip's height) in the same 48 dp targets: 12 dp under Insulin and Target, 4 dp over the screen's edge. A taller row was tried first; it took room the tightest frames need (§11.16). `CalmBottomRowTest` checks the margins in all four designs |
 | 3 | "Can we do the Orbit closer to the watch?", with IOB and the rest in the satellites, and the temp target | – | Orbit with satellites (§11.15) and its review fixes (§11.16); in short below |
 | 4 | "Full AAPS" cut at its end, in every design | The bottom row measured its labels with a bare 13 sp style, while the chips drew them in the app's Material text style (0,5 sp tracking per letter, in the phone's font), so the row chose the 104 dp pair and the label overflowed it. The Robolectric renders have no Material theme, so they never showed it | Full AAPS, More, the notes chip and the status capsule measure their labels in the style they are drawn in. `CalmWideFontTest` runs Calm home in the app's text setup, with extra tracking as a stand-in for a wider system font, at 384 dp, font 1,0 and 1,3, English and German, in all four designs: nothing cut, each label one whole line in its chip, Orbit's ball texts fit at their floors |
@@ -1451,7 +1453,7 @@ banner or a screen without room give the compact form: line 1, a row of four bal
 IOB split, on BASAL the Loop sheet, on TARGET the Target sheet; COB has none. The foot line "IOB 1,25 U · Last bolus
 1,0 U · 42 min" keeps active insulin and the last bolus directly above Insulin (§7). It differs from the watch on
 purpose: the Loop stays in the status row (no LOOP ball), IOB and TARGET sit over the buttons they belong to, TARGET is
-always there, and there are no progress arcs and no bolus ball.
+always there, and there is no bolus ball. The arrow sits beside the number; the watch leads its delta row with it.
 
 **The panel.** Five personas judged the 1609 renders: simulated personas (AI), not real people; not a clinical or
 usability study. Orbit was judged in full; Family, Halo and Glass on the S24 frames and the contact sheet, where 1609

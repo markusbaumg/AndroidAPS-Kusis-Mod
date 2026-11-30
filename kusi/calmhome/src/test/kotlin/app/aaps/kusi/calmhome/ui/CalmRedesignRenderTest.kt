@@ -545,8 +545,8 @@ class CalmRedesignRenderTest {
     }
 
     /**
-     * S19p: a busy state for the S24 frames (build 1608 review), synthetic: 5,0 steady, AAPS asks for 15 g, the loop runs a
-     * zero temp basal, an automation's temp target 7,9 and a bolus 15 h ago (the row, the target pill and the foot line all full)
+     * S19p: a busy state for the S24 frames, invented values: 5,0 steady, AAPS asks for 15 g, the loop runs a zero temp
+     * basal, an automation's temp target 7,9 and a bolus 3 h ago (the row, the target pill and the foot line all full)
      */
     private fun phoneCarbs(l: Locale): ShipFixtures.Screen {
         val s = carbsNeeded(l)
@@ -555,10 +555,10 @@ class CalmRedesignRenderTest {
             name = "S19p",
             input = s.input.copy(
                 deltaMgdl = 0.0, trend = app.aaps.core.data.model.TrendArrow.FLAT, carbsReq = 15, notes = emptyList(),
-                tempBasal = TempBasalNow(0.0, now + 20 * MIN), basal = app.aaps.kusi.widget.WidgetLogic.BasalState.Zero(39),
-                lastBolus = app.aaps.kusi.calmhome.model.LastBolus(2.0, now - (15 * 60 + 44) * MIN), iob = 0.99,
+                tempBasal = TempBasalNow(0.0, now + 20 * MIN), basal = app.aaps.kusi.widget.WidgetLogic.BasalState.Zero(25),
+                lastBolus = app.aaps.kusi.calmhome.model.LastBolus(1.5, now - (3 * 60 + 10) * MIN), iob = 0.8,
                 tt = app.aaps.kusi.calmhome.model.TtNow(
-                    id = 7, start = now - 26 * MIN, duration = 30 * MIN, lowMgdl = 7.9 * 18.0, highMgdl = 7.9 * 18.0,
+                    id = 7, start = now - 12 * MIN, duration = 30 * MIN, lowMgdl = 7.9 * 18.0, highMgdl = 7.9 * 18.0,
                     reason = app.aaps.core.data.model.TT.Reason.AUTOMATION
                 )
             )
@@ -1165,7 +1165,8 @@ class CalmRedesignRenderTest {
             |(clamp(0,58 R, 64, 100) dp, 100 at R 172) with the arrow beside it (its cap 0,44 R above the centre; build 1609), the
             |delta · age row at least 10 dp under the comma's ink (real font
             |metrics, checked), and the 3 h curve inside the ring (±0,68 R, down to 0,66 R; no fade at its right end). Four discs
-            |sit on the ring as on the watch: **COB** at 10 o'clock, **BASAL** at 1, **IOB** at 7 (over Insulin), **TARGET** at 5
+            |sit on the ring in the watch's ball look, at the phone's own places (the watch's differ, DESIGN_AND_PLAN §11.15):
+            |**COB** at 11 o'clock, **BASAL** at 1, **IOB** at 7 (over Insulin), **TARGET** at 5
             |(over Target; **TT** in violet while a temp target runs, a range on two lines when one does not fit). A disc is
             |r 26–32 dp (+2 at font 1,15 and more, larger where its text needs it), 48 dp to touch, drawn with the watch's ball
             |recipe (a dark body mixed toward the hue, the light from the upper left, a specular, a 1,5 dp rim). Lit only with
@@ -1173,7 +1174,7 @@ class CalmRedesignRenderTest {
             |target are quiet. Values AAPS does not know yet are "–" with a dark rim, never "0" (S20). BASAL follows the Loop
             |sheet's pump line (`BasalNow`): stopped or disconnected "0" in text, a temp basal its rate (also 0), no APS, no profile
             |or the pump not initialized "–", else the profile basal. The facts row is a foot line: active insulin and the last
-            |bolus (and a bolus running, the carbs trace) on the left, the temp target's source and end or the profile on the right. Taps: IOB the
+            |bolus (and a bolus running, the carbs trace) on the left, the temp target's source and end and a modified profile on the right. Taps: IOB the
             |IOB split, BASAL the Loop sheet, TARGET the Target action (none while viewing only), COB none; single taps only.
             |Robolectric renders of `CalmRedesignRenderTest` from the ship fixtures, synthetic data only.
             |
@@ -1193,7 +1194,7 @@ class CalmRedesignRenderTest {
             || `S1_in_range.png` | S1: in range 7,1 steady, 1 min (ship `01_in_range`): IOB 1,25 lit, BASAL 0,85, COB 0 and TARGET 5,5 quiet | ring R 172, open | lit |
             || `S1a_reading_8min.png` | S1 with the reading 8 min old: "+0,1 · 8 min" under the number, the discs keep their values unlit | ring, open | unlit (age) |
             || `S1n_in_range_night.png` | S1 at night: the discs' rims at × 0,7 | ring, open | lit |
-            || `S2_above_range.png` | S2: 14,0 rising, amber digits, ↑ beside them, HIGH in the row; COB 32 lit (ship `02_high_rising`) | ring, open | unlit |
+            || `S2_above_range.png` | S2: 14,0 rising, amber digits, ↑ beside them, HIGH in the row; COB 32 in sand, unlit with the number (ship `02_high_rising`) | ring, open | unlit |
             || `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin locked (ship `03b`): every disc a well | ring, closed | unlit |
             || `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night: the shared block, the disc row, the curve with 3,9 / 3,0 (M1) | compact, shared block | unlit |
             || `S5_no_glucose.png` | S5: no glucose for 20 min, struck grey number, NO DATA and "last reading 14:12" (ship `04`) | ring, dashed | unlit |
@@ -1317,7 +1318,7 @@ class CalmRedesignRenderTest {
             |  and a running TT.
             |- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
             |  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
-            |  `COMPARE.png` (renders/redesign) has S19 and S19p on the S24 as its last two rows.
+            |  `COMPARE.png` (renders/redesign) has S19, S19p and S19pf on the S24 as its last three rows.
             |
             |## Orbit with satellites (30 Nov 2026, "Calm home: Orbit with satellites like the watch")
             |
@@ -1512,7 +1513,7 @@ class CalmRedesignRenderTest {
             |  and a running TT.
             |- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
             |  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
-            |  `COMPARE.png` (renders/redesign) has S19 and S19p on the S24 as its last two rows.
+            |  `COMPARE.png` (renders/redesign) has S19, S19p and S19pf on the S24 as its last three rows.
             |""".trimMargin()
 
         /** renders/redesign/A/INDEX.md: A "Halo", file → state */
@@ -1662,7 +1663,7 @@ class CalmRedesignRenderTest {
             |  and a running TT.
             |- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
             |  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
-            |  `COMPARE.png` (renders/redesign) has S19 and S19p on the S24 as its last two rows.
+            |  `COMPARE.png` (renders/redesign) has S19, S19p and S19pf on the S24 as its last three rows.
             |""".trimMargin()
 
         /** renders/redesign/B/INDEX.md: B "Glass", file → state */
@@ -1812,7 +1813,7 @@ class CalmRedesignRenderTest {
             |  and a running TT.
             |- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
             |  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
-            |  `COMPARE.png` (renders/redesign) has S19 and S19p on the S24 as its last two rows.
+            |  `COMPARE.png` (renders/redesign) has S19, S19p and S19pf on the S24 as its last three rows.
             |""".trimMargin()
     }
 }

@@ -162,4 +162,4 @@ in every design, Halo and Orbit in the shared alarm form) and S19n (240 px a cel
   and a running TT.
 - The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
   under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
-  `COMPARE.png` (renders/redesign) has S19 and S19p on the S24 as its last two rows.
+  `COMPARE.png` (renders/redesign) has S19, S19p and S19pf on the S24 as its last three rows.
