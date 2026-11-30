@@ -7,7 +7,7 @@ My personal take on how AAPS could look.</p>
 
 <p align="center">
   <img src="docs/kusi/img/hero.webp" width="100%"
-       alt="One synthetic moment on three devices, 14:27 on every clock, all showing glucose 6,4, steady and in range, active insulin 1,25 U and 12 g carbs. Left and largest, Calm home on a phone in the Halo design: 6,4 lit in pale mint inside a teal-to-blue ring with a steady arrow, the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, a 3-hour curve with a lunch bump, active insulin 1,25 U and carbs 12 g, last bolus 1,0 U 42 min ago, target 5,5, the Insulin and Target buttons, and Full AAPS and More at the bottom. In the middle, a smaller phone home screen with the AAPS kusi widget: profile Default, target 5,5, ISF 3,2 ×1,1, 6,4 steady, 1 minute ago, time in range 94 % in 24 h, 92 % in 7 days and 88 % in 30 days, mean glucose 6,8, HbA1c 5,9 %, IOB 1,25 U, COB 12 g and TDD 31,6 U. Right, the watch faces, Halo large on top, Glass and Orbit below it, each with 6,4 steady, +0,1, read 1 minute ago, the loop 1 minute ago, IOB 1,25 U and 12 g carbs; Glass and Orbit also show the date, Thu, Nov 26, and a small curve; Orbit also shows the basal, 0,75 U/h">
+       alt="One synthetic moment on three devices, 14:27 on every clock, all showing glucose 6,4, steady and in range, active insulin 1,25 U and 12 g carbs. Left and largest, Calm home on a phone in the Halo design: 6,4 lit in pale mint inside a teal-to-blue ring with a steady arrow well under the digits, the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, a 3-hour curve with a lunch bump, active insulin 1,25 U and carbs 12 g, last bolus 1,0 U 42 min ago, target 5,5, the Insulin and Target buttons, and Full AAPS and More at the bottom. In the middle, a smaller phone home screen with the AAPS kusi widget: profile Default, target 5,5, ISF 3,2 ×1,1, 6,4 steady, 1 minute ago, time in range 94 % in 24 h, 92 % in 7 days and 88 % in 30 days, mean glucose 6,8, HbA1c 5,9 %, IOB 1,25 U, COB 12 g and TDD 31,6 U. Right, the watch faces, Halo large on top, Glass and Orbit below it, each with 6,4 steady, +0,1, read 1 minute ago, the loop 1 minute ago, IOB 1,25 U and 12 g carbs; Glass and Orbit also show the date, Thu, Nov 26, and a small curve; Orbit also shows the basal, 0,75 U/h">
 </p>
 
 <p align="center">
@@ -55,7 +55,7 @@ Every UI and UX change, surface by surface, with its default and where to switch
 ### Calm home
 
 <img src="docs/kusi/img/calm-home-designs.webp" width="100%"
-     alt="Calm home on four phones, one per design, all at the same synthetic moment, 14:32: glucose 7,1, steady and in range, the number lit in pale mint. Family, the lit number: a bare number on black. Halo, the watch ring: the number inside a teal-to-blue ring. Glass, a frosted card: the number and the 3-hour curve in one frosted card on a soft aurora. Orbit, a lit lens rim: thin digits in a round lens. Every screen has the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, the curve, active insulin 1,25 U and target 5,5, the Insulin and Target buttons, and Full AAPS and More at the bottom">
+     alt="Calm home on four phones, one per design, all at the same synthetic moment, 14:32: glucose 7,1, steady and in range, the number lit in pale mint. Family, the lit number: a bare number on black. Halo, the watch ring: the number inside a teal-to-blue ring. Glass, a frosted card: the number and the 3-hour curve in one frosted card on a soft aurora. Orbit, a lit lens rim (the setting's name from Orbit's first look): one ring like the Orbit watch face, the number with +0,1 · 1 min and the 3-hour curve inside it, and four balls on the ring, COB 0 and BASAL 0,85 at the top, IOB 1,25 lit blue over Insulin and TARGET 5,5 over Target, with the foot line IOB 1,25 U · Last bolus 1,0 U · 42 min. Every screen has the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, the curve, active insulin 1,25 U and target 5,5, the Insulin and Target buttons, and Full AAPS and More at the bottom">
 
 An optional start screen for the phone, for the moments when you only want to know that all is well,
 or give insulin without hunting for it.
@@ -68,8 +68,15 @@ by default), then **Design**: Family (the default), Halo, Glass or Orbit.
   middle. **Insulin** and **Target** sit in the thumb zone and never move.
 - **Four designs, one meaning.** Each has its own background, number, curve and buttons; Halo and
   Orbit borrow the look of the watch faces of the same name. The values, words, alarms and controls
-  are the same in all four. In a low, Halo's ring and Orbit's rim close, in an urgent low they fill;
-  where a ring would make the number smaller, Family's tile or block takes its place.
+  are the same in all four. In a low, Halo's and Orbit's rings close. In an urgent low, Halo's ring
+  fills and Orbit shows Family's block; where a ring would make the number smaller, Family's tile or
+  block takes its place.
+- **Orbit, like the watch.** Orbit is one ring, as on the Orbit watch face, with the number, its
+  change and age, and the 3-hour curve inside it. Four balls sit on the ring: carbs and basal (what
+  the pump delivers now) at the top, active insulin over **Insulin** and the target over **Target**;
+  while a temp target runs, the target ball turns violet and says TT. A low closes the ring and the
+  balls turn into quiet wells; no ball ever takes a warning colour. A tap on insulin, basal or the
+  target opens what it belongs to: the IOB split, the loop status or the Target sheet.
 - **Insulin ends in the stock AAPS dialogs.** By default it opens a small menu, Calculator or Any
   amount; the setting **Insulin opens** can go straight to either. Both are the stock AAPS calculator
   and insulin dialog, with their own checks, protection and confirm. Target and pause also end in the
@@ -95,7 +102,7 @@ dismiss in its notification list does; the loop posts it again on its next run. 
 OK, and the number stays unlit while AAPS asks.
 
 <img src="docs/kusi/img/calm-home-safety.webp" width="100%"
-     alt="Four Calm home screens, one per design, where trouble stays on screen: in Halo an urgent low of 2,9 at night as a filled red disc inside the closed ring with the words URGENT LOW, a Carbs eaten row and Insulin locked; in Orbit no glucose for 20 minutes, the old 7,1 struck through in grey inside a dashed rim with NO DATA, and the temp basal the pump still runs; in Glass a red pod fault banner saying insulin stopped, with Change the pod, Record pen dose and both buttons locked; and in Family the loop not running for 16 minutes, with the temp basal it left running and Check loop">
+     alt="Four Calm home screens, one per design, where trouble stays on screen: in Halo an urgent low of 2,9 at night as a filled red disc inside the closed ring with the words URGENT LOW, a Carbs eaten row and Insulin locked; in Orbit no glucose for 20 minutes, the old 7,1 struck through in grey inside a dashed ring with its four balls, NO DATA and last reading 14:12, and the temp basal the pump still runs; in Glass a red pod fault banner saying insulin stopped, with Change the pod, Record pen dose and both buttons locked; and in Family the loop not running for 16 minutes, with the temp basal it left running and Check loop">
 
 **Never hidden.** A minimal screen must not hide trouble. A low and an urgent low (by word and shape,
 never by colour alone), old or missing glucose, a pod fault, a loop that stopped deciding, a pause and
@@ -103,7 +110,7 @@ a running bolus with Stop stay on the screen in every design, with what the pump
 They cannot be configured away, and AAPS's own alarms and sounds work exactly as before.
 
 <img src="docs/kusi/img/calm-home-variants.webp" width="100%"
-     alt="Four Calm home screens. Glass at night, 03:12: the same 7,1 on a black field, with a dim card and dimmer digits. Glass in the light palette: dark digits on a pale card over a soft pastel aurora. Orbit in German at font size 1.3 with three navigation buttons: 7,1 lit in pale mint inside a round lens with a thin rim and a green dot on it, the status row 1 Min., 1T 4h übrig and 9T übrig, Aktives Insulin 1,25 U, Ziel 5,5, and the buttons Insulin, Ziel, AAPS and Mehr. Family in German at font size 1.3: a red Pod-Fehler banner saying Insulin gestoppt, the number 8,4, a Pod wechseln row with Pen-Dosis erfassen and Pod öffnen, and both buttons locked">
+     alt="Four Calm home screens. Glass at night, 03:12: the same 7,1 on a black field, with a dim card and dimmer digits. Glass in the light palette: dark digits on a pale card over a soft pastel aurora. Orbit in German at font size 1.3 with three navigation buttons: 7,1 lit in pale mint inside the ring with the balls KH 0, BASAL 0,85, IOB 1,25 and ZIEL 5,5, the status row 1 Min., 1T 4h übrig and 9T übrig, the foot line IOB 1,25 U · Letzter Bolus 1,0 U · 42 Min., and the buttons Insulin, Ziel, AAPS and Mehr. Family in German at font size 1.3: a red Pod-Fehler banner saying Insulin gestoppt, the number 8,4, a Pod wechseln row with Pen-Dosis erfassen and Pod öffnen, and both buttons locked">
 
 **Night, light and German.** Calm home follows AAPS's light or dark theme. From 22:00 to 07:00 a dark
 screen turns to the night palette, a black field with dimmer ink; with **Dark at night** (on by
@@ -113,8 +120,8 @@ three-button navigation), with nothing cut ([render audits](#the-process)).
 **A view on the side.** Calm home lives in its own module, with thin hooks where AAPS draws its
 overview and lists its settings; switched off, AAPS shows exactly the stock overview. The
 [design and build plan](docs/kusi/calm-home/DESIGN_AND_PLAN.md) has every state and every rule; a
-[contact sheet](docs/kusi/calm-home/renders/redesign/COMPARE.png) shows ten states side by side in all
-four designs, and [every render](docs/kusi/calm-home/renders/redesign) is in the repository.
+[contact sheet](docs/kusi/calm-home/renders/redesign/COMPARE.png) shows thirteen frames side by side in
+all four designs, and [every render](docs/kusi/calm-home/renders/redesign) is in the repository.
 
 ### Home widget "AAPS kusi"
 
@@ -329,7 +336,7 @@ error, and scores confidence, ease and calm. For Calm home, 26 of their findings
 ([the panel and its changes](docs/kusi/design-record.md#fifteen-simulated-testers)). The builds went
 back to the panel too: one round failed because a tester misread a critical state; the fixed build
 passed at 7.57 out of 10. The four designs then passed with a mean confidence of 7.7 to 7.9 each
-and no critical misreading.
+and no critical misreading, and Orbit with 8.2 once it looked like the watch.
 
 <img src="docs/kusi/img/persona-panel.webp" width="100%"
      alt="Fifteen simulated test personas (AI, not real people), each with first name, age, role, what they look for, and their confidence, ease and calm scores">
@@ -351,6 +358,9 @@ Calm home is rendered in all four designs, in English and German, down to font s
 frame; each frame must also fit without scrolling, carry its safety texts and be lit only when the light
 rule says so
 ([`CalmRedesignRenderTest`](kusi/calmhome/src/test/kotlin/app/aaps/kusi/calmhome/ui/CalmRedesignRenderTest.kt)).
+A second test lays it out in the app's own text style, also with a wider font, so a label that the phone's
+font makes wider is not cut either
+([`CalmWideFontTest`](kusi/calmhome/src/test/kotlin/app/aaps/kusi/calmhome/ui/CalmWideFontTest.kt)).
 
 <img src="docs/kusi/img/widget-clip-audit.webp" width="100%"
      alt="Contact sheet of the clipping audit: the widget at seven launcher sizes, three font sizes and two languages, all passing; next to it one deliberately broken case at 406 × 110 dp, 12 findings: the IOB, KH and TDD values cut off and the calculator pill outside the card, framed in red">
@@ -364,7 +374,11 @@ to "Luft", German for air: much more space, no clock, and glass like the Glass f
 
 Each watch face went from a first concept to the shipped design over several panel rounds. Calm home's
 four designs went through the same loop: my first verdict on the phone was *"The different designs all
-look the same?!"*, and the next round made them four clearly different looks.
+look the same?!"*, and the next round made them four clearly different looks. Using that build on the
+phone turned up five things: an arrow too close to the digits, the bottom pills too close to the buttons,
+a "Full AAPS" label cut by the phone's wider font, an empty band above the "Carbs needed" card, and an
+Orbit that was not yet like my watch. The next build answered all five
+([what changed and why](docs/kusi/calm-home/DESIGN_AND_PLAN.md#1117-build-1609-30-nov-from-the-phone-back-to-the-design)).
 
 <img src="docs/kusi/img/watch-concept-to-final.webp" width="100%"
      alt="First concept and shipped design of each face: Halo, size chosen from three variants; Glass, 8 rounds, final panel 8.5 out of 10; Orbit, redesigned, final panel about 8.5 out of 10">
@@ -520,10 +534,8 @@ All changes, grouped by area, with their status: **[KUSI_CHANGES.md](KUSI_CHANGE
 - The faces are classic Wear OS watch faces. A Wear OS 5 emulator image did not accept them, so newer
   watches may not.
 - The lock-screen widget is made for Samsung Good Lock LockStar. Other lock screens are untested.
-- Calm home is fitted and checked for one phone (384 dp wide, 776 or 745 dp tall) and at 360 dp width.
-  Other screen sizes are untested. The fit is checked in renders that use the Roboto font; with a wider
-  system font, such as Samsung's, the "Full AAPS" label can be cut at its end. The next build measures
-  it with the phone's own font.
+- Calm home is fitted and checked for one phone (384 dp wide, 745 to 776 dp tall) and at 360 dp width.
+  Other screen sizes are untested.
 - The home-widget quick bolus has not been tested on a device and is off.
 - The texts this mod adds exist in English and German only. Other languages fall back to English.
 - The NSClient wake-lock change can delay the 1 s SMB-fallback temp basal to the next wake-up. While

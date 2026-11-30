@@ -61,14 +61,23 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   sheet closes it. Everything else is one level away, behind More or a tap on the thing it belongs to.
 - **Four designs** (Calm home → Design): Family (a lit number on black, the default), Halo (the Halo watch face's
   ring open at the bottom, with the in-range band and a value arc; solid pills on pure black), Glass (one frosted
-  card with the number and the curve on a soft aurora; frosted tiles) and Orbit (thin digits in a dark lens whose rim
-  catches the light; outline pills). A design owns only the look: the background, the shape around the number, the
-  curve's style and the material of the buttons and chips. The state, every word, the alarms, the banner, the rows,
-  the place and action of every control, the sheets and the safety colours are shared. A change shows at once,
-  without a restart.
+  card with the number and the curve on a soft aurora; frosted tiles) and Orbit (the Orbit watch face with its
+  satellites: one ring with the number, its change and age, and the 3-hour curve inside; four balls on the ring for
+  carbs, basal (what the pump delivers now), active insulin over Insulin and the target over Target, violet "TT"
+  while a temp target runs; a foot line "IOB 1,25 U · Last bolus …" above Insulin; outline pills). A design owns only
+  the look: the background, the shape around the number, the curve's style and the material of the buttons and chips.
+  The state, every word, the alarms, the banner, the rows, the place and action of every control, the sheets and the
+  safety colours are shared. A change shows at once, without a restart.
 - **Lows in every design:** an outlined tile for LOW and a filled block for URGENT LOW in Family and Glass; in Halo
-  and Orbit the ring or rim closes for LOW and fills for URGENT LOW. Where a ring would draw the number smaller than
-  Family's (an URGENT banner on a small screen), Family's tile or block takes its place at Family's size.
+  and Orbit the ring closes for LOW (Orbit's balls turn into quiet wells; no ball ever takes a safety colour). For
+  URGENT LOW Halo's ring fills, and Orbit always shows Family's block with its balls in a row. Where a ring would draw
+  the number smaller than Family's (an URGENT banner on a small screen), Family's tile or block takes its place at
+  Family's size.
+- **Build 1609** (from the maintainer's phone, display only): Orbit with satellites, like the watch (above); Full
+  AAPS, More, the notes chip and the status row measure their labels in the app's own text style, so the phone's font
+  no longer cuts "Full AAPS"; Halo's arrow sits further under the digits; the bottom pills are 32 dp, with 12 dp of
+  air under Insulin and Target and 4 dp over the screen's edge; the curve's full-size test is in pixels, so no empty
+  band is left above a card. It adds no setting and no core hook.
 - **The light rule:** the number is lit (pale-mint digits, a small glow) only while the reading is under 6 minutes
   old, in range, and nothing about glucose, the loop or the pump needs attention; reminders such as an amber
   reservoir or sensor-life warning, unread notes or a running temp target leave it lit. One pure function
@@ -93,10 +102,13 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   lines in the overview slot of `ComposeMainActivity` and 2 lines in the settings list (`AllPreferencesScreen`),
   all listed in [KUSI_PATCHES.md](KUSI_PATCHES.md). With the switch off, AAPS composes exactly the stock overview.
 - **Tests:** unit tests for the state mapper, the light rule, the context-row ladder, the loop words, the carbs OK,
-  the design styles (no design can change a safety colour) and the Insulin availability (never looser than the
-  widget's bolus locks); Robolectric tests for the host, the carbs OK, the bottom row, the sheets, fit and TalkBack; and renders of every design (`CalmRedesignRenderTest`) in English at 776 dp and in German at 745 dp and
-  font size 1.3, each checked for cut text, fit, the safety texts and the light.
-- Texts in English and German. Fitted and checked at 384 dp wide (776 and 745 dp tall) and at 360 dp.
+  the design styles (no design can change a safety colour), the Insulin availability (never looser than the
+  widget's bolus locks) and Orbit's basal ball (`BasalNowTest`: the same order as the pump line); Robolectric tests
+  for the host, the carbs OK, the bottom row, the sheets, fit and TalkBack, Orbit's ring and balls (`OrbitRingTest`,
+  `OrbitDiscsTest`) and the labels with a wider font (`CalmWideFontTest`); and renders of every design
+  (`CalmRedesignRenderTest`) in English at 776 dp, on the S24 at 747 dp in the app's text style, and in German at
+  745 dp and font size 1.3, each checked for cut text, fit, the safety texts and the light.
+- Texts in English and German. Fitted and checked at 384 dp wide (745 to 776 dp tall) and at 360 dp.
 
 See the [README](README.md#calm-home) and the
 [design and build plan](docs/kusi/calm-home/DESIGN_AND_PLAN.md).
@@ -529,7 +541,8 @@ from Nightscout. Branch `kusi/4.0.0-r6-ns-bolus`, not merged.
   dropped. 107 `determine_basal` results are pinned. Results: [REPLAY_RESULTS.md](REPLAY_RESULTS.md).
 - **Render harnesses:** every watch-face state is drawn offline (Robolectric, native canvas), the
   real widget views are laid out at several sizes, and Calm home is drawn in all four designs
-  (`CalmRedesignRenderTest`), each frame checked for cut text, fit, its safety texts and the light rule. They check design states without a device, and
+  (`CalmRedesignRenderTest`), each frame checked for cut text, fit, its safety texts and the light rule, and laid out
+  with a wider font (`CalmWideFontTest`). They check design states without a device, and
   they make privacy-safe screenshots possible.
 - **Additive ledger:** every core touch is a thin hook marked `// KUSI: <topic>`, listed in
   [KUSI_PATCHES.md](KUSI_PATCHES.md) with its guarding test. Every upstream port is listed in
@@ -575,7 +588,7 @@ shows up. So this mod does not make the port identical to AutoISF 3.2.1.
 - **Watch faces** are classic Wear OS faces. A Wear OS 5 emulator image did not accept them, so
   newer watches may not.
 - **Lock-screen widget** placement is specific to Samsung Good Lock LockStar.
-- **Calm home** is fitted and checked for one phone size (384 dp wide, 776 or 745 dp tall) and at 360 dp width.
+- **Calm home** is fitted and checked for one phone size (384 dp wide, 745 to 776 dp tall) and at 360 dp width.
   Other screen sizes are untested.
 - **Widget quick bolus** on 4.x has not been tested on a device and is off.
 - **Language:** the texts this mod adds exist in English and German only; other languages fall back

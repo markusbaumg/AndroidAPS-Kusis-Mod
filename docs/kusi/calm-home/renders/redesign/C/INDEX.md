@@ -179,8 +179,9 @@ text at font 1,3 with a wider font).
   on the axis, the arrow's ink 0,15 × the size right of it (the 1608 "7,1" had 35 dp of gap).
 - The air split evenly: the drawn discs sit as far under the status row as over the foot line (was: at most 48 dp
   under the ring, 123 dp of black over it on the S24).
-- §7: the foot line starts with "Active insulin 1,25 U" (a tap: the IOB split), so active insulin and the last
-  bolus stand directly above Insulin in every state, also with a LOW row under the IOB disc.
+- §7: the foot line starts with "IOB 1,25 U" (the disc's caption; a tap: the IOB split), one line with the last
+  bolus where both fit, so active insulin and the last bolus stand directly above Insulin in every state, also
+  with a LOW row under the IOB disc.
 - The BASAL disc and the context row read the same temp basal in every fixture (the zero-temp fixtures carry
   their zero temp; `BasalNowTest` checks the disc against the basal state).
 - The old lens code (moon, socket, caps words, the strip and the bleed) is gone; the disc fit searches by halves.

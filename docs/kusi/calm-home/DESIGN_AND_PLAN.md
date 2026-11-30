@@ -2,7 +2,7 @@
 
 An optional, simple start screen for the kusi AAPS 4 build. This is the final design after 5 competing designs, 3 judges and a beta panel of 15 simulated testers (simulated personas (AI), not real people; not a clinical or usability study).
 
-Status (30 Nov): **in the build (1609), off by default.** The screen as built is described from §11.8 on (the light rule, the four designs, the bottom row and the OK on "Carbs needed" in §11.10–11.14, Orbit with satellites and the 1609 fixes in §11.15–11.16); where an earlier section differs, the later one wins.
+Status (30 Nov): **in the build (1609), off by default.** The screen as built is described from §11.8 on (the light rule, the four designs, the bottom row and the OK on "Carbs needed" in §11.10–11.14, Orbit with satellites and the 1609 fixes in §11.15–11.16, build 1609 from the phone back to the design in §11.17); where an earlier section differs, the later one wins.
 
 History (28 Nov): **steps 1–5 were built** (step 5: its essential parts) on branch `kusi/4.0.0-simple-home` (based on `integration/kusi-4.0.0-r7`). Off by default. Step 1 is the read-only Calm home; step 2 the Insulin button through the stock dialogs (menu: Calculator and Any amount) with the in-window sheets; step 3 the Target sheet with the owner's presets through the stock quick-launch path and its one confirm; step 4 the More sheet (Loop and pump through the stock running-mode view model and its confirm, actions, devices, today, Open full AAPS, gear), the Glance sheet (values of the last loop run), the 12 h / 24 h curve and the hold shortcuts; step 5 TalkBack order and labels, the 200 % font without clipping, 48 dp targets, no endless animation and a curve that redraws only on new data. Verified by unit and Robolectric tests and by renders from synthetic data (`docs/kusi/calm-home/renders/step1/`, `renders/step2-3/`, `renders/step4-5/`); no emulator. The defaults chosen for the open questions are in §11. Step 6 (quick amounts) is out of scope until the owner decides.
 
@@ -119,22 +119,24 @@ one-thumb's frame is the safest place to put a dose:
 
 ### 4.1 Layout (S24, 384 × 832 dp)
 
-The y values below are the 832 dp design frame. On the phone the app is edge to edge, so the system bars leave 776 dp
-(gestures) or 745 dp (three buttons); there row 1 and the thumb zone keep their size and the middle gives way (§11.4).
+The y values below are those of the first 832 dp design frame; the contents and sizes are the build's (1609), and each
+of the four designs draws the middle in its own way (§11.10–11.17). On the phone the app is edge to edge, so the system
+bars leave 776 dp (gestures) or 745 dp (three buttons), 747 dp on the S24 at 450 dpi; there row 1 and the thumb zone
+keep their size and the middle gives way (§11.4).
 
 | Zone | y (dp) | Content |
 |---|---|---|
 | Row 1 | 40–86 | **Capsule**, the whole row (full width, centred; §11.11), with three labelled segments: `Loop 1 min` · `Pod 1d 4h left` · `Sensor 9d left`. A red segment with an action carries a chevron. No sheet or scrim ever covers this row. Each segment is a tap target of at least 48 dp |
-| URGENT banner | from 94, only when present | An AAPS URGENT notification as a filled banner with its consequence. It cannot be dismissed here. It pushes the content down, and the hero shrinks from 128 to 104 dp |
-| Hero | from 100 | The glucose value at 128 dp, weight 600, neutral in range, with the arrow beside it. LOW is an outlined tile; URGENT LOW is a filled block. Stale is 96 dp, grey, with a red strike |
-| Meta line | under the hero | State word (In range / Above range / HIGH / LOW / URGENT LOW / NO DATA) · delta "in 5 min" · age · a chevron that opens the glance detail |
+| URGENT banner | from 94, only when present | An AAPS URGENT notification as a filled banner with its consequence. It cannot be dismissed here. It pushes the content down, and the number takes its compact size (56 dp in Family; Orbit takes its compact form, §11.15) |
+| Hero | from 100 | The glucose value in fixed dp (64 dp, weight 500 in Family; Halo 76 dp, Glass 72 dp, Orbit SemiBold up to 100 dp), lit in pale mint only while all is well (§11.8), with the arrow beside it (in Halo under it). LOW is an outlined tile (Halo and Orbit: the ring closes); URGENT LOW is a filled block (in Family its number at 72 dp). Stale and frozen are smaller (56 dp in Family) and grey; stale has a red strike |
+| Meta line | under the hero, only while it says something | The state word or pill, none in range (Above range, HIGH, LOW, NO DATA, FROZEN?, last LOW; URGENT LOW's pill sits inside its block), the age from 6 min ("8 min ago"), or "last reading 14:12" for old or missing glucose. No delta: a tap on the number or this line opens Glance, whose first row is the change in 5 min (§11.8). Orbit keeps the watch's delta · age row under its number (§11.15) |
 | Loop line | only while it says something | What the loop or pump is doing, in words (§4.4) |
-| Curve | elastic | "3 h ⌄" chip, "AAPS forecast" legend (only while the line is shown), fixed axis 2–13 (or 18 with a 15 line), band 3,9–10, insulin drops with "4,2 U", carb dots with grams, SMB ticks, purple TT line |
+| Curve | elastic | The quiet 3 h curve (§11.8): no chip, legend, axis labels or tier lines. The neutral 10 line and the dotted 3,9 line, insulin drops, carb diamonds and SMB ticks, a purple line for a running TT, and the AAPS forecast as a dotted line when it is on. A double tap cycles 3 / 12 / 24 h (also More → Curve, next to "What the marks mean"); press and hold for the value, the amount or the grams at a past time. Orbit draws it inside its ring |
 | **Thumb zone, fixed** | | |
 | Context slot | ends at 580 | At most one row: the highest-priority state with its fixing verb (§4.5) |
-| Facts | 594 | Left, above Insulin: **Active insulin** (and carbs from 5 g), "Last bolus 1,0 U · 42 min". Right, above Target: a quiet "Target 5,5", or the running TT with its source and end time |
-| Buttons | 664–736 | **Insulin** and **Target**, 72 dp tall. They never move and nothing takes their place |
-| Bottom row | 746–792 | The add-on pair: **Full AAPS** on the left, **⌃ More** on the right, the same chip (36 dp drawn, 48 touched). Between them a quiet "n notes" chip while AAPS notifications are unread (amber with "!" when important) and the stock pump activity (§11.11) |
+| Facts | 594 | Left, above Insulin: **Active insulin** (and carbs from 5 g), "Last bolus 1,0 U · 42 min". Right, above Target: a quiet "Target 5,5", or the running TT with its source and end time. Orbit: a foot line, "IOB 1,25 U · Last bolus 1,0 U · 42 min" on the left, the TT's source and end on the right (§11.16) |
+| Buttons | 664–736 | **Insulin** and **Target**, 56 dp tall (72 dp in the first design frame). They never move and nothing takes their place |
+| Bottom row | 746–792 | The add-on pair: **Full AAPS** on the left, **⌃ More** on the right, the same chip (32 dp drawn, 48 touched; 12 dp under Insulin and Target, 4 dp over the screen's edge). Their labels are measured in the app's own text style, so the pair is as wide as the wider label needs ("AAPS" only where "Full AAPS" or "Volles AAPS" does not fit; §11.17). Between them a quiet "n notes" chip while AAPS notifications are unread (amber with "!" when important) and the stock pump activity (§11.11) |
 
 Sheets are in-window, not the M3 `ModalBottomSheet`, so Row 1 (the capsule) and the root bolus overlay stay visible and tappable. Their top edge starts below Row 1. A sheet covers the bottom row, Full AAPS with it: its Cancel sits there, out of the Insulin and Target spot. Full AAPS is one tap from the home screen in every state; Back, Cancel or a tap above closes any sheet, and More keeps "Open full AAPS" (§7, §11.11).
 
@@ -144,13 +146,13 @@ Under the spot where the home Insulin or Target button was (y 664–736), a shee
 
 | State | Colour | Second cue |
 |---|---|---|
-| In range | Neutral number, mint arrow | The word **In range** in mint |
+| In range | Pale-mint digits with a soft glow and a mint arrow while lit (fresh, in range, nothing abnormal, §11.8); neutral when unlit | No word: every other state carries its word or shape, and the light only goes out, it never hides one |
 | Above range (10 to 13,9) | Amber number | The word **Above range** |
 | HIGH (from 250 mg/dL) | Amber number | Outlined **HIGH** pill |
-| LOW (< 3,9) | Vermilion number | **Outlined tile** + LOW pill; Insulin "Locked · low" |
+| LOW (< 3,9) | Vermilion number | **Outlined tile** (Halo and Orbit: the **closed ring**) + LOW pill; Insulin "Locked · low" |
 | URGENT LOW (< 54 mg/dL, or below LOW while falling fast) | Deep urgent fill #A81B33 with a 2 dp vermilion edge (dark) | **Filled block** + filled URGENT LOW pill |
-| Stale (12 to 30 min) | Grey number with a red strike, smaller (96 dp) | NO DATA pill, hatched gap on the curve, hollow dot. A stale low keeps "last LOW" |
-| No data (from 30 min) | – – | "No glucose since 14:12" |
+| Stale (12 to 30 min) | Grey number with a red strike, smaller (56 dp in Family) | NO DATA pill, hatched gap on the curve, hollow dot. A stale low keeps "last LOW" |
+| No data (from 30 min) | – –, never the old value | NO DATA pill, "last reading 13:47" and the row "No glucose for 45 min" |
 | Readings look frozen (AAPS flags them flat, §11.7) | Grey number at the stale size, no arrow, no delta, no strike (it is not old) | **FROZEN?** pill (German **FRAGLICH**), "last value 6,2 (looks frozen)", red row. A low keeps its tile and word |
 | Loop states | Mint / amber / red | Glyph shape (full ring, broken ring, dashed ring, pause disc, stop disc, cross) **plus a word** |
 | No insulin flowing (pod fault) | Arrow and now-dot turn grey; no "In range" word | Banner + "Stopped" + "Fault" |
@@ -242,7 +244,8 @@ Every protected element goes through `ElementNavigator` / `onNavigate`, so the B
 
 - **Always, in calm:**
   - the capsule (Loop age, Pod left, Sensor left) and Full AAPS;
-  - the glucose number and arrow, the state word, the delta per 5 min and the age;
+  - the glucose number and arrow (the state word only outside the range, the age from 6 min; Orbit also shows the
+    delta and the age, as the watch does);
   - the 3 h curve with insulin and carb marks (and the AAPS forecast when allowed);
   - active insulin and the last bolus;
   - a quiet "Target 5,5";
@@ -271,16 +274,16 @@ Rule: at most one level of hiding. Every gesture is only a shortcut for a visibl
 | 4 | Any amount, pen record-only | Insulin → Any amount · More → Any amount · pod-fault row "Record pen dose" | – |
 | 5 | Carbs | More → Carbs · low row "Carbs eaten" | – |
 | 6 | Custom target, end target | Target → Custom target… · Target while running ("Change or end") | Hold Target |
-| 7 | Scenes (without "Bathing", which disconnects the IP28 pod) | More → Scenes | – |
+| 7 | Scenes | More → Scenes (the stock scene screen, every scene) | – |
 | 8 | Profile switch / % | More → Profile % | – |
 | 9 | BG check, note, sensor insert | More → BG check / Note | – |
 | 10 | Notifications | Dock "n notes" chip · More → Notifications · tap the URGENT banner | – |
 | 11 | Pod detail (end time, reservoir), Dash screen | Pod segment · More → Devices · Open pod | – |
 | 12 | Sensor detail, CGM app | Sensor segment · More → Devices · Open Juggluco | – |
 | 13 | Last 24 h: time in range 3,9–10, TDD, average (the widgets' numbers, C31) | More → Last 24 h · optional home line "In range 24 h" (C37) | – |
-| 14 | Glance detail: eventual BG, ISF with the AutoISF factor **from the last loop run**, profile, basal, SMB list | Tap the number or the meta line (chevron) | – |
-| 15 | Active insulin split, carbs detail | Tap Active insulin | – |
-| 16 | 12 h and 24 h curve (the night), the legend of the marks | Tap "3 h ⌄" → 12 h / 24 h / What the marks mean (C34, Loop adoption 8) | Tap the curve (the same menu) |
+| 14 | Glance detail: the change in 5 min, eventual BG, ISF with the AutoISF factor **from the last loop run**, profile, basal, SMB list | Tap the number or the line under it | – |
+| 15 | Active insulin split, carbs detail | Tap Active insulin (Orbit: the IOB ball or the foot line's IOB) | – |
+| 16 | 12 h and 24 h curve (the night), the legend of the marks | More → Curve: 3 h, 12 h or 24 h, and What the marks mean (C34, Loop adoption 8) | Double tap the curve: 3 / 12 / 24 h, back to 3 h after 2 min or when you leave the app |
 | 17 | Value at a past time | – (information only) | Press and hold the curve |
 | 18 | Calm home settings | More → gear · AAPS settings → Calm home | – |
 | 19 | Everything else (history, automations, profiles, pod activation, objectives) | Full AAPS (bottom row, left) · More → Open full AAPS | Back from Full AAPS returns |
@@ -1215,11 +1218,11 @@ banner, the context row (on the shared opaque base), the loop line, the safety s
 | **Glass** (B) | The home widget's look: a soft low-saturation aurora on the field and one large frosted read card (radius 28) with the 72 dp number, a round frosted trend chip, the loop line and the curve on a tinted band; a second frosted card for the facts; frosted tiles for Insulin and Target. The card is top-anchored (air above 24 dp at most, X3: nothing sits low); the free room sits between the read card and the facts | a bloom inside the card behind the digits, pale-mint digits, the band in mint, the chip's mint arrow | the aurora and both cards stay | the **LOW tile** in the card (2 dp vermilion edge) / the deep-red **block** / the **grey card** |
 | **Orbit** (C) | The owner's Orbit watch face, **with its satellites** (§11.15, 30 Nov): one ring R 172 at the gutters around the SemiBold number (100 dp at R 172, §11.16) with the arrow beside it, the delta · age row under them and the 3 h curve inside the ring; four discs on the ring (COB 10 o'clock, BASAL 1, IOB 7 over Insulin, TARGET / TT 5 over Target) in the watch's ball look; the facts are a foot line (active insulin, the last bolus, the TT's source and end); Insulin and Target are outline pills with a sphere well | the highlight on the rim at 10:30, pale-mint digits; IOB lit blue, BASAL slate-blue, COB sand from 5 g, a TT violet | the ring, the discs and their values stay, without light | the ring **closes** (3 dp vermilion, every disc a dark well) / URGENT LOW: the compact form with Family's block, the disc row, the curve / the ring is **dashed** (or the struck grey number in the compact form); under an URGENT banner or where the ring does not fit, the compact form (line 1, a row of four discs, the curve) |
 
-Under an URGENT banner each calm device steps back first (Halo's compact ring, Glass's compact card, Orbit's dark lens,
-then the compact number); LOW, URGENT LOW and the old-data forms are safety shapes and stay. Halo's and Orbit's LOW and
-URGENT LOW give way to Family's tile or block (the same safety shape, at Family's size) when the ring would draw the
-digits smaller than Family's (§11.14). No design can change a
-safety tone (`CalmStyle.colorsFor`, `CalmStyleTest`).
+Under an URGENT banner each calm device steps back first (Halo's compact ring, Glass's compact card, Orbit's compact
+form with its disc row, then the compact number); LOW, URGENT LOW and the old-data forms are safety shapes and stay.
+Halo's and Orbit's LOW and URGENT LOW give way to Family's tile or block (the same safety shape, at Family's size)
+when the ring would draw the digits smaller than Family's (§11.14). No design can change a safety tone
+(`CalmStyle.colorsFor`, `CalmStyleTest`).
 
 ### 11.13 Carbs needed: OK, and the panel nits (29 Nov)
 
@@ -1388,9 +1391,10 @@ the loop, the pump or the watch. Commit "Calm home 1609: review fixes".
   phone). `BasalNowTest` checks every fixture's disc against the basal state too: a zero state shows 0 (stopped or a
   temp under 0,05 U/h), a high or quiet temp its rate, a stopped pump "0".
 - **§7 in Orbit (safety F2, option b).** The IOB disc sits at 7 o'clock, above the context row; in a LOW the order was
-  IOB disc, LOW row, last bolus, Insulin. The foot line now starts with "Active insulin 1,25 U" ("–" until AAPS has a
-  value; a tap opens the IOB split, as the facts row), then the last bolus: active insulin and the last bolus stand
-  directly above Insulin in every state, as in Family. The disc stays (the watch's satellite).
+  IOB disc, LOW row, last bolus, Insulin. The foot line now starts with "IOB 1,25 U" (the disc's own caption, short
+  enough to share one line with the last bolus where both fit; "–" until AAPS has a value; a tap opens the IOB split,
+  as the facts row), then the last bolus: active insulin and the last bolus stand directly above Insulin in every
+  state, as in Family. The disc stays (the watch's satellite).
 - **The number like the watch (review F4).** SemiBold (the watch's tf600), clamp(0,58 R, 64, 100) dp, 100 at R 172 (was
   Light, R/2 up to 84); its cap centre 0,44 R above the ring's centre. It gets smaller only where its cap would come
   within 2 dp of the upper discs or the unit's widest value ("88,8" / "888") with the arrow would reach within 8 dp of
@@ -1413,3 +1417,57 @@ the loop, the pump or the watch. Commit "Calm home 1609: review fixes".
 - **Cleanup (design item 2, 5).** The lens hero's code (moon, socket, the words in caps, the facts strip and the curve's
   bleed) is gone; C only ever draws `OrbitRingHero`. The discs' text fit searches its 1 dp steps by halves and is keyed
   on the texts only (about 5 fits instead of up to 22).
+
+### 11.17 Build 1609 (30 Nov): from the phone back to the design
+
+Build 1608 (the four designs with §11.13–11.14) ran on the maintainer's phone, the S24 of §4.1 (747 dp at 450 dpi,
+gesture navigation, the phone's own system font). Its renders had passed; the phone showed five things they had not.
+Build 1609 answers them. It is display only, inside `:kusi:calmhome`: no dosing, SMB/AutoISF, limit, loop timing,
+pump, watch or core change, and no new setting or core hook. Commits "Calm home: arrow air, bottom row margin, measured
+chip labels, no empty band", "Calm home: Orbit with satellites like the watch" and "Calm home 1609: review fixes".
+
+**The owner's five points on 1608, and why they happened**
+
+| # | On the phone (in short) | Root cause | In 1609 |
+|---|---|---|---|
+| 1 | Halo: the arrow under the glucose is too close | The arrow sat 0,39 R under the ring's centre and at least 4 dp under the digits (Orbit 6 dp): its ink only about 11 dp under the comma's tail | 0,445 R and at least 10 dp: its ink about 28 dp under the baseline, 17 dp under the comma's tail. Orbit's arrow sits beside the number, as on the watch (§11.15–11.16) |
+| 2 | Full AAPS and More too close to the buttons above | The drawn 36 dp pills sat 6 dp under Insulin and Target; 6 dp lower, they ended flush on the navigation bar | 32 dp pills (the notes chip's height) in the same 48 dp targets: 12 dp under Insulin and Target, 4 dp over the screen's edge. A taller row was tried first; it took room the tightest frames need (§11.16). `CalmBottomRowTest` checks the margins in all four designs |
+| 3 | "Can we do the Orbit closer to the watch?", with IOB and the rest in the satellites, and the temp target | – | Orbit with satellites (§11.15) and its review fixes (§11.16); in short below |
+| 4 | "Full AAPS" cut at its end, in every design | The bottom row measured its labels with a bare 13 sp style, while the chips drew them in the app's Material text style (0,5 sp tracking per letter, in the phone's font), so the row chose the 104 dp pair and the label overflowed it. The Robolectric renders have no Material theme, so they never showed it | Full AAPS, More, the notes chip and the status capsule measure their labels in the style they are drawn in. `CalmWideFontTest` runs Calm home in the app's text setup, with extra tracking as a stand-in for a wider system font, at 384 dp, font 1,0 and 1,3, English and German, in all four designs: nothing cut, each label one whole line in its chip, Orbit's ball texts fit at their floors |
+| 5 | An empty band above the "Carbs needed" card | The middle reserved the full curve in pixels (309 px for 110 dp at 450 dpi), but the curve tested its size in dp (109,87 < 110), fell back to its summary line and drew it in the full curve's box: about 95 dp stayed empty | Both use the same test in pixels (`CurveMetrics.fullMinPx`); a summary with enough room becomes the plot again, else the room goes to the air |
+
+**New frames.** The S24 (747 dp at 450 dpi) in the app's text style, in every design: `S1_s24_747`, `S19_s24_747`,
+`S19p_s24_747_carbs_zero_temp_tt` (a busy state, synthetic) and, with AAPS's forecast on, `S1f_s24_747_forecast`,
+`S19pf_s24_747_forecast_carbs_tt` and `S8bf_s24_747_forecast_tt`. `COMPARE.png` now has 13 rows, the last three on the
+S24. Every frame is rendered from the code with synthetic data (`renders/redesign/`, an INDEX.md per design).
+
+**Orbit in short** (§11.15–11.16). One ring, as on the Orbit watch face: R 172 on the S24, the SemiBold number
+(100 dp) with its arrow beside it, the delta · age row under it and the 3 h curve inside the ring. Four balls sit on
+the ring in the watch's ball look: **COB** and **BASAL** (what the pump delivers now, in the Loop sheet's order) at the
+top, **IOB** over Insulin and **TARGET** over Target, which turns violet and says **TT** while a temp target runs.
+They are lit only with the number; in a LOW the ring closes and every ball becomes a quiet dark well with its value in
+text; no ball ever takes a safety tone, and a value AAPS does not know yet is "–", never "0". URGENT LOW, an URGENT
+banner or a screen without room give the compact form: line 1, a row of four balls, the curve. A tap on IOB opens the
+IOB split, on BASAL the Loop sheet, on TARGET the Target sheet; COB has none. The foot line "IOB 1,25 U · Last bolus
+1,0 U · 42 min" keeps active insulin and the last bolus directly above Insulin (§7). It differs from the watch on
+purpose: the Loop stays in the status row (no LOOP ball), IOB and TARGET sit over the buttons they belong to, TARGET is
+always there, and there are no progress arcs and no bolus ball.
+
+**The panel.** Five personas judged the 1609 renders: simulated personas (AI), not real people; not a clinical or
+usability study. Orbit was judged in full; Family, Halo and Glass on the S24 frames and the contact sheet, where 1609
+changed them (their safety frames passed in the panel of 1608).
+
+| | Orbit | Family | Halo | Glass |
+|---|---|---|---|---|
+| Mean confidence / ease / calm (1–10) | 8,2 / 7,7 / 8,3 | 7,7 / 7,8 / 7,9 | 7,9 / 7,9 / 7,9 | 7,7 / 7,9 / 7,6 |
+| Picks | 3 | – | – | 2 |
+
+The gate passed in every design: no critical misreading, no must-fix, no score below 7. On the renders the five
+points are fixed; how they feel on the phone, in its own font, is the owner's to judge, since the renders draw Roboto
+(`CalmWideFontTest` covers a wider font in code). Open, not blocking (the owner's call): Orbit's foot line says "IOB",
+not "Active insulin" (two personas would prefer the plain words; the watch says IOB too, and "Active insulin" on its
+own line cost the tightest German frames their banner text); the lit BASAL ball is the brightest of the four; the foot
+line wraps by width, not at its " · "; the compact balls are tight; and Orbit's stations differ from the watch's, on
+purpose (above).
+
+**On the phone.** Build 1609 has run on the maintainer's phone since 30 November.
