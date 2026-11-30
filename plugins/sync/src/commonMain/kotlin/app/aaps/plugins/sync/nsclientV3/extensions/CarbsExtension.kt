@@ -22,7 +22,10 @@ fun NSCarbs.toCarbs(): CA =
 
 fun CA.toNSCarbs(): NSCarbs =
     NSCarbs(
-        eventType = if (amount < 12) EventType.CARBS_CORRECTION else EventType.MEAL_BOLUS,
+        // KUSI: ns-bolus - upstream: `if (amount < 12) CARBS_CORRECTION else MEAL_BOLUS`. A bolus is "Meal Bolus"
+        // too, and Nightscout v3 takes two documents with the same date and eventType for one: carbs stamped
+        // at the millisecond of their bolus replaced the insulin document. Carbs never share a bolus eventType.
+        eventType = EventType.CARBS_CORRECTION,
         isValid = isValid,
         date = timestamp,
         utcOffset = T.msecs(utcOffset).mins(),

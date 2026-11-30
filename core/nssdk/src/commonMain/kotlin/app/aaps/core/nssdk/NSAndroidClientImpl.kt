@@ -16,6 +16,7 @@ import app.aaps.core.nssdk.localmodel.entry.NSMbgV3
 import app.aaps.core.nssdk.localmodel.entry.NSSgvV3
 import app.aaps.core.nssdk.localmodel.food.NSFood
 import app.aaps.core.nssdk.localmodel.treatment.CreateUpdateResponse
+import app.aaps.core.nssdk.localmodel.treatment.NSCarbs
 import app.aaps.core.nssdk.localmodel.treatment.NSTreatment
 import app.aaps.core.nssdk.mapper.toCalibrationMbg
 import app.aaps.core.nssdk.mapper.toLocal
@@ -452,7 +453,10 @@ class NSAndroidClientImpl(
         // following cannot be updated
         nsTreatment.utcOffset = null
         nsTreatment.date = null
-        val remoteTreatment = nsTreatment.toRemoteTreatment() ?: throw InvalidFormatNightscoutException("Invalid format")
+        val remoteTreatment = (nsTreatment.toRemoteTreatment() ?: throw InvalidFormatNightscoutException("Invalid format"))
+            // KUSI: ns-bolus - eventType cannot be updated either, and carbs stored as "Meal Bolus" by an older
+            // build are "Carb Correction" now: stating it would get the whole PATCH refused (400).
+            .let { if (nsTreatment is NSCarbs) it.copy(eventType = null) else it }
         val identifier = remoteTreatment.identifier ?: throw InvalidFormatNightscoutException("Invalid format")
         val response =
             if (nsTreatment.isValid) api.updateTreatment(remoteTreatment, identifier)
