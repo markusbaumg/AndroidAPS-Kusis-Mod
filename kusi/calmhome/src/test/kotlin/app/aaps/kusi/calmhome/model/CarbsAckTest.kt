@@ -176,7 +176,7 @@ class CarbsAckTest {
     fun `the OK touches nothing else - the same state as without the carbs request but the row and the light`() {
         val with = CalmStateMapper.map(later(5))
         val without = CalmStateMapper.map(later(5).copy(carbsAck = null))
-        assertWithMessage("only the row differs").that(with.copy(context = without.context)).isEqualTo(without)
+        assertWithMessage("only the row differs").that(with.copy(context = without.context, rawContext = without.rawContext, hidden = without.hidden)).isEqualTo(without)
         assertThat(CalmTimers.thresholds(later(5))).contains(now + CarbsAck.HOLD_MS)
     }
 

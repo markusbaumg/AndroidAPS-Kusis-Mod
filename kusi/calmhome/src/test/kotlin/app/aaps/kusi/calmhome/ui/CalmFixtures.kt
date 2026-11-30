@@ -231,7 +231,8 @@ object CalmFixtures {
             SheetFixture(f01.copy(name = "02s_home_buttons")),
             SheetFixture(f01.copy(name = "06a_insulin_menu"), CalmSheet.INSULIN),
             SheetFixture(f06d),
-            SheetFixture(byName.getValue("03_urgent_low_night").copy(name = "06e_lock_sheet_low"), CalmSheet.INSULIN_LOCK),
+            // owner, 30 Nov 2026: Insulin is not locked in a low; its menu warns
+            SheetFixture(byName.getValue("03_urgent_low_night").copy(name = "06e_insulin_menu_low"), CalmSheet.INSULIN),
             SheetFixture(byName.getValue("04_no_glucose_20min").copy(name = "06f_insulin_menu_dialogs_only"), CalmSheet.INSULIN),
             SheetFixture(f05p),
             SheetFixture(f05.copy(name = "05_target_lock_sheet"), CalmSheet.TARGET_LOCK),
@@ -308,8 +309,7 @@ object CalmFixtures {
         onSensorInsert = { sent += "sensor_insert" },
         onScenes = { sent += "scenes" },
         onProfile = { sent += "profile" },
-        onCalmSettings = { sent += "settings" },
-        onIobInfo = { sent += "iob" }
+        onCalmSettings = { sent += "settings" }
     )
 
     /** Step 4 and 5 renders: the sheet, the curve range, the More data */

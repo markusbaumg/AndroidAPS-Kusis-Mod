@@ -128,6 +128,7 @@ class CalmShipRenderTest {
         CalmSheet.GLANCE       -> SheetTags.GLANCE
         CalmSheet.LOOP         -> SheetTags.LOOP
         CalmSheet.LEGEND       -> SheetTags.LEGEND
+        CalmSheet.INSULIN_FLOW -> app.aaps.kusi.calmhome.ui.insulin.FlowTags.SHEET
     }
 
     private fun run(set: String, height: Int, locale: Locale, theme: Theme, font: Float, screens: List<ShipFixtures.Screen>) {

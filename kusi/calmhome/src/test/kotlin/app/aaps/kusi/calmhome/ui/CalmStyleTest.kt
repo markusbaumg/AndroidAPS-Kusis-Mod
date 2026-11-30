@@ -28,7 +28,7 @@ class CalmStyleTest {
     }
 
     @Test
-    fun `Family's slots are today's look - glass controls, plain facts, the curve to 220 dp, the 64 dp number`() {
+    fun `Family's slots are today's look - glass controls, plain facts, the curve to 260 dp, the 64 dp number`() {
         val f = CalmStyles.FAMILY
         assertThat(f.control).isEqualTo(ControlStyle(radius = CalmSize.BUTTON_RADIUS, material = ControlMaterial.GLASS))
         assertThat(f.capsule.radius).isEqualTo(CalmSize.CAPSULE_RADIUS)
@@ -39,7 +39,12 @@ class CalmStyleTest {
         assertThat(f.chips.radius).isEqualTo(16.dp)
         assertThat(CalmSize.PAIR_CHIP).isEqualTo(32.dp)
         assertThat(f.facts).isEqualTo(FactsStyle.PLAIN)
-        assertThat(f.curve.valueMax).isEqualTo(220.dp)
+        // facts compact (30 Nov 2026): the freed height goes to the curve; the shared constant stays 220
+        assertThat(f.curve.valueMax).isEqualTo(260.dp)
+        assertThat(CurveMetrics.VALUE_MAX).isEqualTo(220.dp)
+        assertThat(CalmStyles.HALO.curve.valueMax).isEqualTo(180.dp)
+        assertThat(CalmStyles.GLASS.curve.valueMax).isEqualTo(330.dp)
+        assertThat(CalmStyles.ORBIT.curve.valueMax).isEqualTo(180.dp)
         assertThat(f.readGroup).isEqualTo(ReadGroup.Stacked(CalmFit.AIR_ABOVE_SHARE))
         assertThat(f.hero.size).isEqualTo(64.dp)
         assertThat(f.hero.compact).isEqualTo(56.dp)

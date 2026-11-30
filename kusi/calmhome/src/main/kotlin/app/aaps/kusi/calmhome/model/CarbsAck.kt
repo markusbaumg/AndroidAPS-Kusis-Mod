@@ -24,7 +24,8 @@ import app.aaps.kusi.widget.WidgetLogic.Freshness
  * | 4 | AAPS stopped asking (carbsReq 0): its next request is a new one         | [Back.REQUEST_ENDED] |
  * | 5 | [HOLD_MS] (30 min) have passed since the OK (or the clock went back by more than [CLOCK_SLACK_MS]) | [Back.TIME] |
  *
- * LOW and URGENT LOW rows ([ContextRow.Low]) never carry the OK and win the slot over the carbs row anyway; once glucose
+ * LOW and URGENT LOW rows ([ContextRow.Low]) never carry this OK (they have their own, a separate dismissal with its own
+ * return rules: [RowDismiss], CHANGE 3) and win the slot over the carbs row anyway; once glucose
  * was low, the ack is gone for good ([keep]), so a carbs request after the low shows its row again. After a carbs entry
  * the row shows again as soon as AAPS asks for carbs again.
  */

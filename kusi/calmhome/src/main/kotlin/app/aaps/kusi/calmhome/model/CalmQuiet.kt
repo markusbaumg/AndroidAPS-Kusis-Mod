@@ -56,8 +56,11 @@ object CalmQuiet {
         else                     -> true
     }
 
-    /** Nothing on the screen says something is wrong: no banner, and no row, or only a row that is not abnormal */
-    fun calm(state: CalmHomeState): Boolean = state.banner == null && !rowCarriesFoot(state.context)
+    /**
+     * Nothing says something is wrong: no banner, and no row, or only a row that is not abnormal. The raw row (CHANGE 3):
+     * a hidden LOW still is not calm, so its foot line moves under the number ([linePlace]) instead of vanishing
+     */
+    fun calm(state: CalmHomeState): Boolean = state.banner == null && !rowCarriesFoot(state.rawRow)
 
     /**
      * Where [CalmHomeState.loopLine] is drawn:
@@ -67,7 +70,7 @@ object CalmQuiet {
      * - none for "Pump: temp basal … · then normal basal" ([LoopLine.PumpNow]) while no insulin flows: in the window
      *   where AAPS has posted the pod fault but the running mode has not switched yet, it would contradict the banner's
      *   "insulin stopped" (safety review minor 1);
-     * - in the context row when its row carries a foot line;
+     * - in the context row when the row shown carries a foot line (a hidden row's line goes under the number);
      * - else under the number (open loop, LGS, loop disabled, a mode behind a running bolus).
      */
     fun linePlace(state: CalmHomeState): LinePlace {

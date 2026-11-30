@@ -132,7 +132,8 @@ class CalmStateMapperShipTest {
         assertThat(s.loopLine).isNull()
         assertThat(s.capsule.pod!!.problem).isEqualTo(PodProblem.NOT_REACHED)
         assertThat(s.rowStates).containsAtLeast(SafetyState.ROW_PUMP_NOT_REACHED, SafetyState.ROW_LOW, SafetyState.ROW_CARBS)
-        assertThat(s.insulin).isEqualTo(InsulinAvailability.Locked(InsulinLock.LOW))
+        // owner, 30 Nov 2026: no LOW lock; the pod not reached keeps "AAPS dialogs only"
+        assertThat(s.insulin).isEqualTo(InsulinAvailability.DialogsOnly(DialogsOnlyReason.PUMP_NOT_REACHED))
     }
 
     @Test

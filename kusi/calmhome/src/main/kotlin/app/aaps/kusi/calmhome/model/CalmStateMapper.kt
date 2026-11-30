@@ -5,6 +5,8 @@ import app.aaps.core.data.model.TTPreset
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
+import app.aaps.kusi.calmhome.model.insulin.InsulinFlowFacts
+import app.aaps.kusi.calmhome.model.insulin.PenLocks
 import app.aaps.kusi.widget.LockWidgetLogic
 import app.aaps.kusi.widget.WidgetLogic
 import app.aaps.kusi.widget.WidgetLogic.BasalState
@@ -107,7 +109,24 @@ data class CalmInput(
      */
     val carbsEntries: Set<Long>? = null,
     /** For the OK ([CarbsAck.lastLowAt]): the newest reading below LOW in the host's 3 h of readings, null = none */
-    val lastLowAt: Long? = null
+    val lastLowAt: Long? = null,
+    /**
+     * Facts compact (30 Nov 2026): the IOB card's split, U, read with the stock IOB dialog's two calls
+     * (`calculateIobFromBolus().round().iob`, `calculateIobFromTempBasalsIncludingConvertedExtended().round().basaliob`);
+     * null = unknown (the card leaves the split out). Display only.
+     */
+    val iobBolus: Double? = null,
+    val iobBasal: Double? = null,
+    /**
+     * Swipe to dismiss (CHANGE 3, [RowDismiss]): the owner's dismissals (in memory, the host's RowDismissStore; the
+     * CARBS kind is [carbsAck]), whether each still holds is [RowDismiss]'s rule
+     */
+    val dismissals: Map<RowDismiss.Kind, RowDismiss.Dismissal> = emptyMap(),
+    /** The stock eat reminder's start and end (EatReminderState), for its dismissal's return rules; null = none */
+    val eatReminderStartedAt: Long? = null,
+    val eatReminderEndsAt: Long? = null,
+    /** The host's readings of the last [RECENT_READINGS_MS] (time, mg/dL): a LOW dismissal's "lowest since" */
+    val recentReadings: List<CurvePoint> = emptyList()
 )
 
 /**
@@ -165,6 +184,12 @@ object CalmStateMapper {
         else                     -> GlucoseRange.IN_RANGE
     }
 
+    /**
+     * An old reading (12 min or older) under 54 mg/dL (3,0 mmol/L): its range stays LOW ([lastRange], its trend is old),
+     * but its row cannot be swiped away, like URGENT LOW (owner, 30 Nov 2026; dosing review R9-2). Display only
+     */
+    fun lastUrgent(bgMgdl: Double?, fresh: Boolean): Boolean = !fresh && bgMgdl != null && bgMgdl < LockWidgetLogic.URGENT_LOW_MGDL
+
     /** A pod fault the driver posted (OMNIPOD_POD_FAULT): the pod delivers nothing until a new pod is active */
     fun podFault(i: CalmInput): Boolean = i.notes.any { it.id in POD_FAULT_IDS }
 
@@ -174,6 +199,28 @@ object CalmStateMapper {
      * a fault ("Change the pod" would invite discarding a working pod).
      */
     fun podSuspended(i: CalmInput): Boolean = !podFault(i) && (i.pumpSuspended || i.mode == RM.Mode.SUSPENDED_BY_PUMP)
+
+    /** The host keeps this much of its readings in [CalmInput.recentReadings] (a LOW dismissal holds 15 min at most) */
+    const val RECENT_READINGS_MS = 20 * 60_000L
+
+    /** The loop's words for [i] (one place, the mapper and [RowDismiss.Now] read the same mode row) */
+    private fun loopWords(i: CalmInput, freshness: Freshness = freshness(i), loopAge: Long? = LoopWords.loopAgeMinutes(i.aps, i.lastLoopRun, i.now)) =
+        LoopWords.describe(
+            LoopWords.Input(
+                now = i.now,
+                aps = i.aps,
+                mode = i.mode,
+                modeEndsAt = i.modeEndsAt,
+                pumpSuspended = i.pumpSuspended,
+                loopAgeMin = loopAge,
+                freshness = freshness,
+                basal = i.basal,
+                tempBasal = i.tempBasal
+            )
+        )
+
+    /** The mode row of [i] (paused, disconnected, clock-change pause, super bolus), null = none */
+    fun modeRow(i: CalmInput): ContextRow.ModeRow? = loopWords(i).modeRow
 
     fun map(i: CalmInput): CalmHomeState {
         val freshness = freshness(i)
@@ -191,19 +238,7 @@ object CalmStateMapper {
         val quality = if (fresh) i.bgQuality else BgQuality.OK
         val runningTt = TargetRules.running(i.tt, i.now)
         val loopAge = LoopWords.loopAgeMinutes(i.aps, i.lastLoopRun, i.now)
-        val loop = LoopWords.describe(
-            LoopWords.Input(
-                now = i.now,
-                aps = i.aps,
-                mode = i.mode,
-                modeEndsAt = i.modeEndsAt,
-                pumpSuspended = i.pumpSuspended,
-                loopAgeMin = loopAge,
-                freshness = freshness,
-                basal = i.basal,
-                tempBasal = i.tempBasal
-            )
-        )
+        val loop = loopWords(i, freshness, loopAge)
         // A pod fault posted by the driver stops the loop segment too, even before the running mode follows
         // SF2 / S16: doubled readings make AAPS limit the loop to low glucose suspend; the capsule shows that ring
         val doubled = quality == BgQuality.DOUBLED && loop.segment.glyph == LoopGlyph.RING
@@ -236,7 +271,12 @@ object CalmStateMapper {
         // review F1: while the OK holds, the loop's re-posted CARBS_REQUIRED (each run while carbs are required) does not
         // bring the notes chip back; AAPS's list and More → Notifications keep it (display only)
         val chipNotes = if (carbsAcked) i.notes.filter { it.id != NotificationId.CARBS_REQUIRED } else i.notes
-        val context = ContextSlot.pick(
+        // CHANGE 3: the dismissals that hold now; the raw row (before any of them) is what the light, the locks, the facts
+        // and the folds read; only the slot, the loop line's place and More read the shown one (RowDismiss)
+        val dismissNow = if (i.dismissals.isEmpty()) null else RowDismiss.Now.of(i, loop.modeRow)
+        val held = dismissNow?.let { n -> i.dismissals.values.filter { RowDismiss.hides(it, n) } }.orEmpty()
+        val hidden = held.mapTo(mutableSetOf()) { it.kind }
+        val slotInput = (
             ContextSlot.Input(
                 bolus = manualBolus?.let { ContextRow.BolusRunning(it.delivered, it.total, it.percent, bolusPhase(it)) },
                 bolusDone = if (manualBolus == null) bolusDone(i) else null,
@@ -247,6 +287,7 @@ object CalmStateMapper {
                 pumpUnreachable = pumpUnreachable,
                 range = range,
                 glucoseOld = !fresh,
+                lastUrgent = lastUrgent(bg, fresh),
                 glucoseAgeMin = if (bg == null) null else glucoseAge,
                 carbsReq = i.carbsReq,
                 eatReminder = i.eatReminder,
@@ -260,7 +301,9 @@ object CalmStateMapper {
                 banner = banner?.kind,
                 carbsAcked = carbsAcked
             )
-        )
+            )
+        val rawContext = ContextSlot.pick(slotInput)
+        val context = if (hidden.isEmpty()) rawContext else ContextSlot.pick(slotInput, hidden)
         // De-duplicated: the row states the mode, so no loop line. A mode row that lost the slot to a higher row
         // becomes the loop line, and so does a stalled loop: the loop state is never hidden (§7).
         // Re-panel 1603: while the pod is not reached and the banner or the row says what it runs, the basal line ("Loop is
@@ -269,12 +312,14 @@ object CalmStateMapper {
         // does not repeat it either, but only where the screen also says the loop part of that line in words: a stalled
         // loop under the "Loop not running" banner (its row gave the slot to "Pod not reached since …"), a loop that
         // waits for glucose under the row "No glucose · The loop is not acting on old data" or the missed-readings banner.
-        val pumpRunsShown = banner?.pumpRuns != null || context is ContextRow.PumpNotReached
+        // CHANGE 3: said once reads the raw row (a dismissal never changes what the loop line says), except a hidden mode
+        // row: its line moves under the number ("Loop paused by you until 15:32"), it never vanishes
+        val pumpRunsShown = banner?.pumpRuns != null || rawContext is ContextRow.PumpNotReached
         val loopStallSaid = banner?.kind == BannerKind.LOOP_NOT_RUNNING
-        val loopWaitSaid = context is ContextRow.NoGlucose || banner?.kind == BannerKind.NO_READINGS
+        val loopWaitSaid = rawContext is ContextRow.NoGlucose || banner?.kind == BannerKind.NO_READINGS
         val line: LoopLine? = when {
             loop.modeRow != null && context != loop.modeRow -> LoopLine.Mode(loop.modeRow)
-            loop.notRunning && context !is ContextRow.LoopNotRunning -> LoopLine.PumpNow(i.tempBasal).takeUnless { pumpRunsShown && loopStallSaid }
+            loop.notRunning && rawContext !is ContextRow.LoopNotRunning -> LoopLine.PumpNow(i.tempBasal).takeUnless { pumpRunsShown && loopStallSaid }
             pumpRunsShown && (loop.line is LoopLine.AddingInsulin || loop.line is LoopLine.StoppedBasal || loop.line is LoopLine.LoweredBasal) -> null
             pumpRunsShown && loop.line is LoopLine.PumpNow && loopWaitSaid -> null
             else -> loop.line
@@ -312,6 +357,10 @@ object CalmStateMapper {
             meta = meta,
             loopLine = line,
             context = context,
+            rawContext = rawContext,
+            hidden = held + listOfNotNull(
+                i.carbsAck?.takeIf { carbsAcked }?.let { RowDismiss.Dismissal(RowDismiss.Kind.CARBS, it.at, RowDismiss.Snapshot.Carbs(it), RowDismiss.Name.CARBS_NEEDED) }
+            ),
             facts = Facts(
                 iob = i.iob,
                 iobKnown = i.iobKnown,
@@ -321,12 +370,15 @@ object CalmStateMapper {
                 lastBolus = i.lastBolus,
                 bolusRunningTotal = manualBolus?.total,
                 bolusStarting = manualBolus?.let { bolusPhase(it) == BolusPhase.STARTING } == true,
-                bolusUnconfirmed = (context as? ContextRow.BolusDone)?.takeIf { it.delivered == null }?.planned,
+                bolusUnconfirmed = (rawContext as? ContextRow.BolusDone)?.takeIf { it.delivered == null }?.planned,
                 target = i.target,
                 targetActive = i.targetActive,
                 tt = runningTt,
                 profileText = i.profileText?.takeIf { it.isNotBlank() },
-                carbsTrace = i.lastCarbs?.takeIf { it.grams > 0 && it.at <= i.now + 60_000L && i.now - it.at < CARBS_TRACE_MS }
+                carbsTrace = i.lastCarbs?.takeIf { it.grams > 0 && it.at <= i.now + 60_000L && i.now - it.at < CARBS_TRACE_MS },
+                iobBolus = i.iobBolus,
+                iobBasal = i.iobBasal,
+                thenTarget = i.profileTargetMgdl?.takeIf { runningTt != null }?.let { WidgetLogic.glucose(it, i.mmol) }
             ),
             showForecast = showForecast,
             viewingOnly = i.viewingOnly,
@@ -335,6 +387,15 @@ object CalmStateMapper {
             notesImportant = chipNotes.any { it.level == NotificationLevel.IMPORTANT || it.level == NotificationLevel.URGENT },
             insulin = InsulinRules.availability(i, range, podFault, loopAge, podSuspended),
             justBolused = InsulinRules.justBolused(i),
+            // KUSI: insulin flow. The reading and the pen record's locks (PenLocks: without the five "pump cannot deliver" locks)
+            flow = InsulinFlowFacts(
+                bgMgdl = i.bgMgdl,
+                bgTimestamp = i.bgTimestamp,
+                deltaMgdl = i.deltaMgdl,
+                mmol = i.mmol,
+                bgQuality = i.bgQuality,
+                penAvailability = PenLocks.availability(i, range, loopAge)
+            ),
             loopAgeMin = loopAge,
             target = TargetState(
                 availability = TargetRules.availability(i.viewingOnly, i.ttAllowed, podFault, runningTt, podSuspended),

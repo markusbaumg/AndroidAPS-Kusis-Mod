@@ -29,7 +29,7 @@ at Family's size; S14, S16).
 | `S1a_reading_8min.png` | S1 with the reading 8 min old: "8 min ago" inside the ring (P2) | open | unlit (age) |
 | `S1n_in_range_night.png` | S1 at night: the night ring tones (track `#14171C`, arc `#1F5596` → `#3FAE83`), backdrop 6 %, glow halved | open | lit |
 | `S2_above_range.png` | S2: 14,0 rising, amber digits and arc, the HIGH pill inside (ship `02_high_rising`) | open | unlit |
-| `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin locked (ship `03b`) | closed | unlit |
+| `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin not locked, its normal label (owner, 30 Nov; ship `03b`) | closed | unlit |
 | `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night palette (ship `03_urgent_low_night`) | filled | unlit |
 | `S5_no_glucose.png` | S5: no glucose for 20 min, struck grey number, "last reading 14:12" and NO DATA inside (ship `04`) | dashed | unlit |
 | `S18_no_data_45min.png` | No glucose for 45 min: "– –" inside, never the old value (review fix: it drew 7,1 at full size, unstruck) | dashed | unlit |
@@ -45,22 +45,26 @@ at Family's size; S14, S16).
 | `S10_de_f130_745.png` | S10: S6 in German at font 1,3 and 745 dp, the tightest frame; the banner keeps "Okklusion um 14:27.", the compact ring gives way (fit) | none (bare number, fit) | unlit |
 | `S1_de_f130_745.png` | S1 in German at font 1,3 and 745 dp | open | lit |
 | `S3_de_f130_745.png` | S3 in German at font 1,3 and 745 dp | closed | unlit |
-| `S4_de_f130_745.png` | S4 in German at font 1,3 and 745 dp, night | filled | unlit |
+| `S4_de_f130_745.png` | S4 in German at font 1,3 and 745 dp, night: the freed height lets the full curve in (1609: its summary line), the hero at its minimum, R 93 | filled | unlit |
 | `S5_de_f130_745.png` | S5 in German at font 1,3 and 745 dp | dashed | unlit |
 | `S7_de_f130_745.png` | S7 in German at font 1,3 and 745 dp (Stop at 48 dp) | open | unlit |
-| `S8_de_f130_745.png` | S8 in German at font 1,3 and 745 dp: the 3-line loop row and the activity target leave too little room, the open ring gives way (R2.5) | none (bare number, fit) | unlit |
+| `S8_de_f130_745.png` | S8 in German at font 1,3 and 745 dp: the 3-line loop row and the activity target; with the facts compact the open ring keeps its place (it gave way in 1609) | open | unlit |
 | `S11_de_f130_745.png` | BG frozen in German at font 1,3 and 745 dp ("FRAGLICH") | dashed | unlit |
-| `S14_de_f130_745_banner_low.png` | URGENT banner + LOW: the closed ring would draw its digits smaller than Family's, so the shared alarm form (Family's LOW tile, at Family's size) takes its place; the LOW row with KH gegessen | shared (LOW tile) | unlit |
-| `S17_de_f130_745_banner_no_readings.png` | URGENT banner + no readings at 1,3 / 745: not even the dashed ring at the floor leaves room for the curve's summary, so it takes its last step: the struck grey number, KEINE DATEN beside "letzter Wert 14:12" (as Family) | none (bare number, fit) | unlit |
+| `S14_de_f130_745_banner_low.png` | URGENT banner + LOW: with the facts compact the closed ring fits at full size (1609: the shared alarm form); the LOW row with KH gegessen | closed | unlit |
+| `S17_de_f130_745_banner_no_readings.png` | URGENT banner + no readings at 1,3 / 745: with the facts compact the dashed ring stays (1609: the struck grey number) | dashed | unlit |
 | `S12_de_f130_745.png` | Pod not reached in German at 1,3 / 745: "Pod nicht erreicht" once with what the pod runs, no "Pod öffnen" row | open (compact) | unlit |
-| `S13_de_f130_745.png` | Loop paused in German at 1,3 / 745: "Loop von dir pausiert bis 15:32" with what the pump delivers; the 3-line row leaves too little room, the open ring gives way (fit) | none (bare number, fit) | unlit |
+| `S13_de_f130_745.png` | Loop paused in German at 1,3 / 745: "Loop von dir pausiert bis 15:32" with what the pump delivers; with the facts compact the open ring keeps its place | open | unlit |
 | `S15_de_f130_745_banner_bolus.png` | URGENT banner + running bolus in German at 1,3 / 745: "Keine Glukosewerte" said once (R3: AAPS's "BZ-Werte fehlen" is not repeated under it), Stopp at 48 dp | dashed | unlit |
 | `S16_de_f130_745_banner_loop_low.png` | "Loop läuft nicht" in the banner during the LOW: the shared alarm form (Family's LOW tile) in place of the ring, so the banner keeps its whole AAPS text without the repeated title (X1: "Seit 16 min keine Loop-Entscheidung, obwohl BZ-Werte ankommen"), as in Family (checked); the LOW row keeps its slot with what the pump delivers | shared (LOW tile) | unlit |
 | `S19_carbs_needed.png` | S19: in range 5,0 falling, AAPS asks for 7 g; the "Carbs needed" row with Carbs eaten and the quiet OK puts the light out, the grey arc and knob stay | open | unlit (row) |
 | `S19n_carbs_needed_night.png` | S19 at night | open | unlit (row) |
 | `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone and the screen is calm (no row, no loop line); the number stays unlit while AAPS still asks for carbs | open | unlit (carbs) |
 | `S19c_carbs_ok_more.png` | The OK was given for 7 g ten minutes ago, AAPS now asks for 15 g (5 g or more above): the row is back, with its OK | open | unlit (row) |
-| `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and has no OK (a low is never acknowledged away) | closed | unlit (LOW) |
+| `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and its own OK (CHANGE 3: it hides the LOW row for 15 min at most), never the carbs OK | closed | unlit (LOW) |
+| `D3_carbs_hidden_undo.png` | CHANGE 3: S19 just after the OK: the 48 dp Undo strip holds the slot ("Carbs needed hidden · back by 15:02", Undo) for 6 s; AAPS's note goes only when it ends without Undo | open | unlit (carbs) |
+| `L1_low_hidden_undo.png` | CHANGE 3: S3 (LOW 3,6, 15 g) just after its OK: the strip "Low hidden · back by 14:47" with Undo; the number stays LOW | closed | unlit (LOW) |
+| `L2_low_hidden.png` | CHANGE 3: S3 after the strip: no row, the loop line under the number, the number still LOW; the row is back after 15 min, a fall of 0,5 mmol/L, URGENT LOW, lost data or 5 g more | closed | unlit (LOW) |
+| `D2_swipe_past.png` | CHANGE 3: S19 mid-swipe past 40 % (the finger still down, the last frame): the row slides, behind it eye-off and "Hide" in the row's tone | open | unlit (row) |
 | `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen under the text, both whole, the OK at least 48 dp | open | unlit (row) |
 | `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the caps caption wraps at word ends and shrinks before "NACHMITTAGSSPAZIERGANG" would split | open | lit |
 
@@ -144,3 +148,39 @@ skipped them).
 - The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
   under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
   `COMPARE.png` (renders/redesign) has S19, S19p and S19pf on the S24 as its last three rows.
+
+
+## Facts compact (30 Nov 2026, "Calm home: compact facts that light up on tap")
+
+The facts row became two quiet pills in a 48 dp zone (12 above, the 28 dp pill, 8 below; 51,6 dp at font 1,3):
+"1,25 U active" (or "1,25 U · ◇ 43 g" from 5 g of active carbs; Orbit "IOB 1,25 U") over Insulin, and over Target
+the violet TT pill "TT 7,8 · 1 h 12", "Target 5,5 · modified", or the quiet "Target 5,5" (its tap is Target's).
+A tap lights the pill and grows its card upward over the screen (nothing moves); over a row it floats with a caret.
+The card never covers row 1, the banner, the hero, the loop line, a row or the buttons (the room rule: fewer lines,
+then the 344 dp panel). The freed height goes to the curve (caps: Family 260, Halo 180, Glass 330 and the rest inside its card, Orbit 180).
+Review 1610: in Orbit a card never covers its own lit disc (with no room beside it, it floats above the disc, its
+caret on it), the lit disc has a 12 dp glow, and the TT pill reads "TT 7,8" in violet with the time left in grey.
+
+| File | State |
+|---|---|
+| `S8b_tt_running_loop_fine.png` | A temp target alone at rest: the TT pill over Target |
+| `F1_iob_open.png` | The IOB card over the curve, below the ring |
+| `F2_tt_open.png` | The TT card |
+| `F3_low_iob_open.png` | LOW: the IOB card floats above the LOW row, the closed ring stays free |
+| `F4_de_f130_745_tt_open.png` | German, 1,3, 745 dp: the TT card as the wide panel (the scene's long name) |
+| `F2_s24_747_tt_open.png` | The S24: the TT card grows from its pill |
+| `F3_s24_747_carbs_iob_open.png` | The S24: Carbs needed with OK, the IOB card floats above the row |
+
+## Swipe a warning away (30 Nov 2026, "Calm home: swipe a warning away, it comes back when it matters")
+
+Every context row that needs no action can be swiped away (left or right: past 40 % of its width, or a fling of
+1000 dp/s after 56 dp; under that it springs back), hidden with TalkBack's "Hide", or, on Carbs needed and on LOW,
+with its quiet OK left of Carbs eaten. A 48 dp Undo strip holds the slot for 6 s (or the phone's "Time to take
+action"), then the slot collapses. The row comes back when it matters (`RowDismiss`): LOW after 15 min, a further
+fall of 0,5 mmol/L (9 mg/dL), URGENT LOW, lost data or 5 g more carbs; Carbs needed as before (`CarbsAck`); the
+other rows on a change, their end or a time limit. Rows that need action (a running or finished bolus, a pod fault,
+a suspended pod, the loop not running, the pump not reached) and URGENT LOW, also as "Last reading was low", never
+move and have no OK and no Hide (the owner, 30 Nov 2026: URGENT LOW cannot be swiped away; S4 shows its row with
+Carbs eaten only). Display only: the number, the light, the locks, the facts and Insulin read the row before any
+dismissal. More lists what is hidden ("Hidden on home: Low · back by 14:47 [Show]"). New frames: D3, L1, L2 and D2
+(last, the finger stays down; the clip and fit audits skip it). S19d now shows the LOW row's own OK.

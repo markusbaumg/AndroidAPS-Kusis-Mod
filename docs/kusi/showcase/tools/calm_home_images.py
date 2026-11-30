@@ -65,7 +65,7 @@ DESIGNS = ["family", "halo", "glass", "orbit"]          # the order of the setti
 DIRS_DEFAULT = "family=.,halo=A,glass=B,orbit=C"
 # used only when the strings file has no description for a design
 DESCRIPTION_FALLBACK = {"family": "the lit number", "halo": "the watch ring", "glass": "a frosted card",
-                        "orbit": "a lit lens rim"}
+                        "orbit": "a ring with satellites, like the watch"}
 
 DESIGNS_DEFAULT = "S1_in_range"
 LIT_DEFAULT = "halo:S1_in_range,halo:S19_carbs_needed,halo:S19b_carbs_ok,halo:S19c_carbs_ok_more"
@@ -81,14 +81,14 @@ LIT = {
     "S19": ("AAPS asks for carbs", "the row offers\nCarbs eaten and OK", False, None),
     "S19b": ("After OK", "the row hides for up to 30 min,\nthe light stays out", False, "OK"),
     "S19c": ("AAPS asks for more", "5 g or more above the OK:\nthe row is back", False, "later"),
-    "S19d": ("Low", "the LOW row has no OK", False, None),
+    "S19d": ("Low", "the LOW row has its own OK", False, None),
 }
 LIT_GROUPS = {True: ("Lit", "the number glows", K.IN_RANGE), False: ("Unlit", "no glow, nothing hidden", K.MUTED)}
 
 # calm-home-safety: title and what the pump does now (or what the screen locks), in the render's own words
 SAFETY = {
-    "S3": ("Low, carbs needed", "Insulin locked"),
-    "S4": ("Urgent low at night", "Insulin locked"),
+    "S3": ("Low, carbs needed", "Insulin not locked, a tap warns"),
+    "S4": ("Urgent low at night", "Insulin not locked, a tap warns"),
     "S5": ("No glucose for 20 min", "Temp basal 0,60 U/h until 14:42"),
     "S6": ("Pod fault", "Insulin stopped"),
     "S7": ("Bolus running", "Stop in one tap"),
@@ -258,6 +258,15 @@ def caption_lines(title, sub, maxw, what, t=CAPTION):
     return lines
 
 
+def comma_break(sub, f, maxw):
+    """A description too wide for one line breaks after its first comma (Orbit's "a ring with satellites, like the
+    watch"), so no single word is left on the second line; one that fits, or has no comma, is unchanged."""
+    if not sub or f.getlength(sub) <= maxw or ", " not in sub:
+        return sub
+    head, tail = sub.split(", ", 1)
+    return head + ",\n" + tail
+
+
 def caption(img, cx, y, title, lines, t=CAPTION):
     """Title (Medium, TXT1) and up to two descriptor lines (Regular, TXT3), centred on cx."""
     K.text(img, (cx, y), title, K.font(*t[0]), K.TXT1, "ma")
@@ -346,7 +355,8 @@ def designs_image(a, dirs, desc, out):
     pw, ph = phone_size(338)
     pitch = (W - 2 * K.PAD - pw) / 3
     maxw = pitch - 24
-    lines = {d: caption_lines(d.title(), desc[d], maxw, "designs", CAPTION_LARGE) for d in DESIGNS}
+    lines = {d: caption_lines(d.title(), comma_break(desc[d], K.font(*CAPTION_LARGE[1]), maxw), maxw, "designs",
+                              CAPTION_LARGE) for d in DESIGNS}
     top = 56
     cap_y = top + ph + 26
     H = cap_y + caption_height(max(len(x) for x in lines.values()), CAPTION_LARGE) + 72

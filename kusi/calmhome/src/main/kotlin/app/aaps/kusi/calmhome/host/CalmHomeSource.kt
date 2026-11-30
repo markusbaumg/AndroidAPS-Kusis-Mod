@@ -13,6 +13,7 @@ import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.ProcessedTbrEbData
 import app.aaps.core.interfaces.iob.IobCobCalculator
+import app.aaps.core.objects.extensions.round
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -130,7 +131,10 @@ class CalmHomeSource(
         /** C32: the profile basal now, U/h, null = no profile */
         val profileBasal: Double? = null,
         /** re-panel 1603: what the active APS does on FLAT readings ([flatLoop]), null = unknown */
-        val flatLoop: FlatLoop? = null
+        val flatLoop: FlatLoop? = null,
+        /** facts compact: bolus and basal IOB as the stock IOB dialog reads them (ChipsViewModel.showIobInfo), U */
+        val iobBolus: Double? = null,
+        val iobBasal: Double? = null
     ) {
 
         companion object {
@@ -217,7 +221,11 @@ class CalmHomeSource(
             resCriticalU = preferences.get(IntKey.OverviewResCritical),
             profileBasal = profile?.getBasal(now),
             // re-panel 1603: the active APS's type only (a read), for the flat-readings row
-            flatLoop = FlatLoop.of(aps, activePlugin.activeAPS?.algorithm)
+            flatLoop = FlatLoop.of(aps, activePlugin.activeAPS?.algorithm),
+            // facts compact: the IOB card's split, the same two reads as the stock IOB dialog (ChipsViewModel.showIobInfo).
+            // Review 1610: a display-only extra, so a failure leaves the split out, never the whole screen
+            iobBolus = runCatching { iobCobCalculator.calculateIobFromBolus().round().iob }.getOrNull(),
+            iobBasal = runCatching { iobCobCalculator.calculateIobFromTempBasalsIncludingConvertedExtended().round().basaliob }.getOrNull()
         )
     }
 

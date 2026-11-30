@@ -57,7 +57,9 @@ class CalmActionsTest {
     @Test
     fun `a locked Insulin button always explains first`() {
         InsulinOpens.entries.forEach { opens ->
-            assertThat(CalmActions.insulinTap(InsulinAvailability.Locked(InsulinLock.LOW), opens, true, true)).isEqualTo(InsulinTap.LOCK_SHEET)
+            InsulinLock.entries.forEach { lock ->
+                assertThat(CalmActions.insulinTap(InsulinAvailability.Locked(lock), opens, true, true)).isEqualTo(InsulinTap.LOCK_SHEET)
+            }
         }
     }
 
@@ -74,12 +76,51 @@ class CalmActionsTest {
     }
 
     @Test
+    fun `review 1610 - in a low Insulin dialog goes through the menu (its warning), the calculator still opens directly`() {
+        val n = InsulinAvailability.Normal
+        assertThat(CalmActions.insulinTap(n, InsulinOpens.INSULIN_DIALOG, true, true, low = true)).isEqualTo(InsulinTap.MENU)
+        assertThat(CalmActions.insulinTap(n, InsulinOpens.CALCULATOR, true, true, low = true)).isEqualTo(InsulinTap.CALCULATOR)
+        assertThat(CalmActions.insulinTap(n, InsulinOpens.MENU, true, true, low = true)).isEqualTo(InsulinTap.MENU)
+        val d = InsulinAvailability.DialogsOnly(DialogsOnlyReason.GLUCOSE_OLD)
+        assertThat(CalmActions.insulinTap(d, InsulinOpens.INSULIN_DIALOG, true, true, low = true)).isEqualTo(InsulinTap.MENU)
+        // out of the low: directly, as before
+        assertThat(CalmActions.insulinTap(n, InsulinOpens.INSULIN_DIALOG, true, true, low = false)).isEqualTo(InsulinTap.ANY_AMOUNT)
+    }
+
+    @Test
     fun `a direct choice the role does not allow falls back to the menu, nothing allowed does nothing`() {
         val n = InsulinAvailability.Normal
         assertThat(CalmActions.insulinTap(n, InsulinOpens.CALCULATOR, false, true)).isEqualTo(InsulinTap.MENU)
         assertThat(CalmActions.insulinTap(n, InsulinOpens.INSULIN_DIALOG, true, false)).isEqualTo(InsulinTap.MENU)
         assertThat(CalmActions.insulinTap(n, InsulinOpens.MENU, false, false)).isEqualTo(InsulinTap.NONE)
         assertThat(CalmActions.insulinTap(InsulinAvailability.ViewingOnly, InsulinOpens.MENU, true, true)).isEqualTo(InsulinTap.NONE)
+    }
+
+    @Test
+    fun `Insulin opens the sheet only when the flow is wired in and both stock elements are allowed`() {
+        val n = InsulinAvailability.Normal
+        assertThat(CalmActions.insulinTap(n, InsulinOpens.SHEET, true, true, flowAvailable = true)).isEqualTo(InsulinTap.SHEET)
+        // dialogs only: the sheet too (it uses the dialog paths and says why at the top)
+        val d = InsulinAvailability.DialogsOnly(DialogsOnlyReason.LOOP_LATE)
+        assertThat(CalmActions.insulinTap(d, InsulinOpens.SHEET, true, true, flowAvailable = true)).isEqualTo(InsulinTap.SHEET)
+        // without the flow, or without the calculator or the insulin dialog: the menu, as for a forbidden choice
+        assertThat(CalmActions.insulinTap(n, InsulinOpens.SHEET, true, true, flowAvailable = false)).isEqualTo(InsulinTap.MENU)
+        assertThat(CalmActions.insulinTap(n, InsulinOpens.SHEET, false, true, flowAvailable = true)).isEqualTo(InsulinTap.MENU)
+        assertThat(CalmActions.insulinTap(n, InsulinOpens.SHEET, true, false, flowAvailable = true)).isEqualTo(InsulinTap.MENU)
+        // a lock explains first, viewing only does nothing
+        assertThat(CalmActions.insulinTap(InsulinAvailability.Locked(InsulinLock.POD_FAULT), InsulinOpens.SHEET, true, true, true)).isEqualTo(InsulinTap.LOCK_SHEET)
+        assertThat(CalmActions.insulinTap(InsulinAvailability.ViewingOnly, InsulinOpens.SHEET, true, true, true)).isEqualTo(InsulinTap.NONE)
+    }
+
+    @Test
+    fun `merge r16 - in a low the sheet still opens directly (its own screens show the low warning), Insulin dialog goes through the menu`() {
+        val n = InsulinAvailability.Normal
+        assertThat(CalmActions.insulinTap(n, InsulinOpens.SHEET, true, true, flowAvailable = true, low = true)).isEqualTo(InsulinTap.SHEET)
+        val d = InsulinAvailability.DialogsOnly(DialogsOnlyReason.GLUCOSE_OLD)
+        assertThat(CalmActions.insulinTap(d, InsulinOpens.SHEET, true, true, flowAvailable = true, low = true)).isEqualTo(InsulinTap.SHEET)
+        // without the flow the sheet choice falls back to the menu, low or not
+        assertThat(CalmActions.insulinTap(n, InsulinOpens.SHEET, true, true, flowAvailable = false, low = true)).isEqualTo(InsulinTap.MENU)
+        assertThat(CalmActions.insulinTap(n, InsulinOpens.INSULIN_DIALOG, true, true, flowAvailable = true, low = true)).isEqualTo(InsulinTap.MENU)
     }
 
     // ---------------------------------------------------------------- Target (step 3)

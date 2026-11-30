@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.MultiContentMeasurePolicy
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -305,14 +306,20 @@ internal fun OrbitRingHero(
     caption: String,
     onGlance: (() -> Unit)?,
     urgentLow: Boolean,
-    onIobInfo: (() -> Unit)?,
+    onIobDisc: (() -> Unit)?,
     onTarget: (() -> Unit)?,
     onBasal: (() -> Unit)?,
     summaryHeight: Int,
     curveValueMax: Dp,
     curve: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    onDigitsPlaced: ((LayoutCoordinates) -> Unit)? = null
+    onDigitsPlaced: ((LayoutCoordinates) -> Unit)? = null,
+    /** facts compact (§3.1): a running TT's disc toggles the TT card; null = the Target action, as without a TT */
+    onTtDisc: (() -> Unit)? = null,
+    /** facts compact: the disc whose card is open: its rim and a 12 dp glow light in the card's accent */
+    litDisc: DiscStation? = null,
+    /** facts compact: the number block and the lower discs are protected from the cards ([FactsBounds]) */
+    bounds: FactsBounds? = null
 ) {
     val f = LocalCalmFormat.current
     val density = LocalDensity.current
@@ -348,18 +355,25 @@ internal fun OrbitRingHero(
             with(density) { (CalmSize.PILL_PAD_V * 2).roundToPx() } else 0
         max(line, pill)
     }
+    val ttRunning = discs.any { it.station == DiscStation.TARGET && it.tt != null }
+    val showDetails = stringResource(R.string.kusi_calm_a11y_show_details)
+    val hideDetails = stringResource(R.string.kusi_calm_a11y_hide_details)
     val labels = mapOf(
-        DiscStation.IOB to stringResource(R.string.kusi_calm_a11y_iob_info),
-        DiscStation.TARGET to stringResource(R.string.kusi_calm_a11y_disc_target_tap),
+        DiscStation.IOB to if (litDisc == DiscStation.IOB) hideDetails else showDetails,
+        DiscStation.TARGET to if (ttRunning && onTtDisc != null) (if (litDisc == DiscStation.TARGET) hideDetails else showDetails) else stringResource(R.string.kusi_calm_a11y_disc_target_tap),
         DiscStation.BASAL to stringResource(R.string.kusi_calm_a11y_disc_basal_tap)
     )
+    val detailsShown = stringResource(R.string.kusi_calm_a11y_details_shown)
+    val detailsHidden = stringResource(R.string.kusi_calm_a11y_details_hidden)
+    val c = LocalCalmColors.current
     val glanceLabel = stringResource(R.string.kusi_calm_a11y_glance)
-    // a single tap, existing paths only (spec check M11): COB none, BASAL the Loop sheet, IOB the IOB split, TARGET the Target action
+    // a single tap, existing paths only (spec check M11): COB none, BASAL the Loop sheet, IOB its card (facts compact),
+    // TARGET the Target action, or the TT card while a TT runs
     fun tap(s: DiscStation): (() -> Unit)? = when (s) {
         DiscStation.COB    -> null
         DiscStation.BASAL  -> onBasal
-        DiscStation.IOB    -> onIobInfo
-        DiscStation.TARGET -> onTarget
+        DiscStation.IOB    -> onIobDisc
+        DiscStation.TARGET -> if (ttRunning && onTtDisc != null) onTtDisc else onTarget
     }
     // line 1: the number group in the ring (and as the calm compact line), the shared alarm form as the compact line of
     // LOW, URGENT LOW, stale and no data (M1, M5). One node for TalkBack and the Glance tap, whichever is drawn
@@ -380,7 +394,8 @@ internal fun OrbitRingHero(
                     contentDescription = caption
                     if (urgentLow) traversalIndex = TRAVERSAL_URGENT_LOW
                 }
-                .testTag(CalmTags.HERO),
+                .testTag(CalmTags.HERO)
+                .then(if (bounds != null) Modifier.onGloballyPositioned { bounds.set(FactsBounds.HERO, it.boundsInRoot()) } else Modifier),
             measurePolicy = Line1Policy
         )
     }
@@ -401,7 +416,24 @@ internal fun OrbitRingHero(
                         DiscStation.IOB    -> 4f
                         DiscStation.TARGET -> 5f
                     }
-                    OrbitDisc(d, now, tap(d.station), labels[d.station], Modifier.semantics { traversalIndex = index })
+                    val toggles = d.station == DiscStation.IOB || (d.station == DiscStation.TARGET && ttRunning && onTtDisc != null)
+                    OrbitDisc(
+                        d, now, tap(d.station), labels[d.station],
+                        Modifier
+                            .semantics { traversalIndex = index }
+                            .then(
+                                if (bounds == null) Modifier
+                                else Modifier.onGloballyPositioned {
+                                    when (d.station) {
+                                        DiscStation.IOB    -> bounds.set(FactsBounds.DISC_IOB, it.boundsInRoot())
+                                        DiscStation.TARGET -> bounds.set(FactsBounds.DISC_TARGET, it.boundsInRoot())
+                                        else               -> Unit
+                                    }
+                                }
+                            ),
+                        lit = if (litDisc == d.station) pillAccent(if (d.station == DiscStation.IOB) PillAccent.IOB else PillAccent.VIOLET, c) else null,
+                        state = if (toggles) (if (litDisc == d.station) detailsShown else detailsHidden) else null
+                    )
                 }
             }
         ),

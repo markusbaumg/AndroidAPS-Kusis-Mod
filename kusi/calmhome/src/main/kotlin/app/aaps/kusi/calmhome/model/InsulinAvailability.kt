@@ -6,16 +6,25 @@ import app.aaps.kusi.widget.WidgetLogic
 import kotlin.math.abs
 
 /**
- * What the Insulin button may open (design §4.6). Display and routing only: every path ends in a stock AAPS dialog
- * (calculator or insulin dialog) with that dialog's own constraints, protection and confirm. Calm home adds no dosing
- * code; it can only be stricter than the kusi widget's quick-bolus lock ([WidgetLogic.bolusBlock]), never looser.
+ * What the Insulin button may open (design §4.6). Display and routing only, Calm home computes no dose: the menu ends
+ * in a stock AAPS dialog (calculator or insulin dialog) with that dialog's own constraints, protection and confirm; the
+ * insulin sheet (build 1611, `ui/insulin`) prepares and commits through the same stock path (AAPS's own prepare and
+ * lines, one confirm, a hold). Calm home is never looser than the kusi widget's quick-bolus lock
+ * ([WidgetLogic.bolusBlock]), **except LOW and URGENT LOW** (owner, 30 Nov 2026: "do not lock the insulin button when
+ * you're low. I don't want this restraint"). A low is a warning, not a lock, on every screen: the Insulin button, the
+ * Insulin menu, the insulin sheet with its quick amounts, Own amount and the pump confirm open as in the normal state
+ * and show a non-blocking red warning; a dose still takes the confirm (and on the sheet the hold), and the stock dialogs
+ * keep all their own checks. The home widget's calculator pill and the watch's quick-bolus picker follow the same rule
+ * (kusi/4.0.0-nolowlock, build 1611). Only the widget's own quick-bolus pills keep [WidgetLogic.bolusBlock]'s LOW block,
+ * and they are not built (`kusi.widget.quickBolus` off; owner, 30 Nov 2026: it stays off). The lock widget has no
+ * bolus control.
  */
 sealed class InsulinAvailability {
 
     /** Everything fine: the Insulin menu */
     data object Normal : InsulinAvailability()
 
-    /** No padlock: the menu opens, but only with the AAPS dialogs (no quick amounts, which step 6 would add) */
+    /** No padlock: the menu or the sheet opens with the AAPS dialogs and the calculator; the sheet's quick amounts are off, with the reason */
     data class DialogsOnly(val reason: DialogsOnlyReason) : InsulinAvailability()
 
     /** Padlock and reason; a tap shows the reason in a short sheet */
@@ -62,8 +71,7 @@ enum class InsulinLock {
     /** the loop is paused after a clock change */
     CLOCK_CHANGE,
 
-    /** LOW or URGENT LOW, also a stale low (the last reading was low) */
-    LOW,
+    // (no LOW: owner, 30 Nov 2026, Insulin is not locked in a low; the Insulin menu warns instead)
 
     /** a bolus less than [WidgetLogic.RECENT_BOLUS_MS] ago */
     JUST_GIVEN,
@@ -119,8 +127,20 @@ object InsulinRules {
     )
 
     /**
+     * The widget's input with its LOW rule left out (owner, 30 Nov 2026): a reading below LOW is raised to LOW, so
+     * [WidgetLogic.bolusBlock] goes on to its next rules (RECENT_BOLUS comes after LOW in its order). Every other block
+     * still applies. Only for [availability]'s safety net; the widget itself is untouched.
+     */
+    fun bolusInputLowBlind(i: CalmInput): WidgetLogic.BolusInput = bolusInput(i).let { b ->
+        val bg = b.bgMgdl
+        if (bg != null && bg < WidgetLogic.LOW_MGDL) b.copy(bgMgdl = WidgetLogic.LOW_MGDL) else b
+    }
+
+    /**
      * First match wins: viewing only, then the locks, then "AAPS dialogs only", else normal. Whatever the widget's
-     * lock blocks is locked or "AAPS dialogs only" here ([OTHER] catches a block no rule names).
+     * lock blocks is locked or "AAPS dialogs only" here ([OTHER] catches a block no rule names), except its LOW block
+     * ([bolusInputLowBlind]): a fresh LOW or URGENT LOW is [InsulinAvailability.Normal], a stale low "AAPS dialogs only"
+     * ([DialogsOnlyReason.GLUCOSE_OLD]) as any old reading.
      *
      * @param range range of the shown (or, when stale, the last) reading; null without one
      * @param podFault the pod delivers nothing until it is changed (CalmStateMapper.podFault)
@@ -129,14 +149,15 @@ object InsulinRules {
      */
     fun availability(i: CalmInput, range: GlucoseRange?, podFault: Boolean, loopAgeMin: Long?, podSuspended: Boolean = false): InsulinAvailability {
         if (i.viewingOnly) return InsulinAvailability.ViewingOnly
-        lock(i, range, podFault, podSuspended)?.let { return InsulinAvailability.Locked(it) }
+        lock(i, podFault, podSuspended)?.let { return InsulinAvailability.Locked(it) }
         dialogsOnly(i, range, loopAgeMin)?.let { return InsulinAvailability.DialogsOnly(it) }
-        // Safety net: a widget lock that no rule above names stays locked
-        if (WidgetLogic.bolusBlock(bolusInput(i)) != null) return InsulinAvailability.Locked(InsulinLock.OTHER)
+        // Safety net: a widget lock that no rule above names stays locked; the widget's LOW block alone does not lock
+        // Calm home (owner, 30 Nov 2026)
+        if (WidgetLogic.bolusBlock(bolusInputLowBlind(i)) != null) return InsulinAvailability.Locked(InsulinLock.OTHER)
         return InsulinAvailability.Normal
     }
 
-    private fun lock(i: CalmInput, range: GlucoseRange?, podFault: Boolean, podSuspended: Boolean): InsulinLock? = when {
+    private fun lock(i: CalmInput, podFault: Boolean, podSuspended: Boolean): InsulinLock? = when {
         !i.insulinAllowed                                                  -> InsulinLock.NOT_ALLOWED
         !i.appInitialized                                                  -> InsulinLock.STARTING
         i.bolus != null || i.bolusInQueue                                  -> InsulinLock.BOLUS_RUNNING
@@ -147,7 +168,7 @@ object InsulinRules {
         i.aps && !i.pumpInitialized                                        -> if (i.patchPump) InsulinLock.NO_POD else InsulinLock.PUMP_NOT_READY
         i.mode == RM.Mode.SUPER_BOLUS                                      -> InsulinLock.SUPER_BOLUS
         i.mode == RM.Mode.SUSPENDED_BY_DST                                 -> InsulinLock.CLOCK_CHANGE
-        range == GlucoseRange.LOW || range == GlucoseRange.URGENT_LOW      -> InsulinLock.LOW
+        // no LOW lock (owner, 30 Nov 2026): a low opens the Insulin menu with its warning
         i.lastBolus != null && abs(i.now - i.lastBolus.at) < WidgetLogic.RECENT_BOLUS_MS -> InsulinLock.JUST_GIVEN
         else                                                               -> null
     }

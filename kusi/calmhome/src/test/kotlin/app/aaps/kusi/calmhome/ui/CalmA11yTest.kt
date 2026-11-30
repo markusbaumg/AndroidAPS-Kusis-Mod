@@ -159,8 +159,14 @@ class CalmA11yTest {
 
     @Test
     fun `a locked button announces its reason, a hold has its own label`() {
-        show("03_urgent_low_night")
+        show("05_pod_fault")
         compose.onNodeWithContentDescription("Insulin, locked", substring = true).assertIsDisplayed()
+        // owner, 30 Nov 2026: in a low Insulin is not locked and says only "Insulin"
+        next("03_urgent_low_night")
+        compose.onNodeWithContentDescription("Insulin, locked", substring = true).assertDoesNotExist()
+        val low = compose.onNodeWithTag(CalmTags.BTN_INSULIN).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+        assertThat(low).startsWith("Insulin")
+        assertThat(low).doesNotContain("ocked")
         next("01_in_range")
         val insulin = compose.onNodeWithTag(CalmTags.BTN_INSULIN).fetchSemanticsNode()
         assertThat(insulin.config.getOrNull(SemanticsActions.OnLongClick)?.label).isEqualTo("open the calculator")

@@ -1,6 +1,31 @@
 package app.aaps.kusi.calmhome.ui
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import app.aaps.kusi.calmhome.model.FactsReveal
+import kotlinx.coroutines.delay
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableLongStateOf
+import app.aaps.kusi.calmhome.model.ContextRow
+import app.aaps.kusi.calmhome.model.ContextSlot
+import app.aaps.kusi.calmhome.model.RowDismiss
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,7 +74,6 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.aaps.kusi.calmhome.model.CalmHomeState
 import app.aaps.kusi.calmhome.model.CurveData
@@ -89,12 +113,29 @@ data class CalmCallbacks(
     /** "Carbs eaten": the stock carbs dialog */
     val onCarbs: (() -> Unit)? = null,
     /**
-     * OK on "Carbs needed" (CarbsAck): hides that row and dismisses AAPS's in-app CARBS_REQUIRED notification; no dialog,
-     * no command. Null = no OK. Never on a LOW or URGENT LOW row.
+     * OK on "Carbs needed" (CarbsAck) when [onDismissRow] is not wired (the host wires [onDismissRow], CHANGE 3): hides
+     * that row; no dialog, no command. Null = no such OK. Never on a LOW or URGENT LOW row.
      */
     val onCarbsOk: (() -> Unit)? = null,
+    /**
+     * CHANGE 3 (swipe to dismiss, [app.aaps.kusi.calmhome.model.RowDismiss]): hide this row (a swipe, the OK on Carbs
+     * needed or LOW, TalkBack's Hide); the dismissal, null = refused. Null = no swipe and no OK on a LOW row (the OK on
+     * Carbs needed then is [onCarbsOk]). Display only.
+     */
+    val onDismissRow: ((ContextRow) -> app.aaps.kusi.calmhome.model.RowDismiss.Dismissal?)? = null,
+    /** CHANGE 3: Undo in the strip: the row is back at once */
+    val onUndoDismiss: ((app.aaps.kusi.calmhome.model.RowDismiss.Kind) -> Unit)? = null,
+    /** CHANGE 3: the strip ended without Undo (its time, a higher row, the app's pause): CARBS dismisses AAPS's note now */
+    val onStripEnd: ((app.aaps.kusi.calmhome.model.RowDismiss.Kind) -> Unit)? = null,
+    /** CHANGE 3: More → "Hidden on home" → Show */
+    val onShowHidden: ((app.aaps.kusi.calmhome.model.RowDismiss.Kind) -> Unit)? = null,
     /** the setting "Insulin opens" */
     val insulinOpens: CalmActions.InsulinOpens = CalmActions.InsulinOpens.MENU,
+    /**
+     * KUSI: insulin flow. Calm home's insulin sheet: its AAPS paths and the BOLUS protection gate (the host); null = not
+     * wired, the Insulin button then opens the menu for the setting "sheet"
+     */
+    val insulinFlow: app.aaps.kusi.calmhome.ui.insulin.InsulinFlowHooks? = null,
     // ---- Target through the stock temp-target screen
     /** Target → Custom target…, Change or end: the stock temp-target screen */
     val onTtManagement: (() -> Unit)? = null,
@@ -113,9 +154,7 @@ data class CalmCallbacks(
     /** More → Profile %: the stock profile screen */
     val onProfile: (() -> Unit)? = null,
     /** More → gear: this plugin's preferences */
-    val onCalmSettings: (() -> Unit)? = null,
-    /** a tap on Active insulin: the stock IOB split (ChipsViewModel.showIobInfo) */
-    val onIobInfo: (() -> Unit)? = null
+    val onCalmSettings: (() -> Unit)? = null
 )
 
 /** TalkBack order inside the screen (step 5): the URGENT banner first, then an urgent low, then row 1 and the rest */
@@ -156,13 +195,16 @@ object CalmTags {
     /** the line under the number: state word, the age from 6 min, "last reading" (empty while all is well) */
     const val META = "calm_home_meta"
     const val MIDDLE = "calm_home_middle"
+
+    /** Facts compact (30 Nov 2026): the IOB pill's column (the whole zone height is its touch target) */
     const val FACTS_IOB = "calm_home_facts_iob"
 
-    /** Orbit with satellites: the facts row's foot line (active insulin and the last bolus, the TT's source and end) */
-    const val FOOT_LINE = "calm_home_foot_line"
+    /** Facts compact: the right column: the TT pill, the modified profile's pill or the quiet "Target 5,5" */
+    const val FACTS_TARGET = "calm_home_facts_target"
 
-    /** Orbit with satellites: the foot line's "Active insulin 1,25 U", directly above Insulin (§7, review 1609) */
-    const val FOOT_IOB = "calm_home_foot_iob"
+    /** Facts compact: the open IOB card and the open TT / profile card ([FactsCardOverlay]) */
+    const val FACTS_CARD_IOB = "calm_home_facts_card_iob"
+    const val FACTS_CARD_TARGET = "calm_home_facts_card_target"
     const val NOTES_CHIP = "calm_home_notes_chip"
 
     /** N3: the IMPORTANT notes chip's leading "!" (a shape, not colour alone) */
@@ -174,8 +216,24 @@ object CalmTags {
 
     /** the quiet OK on the "Carbs needed" row (CarbsAck) */
     const val CARBS_OK = "calm_home_carbs_ok"
-    const val CARBS_TRACE = "calm_home_carbs_trace"
-    const val PROFILE_LINE = "calm_home_profile_line"
+
+    /** CHANGE 3: the OK on a LOW or URGENT LOW row ([app.aaps.kusi.calmhome.model.RowDismiss], left of Carbs eaten) */
+    const val LOW_OK = "calm_home_low_ok"
+
+    /** CHANGE 3: eye-off + "Hide" behind a row while it is dragged */
+    const val ROW_REVEAL = "calm_home_row_reveal"
+
+    /** CHANGE 3: the swipe's box that stays put (the row moves inside it; tests read the row's place against it) */
+    const val ROW_SWIPE = "calm_home_row_swipe"
+
+    /** CHANGE 3: the Undo strip in the slot, its text and its Undo */
+    const val UNDO_STRIP = "calm_home_undo_strip"
+    const val UNDO_TEXT = "calm_home_undo_text"
+    const val UNDO = "calm_home_undo"
+
+    /** CHANGE 3: More's "Hidden on home" lines, and each line's Show ([hiddenShow]) */
+    const val HIDDEN_ON_HOME = "calm_home_hidden_on_home"
+    fun hiddenShow(kind: app.aaps.kusi.calmhome.model.RowDismiss.Kind): String = "calm_home_hidden_show_" + kind.name.lowercase()
 
     /** A "Halo": the ring, one tag per shape ([haloTag]: `calm_home_halo_open`, `_closed`, `_filled`, `_dashed`) */
     const val HALO = "calm_home_halo"
@@ -250,7 +308,13 @@ fun CalmHomeScreen(
     /** a double tap on the curve: the next range (3 h → 12 h → 24 h → 3 h); null = not a control (still renders) */
     onRangeCycle: (() -> Unit)? = null,
     /** the setting "Design": the hero device (D "Family" by default); a change shows on the next frame */
-    device: HeroDevice = CalmHeroDevice.DEFAULT
+    device: HeroDevice = CalmHeroDevice.DEFAULT,
+    /**
+     * KUSI: insulin flow (FINAL_SPEC §2, mocks f01/f11): the [overlay] may grow over row 1 up to the status bar when its
+     * content needs the room (the calculator sheet with its keypad); its height still comes from the content, so a
+     * short sheet starts where it did. Every other sheet starts below row 1 (§4.1).
+     */
+    overlayOverRow1: Boolean = false
 ) {
     // Text grows with the phone's font size up to MAX_FONT_SCALE, then stops: the hero is in dp already, and the thumb
     // zone must stay on the screen. Full AAPS (the bottom row) shows everything at the full font size. Step 5: one-line texts
@@ -274,7 +338,94 @@ fun CalmHomeScreen(
     val heroCentre = remember { mutableStateOf(Offset.Unspecified) }
     val look = BackdropLook.of(colors, light)
     val backdrop = remember(style.background, look) { Modifier.heroBackdrop(style.background, look, heroCentre) }
-    CompositionLocalProvider(LocalCalmColors provides screenColors, LocalCalmFormat provides format, LocalDensity provides capped) {
+    val linePlace = CalmQuiet.linePlace(state)
+    // ---- CHANGE 3: swipe a warning away ([RowDismiss], display only). The row before any dismissal is what the folds
+    // read; the Undo strip holds the slot for 6 s (or the phone's "Time to take action"), then the slot collapses
+    val rawContext = state.rawRow
+    // review 1610 F4: the motion settings, read once for the screen and provided to all of it (LocalCalmMotion below)
+    val motion = rememberCalmMotion()
+    val stripMotion = motion
+    var strip by remember { mutableStateOf<UndoSlot?>(null) }
+    var stripSeq by remember { mutableLongStateOf(0L) }
+    val endStrip: (UndoSlot) -> Unit = { s ->
+        if (strip == s) strip = null
+        callbacks.onStripEnd?.invoke(s.d.kind)
+    }
+    // a swipe, the OK or TalkBack's Hide on [row]: the dismissal (its snapshot now), then the strip; false = refused
+    val dismissRow: (ContextRow, Boolean) -> Boolean = { row, a11y ->
+        val d = callbacks.onDismissRow?.invoke(row)
+        if (d != null) {
+            strip?.let { callbacks.onStripEnd?.invoke(it.d.kind) }
+            strip = UndoSlot(d, ContextSlot.rank(row), a11y, ++stripSeq)
+        }
+        d != null
+    }
+    val stripMs = stripMotion.recommended(RowSwipe.STRIP_MS).coerceAtLeast(RowSwipe.STRIP_MS)
+    LaunchedEffect(strip) {
+        val s = strip ?: return@LaunchedEffect
+        delay(stripMs)
+        endStrip(s)
+    }
+    // the dismissal no longer holds (its row is back) or a higher row came: the strip ends at once, without Undo
+    LaunchedEffect(strip, state.context, state.hidden) {
+        val s = strip ?: return@LaunchedEffect
+        val shown = state.context
+        if (state.hidden.none { it.kind == s.d.kind } || (shown != null && ContextSlot.rank(shown) < s.rank)) endStrip(s)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { strip?.let(endStrip) }
+    val currentStrip by rememberUpdatedState(strip)
+    val currentStripEnd by rememberUpdatedState(callbacks.onStripEnd)
+    DisposableEffect(Unit) { onDispose { currentStrip?.let { currentStripEnd?.invoke(it.d.kind) } } }
+    val slotStrip: Any? = strip?.d?.kind
+    // ---- facts compact (owner, 30 Nov 2026; FINAL_SPEC §3, §4): the open card ([FactsReveal], in remember, never
+    // saved), folded on every event of §4.2; the places of the pills and of what a card must never cover ([FactsBounds])
+    val haptic = LocalHapticFeedback.current
+    val factsBounds = remember { FactsBounds() }
+    var reveal by remember { mutableStateOf(FactsReveal.NONE) }
+    var blink by remember { mutableStateOf(FactsReveal.NONE) }
+    var touched by remember { mutableIntStateOf(0) }
+    val onFacts: (FactsReveal.Event) -> Unit = { e ->
+        val next = reveal.on(e)
+        // a haptic tick on open, nothing on fold (§4.3)
+        if (next != FactsReveal.NONE && next != reveal) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        if (e == FactsReveal.Event.TOUCH_INSIDE || e == FactsReveal.Event.TAP_IOB || e == FactsReveal.Event.TAP_TARGET) touched++
+        reveal = next
+    }
+    val foldAfter = FactsReveal.timeoutMs(motion.recommended(FactsReveal.TIMEOUT_MS), motion.touchExploration)
+    LaunchedEffect(reveal, touched, foldAfter) {
+        if (reveal != FactsReveal.NONE && foldAfter != null) {
+            delay(foldAfter)
+            onFacts(FactsReveal.Event.TIMEOUT)
+        }
+    }
+    LaunchedEffect(blink) {
+        if (blink != FactsReveal.NONE) {
+            delay(FactsReveal.BLINK_MS)
+            blink = FactsReveal.NONE
+        }
+    }
+    // a safety state that starts in the raw state, a change of the slot, a sheet, the app's pause: the card folds
+    val factsSafety = FactsReveal.Safety.of(state, rawContext)
+    var lastFactsSafety by remember { mutableStateOf(factsSafety) }
+    LaunchedEffect(factsSafety) {
+        if (factsSafety.started(lastFactsSafety)) onFacts(FactsReveal.Event.SAFETY)
+        lastFactsSafety = factsSafety
+    }
+    val slot = FactsReveal.slot(state.context, slotStrip)
+    var lastSlot by remember { mutableStateOf(slot) }
+    LaunchedEffect(slot) {
+        if (slot != lastSlot) onFacts(FactsReveal.Event.SLOT_CHANGED)
+        lastSlot = slot
+    }
+    LaunchedEffect(overlay != null) { if (overlay != null) onFacts(FactsReveal.Event.SHEET) }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { onFacts(FactsReveal.Event.PAUSE) }
+    // Back folds an open card (it takes the first Back press) and stays in Calm home
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = reveal != FactsReveal.NONE,
+        onBackCompleted = { onFacts(FactsReveal.Event.BACK) }
+    )
+    CompositionLocalProvider(LocalCalmColors provides screenColors, LocalCalmFormat provides format, LocalDensity provides capped, LocalCalmMotion provides motion) {
         Box(
             modifier
                 .fillMaxSize()
@@ -282,6 +433,23 @@ fun CalmHomeScreen(
                 .background(screenColors.bg)
                 .then(backdrop)
                 .onGloballyPositioned { screenTopPx = it.positionInRoot().y; screenLeftPx = it.positionInRoot().x }
+                // facts compact (§4.2): a pointer down anywhere but on the open card, its pill and (Orbit) its lit disc
+                // folds the card; the touch still does its own job (observed only, never consumed), so Insulin still works
+                // in one tap. The pill and the disc toggle the card themselves on up (review 1610 F1: a down on the lit
+                // disc folded it, and its click then opened it again)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val open = reveal
+                        if (open != FactsReveal.NONE) {
+                            val p = down.position + Offset(screenLeftPx, screenTopPx)
+                            val onCard = factsBounds.card(cardKey(open))?.contains(p) == true
+                            val onPill = factsBounds[FactsBounds.zone(pillKey(open))]?.contains(p) == true
+                            val onDisc = factsBounds[discKey(open)]?.contains(p) == true
+                            if (!onCard && !onPill && !onDisc) onFacts(FactsReveal.Event.POINTER_ELSEWHERE)
+                        }
+                    }
+                }
         ) {
             Column(
                 Modifier
@@ -301,10 +469,12 @@ fun CalmHomeScreen(
                     onSensor = callbacks.onSensor,
                     modifier = Modifier
                         .testTag(CalmTags.ROW1)
-                        .onGloballyPositioned { row1BottomPx = it.positionInRoot().y + it.size.height },
+                        .onGloballyPositioned {
+                            row1BottomPx = it.positionInRoot().y + it.size.height
+                            factsBounds.set(FactsBounds.ROW1, it.boundsInRoot())
+                        },
                     style = style.capsule
                 )
-                val linePlace = CalmQuiet.linePlace(state)
                 // a tap on the target fact (or Orbit's TARGET disc): the Target button's action, never while viewing only
                 val onTargetFact = onTarget.takeIf { state.target.availability != TargetAvailability.ViewingOnly && !state.viewingOnly }
                 // The middle: the only weighted child, so row 1 and the thumb zone below are measured first and keep
@@ -328,6 +498,7 @@ fun CalmHomeScreen(
                 ) {
                     val viewport = constraints.maxHeight
                     val scroll = rememberScrollState()
+                    LaunchedEffect(scroll.isScrollInProgress) { if (scroll.isScrollInProgress) onFacts(FactsReveal.Event.SCROLL) }
                     // C11: the summary line's height at this width, so the middle can give the curve exactly that
                     val tm = rememberTextMeasurer()
                     val summaryText = curveSummaryShortFor(
@@ -361,7 +532,10 @@ fun CalmHomeScreen(
                             {
                                 UrgentBannerView(
                                     b, onClick = callbacks.onOpenNotes, width = maxWidth,
-                                    modifier = Modifier.semantics { traversalIndex = TRAVERSAL_URGENT }.testTag(CalmTags.BANNER)
+                                    modifier = Modifier
+                                        .semantics { traversalIndex = TRAVERSAL_URGENT }
+                                        .testTag(CalmTags.BANNER)
+                                        .onGloballyPositioned { factsBounds.set(FactsBounds.BANNER, it.boundsInRoot()) }
                                 )
                             }
                         },
@@ -378,16 +552,25 @@ fun CalmHomeScreen(
                                 caption = caption,
                                 onGlance = onGlance,
                                 urgentLow = urgentLow,
-                                onIobInfo = callbacks.onIobInfo,
+                                // facts compact: the IOB disc and a running TT's disc toggle their cards (§3.1)
+                                onIobDisc = { onFacts(FactsReveal.Event.TAP_IOB) },
                                 onTarget = onTargetFact,
                                 onBasal = callbacks.onLoop,
+                                onTtDisc = { onFacts(FactsReveal.Event.TAP_TARGET) },
+                                litDisc = when (if (reveal != FactsReveal.NONE) reveal else blink) {
+                                    FactsReveal.IOB    -> DiscStation.IOB
+                                    FactsReveal.TARGET -> DiscStation.TARGET
+                                    FactsReveal.NONE   -> null
+                                },
+                                bounds = factsBounds,
                                 summaryHeight = summaryHeight,
                                 curveValueMax = style.curve.valueMax,
                                 curve = {
                                     CalmCurve(
                                         data = curve, hero = state.hero, showForecast = state.showForecast, mmol = state.hero.mmol,
                                         modifier = Modifier.fillMaxSize(), range = range, onRangeCycle = onRangeCycle,
-                                        lit = light == CalmLight.Light.LIT, frame = style.curve
+                                        lit = light == CalmLight.Light.LIT, frame = style.curve,
+                                        onNowDot = { factsBounds.nowDot = it }
                                     )
                                 },
                                 modifier = covered,
@@ -426,6 +609,7 @@ fun CalmHomeScreen(
                                     }
                                     .testTag(CalmTags.HERO)
                                     .onGloballyPositioned {
+                                        factsBounds.set(FactsBounds.HERO, it.boundsInRoot())
                                         // the hero group is as wide as the screen's text column and the digits sit on its
                                         // axis (HeroView), so its centre is the digits' centre (A and C report their digits
                                         // themselves; B's pane is centred in it, so its centre is the pane's)
@@ -438,7 +622,15 @@ fun CalmHomeScreen(
                         },
                         // redesign: only in an abnormal state, and only where no context row carries it (CalmQuiet)
                         line = state.loopLine?.takeIf { linePlace == CalmQuiet.LinePlace.UNDER_HERO }?.let { l ->
-                            { LoopLineView(l, Modifier.then(covered).testTag(CalmTags.LOOP_LINE)) }
+                            {
+                                LoopLineView(
+                                    l,
+                                    Modifier
+                                        .then(covered)
+                                        .testTag(CalmTags.LOOP_LINE)
+                                        .onGloballyPositioned { factsBounds.set(FactsBounds.LINE, it.boundsInRoot()) }
+                                )
+                            }
                         },
                         curve = {
                             if (!ring) CalmCurve(
@@ -452,26 +644,67 @@ fun CalmHomeScreen(
                                 range = range,
                                 onRangeCycle = onRangeCycle,
                                 lit = light == CalmLight.Light.LIT,
-                                frame = style.curve
+                                frame = style.curve,
+                                onNowDot = { factsBounds.nowDot = it }
                             )
                         }
                     )
                 }
                 // ---- the thumb zone: measured before the middle, never shrinks, never moves
-                state.context?.let {
+                // [middle] 16 [row] 12 [pill row] 8 [buttons]; without a row [middle] 12 [pill row] 8 [buttons] (FINAL_SPEC §2.1)
+                val shownStrip = strip
+                if (shownStrip != null) {
+                    // CHANGE 3: the Undo strip in the row's slot (a higher row replaced it above, its dismissal stays)
                     Spacer(Modifier.height(CalmSize.IN_ZONE_GAP))
-                    ContextRowView(
-                        it, state.capsule.pod?.patchPump ?: true, state.viewingOnly, callbacks, eatReminder,
-                        // §7: what the pump delivers now, as the row's foot line (CalmQuiet)
-                        foot = state.loopLine?.takeIf { linePlace == CalmQuiet.LinePlace.IN_ROW }
-                    )
+                    val appear = remember(shownStrip.id) { MutableTransitionState(stripMotion.reduced).apply { targetState = true } }
+                    AnimatedVisibility(visibleState = appear, enter = fadeIn(stripMotion.tween(RowSwipe.STRIP_IN_MS))) {
+                        UndoStrip(
+                            shownStrip.d,
+                            onUndo = {
+                                if (strip == shownStrip) strip = null
+                                callbacks.onUndoDismiss?.invoke(shownStrip.d.kind)
+                            },
+                            outline = style.readGroup is ReadGroup.Ring,
+                            focusUndo = shownStrip.a11y,
+                            modifier = Modifier.onGloballyPositioned { factsBounds.set(FactsBounds.ROW, it.boundsInRoot()) }
+                        )
+                    }
+                } else state.context?.let { row ->
+                    Spacer(Modifier.height(CalmSize.IN_ZONE_GAP))
+                    val kind = RowDismiss.kindOf(row)
+                    // CHANGE 3: a row moves only when it can be dismissed (never a bolus, a pod, the loop, the pump or URGENT LOW);
+                    // "Carbs needed" not on a viewing-only phone (its OK dismisses AAPS's note, as before)
+                    val swipeable = callbacks.onDismissRow != null && kind != null && !(kind == RowDismiss.Kind.CARBS && state.viewingOnly)
+                    val ok: () -> Unit = { dismissRow(row, false) }
+                    val hide: () -> Unit = { dismissRow(row, true) }
+                    key(row::class) {
+                        SwipeRow(
+                            identity = RowDismiss.nameOf(row),
+                            swipeable = swipeable,
+                            tone = screenColors.tone(row.tone),
+                            onCommit = { dismissRow(row, false) },
+                            modifier = Modifier.onGloballyPositioned { factsBounds.set(FactsBounds.ROW, it.boundsInRoot()) }
+                        ) {
+                            ContextRowView(
+                                row, state.capsule.pod?.patchPump ?: true, state.viewingOnly, callbacks, eatReminder,
+                                // §7: what the pump delivers now, as the row's foot line (CalmQuiet)
+                                foot = state.loopLine?.takeIf { linePlace == CalmQuiet.LinePlace.IN_ROW },
+                                onOk = ok.takeIf { swipeable && (row is ContextRow.Low || row is ContextRow.CarbsRequired) },
+                                hide = hide.takeIf { swipeable },
+                                mmol = state.hero.mmol
+                            )
+                        }
+                    }
                 }
-                // Glass: the facts card's own padding and edge part it from its neighbours, so its gaps are the tiles' gap
-                val factsGap = if (style.facts == FactsStyle.CARD) GlassCard.FACTS_GAP else CalmSize.IN_ZONE_GAP
-                Spacer(Modifier.height(factsGap))
                 val coveredZone = if (overlay != null) Modifier.semantics { hideFromAccessibility() } else Modifier
-                FactsRow(state.facts, state.now, mmol = state.hero.mmol, onIobInfo = callbacks.onIobInfo, onTarget = onTargetFact, modifier = coveredZone, style = style.facts)
-                Spacer(Modifier.height(if (style.facts == FactsStyle.CARD) GlassCard.FACTS_GAP else ThumbMetrics.GAP_ABOVE_BUTTONS))
+                // facts compact: the quiet pills, directly above their buttons; a tap lights a pill and opens its card
+                FactsPills(
+                    facts = state.facts, now = state.now, mmol = state.hero.mmol, style = style.facts, chips = style.chips,
+                    reveal = reveal, blink = blink,
+                    onPill = { r -> onFacts(if (r == FactsReveal.TARGET) FactsReveal.Event.TAP_TARGET else FactsReveal.Event.TAP_IOB) },
+                    onEscape = { onFacts(FactsReveal.Event.ESCAPE) },
+                    onTarget = onTargetFact, bounds = factsBounds, modifier = coveredZone
+                )
                 ThumbButtons(
                     viewingOnly = state.viewingOnly,
                     insulin = state.insulin,
@@ -492,8 +725,34 @@ fun CalmHomeScreen(
                     onFullAaps = callbacks.onFullAaps, onMore = onMore, chips = style.chips
                 )
             }
+            // facts compact: the open card over the screen, anchored on its pill (nothing in the layout moves)
+            FactsCardOverlay(
+                reveal = reveal, facts = state.facts, now = state.now, mmol = state.hero.mmol, style = style.facts, chips = style.chips,
+                bounds = factsBounds, origin = Offset(screenLeftPx, screenTopPx), row = state.context != null || strip != null,
+                protectedKeys = listOfNotNull(
+                    FactsBounds.ROW1,
+                    FactsBounds.BANNER.takeIf { state.banner != null },
+                    FactsBounds.HERO,
+                    FactsBounds.LINE.takeIf { state.loopLine != null && linePlace == CalmQuiet.LinePlace.UNDER_HERO }
+                ),
+                // Orbit: the disc of the open card, never covered (the card floats above it when it has no room beside it)
+                softKeys = listOfNotNull(
+                    when (reveal) {
+                        FactsReveal.IOB    -> FactsBounds.DISC_IOB
+                        FactsReveal.TARGET -> FactsBounds.DISC_TARGET
+                        FactsReveal.NONE   -> null
+                    }?.takeIf { style.readGroup is ReadGroup.Ring }
+                ),
+                onCardTap = { onFacts(FactsReveal.Event.TAP_CARD) },
+                onTouch = { onFacts(FactsReveal.Event.TOUCH_INSIDE) },
+                onNoRoom = { r ->
+                    // level 5: no card; the pill blinks lit, the details stay in TalkBack, the menu's strip, the sheets
+                    if (reveal == r) reveal = FactsReveal.NONE
+                    blink = r
+                }
+            )
             if (overlay != null) {
-                val top = with(capped) { (row1BottomPx - screenTopPx).coerceAtLeast(0f).toDp() }
+                val top = if (overlayOverRow1) 0.dp else with(capped) { (row1BottomPx - screenTopPx).coerceAtLeast(0f).toDp() }
                 // m6: an open sheet is read first by TalkBack (its own traversal group before the screen's)
                 Box(
                     Modifier
@@ -505,3 +764,6 @@ fun CalmHomeScreen(
         }
     }
 }
+
+/** CHANGE 3: the Undo strip in the slot: the dismissal, the dismissed row's place in the pick order, after TalkBack's Hide */
+internal data class UndoSlot(val d: RowDismiss.Dismissal, val rank: Int, val a11y: Boolean, val id: Long)

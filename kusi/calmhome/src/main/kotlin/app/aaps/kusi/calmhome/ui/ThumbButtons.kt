@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -22,21 +23,26 @@ import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -261,10 +267,49 @@ private fun RowScope.ThumbButton(
         ) { Icon(icon, contentDescription = null, tint = OrbitInk.sphereGlyph(c), modifier = Modifier.size(ThumbMetrics.SPHERE_GLYPH)) }
         else Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(CalmSize.BUTTON_ICON))
         Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f, fill = false)) {
-            // shrinks before it is cut at a large font size (step 5)
-            FitText(title, titleColor, CalmType.TITLE, fontWeight = style.labelWeight)
-            if (sub != null) FitText(sub, subColor, CalmType.CAPTION, minSize = 9.sp, fontWeight = FontWeight.Medium)
+        // shrinks before it is cut at a large font size (step 5); title and sub-line together (facts compact)
+        TitleSub(title, titleColor, sub, subColor, style.labelWeight, Modifier.weight(1f, fill = false))
+    }
+}
+
+/**
+ * The button label's fit (facts compact, FINAL_SPEC §2.3, found by P): the title and the sub-line shrink together, by
+ * one factor in [STEP]s down to [MIN_SCALE], so "Ziel / Ändern, beenden" is never cut (it was in Orbit, German, font
+ * 1,3) and the two lines never differ in step. Pure: [widthAt] gives the wider line's width at a factor.
+ */
+internal object ButtonLabelFit {
+
+    const val MIN_SCALE = 0.7f
+    const val STEP = 0.025f
+
+    fun scale(avail: Int, widthAt: (Float) -> Int): Float {
+        var k = 1f
+        while (k > MIN_SCALE + 0.0001f && widthAt(k) > avail) k -= STEP
+        return k.coerceAtLeast(MIN_SCALE)
+    }
+}
+
+/** A button's title (15 sp) and sub-line (11 sp), one line each, shrunk together ([ButtonLabelFit]) */
+@Composable
+internal fun TitleSub(title: String, titleColor: Color, sub: String?, subColor: Color, weight: FontWeight, modifier: Modifier = Modifier) {
+    val tm = rememberTextMeasurer()
+    val base = LocalTextStyle.current
+    val d = LocalDensity.current
+    fun titleStyle(k: Float) = base.merge(TextStyle(fontSize = CalmType.TITLE * k, lineHeight = (CalmType.TITLE.value * 1.15f * k).sp, fontWeight = weight))
+    fun subStyle(k: Float) = base.merge(TextStyle(fontSize = CalmType.CAPTION * k, lineHeight = (CalmType.CAPTION.value * 1.15f * k).sp, fontWeight = FontWeight.Medium))
+    BoxWithConstraints(modifier) {
+        val avail = constraints.maxWidth
+        val k = remember(title, sub, avail, base, d, weight) {
+            ButtonLabelFit.scale(avail) { k ->
+                maxOf(
+                    tm.measure(title, titleStyle(k), maxLines = 1, softWrap = false, density = d).size.width,
+                    sub?.let { tm.measure(it, subStyle(k), maxLines = 1, softWrap = false, density = d).size.width } ?: 0
+                )
+            }
+        }
+        Column {
+            Text(title, color = titleColor, style = titleStyle(k), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            if (sub != null) Text(sub, color = subColor, style = subStyle(k), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -283,10 +328,12 @@ fun dialogsOnlyShortText(reason: DialogsOnlyReason, patchPump: Boolean): String?
     DialogsOnlyReason.CLIENT, DialogsOnlyReason.PAUSED, DialogsOnlyReason.GLUCOSE_OLD, DialogsOnlyReason.LOOP_LATE, DialogsOnlyReason.BG_QUALITY -> null
 }
 
-/** "Locked · low", "Pod fault", … on the button (the short form; the lock sheet gives the full reason) */
+/**
+ * "Pod fault", "Bolus running", … on the button (the short form; the lock sheet gives the full reason). No "Locked ·
+ * low": in a low the button keeps its normal label (owner, 30 Nov 2026)
+ */
 @Composable
 fun lockShortText(reason: InsulinLock): String = when (reason) {
-    InsulinLock.LOW            -> stringResource(R.string.kusi_calm_locked_low)
     InsulinLock.STARTING       -> stringResource(R.string.kusi_calm_lock_starting)
     InsulinLock.BOLUS_RUNNING  -> stringResource(R.string.kusi_calm_lock_bolus_running)
     InsulinLock.WAITING_FOR_POD -> stringResource(R.string.kusi_calm_lock_waiting_for_pod)

@@ -93,7 +93,7 @@ object GlassCard {
     /** Gutter to gutter, radius 28 */
     val RADIUS: Dp = 28.dp
 
-    /** Top-anchored: at most 24 dp (and 30 % of the free height) above it, the rest of the air under it (X3) */
+    /** Top-anchored: at most 24 dp (and 30 % of the free height) above it (X3); the rest of the air inside it, above the curve (review 1610) */
     val CARD_AIR_MAX: Dp = 24.dp
     const val CARD_AIR_SHARE = 0.3f
 
@@ -122,8 +122,6 @@ object GlassCard {
     /** Number line → words */
     val WORDS_GAP: Dp = 6.dp
 
-    /** The facts card's gap to the row above and the buttons below (its padding and edge part it: 16 dp elsewhere) */
-    val FACTS_GAP: Dp = 10.dp
     /** the words' gap when the room is short */
     val WORDS_GAP_MIN: Dp = 2.dp
 
@@ -139,12 +137,6 @@ object GlassCard {
     val BLOOM_W: Dp = 300.dp
     val BLOOM_H: Dp = 150.dp
     fun bloomAlpha(c: CalmColors): Float = if (!c.dark) 0.08f else if (c.night) 0.06f else 0.16f
-
-    // ---- the facts card
-
-    val FACTS_RADIUS: Dp = 20.dp
-    val FACTS_PAD_V: Dp = 12.dp
-    val FACTS_PAD_H: Dp = 16.dp
 
     // ---- the aurora (the owner's wallpaper teal and indigo; never a state hue)
 

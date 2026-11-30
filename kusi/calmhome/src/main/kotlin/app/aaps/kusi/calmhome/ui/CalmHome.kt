@@ -27,6 +27,7 @@ import app.aaps.kusi.calmhome.model.TargetAvailability
 import app.aaps.kusi.calmhome.model.TargetLock
 import app.aaps.kusi.calmhome.nav.CalmActions
 import app.aaps.kusi.calmhome.nav.RunningModeCommand
+import app.aaps.kusi.calmhome.ui.insulin.InsulinFlow
 import app.aaps.kusi.calmhome.ui.sheets.GlanceSheet
 import app.aaps.kusi.calmhome.ui.sheets.InsulinLockSheet
 import app.aaps.kusi.calmhome.ui.sheets.InsulinMenuSheet
@@ -35,10 +36,15 @@ import app.aaps.kusi.calmhome.ui.sheets.LoopSheet
 import app.aaps.kusi.calmhome.ui.sheets.MoreSheet
 import app.aaps.kusi.calmhome.ui.sheets.TargetLockSheet
 import app.aaps.kusi.calmhome.ui.sheets.TargetSheet
+import app.aaps.kusi.calmhome.ui.sheets.lowWarningShown
 import kotlinx.coroutines.delay
 
 /** The one in-window sheet Calm home shows at a time (design §4.1: one sheet at a time) */
-enum class CalmSheet { NONE, INSULIN, INSULIN_LOCK, TARGET, TARGET_LOCK, MORE, GLANCE, LOOP, LEGEND }
+enum class CalmSheet { NONE, INSULIN, INSULIN_LOCK, TARGET, TARGET_LOCK, MORE, GLANCE, LOOP, LEGEND,
+
+    /** KUSI: insulin flow. Calm home's insulin sheet; it handles bolus starts, locks and safety states itself (FlowHomeEvents) */
+    INSULIN_FLOW
+}
 
 /**
  * Calm home with its sheets: [CalmHomeScreen] plus the sheet state and the rules around it. No action code: every
@@ -125,11 +131,12 @@ fun CalmHome(
     fun nav(action: (() -> Unit)?): (() -> Unit)? = action?.let { a -> { once(a) } }
 
     // ---- auto-close: a bolus starts, a new URGENT arrives, the menu's availability turns locked, viewing only
-    val bolusRunning = state.context is ContextRow.BolusRunning ||
+    val bolusRunning = state.rawRow is ContextRow.BolusRunning ||
         (state.insulin as? InsulinAvailability.Locked)?.reason == InsulinLock.BOLUS_RUNNING
     var lastBolusRunning by remember { mutableStateOf(bolusRunning) }
     LaunchedEffect(bolusRunning) {
-        if (bolusRunning && !lastBolusRunning) close()
+        // KUSI: insulin flow. The flow decides itself (its own bolus shows "Sent"; another one turns it into the lock view)
+        if (bolusRunning && !lastBolusRunning && sheet != CalmSheet.INSULIN_FLOW) close()
         lastBolusRunning = bolusRunning
     }
     val urgentKey = state.banner?.let { it.id to it.at }
@@ -152,7 +159,8 @@ fun CalmHome(
     val safety = SheetGuard.states(state)
     var lastSafety by remember { mutableStateOf(safety) }
     LaunchedEffect(safety) {
-        if (SheetGuard.startedSince(safety, lastSafety)) close()
+        // KUSI: insulin flow. The flow maps each new safety state to an exit itself (FlowHomeEvents: close, lock view, fingerstick)
+        if (SheetGuard.startedSince(safety, lastSafety) && sheet != CalmSheet.INSULIN_FLOW) close()
         lastSafety = safety
     }
     // the Target sheet only while Target is normal (a TT started meanwhile: the button says "Change or end")
@@ -184,13 +192,14 @@ fun CalmHome(
         onSensorInsert = nav(callbacks.onSensorInsert),
         onScenes = nav(callbacks.onScenes),
         onProfile = nav(callbacks.onProfile),
-        onCalmSettings = nav(callbacks.onCalmSettings),
-        onIobInfo = nav(callbacks.onIobInfo)
+        onCalmSettings = nav(callbacks.onCalmSettings)
         // onStopBolus stays as it is: Stop acts at once, always
     )
 
     val onInsulin: () -> Unit = {
-        when (CalmActions.insulinTap(state.insulin, cb.insulinOpens, cb.onCalculator != null, cb.onAnyAmount != null)) {
+        when (CalmActions.insulinTap(state.insulin, cb.insulinOpens, cb.onCalculator != null, cb.onAnyAmount != null, cb.insulinFlow != null, low = lowWarningShown(state.hero))) {
+            // KUSI: insulin flow. The stock BOLUS_WIZARD protection runs first, as for the stock calculator
+            CalmActions.InsulinTap.SHEET      -> if (sheet != CalmSheet.INSULIN_FLOW) cb.insulinFlow?.gate?.invoke { sheet = CalmSheet.INSULIN_FLOW }
             CalmActions.InsulinTap.MENU       -> sheet = CalmSheet.INSULIN
             CalmActions.InsulinTap.LOCK_SHEET -> sheet = CalmSheet.INSULIN_LOCK
             CalmActions.InsulinTap.CALCULATOR -> cb.onCalculator?.invoke()
@@ -246,6 +255,7 @@ fun CalmHome(
         // redesign: a double tap on the curve cycles 3 h → 12 h → 24 h; More → Curve is the tap path
         onRangeCycle = { range = range.next() },
         device = device,
+        overlayOverRow1 = sheet == CalmSheet.INSULIN_FLOW,
         overlay = when (sheet) {
             CalmSheet.NONE         -> null
             CalmSheet.INSULIN      -> ({ InsulinMenuSheet(state, cb.onCalculator, cb.onAnyAmount, onDismiss = close) })
@@ -264,6 +274,12 @@ fun CalmHome(
             CalmSheet.GLANCE       -> ({ GlanceSheet(state, glance, onDismiss = close, recentSmbs = more.recentSmbs) })
             CalmSheet.LOOP         -> ({ LoopSheet(state, glance, cb, onDismiss = close) })
             CalmSheet.LEGEND       -> ({ LegendSheet(curve.forecastSetting, onDismiss = close) })
+            CalmSheet.INSULIN_FLOW -> cb.insulinFlow?.let { hooks ->
+                {
+                    // KUSI: insulin flow. Carbs only / Carbs eaten and "Full AAPS calculator" are latched navigations
+                    InsulinFlow(state, hooks, onClose = close, onCarbs = callbacks.onCarbs?.let { go -> { once(go) } }, onCalculator = callbacks.onCalculator?.let { go -> { once(go) } }, anyAmountAllowed = cb.onAnyAmount != null)
+                }
+            }
         }
     )
 }

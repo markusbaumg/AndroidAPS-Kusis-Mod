@@ -15,6 +15,8 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.kusi.calmhome.host.CalmHomeSource
 import app.aaps.kusi.calmhome.host.CarbsAckStore
+import app.aaps.kusi.calmhome.host.InsulinFlowDeps
+import app.aaps.kusi.calmhome.host.RowDismissStore
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -42,7 +44,9 @@ class CalmHomePlugin @Inject constructor(
     rh: ResourceHelper,
     preferences: Preferences,
     notificationManager: NotificationManager,
-    val source: CalmHomeSource
+    val source: CalmHomeSource,
+    /** KUSI: insulin flow. The AAPS paths of Calm home's insulin sheet (the stock calculator view model, BatchExecutor) */
+    val insulinFlow: InsulinFlowDeps
 ) : PluginBaseWithPreferences(
     PluginDescription()
         .mainType(PluginType.GENERAL)
@@ -55,6 +59,9 @@ class CalmHomePlugin @Inject constructor(
 
     /** The OK on "Carbs needed", in memory for the app's life (a restart shows the row again), display only */
     val carbsAck = CarbsAckStore()
+
+    /** Swipe to dismiss (CHANGE 3): the owner's dismissals, in memory for the app's life, display only; wraps [carbsAck] */
+    val rowDismiss = RowDismissStore(carbsAck)
 
     override fun getPreferenceScreenContent(): PreferenceItem = PreferenceSubScreenDef(
         key = "kusi_calm_home_settings",

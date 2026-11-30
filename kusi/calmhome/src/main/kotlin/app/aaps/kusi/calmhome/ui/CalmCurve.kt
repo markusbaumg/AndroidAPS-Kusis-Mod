@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -262,7 +264,9 @@ internal fun CalmCurve(
     range: CurveRange = CurveRange.H3,
     onRangeCycle: (() -> Unit)? = null,
     lit: Boolean = false,
-    frame: CurveFrame = CalmStyles.FAMILY.curve
+    frame: CurveFrame = CalmStyles.FAMILY.curve,
+    /** facts compact: where the now-dot is, in the compose root's coordinates (null = not drawn), for the card's room rule */
+    onNowDot: ((Offset?) -> Unit)? = null
 ) {
     val c = LocalCalmColors.current
     val f = LocalCalmFormat.current
@@ -338,6 +342,17 @@ internal fun CalmCurve(
         Box(
             Modifier
                 .fillMaxSize()
+                .then(
+                    if (onNowDot == null) Modifier
+                    else Modifier.onGloballyPositioned { co ->
+                        // the same geometry the plot draws with: the newest reading's point
+                        val last = plot.readings.lastOrNull()?.takeIf { it.mgdl <= plot.axisTop }
+                        onNowDot(last?.let {
+                            val g = Geo(co.size.width.toFloat(), co.size.height.toFloat(), density, plot)
+                            co.positionInRoot() + Offset(g.x(it.t), g.y(it.mgdl))
+                        })
+                    }
+                )
                 .testTag(CurveTags.PLOT)
                 .then(
                     if (onRangeCycle == null) Modifier

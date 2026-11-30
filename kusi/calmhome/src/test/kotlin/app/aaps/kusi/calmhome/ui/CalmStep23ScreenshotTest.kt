@@ -98,6 +98,7 @@ class CalmStep23ScreenshotTest {
         CalmSheet.GLANCE       -> SheetTags.GLANCE
         CalmSheet.LOOP         -> SheetTags.LOOP
         CalmSheet.LEGEND       -> SheetTags.LEGEND
+        CalmSheet.INSULIN_FLOW -> app.aaps.kusi.calmhome.ui.insulin.FlowTags.SHEET
     }
 
     private fun run(frames: List<Frame>, locale: Locale) {
@@ -140,7 +141,7 @@ class CalmStep23ScreenshotTest {
     @Config(qualifiers = "de-w384dp-h832dp-xhdpi")
     fun `German words`() {
         val de = Locale.GERMAN
-        val pick = setOf("06a_insulin_menu", "06e_lock_sheet_low", "05_pod_fault_pen", "07_target_sheet", "07b_target_running")
+        val pick = setOf("06a_insulin_menu", "06e_insulin_menu_low", "05_pod_fault_pen", "07_target_sheet", "07b_target_running")
         val frames = CalmFixtures.step23(de).filter { it.fixture.name in pick }.map { Frame("${it.fixture.name}_dark_de", it, CalmPalette.Dark) }
         run(frames, de)
     }

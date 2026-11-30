@@ -122,16 +122,18 @@ enum class CalmHomeStringKey(
 ) : StringPreferenceKey {
 
     /**
-     * What a tap on the (unlocked) Insulin button opens: the Insulin menu (default), the AAPS calculator or the AAPS
+     * What a tap on the (unlocked) Insulin button opens: Calm home's insulin sheet (default), the Insulin menu, the AAPS calculator or the AAPS
      * insulin dialog. Every choice is a stock dialog with its own checks and confirm; a locked button always shows
      * its reason first.
      */
     InsulinOpens(
         key = "kusi_calm_home_insulin_opens",
-        defaultValue = CalmActionsInsulinOpens.MENU.value,
+        // KUSI: insulin flow. The insulin sheet is the default (owner, 30 Nov 2026); the stock choices stay selectable
+        defaultValue = CalmActionsInsulinOpens.SHEET.value,
         title = TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_opens),
         summary = TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_opens_summary),
         entries = mapOf(
+            CalmActionsInsulinOpens.SHEET.value to TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_opens_sheet),
             CalmActionsInsulinOpens.MENU.value to TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_opens_menu),
             CalmActionsInsulinOpens.CALCULATOR.value to TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_opens_calculator),
             CalmActionsInsulinOpens.INSULIN_DIALOG.value to TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_opens_dialog)

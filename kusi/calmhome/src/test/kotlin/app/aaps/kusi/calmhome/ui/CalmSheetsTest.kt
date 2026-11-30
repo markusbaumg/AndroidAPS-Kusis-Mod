@@ -5,9 +5,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import app.aaps.kusi.calmhome.ui.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -146,10 +151,91 @@ class CalmSheetsTest {
 
     @Test
     fun `a locked Insulin opens the reason, whatever Insulin opens says`() {
-        home("03_urgent_low_night", callbacks(CalmActions.InsulinOpens.CALCULATOR))
+        home("05_pod_fault", callbacks(CalmActions.InsulinOpens.CALCULATOR))
         compose.onNodeWithTag(CalmTags.BTN_INSULIN).performClick()
         compose.onNodeWithTag(SheetTags.INSULIN_LOCK).assertIsDisplayed()
         assertThat(sent).isEmpty()
+    }
+
+    // ---------------------------------------------------------------- owner, 30 Nov 2026: no lock in a low
+
+    @Test
+    fun `in an URGENT LOW Insulin keeps its label, opens the menu with the warning, Calculator and Any amount`() {
+        home("03_urgent_low_night")
+        compose.onNodeWithText("Locked", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag(CalmTags.BTN_INSULIN).assertIsEnabled().performClick()
+        compose.onNodeWithTag(SheetTags.INSULIN).assertIsDisplayed()
+        compose.onNodeWithTag(SheetTags.INSULIN_LOCK).assertDoesNotExist()
+        compose.onNodeWithTag(SheetTags.INSULIN_LOW_WARNING)
+            .assert(hasText("Glucose is very low", substring = true))
+            .assert(hasText("The calculator counts it. Any amount does not."))
+        compose.onNodeWithTag(SheetTags.INSULIN_LOW_WARNING).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        settle()
+        compose.onNodeWithTag(SheetTags.CALCULATOR).assertIsDisplayed().performClick()
+        assertThat(sent).containsExactly("calculator")
+    }
+
+    @Test
+    fun `in a LOW the warning names the value and its trend, Any amount opens the stock dialog`() {
+        home("03b_low_carbs_required")
+        compose.onNodeWithTag(CalmTags.BTN_INSULIN).performClick()
+        compose.onNodeWithTag(SheetTags.INSULIN_LOW_WARNING).assert(hasText("Glucose is low: ", substring = true))
+        settle()
+        compose.onNodeWithTag(SheetTags.ANY_AMOUNT).assertIsDisplayed().performClick()
+        assertThat(sent).containsExactly("any")
+    }
+
+    @Test
+    fun `in a LOW Insulin opens says calculator - it goes there directly, and a hold opens the calculator`() {
+        home("03b_low_carbs_required", callbacks(CalmActions.InsulinOpens.CALCULATOR))
+        compose.onNodeWithTag(CalmTags.BTN_INSULIN).performClick()
+        assertThat(sent).containsExactly("calculator")
+        compose.mainClock.advanceTimeBy(NAV_LATCH_MS + 100L)
+        sent.clear()
+        compose.onNodeWithTag(CalmTags.BTN_INSULIN).performTouchInput { longClick() }
+        assertThat(sent).containsExactly("calculator")
+    }
+
+    @Test
+    fun `review 1610 - in a LOW Insulin opens says insulin dialog - the menu with the warning opens first`() {
+        home("03b_low_carbs_required", callbacks(CalmActions.InsulinOpens.INSULIN_DIALOG))
+        compose.onNodeWithTag(CalmTags.BTN_INSULIN).performClick()
+        assertThat(sent).isEmpty()
+        compose.onNodeWithTag(SheetTags.INSULIN).assertIsDisplayed()
+        compose.onNodeWithTag(SheetTags.INSULIN_LOW_WARNING).assert(hasText("Glucose is low: ", substring = true))
+        settle()
+        compose.onNodeWithTag(SheetTags.ANY_AMOUNT).assertIsDisplayed().performClick()
+        assertThat(sent).containsExactly("any")
+    }
+
+    @Test
+    fun `a stale low opens the menu as AAPS dialogs only, the warning says the last reading was low`() {
+        home("03b_low_carbs_required") { it.copy(bgTimestamp = it.now - 20 * 60_000L) }
+        compose.onNodeWithTag(CalmTags.BTN_INSULIN).performClick()
+        compose.onNodeWithTag(SheetTags.INSULIN).assertIsDisplayed()
+        compose.onNodeWithTag(SheetTags.INSULIN_LOW_WARNING).assert(hasText("Last reading was low", substring = true))
+        compose.onNodeWithText("The calculator counts it", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag(SheetTags.INSULIN_REASON).assertIsDisplayed()
+    }
+
+    @Test
+    fun `in range the Insulin menu has no low warning`() {
+        home("01_in_range")
+        compose.onNodeWithTag(CalmTags.BTN_INSULIN).performClick()
+        compose.onNodeWithTag(SheetTags.INSULIN).assertIsDisplayed()
+        compose.onNodeWithTag(SheetTags.INSULIN_LOW_WARNING).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a low that starts closes the menu (a safety state), the next tap opens it with the warning`() {
+        home("01_in_range", initialSheet = CalmSheet.INSULIN)
+        settle()
+        input = input!!.copy(bgMgdl = 65.0)
+        compose.waitForIdle()
+        // a LOW that starts is a safety state: the sheet closes so the screen shows it (SheetGuard, unchanged)
+        compose.onNodeWithTag(SheetTags.INSULIN).assertDoesNotExist()
+        compose.onNodeWithTag(CalmTags.BTN_INSULIN).performClick()
+        compose.onNodeWithTag(SheetTags.INSULIN_LOW_WARNING).assertExists()
     }
 
     @Test
@@ -387,28 +473,29 @@ class CalmSheetsTest {
     @Test
     fun `the menu closes when Insulin becomes locked`() {
         home("01_in_range", initialSheet = CalmSheet.INSULIN)
-        input = input!!.copy(bgMgdl = 60.0)
+        // a bolus given elsewhere (the watch) 10 s ago: Locked(JUST_GIVEN)
+        input = input!!.copy(lastBolus = LastBolus(1.0, input!!.now - 10_000L))
         compose.waitForIdle()
         compose.onNodeWithTag(SheetTags.INSULIN).assertDoesNotExist()
     }
 
     @Test
     fun `the lock sheet closes when the lock ends`() {
-        home("03b_low_carbs_required", initialSheet = CalmSheet.INSULIN_LOCK)
+        home("01_in_range", initialSheet = CalmSheet.INSULIN_LOCK) { it.copy(lastBolus = LastBolus(1.0, it.now - 10_000L)) }
         compose.onNodeWithTag(SheetTags.INSULIN_LOCK).assertExists()
-        input = input!!.copy(bgMgdl = 128.0, carbsReq = 0)
+        input = input!!.copy(lastBolus = LastBolus(1.0, input!!.now - 10 * 60_000L))
         compose.waitForIdle()
         compose.onNodeWithTag(SheetTags.INSULIN_LOCK).assertDoesNotExist()
     }
 
     @Test
     fun `a locked Insulin explains the reason and offers no dose`() {
-        home("03_urgent_low_night")
-        compose.onNodeWithText("Locked · low").assertIsDisplayed()
+        home("05_pod_fault")
+        compose.onAllNodesWithText("Pod fault")[0].assertIsDisplayed()
         compose.onNodeWithTag(CalmTags.BTN_INSULIN).performClick()
         compose.onNodeWithTag(SheetTags.INSULIN_LOCK).assertIsDisplayed()
         compose.onNodeWithText("Insulin is locked").assertIsDisplayed()
-        compose.onAllNodesWithText("Glucose is low", substring = true)[0].assertExists()
+        compose.onAllNodesWithText("Change the pod first", substring = true)[0].assertExists()
         compose.onNodeWithTag(SheetTags.CALCULATOR).assertDoesNotExist()
         compose.onNodeWithTag(SheetTags.ANY_AMOUNT).assertDoesNotExist()
         assertThat(sent).isEmpty()

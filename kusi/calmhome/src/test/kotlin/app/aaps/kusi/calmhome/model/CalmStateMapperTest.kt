@@ -148,6 +148,24 @@ class CalmStateMapperTest {
     }
 
     @Test
+    fun `dosing review R9-2 - a stale reading under 54 stays last LOW, and its row cannot be swiped away`() {
+        CalmStateMapper.map(input(bg = 50.0, bgAge = 20)).let {
+            // the hero and the row word stay as before: last LOW (its trend is old), never the urgent block
+            assertThat(it.hero.kind).isEqualTo(HeroKind.STALE)
+            assertThat(it.meta.word).isEqualTo(StateWord.LAST_LOW)
+            assertThat(it.context).isEqualTo(ContextRow.Low(urgent = false, carbsReq = 0, stale = true, lastUrgent = true))
+            assertThat(it.context!!.tone).isEqualTo(Tone.RED)
+            assertThat(RowDismiss.kindOf(it.context)).isNull()
+        }
+        // 54 itself is LOW: a stale 54 keeps its swipe; a fresh 50 is URGENT LOW by its range
+        assertThat(CalmStateMapper.map(input(bg = 54.0, bgAge = 20)).context).isEqualTo(ContextRow.Low(urgent = false, carbsReq = 0, stale = true))
+        assertThat(CalmStateMapper.lastUrgent(53.9, fresh = false)).isTrue()
+        assertThat(CalmStateMapper.lastUrgent(54.0, fresh = false)).isFalse()
+        assertThat(CalmStateMapper.lastUrgent(50.0, fresh = true)).isFalse()
+        assertThat(CalmStateMapper.lastUrgent(null, fresh = false)).isFalse()
+    }
+
+    @Test
     fun `loop age 6 and 15 minutes, and the not-running row`() {
         assertThat(CalmStateMapper.map(input(loopAge = 5)).capsule.loop.tone).isEqualTo(Tone.OK)
         assertThat(CalmStateMapper.map(input(loopAge = 6)).capsule.loop.tone).isEqualTo(Tone.AMBER)

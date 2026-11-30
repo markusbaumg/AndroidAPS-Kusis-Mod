@@ -9,6 +9,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -23,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -454,13 +456,23 @@ internal val DISC_TOUCH: Dp = 4.dp
  * One TalkBack node with its words ([discLabel]).
  */
 @Composable
-internal fun OrbitDisc(d: DiscContent, now: Long, onClick: (() -> Unit)?, clickLabel: String?, modifier: Modifier = Modifier) {
+internal fun OrbitDisc(
+    d: DiscContent,
+    now: Long,
+    onClick: (() -> Unit)?,
+    clickLabel: String?,
+    modifier: Modifier = Modifier,
+    /** facts compact: the disc's card is open, its rim and a 12 dp glow at 14 % in this accent; null = not lit */
+    lit: Color? = null,
+    /** facts compact: "Details shown" / "Details hidden" on a disc that toggles a card, null = none */
+    state: String? = null
+) {
     val c = LocalCalmColors.current
     val tm = rememberTextMeasurer()
     val base = LocalTextStyle.current
     val caption = discCaption(d)
     val label = discLabel(d, now)
-    val draw = remember(d, c, caption, base, tm) {
+    val draw = remember(d, c, caption, base, tm, lit) {
         Modifier.drawWithCache {
             val r = size.minDimension / 2f - DISC_TOUCH.toPx()
             val centre = Offset(size.width / 2f, size.height / 2f)
@@ -470,6 +482,7 @@ internal fun OrbitDisc(d: DiscContent, now: Long, onClick: (() -> Unit)?, clickL
             onDrawBehind {
                 if (r <= 0f || fit == null) return@onDrawBehind
                 drawDisc(d.look, d.hue, c, centre, r)
+                if (lit != null) drawCircle(lit.copy(alpha = 0.60f), r - 0.75.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
                 val gap = OrbitDiscFit.LINE_GAP.toPx()
                 val block = fit.height + if (fit.caption != null) gap else 0f
                 var y = centre.y - block / 2f
@@ -481,11 +494,26 @@ internal fun OrbitDisc(d: DiscContent, now: Long, onClick: (() -> Unit)?, clickL
             }
         }
     }
+    // review 1610: the lit glow, a 12 dp ring at 14 % fading out from the disc's edge, drawn before the clip (inside it,
+    // only 4 dp of it showed)
+    val glow = if (lit == null) Modifier else Modifier.drawBehind {
+        val r = size.minDimension / 2f - DISC_TOUCH.toPx()
+        if (r <= 0f) return@drawBehind
+        val outer = r + 12.dp.toPx()
+        drawCircle(
+            Brush.radialGradient(0f to lit.copy(alpha = 0.14f), r / outer to lit.copy(alpha = 0.14f), 1f to lit.copy(alpha = 0f), center = center, radius = outer),
+            outer, center
+        )
+    }
     Spacer(
         modifier
+            .then(glow)
             .clip(CircleShape)
             .then(if (onClick != null) Modifier.clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) { contentDescription = label }
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                if (state != null) stateDescription = state
+            }
             .testTag(discTag(d.station))
             .then(draw)
     )

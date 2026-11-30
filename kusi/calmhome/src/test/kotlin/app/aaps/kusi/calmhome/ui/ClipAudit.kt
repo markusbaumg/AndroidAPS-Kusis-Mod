@@ -18,7 +18,7 @@ import androidx.compose.ui.text.TextLayoutResult
  */
 internal object ClipAudit {
 
-    private val UNIT_AFTER = Regex("^(U|g|h|min|Min\\.|d|T|%|mmol|mg)(\\b|$)")
+    private val UNIT_AFTER = Regex("^(U|IE|g|h|min|Min\\.|d|T|%|mmol|mg)(\\b|$)")
 
     private fun SemanticsNode.allNodes(): List<SemanticsNode> = listOf(this) + children.flatMap { it.allNodes() }
 

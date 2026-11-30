@@ -153,12 +153,14 @@ class OrbitRingTest {
         listOf("01_in_range", "07b_target_running").forEach { name ->
             show(Frame(name))
             val row = checkNotNull(node(CalmTags.ROW1)).box
-            val foot = checkNotNull(node(CalmTags.FOOT_LINE)).box
+            // facts compact: the pill row took the foot line's place; the pill sits 12 dp under the zone's top
+            val zone = checkNotNull(node(CalmTags.FACTS_IOB)).box
+            val pillTop = zone.top + FactsZone.GAP_ABOVE.value * compose.density.density
             // the drawn discs: their touch box less DISC_TOUCH
             val top = listOf(DiscStation.COB, DiscStation.BASAL).minOf { disc(it).box.top } + DISC_TOUCH.value * compose.density.density
             val bottom = listOf(DiscStation.IOB, DiscStation.TARGET).maxOf { disc(it).box.bottom } - DISC_TOUCH.value * compose.density.density
             val above = dp(top - row.bottom)
-            val below = dp(foot.top - bottom)
+            val below = dp(pillTop - bottom)
             assertWithMessage("$name: above $above dp, below $below dp").that(above).isWithin(3f).of(below)
             // never a void: the build put 123 dp under the status row on the S24
             assertWithMessage("$name: above $above dp").that(above).isAtLeast(16f)
@@ -232,7 +234,7 @@ class OrbitRingTest {
     // ---------------------------------------------------------------- the tap guard (M11)
 
     @Test
-    fun `M11 - a single tap only, on existing paths - IOB the split, BASAL the Loop sheet, TARGET the Target action, COB none`() {
+    fun `M11 - a single tap only, on existing paths - IOB its card, BASAL the Loop sheet, TARGET the Target action, COB none`() {
         show(Frame("01_in_range"))
         // the semantics: a click on IOB, BASAL and TARGET, nothing on COB; never a long click on any disc
         DiscStation.entries.forEach { s ->
@@ -240,14 +242,19 @@ class OrbitRingTest {
             assertWithMessage("$s long click").that(c.getOrNull(SemanticsActions.OnLongClick)).isNull()
             assertWithMessage("$s click").that(c.getOrNull(SemanticsActions.OnClick) != null).isEqualTo(s != DiscStation.COB)
         }
+        // facts compact: the IOB disc toggles the IOB card (display only, nothing sent)
         compose.onNodeWithTag(discTag(DiscStation.IOB)).performClick()
         settle()
-        assertThat(sent).containsExactly("iob")
+        assertThat(sent).isEmpty()
+        assertThat(node(CalmTags.FACTS_CARD_IOB)).isNotNull()
+        assertThat(disc(DiscStation.IOB).config.getOrNull(SemanticsProperties.StateDescription)).isEqualTo("Details shown")
         compose.onNodeWithTag(discTag(DiscStation.BASAL)).performClick()
         settle()
         assertThat(node(SheetTags.LOOP)).isNotNull()
         assertThat(node(SheetTags.INSULIN)).isNull()
-        assertThat(sent).containsExactly("iob")
+        // the tap elsewhere folded the card (and still did its job)
+        assertThat(node(CalmTags.FACTS_CARD_IOB)).isNull()
+        assertThat(sent).isEmpty()
         // a fresh screen (another frame: the sheet closed): TARGET opens the Target action as the Target button does
         show(Frame("01_in_range") { it.copy(now = it.now) })
         compose.onNodeWithTag(discTag(DiscStation.TARGET)).performClick()
@@ -302,19 +309,17 @@ class OrbitRingTest {
     fun `section 7 - active insulin and the last bolus directly above Insulin, in a LOW, URGENT LOW and calm`() {
         listOf("03b_low_carbs_required", "03_urgent_low_night", "01_in_range", "07b_target_running").forEach { name ->
             show(Frame(name))
-            val iob = checkNotNull(node(CalmTags.FOOT_IOB)) { "$name: no IOB in the foot line" }
+            // facts compact: the IOB pill ("IOB 1,25 U") took the foot line's place, directly above Insulin
+            val iob = checkNotNull(node(CalmTags.FACTS_IOB)) { "$name: no IOB pill" }
             val insulin = checkNotNull(node(CalmTags.BTN_INSULIN)).box
-            val text = iob.config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty()
-            assertWithMessage("$name: $text").that(text).startsWith("IOB")
+            val text = iob.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
+            assertWithMessage("$name: $text").that(text).startsWith("Active insulin")
             // under the context row (when there is one), above Insulin, on its side of the screen
             node(CalmTags.CONTEXT_ROW)?.takeIf { it.size.height > 0 }?.let { row ->
                 assertWithMessage("$name: under the row").that(iob.box.top).isAtLeast(row.box.bottom - 0.5f)
             }
             assertWithMessage("$name: above Insulin").that(iob.box.bottom).isAtMost(insulin.top + 0.5f)
             assertWithMessage("$name: over Insulin's side").that(iob.box.left).isWithin(1f).of(insulin.left)
-            // nothing but the rest of the foot line between it and Insulin
-            val foot = checkNotNull(node(CalmTags.FOOT_LINE)).box
-            assertWithMessage("$name: in the foot line").that(iob.box.top).isAtLeast(foot.top - 0.5f)
         }
     }
 }

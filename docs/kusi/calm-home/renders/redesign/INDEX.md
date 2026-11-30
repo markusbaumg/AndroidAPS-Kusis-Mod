@@ -12,7 +12,8 @@ xhdpi; 776 dp = gesture navigation, 745 dp = three buttons. Brief states: the re
 | `S1n_in_range_night.png` | S1 in the night palette (black field, dimmer ink, bloom 5 %, half glass) | lit |
 | `S1w_variant_white_digits.png` | S1 with the neutral white digits: the owner's alternative (`HeroLight.PALE_MINT_DIGITS = false`) | lit |
 | `S2_above_range.png` | S2: above range, 14,0 rising after a meal, the outlined "HIGH" pill (ship `02_high_rising`) | unlit (not in range) |
-| `S3_low_carbs.png` | S3: LOW 3,6 with 15 g carbs needed, LOW tile + pill, Insulin locked (ship `03b`) | unlit (LOW) |
+| `S3_low_carbs.png` | S3: LOW 3,6 with 15 g carbs needed, LOW tile + pill, Insulin not locked, its normal label (owner, 30 Nov; ship `03b`) | unlit (LOW) |
+| `S3i_low_insulin_menu.png` | S3 with Insulin tapped and "Insulin opens" set to Insulin menu (the default since 1611 is the Insulin flow sheet, see its frame 14): the menu opens with the red low warning on top (value, trend, "the calculator counts it"), Calculator and Any amount (owner, 30 Nov: no Insulin lock in a low) | unlit (LOW) |
 | `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night palette, filled block (ship `03_urgent_low_night`) | unlit (URGENT LOW) |
 | `S5_no_glucose.png` | S5: no glucose for 20 min, struck number, NO DATA, row with what the pump delivers (ship `04`) | unlit (stale) |
 | `S6_pod_fault.png` | S6: pod fault, URGENT banner under row 1, pod row, both buttons locked (ship `05_pod_fault`) | unlit (no insulin) |
@@ -41,7 +42,11 @@ xhdpi; 776 dp = gesture navigation, 745 dp = three buttons. Brief states: the re
 | `S19n_carbs_needed_night.png` | S19 at night | unlit (row) |
 | `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone and the screen is calm (no row, no loop line); the number stays unlit while AAPS still asks for carbs | unlit (carbs) |
 | `S19c_carbs_ok_more.png` | The OK was given for 7 g ten minutes ago, AAPS now asks for 15 g (5 g or more above): the row is back, with its OK | unlit (row) |
-| `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and has no OK (a low is never acknowledged away) | unlit (LOW) |
+| `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and its own OK (CHANGE 3: it hides the LOW row for 15 min at most), never the carbs OK | unlit (LOW) |
+| `D3_carbs_hidden_undo.png` | CHANGE 3: S19 just after the OK: the 48 dp Undo strip holds the slot ("Carbs needed hidden · back by 15:02", Undo) for 6 s; AAPS's note goes only when it ends without Undo | unlit (carbs) |
+| `L1_low_hidden_undo.png` | CHANGE 3: S3 (LOW 3,6, 15 g) just after its OK: the strip "Low hidden · back by 14:47" with Undo; the number stays LOW | unlit (LOW) |
+| `L2_low_hidden.png` | CHANGE 3: S3 after the strip: no row, the loop line under the number, the number still LOW; the row is back after 15 min, a fall of 0,5 mmol/L, URGENT LOW, lost data or 5 g more | unlit (LOW) |
+| `D2_swipe_past.png` | CHANGE 3: S19 mid-swipe past 40 % (the finger still down, the last frame): the row slides, behind it eye-off and "Hide" in the row's tone | unlit (row) |
 | `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen under the text, both whole, the OK at least 48 dp | unlit (row) |
 | `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745 ("Aktivität · Szene Nachmittagsspaziergang"): wraps at the word, never cut | lit |
 
@@ -163,3 +168,44 @@ in every design, Halo and Orbit in the shared alarm form) and S19n (240 px a cel
 - The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
   under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
   `COMPARE.png` (renders/redesign) has S19, S19p and S19pf on the S24 as its last three rows.
+
+
+## Facts compact (30 Nov 2026, "Calm home: compact facts that light up on tap")
+
+The facts row became two quiet pills in a 48 dp zone (12 above, the 28 dp pill, 8 below; 51,6 dp at font 1,3):
+"1,25 U active" (or "1,25 U · ◇ 43 g" from 5 g of active carbs; Orbit "IOB 1,25 U") over Insulin, and over Target
+the violet TT pill "TT 7,8 · 1 h 12", "Target 5,5 · modified", or the quiet "Target 5,5" (its tap is Target's).
+A tap lights the pill and grows its card upward over the screen (nothing moves); over a row it floats with a caret.
+The card never covers row 1, the banner, the hero, the loop line, a row or the buttons (the room rule: fewer lines,
+then the 344 dp panel). The freed height goes to the curve (caps: Family 260, Halo 180, Glass 330 and the rest inside its card, Orbit 180).
+Review 1610: in Orbit a card never covers its own lit disc (with no room beside it, it floats above the disc, its
+caret on it), the lit disc has a 12 dp glow, and the TT pill reads "TT 7,8" in violet with the time left in grey.
+
+| File | State |
+|---|---|
+| `F1_iob_open.png` | The IOB card over the curve: LAST BOLUS 13:50, 1,0 U · 42 min ago, the split bolus 0,90 / basal 0,35, active carbs, the carbs trace (ship `01g` with the split) |
+| `F2_tt_open.png` | The TT card: TEMPORARY TARGET, Activity · set by you, Until 15:44, 1 h 12 min left, then the profile target 5,5 |
+| `F3_low_iob_open.png` | LOW 3,6 with its row: the IOB card floats above the row with a caret, the row and the hero stay free |
+| `F5_profile_open.png` | A modified profile: the "Target 5,5 · modified" pill and its card with AAPS's name verbatim, broken before a " · " |
+| `F4_de_f130_745_tt_open.png` | German, 1,3, 745 dp: the scene's long name does not fit the column, so the TT card takes the 344 dp panel (two lines) |
+| `F6_de_f130_745_iob_open.png` | German, 1,3, 745 dp: "LETZTER BOLUS" and its clock do not fit the column, so the IOB card takes the 344 dp panel (1610) |
+| `F2_s24_747_tt_open.png` | The S24: the TT card grows from its pill |
+| `F3_s24_747_carbs_iob_open.png` | The S24: Carbs needed with OK, the IOB card floats above the row |
+
+`COMPARE.png` now has the rows S1, S1n, S1l, F1 (the IOB card open), F2 (the TT card), S19, S19b, S3, F3 (LOW, the IOB
+card above the row), S4, S12, S16, S19n and the S24 rows S19, S19p, S19pf (240 px a cell).
+
+## Swipe a warning away (30 Nov 2026, "Calm home: swipe a warning away, it comes back when it matters")
+
+Every context row that needs no action can be swiped away (left or right: past 40 % of its width, or a fling of
+1000 dp/s after 56 dp; under that it springs back), hidden with TalkBack's "Hide", or, on Carbs needed and on LOW,
+with its quiet OK left of Carbs eaten. A 48 dp Undo strip holds the slot for 6 s (or the phone's "Time to take
+action"), then the slot collapses. The row comes back when it matters (`RowDismiss`): LOW after 15 min, a further
+fall of 0,5 mmol/L (9 mg/dL), URGENT LOW, lost data or 5 g more carbs; Carbs needed as before (`CarbsAck`); the
+other rows on a change, their end or a time limit. Rows that need action (a running or finished bolus, a pod fault,
+a suspended pod, the loop not running, the pump not reached) and URGENT LOW, also as "Last reading was low", never
+move and have no OK and no Hide (the owner, 30 Nov 2026: URGENT LOW cannot be swiped away; S4 shows its row with
+Carbs eaten only). Display only: the number, the light, the locks, the facts and Insulin read the row before any
+dismissal. More lists what is hidden ("Hidden on home: Low · back by 14:47 [Show]"). New frames: D3, L1, L2 and D2
+(last, the finger stays down; the clip and fit audits skip it). S19d now shows the LOW row's own OK. `COMPARE.png` gets the rows L1 (LOW after its OK,
+the Undo strip) and L2 (LOW hidden) after S3.

@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aaps.core.data.configuration.Constants
+import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.notifications.NotificationHandle
 import app.aaps.core.interfaces.overview.graph.BgDataPoint
@@ -29,6 +30,7 @@ import app.aaps.core.interfaces.overview.graph.BgType
 import app.aaps.core.interfaces.overview.graph.BolusType
 import app.aaps.core.interfaces.overview.graph.TreatmentGraphData
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.keys.StringNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.navigation.NavigationRequest
@@ -64,6 +66,7 @@ import app.aaps.kusi.calmhome.ui.CalmLoading
 import app.aaps.kusi.calmhome.ui.CalmPalette
 import app.aaps.kusi.calmhome.ui.CalmSheet
 import app.aaps.kusi.calmhome.ui.HeroDevice
+import app.aaps.kusi.calmhome.ui.insulin.InsulinFlowHooks
 import app.aaps.ui.compose.main.MainViewModel
 import app.aaps.ui.compose.main.TempTargetChipState
 import app.aaps.ui.compose.overview.EatReminderBanner
@@ -342,10 +345,15 @@ internal fun CalmHomeHost(
         tirSetting = tirSetting,
         tir24h = last24h?.tirPct,
         carbsEntries = carbsEntries,
-        lastLowAt = lastLowAt
+        lastLowAt = lastLowAt,
+        iobBolus = snap.iobBolus,
+        iobBasal = snap.iobBasal,
+        eatReminderStartedAt = eatReminderState?.startedAt,
+        eatReminderEndsAt = eatReminderState?.endsAt,
+        recentReadings = curveReadings.filter { it.t >= effectiveNow - CalmStateMapper.RECENT_READINGS_MS }
     )
-    // the OK on "Carbs needed" (CarbsAck): the ack that holds now, in memory; display only
-    val input = plugin.carbsAck.applied(rawInput)
+    // the OK on "Carbs needed" (CarbsAck) and the dismissals (CHANGE 3, RowDismiss) that hold now, in memory; display only
+    val input = plugin.rowDismiss.applied(rawInput)
     val state = remember(input) { CalmStateMapper.map(input) }
     // M2: like Calm home's own sheets ([CalmHome]), the stock notification sheet (full height, over row 1) and the
     // pump-activity dialog close when a safety state starts while they are open. A state that comes with the very
@@ -408,6 +416,16 @@ internal fun CalmHomeHost(
         lowTemp = Last24hRules.lowTemp(snap.tempBasal, snap.profileBasal),
         recentSmbs = Last24hRules.recentSmbs(smbMarks, effectiveNow)
     )
+    val ttAllowedForFlow = router.ttManagement != null
+    val flowHooks = remember(ttAllowedForFlow) {
+        InsulinFlowHooks(
+            backend = plugin.insulinFlow,
+            scope = plugin.insulinFlow.appScope,
+            gate = protectionGate(source.protectionCheck, ElementType.BOLUS_WIZARD),
+            penGate = protectionGate(source.protectionCheck, ElementType.INSULIN),
+            ttAllowed = ttAllowedForFlow
+        )
+    }
     // finding (a): every path to a stock element goes through the router, so the stock UI's rules apply to all of them
     val callbacks = CalmCallbacks(
         onFullAaps = onFullAaps,
@@ -426,8 +444,12 @@ internal fun CalmHomeHost(
         onCalculator = router.calculator.takeUnless { viewingOnly },
         onAnyAmount = router.anyAmount.takeUnless { viewingOnly },
         onCarbs = router.carbs.takeUnless { viewingOnly },
-        // OK on "Carbs needed": hides that row (CarbsAck) and dismisses AAPS's in-app CARBS_REQUIRED note, nothing else
-        onCarbsOk = { plugin.carbsAck.ok(input, source.notificationManager) },
+        // CHANGE 3: a swipe, the OK (Carbs needed, LOW) or TalkBack's Hide hides that row (RowDismiss, display only); the
+        // CARBS kind dismisses AAPS's in-app CARBS_REQUIRED note once the Undo strip ended without Undo, nothing else
+        onDismissRow = { row -> plugin.rowDismiss.dismiss(row, input) },
+        onUndoDismiss = { kind -> plugin.rowDismiss.undo(kind) },
+        onStripEnd = { kind -> plugin.rowDismiss.stripEnded(kind, source.notificationManager) },
+        onShowHidden = { kind -> plugin.rowDismiss.undo(kind) },
         insulinOpens = CalmActions.InsulinOpens.of(insulinOpens),
         onTtManagement = router.ttManagement.takeUnless { viewingOnly },
         onTtPreset = router.ttPreset.takeUnless { viewingOnly },
@@ -445,7 +467,9 @@ internal fun CalmHomeHost(
         onScenes = router.scenes.takeUnless { viewingOnly },
         onProfile = router.profile.takeUnless { viewingOnly },
         onCalmSettings = router.calmSettings,
-        onIobInfo = { chipsViewModel.showIobInfo() }
+        // KUSI: insulin flow. Only where both stock elements are allowed; the stock protection runs at the same moments
+        // as the stock calculator (BOLUS_WIZARD before the sheet) and insulin dialog (INSULIN before the lock view's pen)
+        insulinFlow = flowHooks.takeUnless { viewingOnly || router.calculator == null || router.anyAmount == null }
     )
     CalmHome(
         state = state,
@@ -514,3 +538,13 @@ private fun TreatmentGraphData.marks(type: BolusType): List<CurveMark> =
 
 /** M2: a safety state within this long after the notification sheet opened does not close it (it came with the note) */
 internal const val NOTES_GRACE_MS = 5_000L
+
+/**
+ * KUSI: insulin flow. The stock protection of [element], exactly as the stock `navigateProtected` asks for it: no
+ * prompt for NONE, else the hierarchical authorization at the element's level; [open] runs only when it is granted.
+ */
+internal fun protectionGate(protectionCheck: ProtectionCheck, element: ElementType): (open: () -> Unit) -> Unit = { open ->
+    val min = element.protection
+    if (min == ProtectionCheck.Protection.NONE) open()
+    else protectionCheck.requestAuthorization(min) { result -> if (result.grantedLevel != null) open() }
+}

@@ -102,14 +102,20 @@ object CalmActions {
 
     /** The setting "Insulin opens" (kusi_calm_home_insulin_opens): what a tap on an unlocked Insulin button opens */
     enum class InsulinOpens(val value: String) {
-        /** the Insulin menu: Calculator and Any amount (the default) */
+        /** the Insulin menu: Calculator and Any amount */
         MENU("menu"),
 
         /** the stock calculator directly */
         CALCULATOR("calculator"),
 
         /** the stock insulin dialog directly */
-        INSULIN_DIALOG("insulin");
+        INSULIN_DIALOG("insulin"),
+
+        /**
+         * KUSI: insulin flow. Calm home's insulin sheet (the default since 30 Nov 2026): the stock calculator first, quick
+         * amounts, own amount, pen dose and carbs only, one confirm with a hold. Every amount goes through the stock paths.
+         */
+        SHEET("sheet");
 
         companion object {
 
@@ -119,22 +125,38 @@ object CalmActions {
     }
 
     /** What a tap on the Insulin button does */
-    enum class InsulinTap { MENU, LOCK_SHEET, CALCULATOR, ANY_AMOUNT, NONE }
+    enum class InsulinTap { MENU, LOCK_SHEET, CALCULATOR, ANY_AMOUNT, NONE,
+
+        /** KUSI: insulin flow. Calm home's own insulin sheet (the stock calculator view model, one confirm and a hold) */
+        SHEET
+    }
 
     /**
      * Locked always explains first (the lock sheet), whatever "Insulin opens" says. A direct target the phone's role
      * does not allow falls back to the menu, which then shows only what is allowed.
+     *
+     * In a low ([low]: the hero says LOW or URGENT LOW, also a stale low; owner, 30 Nov 2026: not locked) "Insulin opens
+     * = Insulin dialog" goes through the menu (review 1610): the stock insulin dialog does not count glucose, so the
+     * menu's low warning ("Any amount does not") is seen first. The calculator, which counts it, still opens directly.
      */
-    fun insulinTap(availability: InsulinAvailability, opens: InsulinOpens, calculatorAllowed: Boolean, anyAmountAllowed: Boolean): InsulinTap =
+    fun insulinTap(
+        availability: InsulinAvailability, opens: InsulinOpens, calculatorAllowed: Boolean, anyAmountAllowed: Boolean,
+        /** KUSI: insulin flow. The flow is wired in (Calm home's host gave it its AAPS paths) */
+        flowAvailable: Boolean = false,
+        low: Boolean = false
+    ): InsulinTap =
         when (availability) {
             InsulinAvailability.ViewingOnly -> InsulinTap.NONE
             is InsulinAvailability.Locked   -> InsulinTap.LOCK_SHEET
             InsulinAvailability.Normal,
             is InsulinAvailability.DialogsOnly -> when {
-                !calculatorAllowed && !anyAmountAllowed                      -> InsulinTap.NONE
-                opens == InsulinOpens.CALCULATOR && calculatorAllowed       -> InsulinTap.CALCULATOR
-                opens == InsulinOpens.INSULIN_DIALOG && anyAmountAllowed    -> InsulinTap.ANY_AMOUNT
-                else                                                        -> InsulinTap.MENU
+                !calculatorAllowed && !anyAmountAllowed                             -> InsulinTap.NONE
+                // the sheet needs both stock elements (calculator and insulin dialog): else the menu, as for a forbidden choice.
+                // In a low it still opens directly: its own first screen and confirm show the low warning
+                opens == InsulinOpens.SHEET && calculatorAllowed && anyAmountAllowed && flowAvailable -> InsulinTap.SHEET
+                opens == InsulinOpens.CALCULATOR && calculatorAllowed              -> InsulinTap.CALCULATOR
+                opens == InsulinOpens.INSULIN_DIALOG && anyAmountAllowed && !low    -> InsulinTap.ANY_AMOUNT
+                else                                                               -> InsulinTap.MENU
             }
         }
 

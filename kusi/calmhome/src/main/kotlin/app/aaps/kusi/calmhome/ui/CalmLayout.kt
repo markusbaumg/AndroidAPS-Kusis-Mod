@@ -390,7 +390,12 @@ private class MiddlePolicy(
         // the card behind the hero, the loop line and the curve (measured last, placed first: drawn under them)
         val heroH = heroP.sumOf { it.height }
         val heroTop = gapBanner + (if (hasBanner) bannerP.sumOf { it.height } + extra else 0) + sceneP.sumOf { it.height } + gapHero + extra + airTop
-        val cardH = heroH + (if (hasLine) gapLine + extra + lineP.sumOf { it.height } else 0) + curveGap + extra + curveH + padBottom
+        val cardBase = heroH + (if (hasLine) gapLine + extra + lineP.sumOf { it.height } else 0) + curveGap + extra + curveH + padBottom
+        // review 1610 (Glass): the air left under the card goes inside it, between the number zone and the curve. The card
+        // stays top-anchored (X3) and ends at the middle's foot (12 dp above the pill row, 16 above a row): never a void
+        // under it once the curve has its largest form
+        val inside = if (card != null) max(0, split.total - heroTop - cardBase) else 0
+        val cardH = cardBase + inside
         val cardP = if (card != null) cardM.map { it.measure(Constraints.fixed(w, cardH)) } else emptyList()
         return layout(w, split.total) {
             cardP.forEach { it.place(0, heroTop) }
@@ -407,8 +412,8 @@ private class MiddlePolicy(
                 y += gapLine + extra
                 lineP.forEach { it.place(lineInset + (w - 2 * lineInset - it.width).coerceAtLeast(0) / 2, y); y += it.height }
             }
-            y += curveGap + extra
-            // the rest of the air stays empty under the curve (and the card): the gap to the touch group
+            y += curveGap + extra + inside
+            // the rest of the air stays empty under the curve (not in Glass: inside its card, above): the gap to the touch group
             curveP.forEach { it.place(plotStart, y) }
         }
     }

@@ -188,7 +188,8 @@ class CalmShipUiTest {
         home("06k_bolus_waiting_for_pod")
         // design review M6: the title would wrap, so it breaks at its separator and the dot goes
         compose.onNodeWithText("1,00 U sent\nwaiting for the pod to confirm").assertIsDisplayed()
-        compose.onNodeWithText("Bolus 1,00 U · not confirmed yet", substring = true).assertIsDisplayed()
+        // facts compact: not on the pill (the row says it); the IOB card and the pill's words do
+        compose.onNodeWithTag(CalmTags.FACTS_IOB).assertContentDescriptionContains("not confirmed yet", substring = true)
         compose.onNodeWithText("Waiting for pod", substring = true).assertExists()
         // never the bolus from before as "Last bolus"
         compose.onNodeWithText("Last bolus", substring = true).assertDoesNotExist()
@@ -197,7 +198,7 @@ class CalmShipUiTest {
     @Test
     fun `Starting - the facts say the bolus is starting, not the bolus from before (S18)`() {
         home("06g_bolus_starting")
-        compose.onNodeWithText("Bolus starting", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag(CalmTags.FACTS_IOB).assertContentDescriptionContains("Bolus starting", substring = true)
     }
 
     // ---------------------------------------------------------------- C07
@@ -308,9 +309,13 @@ class CalmShipUiTest {
     // ---------------------------------------------------------------- C06, C37, Loop adoption 6, C05
 
     @Test
-    fun `C06 - the profile line under the target`() {
+    fun `C06 - the modified profile - its pill, its name one tap away`() {
+        // facts compact: "Target 5,5 · modified" at rest, AAPS's name in the card and in the pill's words
         home("01p_profile_130")
-        compose.onNodeWithTag(CalmTags.PROFILE_LINE, useUnmergedTree = true).assertTextContains("Profile Default (130%)", substring = true)
+        compose.onNodeWithTag(CalmTags.FACTS_TARGET).assertContentDescriptionContains("Default (130%)", substring = true)
+        compose.onNodeWithTag(CalmTags.FACTS_TARGET).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(CalmTags.FACTS_CARD_TARGET).assertExists()
     }
 
     @Test
@@ -320,9 +325,13 @@ class CalmShipUiTest {
     }
 
     @Test
-    fun `Loop adoption 6 - the stored carbs under the last bolus`() {
+    fun `Loop adoption 6 - the stored carbs with the last bolus, in the IOB card`() {
+        // facts compact: the carbs trace lives in the IOB card (never dropped there) and in the pill's words
         home("01g_carbs_trace")
-        compose.onNodeWithTag(CalmTags.CARBS_TRACE, useUnmergedTree = true).assertTextContains("Carbs 45", substring = true)
+        compose.onNodeWithTag(CalmTags.FACTS_IOB).assertContentDescriptionContains("Carbs 45 grams", substring = true)
+        compose.onNodeWithTag(CalmTags.FACTS_IOB).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(CalmTags.FACTS_CARD_IOB).assertExists()
     }
 
     @Test

@@ -38,13 +38,24 @@ class CarbsAckStore {
     }
 
     /**
-     * The tap on OK, for the state the screen showed ([input]): the ack for AAPS's carbsReq then, and AAPS's in-app
-     * CARBS_REQUIRED notification dismissed once. Nothing happens while AAPS asks for no carbs.
+     * The OK or a swipe on "Carbs needed" (CHANGE 3: [RowDismissStore.dismiss]): the ack for AAPS's carbsReq then. AAPS's
+     * note is dismissed only once the Undo strip ended without Undo ([noteDismissed])
      */
-    fun ok(input: CalmInput, notificationManager: NotificationManager) {
-        val given = CarbsAck.ack(CarbsAck.of(input)) ?: return
+    internal fun give(given: CarbsAck.Ack) {
         ack = given
-        notificationManager.dismiss(NotificationId.CARBS_REQUIRED)
+    }
+
+    /** Undo, or More → Show: the row is back at once; nothing in AAPS has changed yet */
+    internal fun drop() {
+        ack = null
+    }
+
+    /**
+     * The Undo strip ended without Undo while the ack holds: AAPS's in-app CARBS_REQUIRED notification is dismissed once,
+     * exactly what a dismiss in AAPS's notification list does
+     */
+    internal fun noteDismissed(notificationManager: NotificationManager) {
+        if (ack != null) notificationManager.dismiss(NotificationId.CARBS_REQUIRED)
     }
 }
 

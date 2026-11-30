@@ -220,6 +220,9 @@ object SheetTags {
     const val TT_LOCKED_REASON = "calm_sheet_tt_locked_reason"
     const val INSULIN_REASON = "calm_sheet_insulin_reason"
 
+    /** Owner, 30 Nov 2026: the Insulin menu's non-blocking low warning (Insulin is not locked in a low) */
+    const val INSULIN_LOW_WARNING = "calm_sheet_insulin_low_warning"
+
     // ship round: Loop status, legend
     const val LOOP = "calm_sheet_loop"
     const val LOOP_TITLE = "calm_loop_title"

@@ -156,8 +156,12 @@ class HiddenMapAcceptanceTest {
         // 14 Glance: tap the number or the meta line
         assertThat(path(Step(CalmTags.HERO, opensSheet = true))).isEmpty()
         compose.onNodeWithTag(SheetTags.GLANCE).assertIsDisplayed()
-        // 15 Active insulin split: tap Active insulin
-        assertThat(path(Step(CalmTags.FACTS_IOB))).containsExactly("iob")
+        // 15 Active insulin split: tap the IOB pill (facts compact: the inline card, no dialog)
+        assertThat(path(Step(CalmTags.FACTS_IOB))).isEmpty()
+        compose.onNodeWithTag(CalmTags.FACTS_CARD_IOB).assertExists()
+        compose.onNodeWithTag(CalmTags.FACTS_IOB).performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
         // 16 12 h and 24 h (C34, redesign): More → Curve 12 h · shortcut: a double tap on the curve → 24 h
         assertThat(path(more, inMore(SheetTags.range(12)))).isEmpty()
         compose.mainClock.advanceTimeBy(1_000)

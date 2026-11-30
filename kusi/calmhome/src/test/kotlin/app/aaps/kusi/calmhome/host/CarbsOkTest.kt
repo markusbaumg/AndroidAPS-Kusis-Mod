@@ -45,9 +45,10 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The OK on "Carbs needed" on the screen, through the host's path ([CarbsAckStore.applied], [CarbsAckStore.ok]): a tap
- * hides the row, dismisses AAPS's in-app CARBS_REQUIRED notification once through the stock NotificationManager and opens
- * nothing; the row comes back when AAPS asks for 5 g more; LOW rows have no OK. Synthetic data.
+ * The OK on "Carbs needed" on the screen, through the host's path ([RowDismissStore.applied], [RowDismissStore.dismiss]):
+ * a tap hides the row and opens nothing; the Undo strip holds the slot for 6 s, and only once it ended without Undo is AAPS's
+ * in-app CARBS_REQUIRED notification dismissed, once, through the stock NotificationManager (CHANGE 3); the row comes back
+ * when AAPS asks for 5 g more; LOW rows carry their own OK (CHANGE 3), never the carbs OK. Synthetic data.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -60,7 +61,7 @@ class CarbsOkTest {
     private val en = Locale.ENGLISH
     private val sent = mutableListOf<String>()
     private val notes = RecordingNotifications()
-    private val store = CarbsAckStore()
+    private val store = RowDismissStore()
     private var input by mutableStateOf<CalmInput?>(null)
 
     /** Records the calls Calm home makes; everything else fails the test */
@@ -106,10 +107,23 @@ class CarbsOkTest {
             CalmHome(
                 state = CalmStateMapper.map(shown), curve = s.curve, colors = CalmPalette.Dark,
                 format = CalmFormat(en) { t -> SimpleDateFormat("HH:mm", en).apply { timeZone = CalmFixtures.ZONE }.format(Date(t)) },
-                callbacks = CalmFixtures.allCallbacks(sent).copy(onCarbsOk = { store.ok(shown, notes) })
+                callbacks = CalmFixtures.allCallbacks(sent).copy(
+                    onDismissRow = { row -> store.dismiss(row, shown) },
+                    onUndoDismiss = { store.undo(it) },
+                    onStripEnd = { store.stripEnded(it, notes) },
+                    onShowHidden = { store.undo(it) }
+                )
             )
         }
         settle()
+    }
+
+    /** The OK, then the Undo strip's 6 s: it ends without Undo */
+    private fun okAndStripEnds() {
+        compose.onNodeWithTag(CalmTags.CARBS_OK).performClick()
+        settle()
+        compose.mainClock.advanceTimeBy(app.aaps.kusi.calmhome.ui.RowSwipe.STRIP_MS + 100L)
+        compose.waitForIdle()
     }
 
     private fun settle() {
@@ -129,18 +143,23 @@ class CarbsOkTest {
         settle()
         compose.onNodeWithTag(CalmTags.CONTEXT_ROW).assertDoesNotExist()
         compose.onNodeWithText("Carbs needed").assertDoesNotExist()
+        // CHANGE 3: the Undo strip holds the slot; AAPS's note is not touched until it ends without Undo
+        compose.onNodeWithTag(CalmTags.UNDO_STRIP).assertIsDisplayed()
+        assertThat(notes.dismissed).isEmpty()
+        compose.mainClock.advanceTimeBy(app.aaps.kusi.calmhome.ui.RowSwipe.STRIP_MS + 100L)
+        compose.waitForIdle()
+        compose.onNodeWithTag(CalmTags.UNDO_STRIP).assertDoesNotExist()
         assertThat(notes.dismissed).containsExactly(NotificationId.CARBS_REQUIRED)
         assertThat(sent).isEmpty()
-        assertThat(store.ack?.grams).isEqualTo(7)
+        assertThat(store.carbs.ack?.grams).isEqualTo(7)
         // the light stays out while AAPS still asks for carbs
-        assertThat(CalmLight.out(CalmStateMapper.map(input!!.copy(carbsAck = store.shown(input!!))))).isEqualTo(CalmLight.Out.CARBS)
+        assertThat(CalmLight.out(CalmStateMapper.map(store.shown(input!!)))).isEqualTo(CalmLight.Out.CARBS)
     }
 
     @Test
     fun `the row comes back when AAPS asks for 5 g more, with its OK, and nothing is dismissed again by itself`() {
         home(asking())
-        compose.onNodeWithTag(CalmTags.CARBS_OK).performClick()
-        settle()
+        okAndStripEnds()
         compose.onNodeWithTag(CalmTags.CONTEXT_ROW).assertDoesNotExist()
         input = input!!.copy(carbsReq = 11)
         settle()
@@ -153,7 +172,7 @@ class CarbsOkTest {
         input = input!!.copy(carbsReq = 11)
         settle()
         compose.onNodeWithText("AAPS: 11 g carbs needed").assertIsDisplayed()
-        assertThat(store.ack).isNull()
+        assertThat(store.carbs.ack).isNull()
         assertThat(notes.dismissed).containsExactly(NotificationId.CARBS_REQUIRED)
     }
 
@@ -178,19 +197,22 @@ class CarbsOkTest {
     }
 
     @Test
-    fun `a LOW row has no OK, it keeps Carbs eaten`() {
+    fun `a LOW row has its own OK (CHANGE 3), never the carbs OK, and keeps Carbs eaten`() {
         home(screen("03b_low_carbs_required").input, curveOf = "03b_low_carbs_required")
         compose.onNodeWithText("Glucose is low").assertIsDisplayed()
         compose.onNodeWithText("Carbs eaten").assertIsDisplayed()
         compose.onNodeWithTag(CalmTags.CARBS_OK).assertDoesNotExist()
+        compose.onNodeWithTag(CalmTags.LOW_OK).assertIsDisplayed()
         assertThat(notes.dismissed).isEmpty()
     }
 
     @Test
-    fun `an URGENT LOW row has no OK`() {
+    fun `an URGENT LOW row has no OK at all (owner 30 Nov, it cannot be dismissed), never the carbs OK`() {
         home(screen("03_urgent_low_night").input.copy(carbsReq = 20), curveOf = "03_urgent_low_night")
         compose.onNodeWithText("Carbs eaten").assertIsDisplayed()
         compose.onNodeWithTag(CalmTags.CARBS_OK).assertDoesNotExist()
+        compose.onNodeWithTag(CalmTags.LOW_OK).assertDoesNotExist()
+        assertThat(notes.dismissed).isEmpty()
     }
 
     @Test
@@ -205,7 +227,7 @@ class CarbsOkTest {
         input = input!!.copy(bgMgdl = 90.0)
         settle()
         compose.onNodeWithText("Carbs needed").assertIsDisplayed()
-        assertThat(store.ack).isNull()
+        assertThat(store.carbs.ack).isNull()
     }
 
     @Test
@@ -219,7 +241,7 @@ class CarbsOkTest {
         input = input!!.copy(now = now + 20 * 60_000L, bgTimestamp = now + 19 * 60_000L, lastLoopRun = now + 19 * 60_000L, carbsReq = 10, lastLowAt = now + 12 * 60_000L)
         settle()
         compose.onNodeWithText("AAPS: 10 g carbs needed").assertIsDisplayed()
-        assertThat(store.ack).isNull()
+        assertThat(store.carbs.ack).isNull()
     }
 
     @Test

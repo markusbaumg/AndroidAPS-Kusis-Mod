@@ -179,10 +179,11 @@ internal sealed interface ReadGroup {
      * ([OrbitRing]); the middle hands it all the room and has no curve of its own. What the ring leaves is air, split so
      * the drawn discs keep the same distance to the status row above as to the foot line (or the context row) below
      * (review 1609 F3: the build put all but 48 dp above, a 123 dp void under the status row on the S24). [belowExtra]:
-     * how much more the middle's own gaps leave under the ring than above it (12 dp over the ring, 16 dp under the
-     * middle), so the air above gets that much more.
+     * how much more the middle's own gaps leave under the ring than above it, so the air above gets that much more.
+     * Facts compact (30 Nov 2026): 0, the pill row keeps 12 dp over its pills as the ring has 12 dp over it (with a
+     * context row the 16 dp gap leaves 2 dp more under the discs)
      */
-    data class Ring(val belowExtra: Dp = 4.dp) : ReadGroup {
+    data class Ring(val belowExtra: Dp = 0.dp) : ReadGroup {
 
         /** The air above the ring of [air] px in all ([belowExtraPx]: [belowExtra] in px); the rest goes under it */
         fun airTop(air: Int, belowExtraPx: Int): Int = ((air + belowExtraPx) / 2).coerceIn(0, max(0, air))
@@ -230,11 +231,11 @@ internal enum class CurveInset { GUTTER, CARD }
 // ---------------------------------------------------------------- 5 facts
 
 /**
- * Slot 5: the facts' container (content, order, taps and TalkBack are shared, [FactsRow]): [PLAIN] two plain columns
- * (Family); [COMPLICATIONS] two centred watch complications, value first, caps caption under it (Halo); [CARD] the plain
- * columns in a frosted card with a divider (Glass). [FOOT]: Orbit with satellites, the values are discs on the ring
- * ([OrbitRing]), the row keeps only its foot line: active insulin and the last bolus left, directly above Insulin (§7),
- * the TT's source and end right, above Target. A caption wraps, it is never cut.
+ * Slot 5: the facts pills' material and alignment (facts compact, 30 Nov 2026: content, order, taps, the cards and
+ * TalkBack are shared, [FactsPills], [FactsCardOverlay]): [PLAIN] Family's dark glass, start-aligned over the button;
+ * [COMPLICATIONS] Halo's solid graphite, centred; [CARD] Glass's frost, start-aligned (no facts card any more);
+ * [FOOT] Orbit's hairline outline with the disc hues' balls, centred ("IOB 1,25 U"; no quiet target label, its TARGET
+ * disc shows the target).
  */
 internal enum class FactsStyle { PLAIN, COMPLICATIONS, CARD, FOOT }
 
@@ -373,7 +374,8 @@ internal object CalmStyles {
         background = Backdrop(field = Backdrops.VIGNETTE, light = Backdrops.bloom()),
         hero = HeroType.FAMILY,
         readGroup = ReadGroup.Stacked(airAbove = CalmFit.AIR_ABOVE_SHARE),
-        curve = CurveFrame(valueMax = CurveMetrics.VALUE_MAX, nowDot = NowDot.DOT),
+        // facts compact (30 Nov 2026): the freed height goes to the curve, up to 260 dp (CurveMetrics.VALUE_MAX stays 220)
+        curve = CurveFrame(valueMax = 260.dp, nowDot = NowDot.DOT),
         facts = FactsStyle.PLAIN,
         control = glassControl,
         chips = glassChips,
@@ -391,7 +393,8 @@ internal object CalmStyles {
         background = Backdrop(field = Backdrops.NONE, light = Backdrops.NONE),
         hero = HeroType(size = 76.dp, compact = 60.dp, urgent = 76.dp, weight = FontWeight.Medium, alarmWeight = FontWeight.SemiBold, tracking = (-0.02).em, stale = 56.dp),
         readGroup = ReadGroup.Stacked(airAbove = 0.60f),
-        curve = CurveFrame(valueMax = 140.dp, nowDot = NowDot.KNOB, band = CurveBand.LANE, trace = 2.5.dp),
+        // facts compact: 140 → 180 dp (the ring keeps its size in this step)
+        curve = CurveFrame(valueMax = 180.dp, nowDot = NowDot.KNOB, band = CurveBand.LANE, trace = 2.5.dp),
         facts = FactsStyle.COMPLICATIONS,
         control = ControlStyle(radius = 28.dp, material = ControlMaterial.SOLID),
         chips = ControlStyle(radius = CHIP_RADIUS, material = ControlMaterial.SOLID, labelWeight = FontWeight.Medium, role = ControlRole.CHIP),
@@ -408,7 +411,9 @@ internal object CalmStyles {
         background = Backdrop(field = Backdrops.AURORA, light = Backdrops.NONE),
         hero = HeroType(size = 72.dp, compact = 56.dp, urgent = 72.dp, weight = FontWeight.SemiBold, alarmWeight = FontWeight.SemiBold, tracking = (-0.02).em),
         readGroup = ReadGroup.Card(),
-        curve = CurveFrame(valueMax = 200.dp, nowDot = NowDot.DOT, band = CurveBand.TINT, inset = CurveInset.CARD, trace = 2.5.dp),
+        // facts compact: 200 → 260 dp (the facts card is gone); review 1610: 330 dp, the freed height goes to the curve,
+        // what is left beyond it into the card (CalmMiddle), never a void under the card
+        curve = CurveFrame(valueMax = 330.dp, nowDot = NowDot.DOT, band = CurveBand.TINT, inset = CurveInset.CARD, trace = 2.5.dp),
         facts = FactsStyle.CARD,
         control = ControlStyle(radius = 20.dp, material = ControlMaterial.FROST),
         chips = ControlStyle(radius = CHIP_RADIUS, material = ControlMaterial.FROST, labelWeight = FontWeight.Medium, role = ControlRole.CHIP),

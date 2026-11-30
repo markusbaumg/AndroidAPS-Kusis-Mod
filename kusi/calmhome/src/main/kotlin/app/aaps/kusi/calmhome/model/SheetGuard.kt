@@ -57,11 +57,12 @@ object SheetGuard {
             else             -> Unit
         }
         if (s.capsule.loop.tone == Tone.RED) add(SafetyState.LOOP_RED)
-        if (s.context is ContextRow.LoopNotRunning || s.loopLine is LoopLine.PumpNow) add(SafetyState.LOOP_NOT_RUNNING)
+        // CHANGE 3: the raw row, so a dismissal never changes which safety states are there
+        if (s.rawRow is ContextRow.LoopNotRunning || s.loopLine is LoopLine.PumpNow) add(SafetyState.LOOP_NOT_RUNNING)
         if (s.noInsulinFlowing) add(SafetyState.NO_INSULIN)
         if (s.capsule.pod?.fault == true) add(SafetyState.POD_FAULT)
         if (s.capsule.pod?.suspended == true) add(SafetyState.POD_SUSPENDED)
-        rowState(s.context)?.let { add(it) }
+        rowState(s.rawRow)?.let { add(it) }
         // m5: also the row states behind a higher row, from the inputs
         addAll(s.rowStates)
     }

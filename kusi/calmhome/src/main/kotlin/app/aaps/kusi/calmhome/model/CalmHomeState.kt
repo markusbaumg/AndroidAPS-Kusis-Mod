@@ -21,7 +21,16 @@ data class CalmHomeState(
     /** What the loop or pump is doing, in words, only while it says something (§4.4) */
     val loopLine: LoopLine?,
     /** At most one row, first match of the priority ladder (§4.5) */
+    /** the row the slot shows: [rawContext] without the rows the owner dismissed (CHANGE 3, [RowDismiss]) */
     val context: ContextRow?,
+    /**
+     * The row before any dismissal (CHANGE 3): what [CalmLight], [SheetGuard], the facts and the facts card's safety folds
+     * read, so a hidden row never changes the light, a lock or a fold. The CARBS ack keeps today's behaviour (its OK hid
+     * the row before CHANGE 3). Defaults to [context] (no dismissal).
+     */
+    val rawContext: ContextRow? = context,
+    /** The dismissals that hold now, the CARBS ack too (More: "Hidden on home: Low · back by 14:47 [Show]") */
+    val hidden: List<RowDismiss.Dismissal> = emptyList(),
     val facts: Facts,
     /** Draw the AAPS forecast line ([ForecastRule]) */
     val showForecast: Boolean,
@@ -36,6 +45,8 @@ data class CalmHomeState(
     val insulin: InsulinAvailability = InsulinAvailability.Normal,
     /** 60 s to 15 min after a manual bolus: "1,00 U · 2 min ago" on the Insulin button */
     val justBolused: LastBolus? = null,
+    /** KUSI: insulin flow. The reading, its delta and the pen record's availability for the Calm insulin flow */
+    val flow: app.aaps.kusi.calmhome.model.insulin.InsulinFlowFacts = app.aaps.kusi.calmhome.model.insulin.InsulinFlowFacts(),
     /** What the Target button may open, the running TT and the owner's presets (step 3) */
     val target: TargetState = TargetState(),
     /** Whole minutes since the last loop run, also while the capsule shows a word (Paused): the More sheet (step 4) */
@@ -49,7 +60,14 @@ data class CalmHomeState(
     val rowStates: Set<SafetyState> = emptySet(),
     /** What the pump delivers as basal now (Orbit's BASAL disc), the Loop sheet's pump line in one value ([BasalNow]) */
     val basalNow: BasalNow = BasalNow.Unknown
-)
+) {
+
+    /**
+     * The raw row ([rawContext]); a state built by hand with only [context] (a test's copy) falls back to it: a raw row
+     * of null with a shown row cannot come from the mapper (the shown row is the raw one or a lower one)
+     */
+    val rawRow: ContextRow? get() = rawContext ?: context
+}
 
 /** Tone of a text or shape. Never colour alone: every tone comes with a word or a shape (§4.2). */
 enum class Tone { NEUTRAL, OK, AMBER, RED, URGENT, GREY, BLUE, PURPLE }
@@ -255,8 +273,12 @@ sealed class ContextRow(val tone: Tone) {
     /**
      * 3. LOW / URGENT LOW, with the carbs AAPS posted (0 = none posted); [stale] = the last reading was low.
      * [recorded] = carbs entered in the last [ContextSlot.CARBS_RECORDED_MS], so a second log is visible.
+     * [lastUrgent] = that old reading is under 54 mg/dL ([CalmStateMapper.lastUrgent]): shown as LOW, but like URGENT LOW
+     * it cannot be swiped away ([RowDismiss.kindOf]).
      */
-    data class Low(val urgent: Boolean, val carbsReq: Int, val stale: Boolean = false, val recorded: CarbsRecord? = null) : ContextRow(if (urgent) Tone.URGENT else Tone.RED)
+    data class Low(
+        val urgent: Boolean, val carbsReq: Int, val stale: Boolean = false, val recorded: CarbsRecord? = null, val lastUrgent: Boolean = false
+    ) : ContextRow(if (urgent) Tone.URGENT else Tone.RED)
 
     /** 3. AAPS posted a carbs amount while glucose is not low */
     data class CarbsRequired(val carbsReq: Int, val recorded: CarbsRecord? = null) : ContextRow(Tone.AMBER)
@@ -350,7 +372,15 @@ data class Facts(
     /** C06: "Profile Default (130%) · 1 h 20 min", AAPS's profile name verbatim while the stock flag marks it modified */
     val profileText: String? = null,
     /** Loop adoption 6: the newest carbs entry of the last 15 min ("Carbs 45 g · 3 min ago"), null = none */
-    val carbsTrace: CarbsRecord? = null
+    val carbsTrace: CarbsRecord? = null,
+    /**
+     * Facts compact (30 Nov 2026): the IOB card's split, bolus and basal IOB as the stock IOB dialog reads them
+     * (ChipsViewModel.showIobInfo), U; null = the host has no value (the split lines are left out)
+     */
+    val iobBolus: Double? = null,
+    val iobBasal: Double? = null,
+    /** Facts compact: the profile target a running TT gives way to ("Then the profile target 5,5"), null = none or no TT */
+    val thenTarget: String? = null
 )
 
 /**

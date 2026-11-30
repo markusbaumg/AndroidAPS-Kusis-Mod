@@ -2,7 +2,7 @@
 
 An optional, simple start screen for the kusi AAPS 4 build. This is the final design after 5 competing designs, 3 judges and a beta panel of 15 simulated testers (simulated personas (AI), not real people; not a clinical or usability study).
 
-Status (30 Nov): **in the build (1609), off by default.** The screen as built is described from §11.8 on (the light rule, the four designs, the bottom row and the OK on "Carbs needed" in §11.10–11.14, Orbit with satellites and the 1609 fixes in §11.15–11.16, build 1609 from the phone back to the design in §11.17); where an earlier section differs, the later one wins.
+Status (30 Nov): **in the build (1610; the insulin flow from 1611), off by default.** The screen as built is described from §11.8 on (the light rule, the four designs, the bottom row and the OK on "Carbs needed" in §11.10–11.14, Orbit with satellites and the 1609 fixes in §11.15–11.16, build 1609 from the phone back to the design in §11.21; build 1610 in §11.17–11.20: Insulin in a low, the compact facts, swiping a warning away and the review fixes); where an earlier section differs, the later one wins, except that §11.21 is older than §11.17–11.20 (there 1610 wins).
 
 History (28 Nov): **steps 1–5 were built** (step 5: its essential parts) on branch `kusi/4.0.0-simple-home` (based on `integration/kusi-4.0.0-r7`). Off by default. Step 1 is the read-only Calm home; step 2 the Insulin button through the stock dialogs (menu: Calculator and Any amount) with the in-window sheets; step 3 the Target sheet with the owner's presets through the stock quick-launch path and its one confirm; step 4 the More sheet (Loop and pump through the stock running-mode view model and its confirm, actions, devices, today, Open full AAPS, gear), the Glance sheet (values of the last loop run), the 12 h / 24 h curve and the hold shortcuts; step 5 TalkBack order and labels, the 200 % font without clipping, 48 dp targets, no endless animation and a curve that redraws only on new data. Verified by unit and Robolectric tests and by renders from synthetic data (`docs/kusi/calm-home/renders/step1/`, `renders/step2-3/`, `renders/step4-5/`); no emulator. The defaults chosen for the open questions are in §11. Step 6 (quick amounts) is out of scope until the owner decides.
 
@@ -42,7 +42,7 @@ name (BRIEF, RESULT, A/SPEC to D/SPEC, DECISIONS) are kept in a private design r
 |---|---|
 | `01_in_range` | Calm, in range |
 | `02_high_rising` | 14,6 ↑ after a meal. The loop line says what the loop is doing; a quiet "1 note" chip |
-| `03_urgent_low_night` | 03:12, 2,9 ↓: filled URGENT LOW block, no forecast, "Carbs eaten", Insulin locked. In the light theme it renders dark (the "Dark at night" rule) |
+| `03_urgent_low_night` | 03:12, 2,9 ↓: filled URGENT LOW block, no forecast, "Carbs eaten", Insulin not locked, its menu warns (§11.17). In the light theme it renders dark (the "Dark at night" rule) |
 | `04_no_glucose_20min` | No glucose for 20 min. One age everywhere, a smaller grey value with a red strike, what the pump delivers now, Open Juggluco |
 | `05_pod_fault` | URGENT banner. The loop is "Stopped" and the pod shows "Fault". Open pod and Record pen dose. Both buttons locked |
 | `06_insulin_confirm` | Review and hold (quick amounts, step 6 only). **Superseded:** step 6 is not built; the ship renders (`renders/ship/`) show what is built |
@@ -120,7 +120,7 @@ one-thumb's frame is the safest place to put a dose:
 ### 4.1 Layout (S24, 384 × 832 dp)
 
 The y values below are those of the first 832 dp design frame; the contents and sizes are the build's (1609), and each
-of the four designs draws the middle in its own way (§11.10–11.17). On the phone the app is edge to edge, so the system
+of the four designs draws the middle in its own way (§11.10–11.16, §11.21). On the phone the app is edge to edge, so the system
 bars leave 776 dp (gestures) or 745 dp (three buttons), 747 dp on the S24 at 450 dpi; there row 1 and the thumb zone
 keep their size and the middle gives way (§11.4).
 
@@ -134,9 +134,9 @@ keep their size and the middle gives way (§11.4).
 | Curve | elastic | The quiet 3 h curve (§11.8): no chip, legend, axis labels or tier lines. The neutral 10 line and the dotted 3,9 line, insulin drops, carb diamonds and SMB ticks, a purple line for a running TT, and the AAPS forecast as a dotted line when it is on. A double tap cycles 3 / 12 / 24 h (also More → Curve, next to "What the marks mean"); press and hold for the value, the amount or the grams at a past time. Orbit draws it inside its ring |
 | **Thumb zone, fixed** | | |
 | Context slot | ends at 580 | At most one row: the highest-priority state with its fixing verb (§4.5) |
-| Facts | 594 | Left, above Insulin: **Active insulin** (and carbs from 5 g), "Last bolus 1,0 U · 42 min". Right, above Target: a quiet "Target 5,5", or the running TT with its source and end time. Orbit: a foot line, "IOB 1,25 U · Last bolus 1,0 U · 42 min" on the left, the TT's source and end on the right (§11.16) |
+| Facts (pill row, 48 dp) | 12 dp under the slot | Two quiet pills (§11.18): left, above Insulin, **"1,25 U active"** (and "◇ 43 g" from 5 g of active carbs; Orbit "IOB 1,25 U"); right, above Target, the violet **"TT 7,8 · 1 h 12"**, "Target 5,5 · modified", or a quiet "Target 5,5" (no pill, its tap is Target's). A tap grows the pill's card over the screen: the last bolus, the split, active carbs, the carbs trace; the TT's source, end and the target after it |
 | Buttons | 664–736 | **Insulin** and **Target**, 56 dp tall (72 dp in the first design frame). They never move and nothing takes their place |
-| Bottom row | 746–792 | The add-on pair: **Full AAPS** on the left, **⌃ More** on the right, the same chip (32 dp drawn, 48 touched; 12 dp under Insulin and Target, 4 dp over the screen's edge). Their labels are measured in the app's own text style, so the pair is as wide as the wider label needs ("AAPS" only where "Full AAPS" or "Volles AAPS" does not fit; §11.17). Between them a quiet "n notes" chip while AAPS notifications are unread (amber with "!" when important) and the stock pump activity (§11.11) |
+| Bottom row | 746–792 | The add-on pair: **Full AAPS** on the left, **⌃ More** on the right, the same chip (32 dp drawn, 48 touched; 12 dp under Insulin and Target, 4 dp over the screen's edge). Their labels are measured in the app's own text style, so the pair is as wide as the wider label needs ("AAPS" only where "Full AAPS" or "Volles AAPS" does not fit; §11.21). Between them a quiet "n notes" chip while AAPS notifications are unread (amber with "!" when important) and the stock pump activity (§11.11) |
 
 Sheets are in-window, not the M3 `ModalBottomSheet`, so Row 1 (the capsule) and the root bolus overlay stay visible and tappable. Their top edge starts below Row 1. A sheet covers the bottom row, Full AAPS with it: its Cancel sits there, out of the Insulin and Target spot. Full AAPS is one tap from the home screen in every state; Back, Cancel or a tap above closes any sheet, and More keeps "Open full AAPS" (§7, §11.11).
 
@@ -149,7 +149,7 @@ Under the spot where the home Insulin or Target button was (y 664–736), a shee
 | In range | Pale-mint digits with a soft glow and a mint arrow while lit (fresh, in range, nothing abnormal, §11.8); neutral when unlit | No word: every other state carries its word or shape, and the light only goes out, it never hides one |
 | Above range (10 to 13,9) | Amber number | The word **Above range** |
 | HIGH (from 250 mg/dL) | Amber number | Outlined **HIGH** pill |
-| LOW (< 3,9) | Vermilion number | **Outlined tile** (Halo and Orbit: the **closed ring**) + LOW pill; Insulin "Locked · low" |
+| LOW (< 3,9) | Vermilion number | **Outlined tile** (Halo and Orbit: the **closed ring**) + LOW pill. Insulin keeps its label; its menu opens with a red low warning (§11.17) |
 | URGENT LOW (< 54 mg/dL, or below LOW while falling fast) | Deep urgent fill #A81B33 with a 2 dp vermilion edge (dark) | **Filled block** + filled URGENT LOW pill |
 | Stale (12 to 30 min) | Grey number with a red strike, smaller (56 dp in Family) | NO DATA pill, hatched gap on the curve, hollow dot. A stale low keeps "last LOW" |
 | No data (from 30 min) | – –, never the old value | NO DATA pill, "last reading 13:47" and the row "No glucose for 45 min" |
@@ -197,12 +197,14 @@ The row and the loop line are de-duplicated: when the context row already states
 |---|---|---|---|
 | 1 | Manual bolus running | "Delivering 0,45 of 1,00 U" + progress | **Stop** (acts at once, no confirm: stopping is always safe) |
 | 2 | Urgent fix | Pod fault: "Change the pod / Used a pen meanwhile? Record it." · Loop not running: what the pump delivers now · Pump not reached | **Open pod** + **Record pen dose** · **Check loop** |
-| 3 | Low, urgent low, carbs required | "Glucose is very low / AAPS: 20 g carbs needed" (the amount only when AAPS posted it) | **Carbs eaten** (opens the stock Carbs dialog). After recording, the row reads "20 g recorded 03:13", so a second log is visible. "Carbs needed" (not low) also has a quiet **OK** beside it: no dialog, it hides the row until AAPS asks for 5 g more, glucose goes low, carbs are entered or 30 min pass (§11.13). LOW and URGENT LOW rows have no OK |
+| 3 | Low, urgent low, carbs required | "Glucose is very low / AAPS: 20 g carbs needed" (the amount only when AAPS posted it) | **Carbs eaten** (opens the stock Carbs dialog). After recording, the row reads "20 g recorded 03:13", so a second log is visible. "Carbs needed" (not low) also has a quiet **OK** beside it: no dialog, it hides the row until AAPS asks for 5 g more, glucose goes low, carbs are entered or 30 min pass (§11.13). A LOW row has its own **OK** left of Carbs eaten (amended 30 Nov, §11.19): it hides the row for 15 min at most and less on a further fall, URGENT LOW, lost data or 5 g more. An URGENT LOW row has no OK and cannot be swiped away (owner, 30 Nov, §11.22) |
 | 4 | No glucose from 12 min | "No glucose for 20 min / The loop is not acting on old data" | **Open Juggluco** |
 | 5 | Eat reminder | Stock `EatReminderBanner` state | Stop / +5 min |
 | 6 | Paused, disconnected, clock-change pause | Mode in words with its end time | **Resume** |
 
-The low row is red in an urgent low, so it matches the block above it. The verb is "Carbs eaten", not "Log carbs", so nobody reads it as paperwork before eating. The copy never invents a gram figure. While an OK holds, the slot goes to the next rung (often none: the screen is calm), but the number stays unlit as long as AAPS asks for carbs.
+The pill row (§11.18) sits 12 dp under the slot, the buttons 8 dp under it. The low row is red in an urgent low, so it matches the block above it. The verb is "Carbs eaten", not "Log carbs", so nobody reads it as paperwork before eating. The copy never invents a gram figure. While an OK holds, the slot goes to the next rung (often none: the screen is calm), but the number stays unlit as long as AAPS asks for carbs.
+
+Swipe a warning away (§11.19, owner 30 Nov 2026): rows 3 to 6 and the optional "In range 24 h" line can be swiped away (or hidden with TalkBack's "Hide"); a 48 dp Undo strip holds the slot for 6 s, then the slot goes to the next rung. Rows 1 and 2 (a bolus, a pod fault, a suspended pod, the loop not running, the pump not reached) never move. Each dismissal comes back when it matters (`RowDismiss`), and More lists what is hidden with **Show**.
 
 Said once (§11.9): the row never repeats the URGENT banner above it. Under a "Pod not reached" banner there is no pod row and under a "Loop not running" banner no loop row; the slot goes to the next state of the ladder (a low keeps its row with **Carbs eaten**), and the verb stays one tap away in row 1 (Pod segment, Loop segment). Behind a newer URGENT notification the row says it as before ("Pod not reached since 14:28" with what the pod runs). Under the missed-readings banner the no-glucose row keeps its age and **Open Juggluco** but not the banner's sentence; the pod-fault row is the next step, not a repeat (C23), and stays.
 
@@ -210,13 +212,13 @@ Said once (§11.9): the row never repeats the URGENT banner above it. Under a "P
 
 | Availability | When | Button | Opens |
 |---|---|---|---|
-| Normal | Everything fine | **Insulin** | Insulin menu (06a) |
-| **AAPS dialogs only** | Paused by you; glucose 12 min or older (not low); loop not run for 15 min or more, or not yet run after a restart; pump or pod not reached; readings flagged flat or doubled | **Insulin** (no padlock). The reason is in the menu (C22). Readings that look frozen and a pod not reached also name it on the button in amber: "Fingerstick first", "Check pod first" (§11.7) | Menu without quick amounts: Calculator (fingerstick possible) and Any amount |
-| Locked | LOW or URGENT LOW (also a stale low); bolus running; bolus less than 60 s ago; pod fault, no pod or pump not ready; pump disconnected; super bolus; clock-change lock; AAPS starting | Padlock + reason ("Locked · low", "Pod fault", …) | Tap: a short sheet with the full reason. More → Any amount (stock dialog, also record-only) stays reachable, except while a bolus runs |
+| Normal | Everything fine; also a fresh LOW or URGENT LOW (owner, 30 Nov 2026, §11.17) | **Insulin** | Insulin menu (06a). In a low a red warning on top names the value and the trend: "Glucose is low: 3,6 and falling slowly. The calculator counts it. Any amount does not." From build 1611 the default is the insulin sheet ([insulin flow](../insulin-flow/DESIGN_AND_PLAN.md)): the same warning on its first screen, on Own amount and on the pump confirm, the quick amounts still offered (before the keypad when the sheet opens in a low), every dose through the confirm and the hold. A low locks no screen |
+| **AAPS dialogs only** | Paused by you; glucose 12 min or older (a stale low too: its warning reads "Last reading was low: 3,6 at 14:12."); loop not run for 15 min or more, or not yet run after a restart; pump or pod not reached; readings flagged flat or doubled | **Insulin** (no padlock). The reason is in the menu (C22). Readings that look frozen and a pod not reached also name it on the button in amber: "Fingerstick first", "Check pod first" (§11.7) | Menu without quick amounts: Calculator (fingerstick possible) and Any amount |
+| Locked | Bolus running; bolus less than 60 s ago; pod fault, no pod or pump not ready; pump disconnected; super bolus; clock-change lock; AAPS starting. Never for a low alone (§11.17) | Padlock + reason ("Pod fault", "Just given", …) | Tap: a short sheet with the full reason. More → Any amount (stock dialog, also record-only) stays reachable, except while a bolus runs |
 | Just bolused | 60 s to 15 min after a manual bolus | **Insulin** · "1,00 U · 2 min ago" in blue | Menu, as normal |
 | Client phone | `masterOrPairedClient` false | "Viewing only" | – |
 
-These rules come from `WidgetLogic.bolusBlock`. Calm home adds one rule on top: **quick amounts are off while the loop is late**. That only makes it stricter than the widget, never looser.
+These rules come from `WidgetLogic.bolusBlock`. Calm home adds one rule on top: **quick amounts are off while the loop is late**. That only makes it stricter than the widget, never looser, **except in a low**: the widget's LOW block is the one block Calm home leaves out (owner, 30 Nov 2026, §11.17). The safety net (`bolusInputLowBlind`) still locks on every other widget block. From build 1611 the home widget's calculator pill and the watch's quick-bolus picker follow the same rule (a warning, no LOW lock; `WidgetLowWarning.calculatorBlock` is the same low-blind rule); only the widget's quick-bolus pills (off in the real build) keep their LOW lock.
 
 ### 4.7 Actions: every control ends in an existing AAPS path
 
@@ -232,7 +234,8 @@ These rules come from `WidgetLogic.bolusBlock`. Calm home adds one rule on top: 
 | Resume | Same Resume action | Stock |
 | Stop | The existing cancel used by `BolusProgressOverlay`. For SMB: the re-hosted `PumpActivityDialog` | none |
 | Carbs eaten, More → Carbs | `Element(CARBS)` | Stock (it can also set the Hypo target) |
-| OK on "Carbs needed" | `CarbsAckStore.ok` (in memory) and the stock `NotificationManager.dismiss(CARBS_REQUIRED)`, as a dismiss in AAPS's notification list does (§11.13) | none (it gives no insulin or carbs and changes nothing the loop reads) |
+| OK on "Carbs needed" | `RowDismissStore.dismiss` → `CarbsAckStore` (in memory); the stock `NotificationManager.dismiss(CARBS_REQUIRED)` once the Undo strip ended without Undo, as a dismiss in AAPS's notification list does (§11.13, §11.19) | none (it gives no insulin or carbs and changes nothing the loop reads) |
+| Swipe a row away, OK on LOW, TalkBack "Hide", Undo, More → Show | `RowDismissStore` (in memory, display only, §11.19) | none (nothing is sent, stored or logged; no alarm, sound or loop input changes) |
 | Open pod | `Element(PUMP)` | Dash dialogs |
 | Open Juggluco | Launch intent of the BG source app | – |
 | n notes | The stock `NotificationBottomSheet`, in-window below Row 1 | – |
@@ -247,7 +250,7 @@ Every protected element goes through `ElementNavigator` / `onNavigate`, so the B
   - the glucose number and arrow (the state word only outside the range, the age from 6 min; Orbit also shows the
     delta and the age, as the watch does);
   - the 3 h curve with insulin and carb marks (and the AAPS forecast when allowed);
-  - active insulin and the last bolus;
+  - active insulin, and active carbs from 5 g, at rest; the last bolus one tap away (the IOB pill's card, §11.18);
   - a quiet "Target 5,5";
   - **Insulin** and **Target**;
   - More.
@@ -256,7 +259,7 @@ Every protected element goes through `ElementNavigator` / `onNavigate`, so the B
   - the loop line;
   - one context row with its fixing verb;
   - active carbs from 5 g;
-  - the running TT with its source and end;
+  - the running TT (value, "TT", time left); its source and end one tap away;
   - lock reasons;
   - the just-bolused hint;
   - the notes chip;
@@ -282,11 +285,16 @@ Rule: at most one level of hiding. Every gesture is only a shortcut for a visibl
 | 12 | Sensor detail, CGM app | Sensor segment · More → Devices · Open Juggluco | – |
 | 13 | Last 24 h: time in range 3,9–10, TDD, average (the widgets' numbers, C31) | More → Last 24 h · optional home line "In range 24 h" (C37) | – |
 | 14 | Glance detail: the change in 5 min, eventual BG, ISF with the AutoISF factor **from the last loop run**, profile, basal, SMB list | Tap the number or the line under it | – |
-| 15 | Active insulin split, carbs detail | Tap Active insulin (Orbit: the IOB ball or the foot line's IOB) | – |
+| 15 | Active insulin split, last bolus, carbs detail | Tap the IOB pill (inline card, §11.18) · Orbit: the IOB disc | – |
 | 16 | 12 h and 24 h curve (the night), the legend of the marks | More → Curve: 3 h, 12 h or 24 h, and What the marks mean (C34, Loop adoption 8) | Double tap the curve: 3 / 12 / 24 h, back to 3 h after 2 min or when you leave the app |
 | 17 | Value at a past time | – (information only) | Press and hold the curve |
 | 18 | Calm home settings | More → gear · AAPS settings → Calm home | – |
 | 19 | Everything else (history, automations, profiles, pod activation, objectives) | Full AAPS (bottom row, left) · More → Open full AAPS | Back from Full AAPS returns |
+| 20 | A context row the owner swiped away (§11.19) | More → "Hidden on home: Low · back by 14:47" → **Show** · Undo in the strip for 6 s · it comes back by itself when it matters | Swipe the row (or TalkBack "Hide") |
+
+A dismissal hides only the row. The light, the Insulin and Target locks and warnings, the facts card's safety folds,
+a running bolus and the sheets read the row before any dismissal (`CalmHomeState.rawContext`), so hiding a row never
+changes what they show or allow (§11.19).
 
 ## 7. Never hidden (safety)
 
@@ -297,11 +305,19 @@ These are also listed on the setting page's "Always shown, cannot be turned off"
 - **Loop state** in words, and the loop age, one rule on every screen.
 - **What the pump delivers now** in any abnormal state (temp basal until …, then normal basal; or no insulin).
 - **Old or missing glucose**, with one age.
-- The words **LOW** and **URGENT LOW**, with their shapes. Their row (with **Carbs eaten** and AAPS's grams) has no OK
-  and is never hidden; the OK on the in-range "Carbs needed" row ends the moment glucose is low (§11.13).
+- The words **LOW** and **URGENT LOW**, with their shapes, on the number: never hidden. Their row (with **Carbs eaten**
+  and AAPS's grams) may be hidden by the owner (amended 30 Nov 2026, owner decision, §11.19): with its OK or a swipe,
+  for 15 min at most, and it comes back at once on a further fall of 0,5 mmol/L (9 mg/dL), URGENT LOW after LOW, lost
+  data or 5 g more carbs; the number stays red, the light out, Insulin's low warning on. The OK on the in-range "Carbs
+  needed" row ends the moment glucose is low (§11.13).
+- The rows that need action never move and have no Hide: a running or finished bolus, a pod fault, a suspended pod,
+  the loop not running, the pump not reached (§11.19).
 - A **running bolus** with **Stop**.
-- **Active insulin and the last bolus** directly above Insulin. The review step repeats them with glucose, arrow, age and carbs.
-- A **running temp target** with its source and end.
+- **Active insulin directly above Insulin; the last bolus one tap away (IOB card), in the Insulin menu's strip, and for
+  15 min on the Insulin button** (amended 30 Nov, the owner's input, §11.18). The review step repeats them with
+  glucose, arrow, age and carbs.
+- A **running temp target with its value, "TT" and time left on Target's side; source and end one tap away**
+  (amended 30 Nov, §11.18).
 - The **unread-notes chip**.
 - **Full AAPS**, one tap from the home screen in every state (the bottom row's left chip, §11.11). An open sheet
   covers it, as it covers the unread-notes chip; Back, Cancel or a tap above closes the sheet, More keeps "Open full
@@ -1029,7 +1045,8 @@ Stop is the only command. Commits: "Calm home: design setting + Halo", "Calm hom
 design".
 
 **The setting.** Calm home settings → **Design** (`kusi_calm_home_design`), right under the Calm home switch: Family
-(the lit number, the default), Halo (the watch ring), Glass (a frosted card), Orbit (a lit lens rim); EN and DE. The
+(the lit number, the default), Halo (the watch ring), Glass (a frosted card), Orbit (a lit lens rim; since build 1611
+"a ring with satellites, like the watch", §11.15 and §11.23); EN and DE. The
 host observes it like every Calm home setting, so a change shows on the next frame, without a restart
 (`CalmDesignSettingTest`). An unknown stored value (an older or newer export) is Family. The value is a `HeroDevice`
 (`ui/HeroDevice.kt`): `D_LIT` "family", `A_HALO` "halo", `B_CARD` "glass", `C_ORBIT` "orbit".
@@ -1262,8 +1279,13 @@ notificationManager)`, which stores the ack for the carbsReq the screen showed a
 `NotificationManager.dismiss(NotificationId.CARBS_REQUIRED)` once. It is wired in `CalmHomeHost` (`onCarbsOk`). This
 dismiss is the only effect besides the screen.
 
+Amended 30 Nov 2026 (§11.19): the OK now goes through `RowDismissStore.dismiss` (`CarbsAckStore.give`), an Undo strip
+holds the slot for 6 s, and CARBS_REQUIRED is dismissed only once the strip ended without Undo
+(`RowDismissStore.stripEnded`); `ok()` and `onCarbsOk` are gone. LOW rows now have their own OK (a separate
+dismissal with its own return rules; URGENT LOW none since build 1611, §11.22); the carbs OK still never holds in a low.
+
 **Why it is safe.**
-- A low is never acknowledged away: LOW and URGENT LOW rows have no OK, win the slot anyway, and end an OK given before.
+- A low is never acknowledged away: LOW and URGENT LOW rows have no carbs OK, win the slot anyway, and end an OK given before.
 - The OK hides for 30 min at most, and less when AAPS asks for 5 g more, stops asking, or carbs are entered.
 - A low ends it even when Calm home was not on the screen during the low (the 3 h readings carry it).
 - Nothing the loop reads changes: no setting, no "carbs suggestions suspended", no treatment, no suggestion. The dismiss
@@ -1421,7 +1443,255 @@ the loop, the pump or the watch. Commit "Calm home 1609: review fixes".
   bleed) is gone; C only ever draws `OrbitRingHero`. The discs' text fit searches its 1 dp steps by halves and is keyed
   on the texts only (about 5 fits instead of up to 22).
 
-### 11.17 Build 1609 (30 Nov): from the phone back to the design
+### 11.17 Insulin in a low: not locked, a warning instead (owner, 30 Nov 2026)
+
+**The owner's decision (30 Nov 2026):** Insulin is not locked in a low. Commit "Calm home: Insulin is not locked in a low
+(owner decision), warning instead".
+
+**Why.** In a low the stock dialogs are the right path, not a padlock. The bolus calculator counts the low glucose and
+its own constraints still apply, and "Any amount" is also how a pen dose is recorded. The lock made the owner go
+through More → Any amount or Full AAPS for a record, and it told him something he already sees in the red hero above.
+The home widget and the watch are different: they give a quick bolus without the calculator, so they keep their lock.
+
+**What changed (`:kusi:calmhome` only, no dosing code).**
+- `InsulinAvailability`: no `InsulinLock.LOW` any more. A fresh LOW or URGENT LOW is `Normal` unless another lock or
+  AAPS-dialogs-only state applies; a stale low is `DialogsOnly(GLUCOSE_OLD)` (the old glucose, as before for any
+  stale value). Every other lock and dialogs-only state is the same in a low as in range (table test over all enum values).
+- The safety net is `bolusBlock(bolusInputLowBlind(i))`: the widget's rules with the glucose raised to the LOW line, so
+  the net leaves out the LOW block only and still locks on every other widget block (`RECENT_BOLUS`, `SUSPENDED`, …).
+  The property test is now "never looser than the widget lock except LOW".
+- The Insulin button keeps its normal label ("Insulin"); TalkBack reads "Insulin", never "locked".
+- The Insulin menu shows a non-blocking warning on top: a red-edged card with a falling icon, "Glucose is low: 3,6 and
+  falling slowly." (or "Glucose is very low: …"), and "The calculator counts it. Any amount does not." A stale low:
+  "Last reading was low: 3,6 at 14:12." with the old-glucose reason line. It is one TalkBack node with a polite live
+  region. German: "Glukose tief: …", "Der Rechner berücksichtigt das, Beliebige Menge nicht."
+- Unchanged: the Target low rule (lowering presets stay locked in a low, C07); the sheet still closes when a low starts
+  (SheetGuard), so the warning is read on the next tap.
+
+**"Insulin opens" in a low (1610 review).** With the setting "Insulin opens = Insulin dialog", a tap in a LOW, URGENT
+LOW or stale low opens the Insulin menu with its warning first, not the stock insulin dialog directly: that dialog does
+not count glucose, so the warning ("Any amount does not") must be seen before it. "Calculator" still opens directly (the
+calculator counts the low), and so does the Insulin hold (Calculator). Out of a low nothing changed.
+
+**Elsewhere, unchanged.** The home widget's quick bolus (`WidgetBolusActivity` via `WidgetLogic.bolusBlock` →
+`Block.LOW`) is locked in a LOW. The watch's quick bolus (`QuickBolusPicker`, `Block.LOW` → `Why.LOW`, sentinel-low
+readings included) is locked in a LOW. The lock widget has no bolus control; it shows the LOW / TIEF pill.
+
+**Amended in build 1611 (owner, 30 Nov 2026: "Ja, überall gleich").** `kusi/4.0.0-nolowlock`, merged with 1610 in
+r16, gives the home widget's calculator pill and the watch's quick-bolus picker the same rule: in a fresh LOW or URGENT
+LOW they open and warn instead of locking (a low that falls fast stays locked on the watch, as falling fast; an old low
+stays locked as old data). Only the widget's quick-bolus pills (`WidgetLogic.bolusBlock`, compiled off in the real
+build) keep the LOW lock. Review: [DOSING_REVIEW_R8_no_low_lock.md](../../../DOSING_REVIEW_R8_no_low_lock.md).
+
+**Renders:** `renders/redesign/S3_low_carbs.png`, `S4_urgent_low_night.png`, `S3i_low_insulin_menu.png` (new: the
+menu with the warning) and the LOW frames of A, B and C.
+
+### 11.18 Facts compact (30 Nov 2026): quiet pills that light up on tap
+
+**The owner (30 Nov 2026):** "make them smaller and, on tap, show more information, but not in a dialog, just
+that it lights up". Commit "Calm home: compact facts that light up on tap". The design's spec (Direction P, "quiet
+pills"; "FINAL_SPEC §n" in the code comments) is summarised in this section.
+
+**At rest.** The facts row is a 48 dp pill row (12 dp above, the 28 dp pill, 8 dp below; 51,6 dp at font 1,3, the
+system's nonlinear font scaling). Left, over Insulin: "1,25 U active", from 5 g of active carbs "1,25 U · ◇ 43 g"
+(Orbit "IOB 1,25 U", its discs carry COB). Right, over Target: a running TT "TT 7,8 · 1 h 12" in violet, a modified
+profile "Target 5,5 · modified", else the quiet "Target 5,5" without a pill (its tap is Target's). A pill text that
+does not fit steps down: 13 → 11 sp in 0,5 sp steps, then the ends' padding 12 → 6 dp, then the short form (only
+measured case: English "Target 5,5 · modified" at 1,3 in a wide system font). Never an ellipsis, never two lines.
+
+**On tap.** The pill lights (its accent, 120 ms) and its card grows upward from it over the screen (180 ms EaseOutCubic,
+fold 150 ms EaseInCubic; instant with "Remove animations"); nothing below moves. IOB card: LAST BOLUS with the time,
+"1,0 U · 42 min ago", the split Bolus / Basal, active carbs, the carbs trace. TT card: TEMPORARY TARGET, the source,
+"Until 15:44", the time left, then the profile target. A modified profile: AAPS's name verbatim. Orbit: the IOB disc
+and a running TT's disc toggle the same cards and glow while theirs is open.
+
+**The room rule (`FactsRoom`, levels 0–5).** The card never covers row 1, the URGENT banner, the hero, the loop line
+under the hero or the buttons. Over a context row it floats above the row with a caret. Level 0 is the full column
+card; 1–2 drop lines; 3–4 are the 344 dp panel (4: one line); 5 opens nothing, the pill blinks lit for 600 ms (the
+details stay in TalkBack, the Insulin menu's strip and the Target sheet). A title word wider than the column (German
+"Szene Nachmittagsspaziergang" at 1,3) takes the panel, and so does an IOB card whose "LAST BOLUS" row or amount line
+would wrap in the column (1610). Orbit: the open card's own disc is protected; when the card has no room beside it, it
+floats above the disc with its caret on the lit disc (1610; it used to cover the disc). Every fixture, every design, EN at 776 dp and DE at 1,3 / 745 dp: a card opens.
+
+**It folds** on a tap on the card or its pill, Back, Escape, 8 s after the last touch (or the phone's "Time to take
+action"; never with TalkBack), a touch elsewhere (which still does its job), a sheet, a scroll, the app pausing, the
+slot changing, or a safety state starting in the raw state (a low, stale or no glucose, a bolus, a new URGENT banner, a
+priority 1–4 row). It survives new data. It is not saved: a rotation or a restart shows the rest state.
+
+**TalkBack.** Each pill is one node: "Active insulin 1,25 units, …", state "Details shown / hidden", the card's text in
+the pill's description (the card has no semantics of its own). The TT pill has the custom action "Change or end temp
+target" (Target's action).
+
+**The freed height goes to the curve** (`MiddleRules`): the hero keeps its comfort size until the whole curve fits, then
+the curve grows to its cap (Family 260, Halo 180, Glass 330 since 1610, Orbit 180 dp), the rest is air (Glass: inside
+its card, above the curve, so the card ends 12 dp above the pill row; 1610). Freed against 1609 (the
+old facts row and foot line): English at 776 dp Family 37, Halo 36, Glass 66 (its frosted facts card is gone), Orbit
+13 dp; German at 1,3 / 745 dp Family about 66, Halo 64, Glass 100, Orbit 37 dp. Halo at 1,3 / 745 keeps its ring in S8,
+S13, S14 and S17 (it gave way in 1609); S4 (URGENT LOW at night) now shows the full curve with the hero at its minimum,
+R 93 (1609: R 101,5 with the curve's summary line). Orbit's air under the ring is split evenly (the ring's extra 4 dp
+below are gone).
+
+**ThumbButtons.** Insulin's and Target's title and sub-line shrink together (to 0,7 at most) so neither wraps alone.
+
+**What did not change.** No dosing math, no loop input, no lock: the cards show what the screen already knows. The
+home widget, the lock widget and the watch are unchanged. `onIobInfo` (the stock IOB dialog from the facts row) is gone
+from Calm home; the dialog stays in Full AAPS.
+
+**Tests:** `FactsRevealTest`, `FactsMapperTest`, `FactsRoomTest`, `FactsFitTest`, `FactsCompactTest` (taps, discs,
+timers, folds, Back, keys, the room in every fixture, TalkBack EN/DE), `CalmWideFontTest` (every pill at 1,3 in a wide
+font), and the updated `CalmShipUiTest`, `OrbitRingTest`, `TargetSheetTest`, `HiddenMapAcceptanceTest`, `CalmStyleTest`.
+
+**Renders:** `renders/redesign/F1_iob_open.png` … `F6_de_f130_745_iob_open.png`, `F2_s24_747_tt_open.png`,
+`F3_s24_747_carbs_iob_open.png` and their A, B and C versions; every other frame regenerated (INDEX.md "Facts compact").
+
+### 11.19 Swipe a warning away (30 Nov 2026): it comes back when it matters
+
+**The owner (30 Nov 2026):** "I want to be able to swipe the carbs eaten or glucose low warnings, etc., away, like
+dismiss. I can dismiss them like we did for the carbs required, or swipe them away if I'm okay about it." Commit "Calm
+home: swipe a warning away, it comes back when it matters". Its spec ("FINAL_SPEC §14" and "DISMISS_SPEC" in the code
+comments) is summarised in this section and in the `RowDismiss` KDoc. Display only, inside `:kusi:calmhome`: no
+dosing, SMB/AutoISF, limit, loop timing, pump, wear or core change; no AAPS alarm or sound changes.
+
+**What can be hidden, and how.** Every context row that needs no action: LOW and "Last reading was low" (with OK or
+a swipe; URGENT LOW no longer, build 1611, §11.22), Carbs needed (OK or a swipe; the §11.13 rule), No glucose, frozen or doubled readings, the eat
+reminder, Paused / Super bolus / Disconnected, and "In range 24 h" (a swipe or TalkBack's "Hide"). OK is only on Carbs
+needed and on LOW, left of Carbs eaten (TalkBack: "OK, hide Low. It comes back after 15 minutes, or sooner
+when glucose falls 0.5 mmol/L further, is very low or AAPS asks for 5 g more."). Never: a running or finished bolus, a
+pod fault, a suspended pod, the loop not running, the pump not reached and, since build 1611, URGENT LOW, also as
+"Last reading was low" from an old reading under 3,0 (§11.22, §11.24) (no movement, no OK, no Hide, a Reject
+haptic).
+
+**The gesture.** Left or right after the touch slop, locked to horizontal when |dx| ≥ 2 |dy| (a vertical drag never
+moves the row). It commits at 40 % of the row's width, or with a fling of 1000 dp/s after 56 dp; else it springs back
+in 200 ms. Behind the row, on the side it leaves: eye-off and "Hide", quiet under the threshold, the row's tone at 24 %
+past it (GestureThresholdActivate haptic on the crossing). A drag on the row cancels the tap of its button (a swipe that
+starts on Carbs eaten never opens the dialog); a swipe on the curve or a pill never reaches the row; a row that changes
+under the finger (LOW → URGENT LOW) cancels the drag and records nothing. The drag reads its positions on the box that
+stays put (the moving row's own frame would halve the velocity).
+
+**The Undo strip.** 48 dp in the slot: "Low hidden · back by 14:47 [Undo]" (or "Hidden · back by …", or Undo below, as
+it fits; Disconnected: "Pump disconnected hidden · back by …", a 15 min snooze). Polite live region; TalkBack's Hide
+moves focus to Undo. It ends after 6 s or the phone's "Time to take action", when the app pauses, when the dismissed row
+comes back, or when a higher row takes the slot; then the slot collapses. For Carbs needed AAPS's CARBS_REQUIRED note
+is dismissed only once the strip ended without Undo. **This is the one effect beyond Calm home's display** (1610 review):
+a swipe on Carbs needed, like its OK before (§11.13), dismisses AAPS's in-app CARBS_REQUIRED notification, which cancels
+its system notification and refreshes the alarm sound (`CommonNotificationManager.removeMatching`). It is kept because
+the owner asked for the swipe "like we did for the carbs required", and the loop posts the note again on its next run
+while carbs are still required. No other kind touches AAPS's notifications.
+
+**When it comes back** (`RowDismiss.back`, first match; an ended dismissal is dropped for good):
+
+| Row | Back at once when | Hidden at most | Ends (dropped) when |
+|---|---|---|---|
+| LOW / Last reading low | URGENT LOW (always; it cannot be hidden itself, §11.22); any reading since then 9 mg/dL (0,5 mmol/L) or more below the one dismissed; fresh → stale or stale → no data; a stale low dismissed and fresh data back, still low (1610); AAPS asks 5 g more | 15 min | a fresh reading of 76 mg/dL (4,2) or more, or any reading since the dismissal of 76 or more (1610: also while Calm home was not drawn) |
+| Carbs needed | §11.13 (`CarbsAck`): a low, carbs entered, 5 g more | 30 min | AAPS stops asking |
+| No glucose | the age crosses 30 min (no data) | 30 min | a fresh reading, or any reading newer than the dismissed one (1610) |
+| Frozen / doubled readings | the other kind | 30 min | quality OK on a fresh reading |
+| Eat reminder | it rings; +5 min or a new reminder | 30 min | it is stopped |
+| Paused / Super bolus | another mode or a new end | 60 min | the mode ends |
+| Disconnected | another mode or a new end | 15 min (snooze) | the mode ends |
+| In range 24 h | 5 points lower than dismissed | 6 h | the setting is off |
+
+Every kind is dropped (its row shows again) when the phone's clock goes back by more than a minute. A carbs entry
+keeps a LOW hidden (the owner is treating it). A Calm home timer redraws at each "back by" time.
+
+**Family rules.** A hidden LOW (while glucose is LOW; never an URGENT LOW row, §11.22) also hides Carbs needed and, for
+a stale low, No glucose: the slot never shows a lesser row of the same low. Out of the low a held LOW dismissal hides nothing.
+
+**What does not change (the invariant, tested over every ship fixture and every dismissal sequence).** The number and
+its words (LOW, URGENT LOW, the age), the banner, row 1, the facts and the notes count stay as they were; the light (it
+stays out), the Insulin and Target locks and Insulin's low warning (§11.17), the facts card's safety folds and a running
+bolus's Stop read the row before any dismissal (`CalmHomeState.rawContext`). Only the slot changes, and the loop line's place: a hidden
+row's foot line moves under the number (a hidden LOW's "Loop holds basal at 0 U/h"), and a hidden mode row's line
+shows under the number ("Loop paused by you until …"), so it never vanishes.
+
+**Memory only.** `host/RowDismissStore.kt` (held by `CalmHomePlugin`, wraps `CarbsAckStore`): at most one dismissal per
+kind; it refuses rows that need action. A restart, process death or update shows every row again. More lists what is
+hidden ("Hidden on home: Low · back by 14:47 [Show]").
+
+**Deviations from the spec.** The gesture is a hand-built pointer drag (`anchoredDraggable` has no 2:1 direction
+lock). The strip's time does not pause while TalkBack focuses it; it uses the recommended timeout instead. Focus to Undo
+is best effort. Carbs needed is not swipeable on a viewing-only phone (its OK dismisses an AAPS notification). The raw
+row keeps today's carbs OK (the light's reason stays "carbs" while AAPS asks).
+
+**The home widget, the lock widget and the watch are unchanged:** the widget's quick bolus and the watch's quick bolus
+keep their LOW lock (§11.17), and no dismissal reaches them. (Build 1611: the watch's picker and the widget's
+calculator pill warn in a low instead, see the amendment in §11.17; no dismissal reaches them either.)
+
+**Tests:** `RowDismissTest` (every return rule with its edge: 9 vs 8 mg/dL, 76 vs 75, 15 min vs 14:59, +5 vs +4 g, 30
+min, the clock), `RowDismissSlotTest` (the next rung, the family rules, rows 1–2 never hidden, the invariant over every
+fixture, the loop line's place, the timers), `RowDismissStoreTest` (refused rows, Undo, the CARBS note only after the
+strip), `RowDismissUiTest` (Robolectric: 40 % and the fling, the spring-back, a vertical drag, Carbs eaten vs the
+swipe, the curve and the pills, rows that never move, the identity change, OK EN/DE, Hide on every other row, the
+strip's 6 s and 20 s, a higher row, the row coming back, the facts card's folds, the CHANGE 2 warning with LOW hidden,
+More → Show) and the adapted `CarbsOkTest`, `CarbsAckTest`.
+
+**Renders:** `renders/redesign/D3_carbs_hidden_undo.png` (the strip after the carbs OK), `L1_low_hidden_undo.png` (the
+strip after the LOW OK), `L2_low_hidden.png` (LOW hidden after the strip, the number still red),
+`D2_swipe_past.png` (mid-swipe past 40 %), each in A, B and C; every LOW frame regenerated with the LOW row's OK;
+`COMPARE.png` has L1 and L2 after S3.
+
+### 11.20 Calm home 1610: review fixes (30 Nov 2026)
+
+Three reviews of 1610 (logic, code, visual) found no veto and nothing outside `:kusi:calmhome`. Commit "Calm home 1610:
+review fixes". Still no dosing, SMB/AutoISF, limit, loop timing, pump, wear, widget or core change.
+
+**Swipe to dismiss (§11.19).**
+- A LOW dismissal ends when any reading since it reached 76 mg/dL (4,2), not only the current one. Before, a new low
+  that started while Calm home was not drawn (screen off, Full AAPS: nothing settles the dismissal) stayed hidden by
+  the old one for up to 15 min. The host keeps 20 min of readings, longer than the 15 min hold.
+- A stale low that was dismissed comes back when fresh data returns and is still low (`Back.CHANGED`): the row is then
+  "Glucose is low" with Carbs eaten, which is new information.
+- "No glucose" stores the reading's time; any newer reading ends the dismissal, so a new gap after data came back is
+  shown at once.
+- "In range 24 h" never stands in for a hidden row: behind a hidden LOW, No glucose, quality, eat or mode row the slot
+  stays empty. Before, a hidden LOW let the cheerful "In range 24 h · 87 %" show under a red number.
+- The CARBS swipe's one effect on AAPS (its CARBS_REQUIRED note) is named in §11.19.
+
+**Insulin in a low (§11.17).** "Insulin opens = Insulin dialog" goes through the menu and its warning in a low. The
+calculator path is unchanged.
+
+**Facts compact (§11.18).**
+- Orbit: a second tap on the lit IOB or TT disc folds its card. Before, the root's pointer watch folded it on the
+  down and the disc's click opened it again.
+- Orbit: the open card's own disc is protected. With no room beside it, the card floats above the disc with its caret
+  on it (`F3_low_iob_open`, `F3_s24_747_carbs_iob_open`). Only where neither fits (the compact disc row right under the
+  number, as in a pod fault under its banner at DE 1,3 / 745 dp) does it cover the disc as the last resort, so a card
+  still opens; in a pod fault Insulin is locked and the card is the only place for the last bolus. The test checks
+  every Orbit ring fixture: an open card never covers its own disc.
+- Orbit: the lit disc's glow is drawn before the disc's clip, as a 12 dp ring at 14 % fading out from the edge (it was
+  cut to 4 dp and nearly invisible).
+- Glass: the curve's cap is 330 dp, and the air that is left goes inside the read card, between the number zone and the
+  curve. The card ends at the middle's foot (12 dp above the pill row), with no empty band under it. The §6 acceptance
+  checks Glass even at its cap. The IOB card no longer meets the read card's bottom edge.
+- The IOB card takes the 344 dp panel when "LAST BOLUS" and its clock, or a part of the amount line, would wrap in the
+  column (German at 1,3: no seven-line tower).
+- The TT card keeps "target 5,5" together (no-break space). The profile name breaks before a " · ", never leaving the
+  dot at a line's end. The TT pill reads "TT 7,8" in violet with the value bold, and the time left in grey at the normal
+  weight, as in the mock.
+
+**Performance and robustness.**
+- The open card's own box is a plain field that only the pointer watch reads, so its writes no longer recompose the
+  card's host on every frame.
+- The card grows inside a box of its final size, so the room-rule layout is not measured again on every animation frame.
+- The format regex is compiled once.
+- The swipe's place is one float state that the drag writes directly. Composition reads it only through derived states
+  (moved, side, past). The drag no longer launches one coroutine per move; tests read the row's place from its bounds.
+- The motion settings are read once per screen and provided to all of it. They are read again on resume and when
+  TalkBack turns on or off.
+- A failure in the IOB split read leaves the split out instead of blanking the screen.
+
+**Tests:** new cases in `RowDismissTest` (76 since the dismissal, stale → fresh, newer reading), `RowDismissStoreTest`
+(a new low without a settle), `RowDismissSlotTest` (In range never as a stand-in), `CalmActionsTest` and
+`CalmSheetsTest` (Insulin dialog in a low), `FactsCompactTest` (second tap on the lit disc, Orbit card vs its own disc
+in every fixture, the Glass band at the cap) and `FactsFitTest` (the TT pill's colours).
+
+**Renders:** every `renders/redesign` frame regenerated, including the A, B and C sets and the INDEX files.
+
+### 11.21 Build 1609 (30 Nov): from the phone back to the design
+
+(Written for the public 1609 docs; it describes build 1609, which came before §11.17–11.20. Numbered after them so
+that the 1610 references stay valid.)
 
 Build 1608 (the four designs with §11.13–11.14) ran on the maintainer's phone, the S24 of §4.1 (747 dp at 450 dpi,
 gesture navigation, the phone's own system font). Its renders had passed; the phone showed five things they had not.
@@ -1474,3 +1744,68 @@ line wraps by width, not at its " · "; the compact balls are tight; and Orbit's
 purpose (above).
 
 **On the phone.** Build 1609 has run on the maintainer's phone since 30 November.
+
+### 11.22 Build 1611: URGENT LOW cannot be swiped away (owner, 30 Nov 2026)
+
+**The owner (30 Nov 2026):** swipe to dismiss "for everything except Loop not running / Pump-Pod not reached and
+URGENT LOW". LOW keeps its swipe and its OK, a dismissed LOW comes back by the rules of §11.19, and entering carbs does
+not bring it back. Commit "Calm home: URGENT LOW cannot be swiped away (owner decision)". Display only, inside
+`:kusi:calmhome`: no dosing, SMB/AutoISF, limit, loop timing, pump, watch, widget or core change; AAPS's alarms and
+sounds are untouched.
+
+**What changed.**
+- `RowDismiss.kindOf` and `nameOf` are null for an URGENT LOW row, fresh or as "Last reading was low" (a stale
+  urgent reading; an old reading is never classed URGENT LOW, so that case came only with §11.24). The row never moves; a horizontal drag gives one Reject haptic, as on Loop not running. It has no OK and
+  no TalkBack "Hide"; Carbs eaten stays. `RowDismissStore.dismiss` refuses it.
+- `ContextSlot.pick` never hides an URGENT LOW row, whatever dismissal is held. Before, a LOW dismissal also hid the
+  URGENT LOW row until the store dropped it.
+- `RowDismiss.back`: a LOW dismissal comes back (`Back.WORSE`) on any URGENT LOW, at every point of its 15 min and
+  with carbs entered. The rule "an URGENT dismissal holds through URGENT → LOW" is gone with the urgent dismissal, and
+  so are the "Very low" name, its strip text and its TalkBack label (`Snapshot.Low` no longer has `urgent`).
+- Unchanged: a LOW dismissal ends for good at 76 mg/dL (4,2), and carbs entered keep a LOW hidden.
+
+**Why it is safe.** It only removes something that could be hidden. The number, its words, the banner, the light and
+Insulin's low warning (§11.17) already read the row before any dismissal (`rawContext`); now the slot always shows the
+URGENT LOW row too.
+
+**Tests.** `RowDismissTest` (URGENT LOW fresh, stale and with carbs recorded: no kind, no name, no snapshot; a fresh,
+a stale and a carbs LOW dismissal at 1, 5 and 14 min of its hold, also with carbs entered: back, WORSE, on URGENT
+LOW), `RowDismissSlotTest` (URGENT LOW shown with every kind held, fresh and stale; through the mapper: LOW hidden,
+carbs entered keep it hidden, 2,9 four minutes later shows the urgent row and drops the dismissal), `RowDismissStoreTest`
+(the 2,9 ship fixture is refused), `RowDismissUiTest` (Robolectric: no OK, no Hide, a slow drag and a full swipe each
+way never move it, one Reject per gesture, Carbs eaten still opens the dialog; a LOW dismissal during the Undo strip
+and after it, with carbs entered, never hides a later URGENT LOW; the rows that need action give one Reject per
+gesture) and `CarbsOkTest` (the URGENT LOW row has no OK at all).
+
+**Renders.** `S4_urgent_low_night` (Family, A, B, C) and `S4_de_f130_745` (A, B, C) regenerated: the row has Carbs
+eaten only. `COMPARE.png` has no generator in the repo; its S4 row was rebuilt from the new frames at the same cell size
+and filter (the old cells matched the old frames pixel for pixel). The INDEX files state the rule.
+
+### 11.23 Build 1611: Orbit's name in the Design setting
+
+Promised to the owner with 1610: the setting named Orbit by its first look, "Orbit (a lit lens rim)". Since §11.15 it
+is the watch's ring with its satellites, so the entry now says **"Orbit (a ring with satellites, like the watch)"**,
+German **"Orbit (ein Ring mit Satelliten, wie auf der Uhr)"** (`kusi_calm_home_pref_design_orbit`). The stored value
+(`orbit`) is unchanged, so a chosen design stays chosen. Commit "Calm home: Orbit setting describes the watch-like
+ring". The README's designs image takes its captions from this setting (`docs/kusi/showcase/tools/calm_home_images.py`);
+it is rebuilt from the 1611 renders, and a caption too wide for one line now breaks after its comma.
+
+### 11.24 Build 1611: an old reading under 3,0 cannot be swiped away either (dosing review R9)
+
+The integration review of build 1611 ([DOSING_REVIEW_R9_r16_integration.md](../../../DOSING_REVIEW_R9_r16_integration.md),
+R9-2) found a gap in §11.22: an old reading (12 min or older) is never classed as URGENT LOW, because its trend is old
+(`CalmStateMapper.lastRange`). So a reading under 54 mg/dL (3,0 mmol/L) that had grown old showed "Last reading was
+low" as a LOW row, with its swipe and its OK, although §11.22, the README and KUSI_CHANGES say an urgent low cannot be
+swiped away "also as Last reading was low". The code now does what the text says:
+
+- `CalmStateMapper.lastUrgent`: an old reading under 54 mg/dL. The hero, its word ("last LOW"), the row's text and
+  its red tone are unchanged; only the row carries `ContextRow.Low.lastUrgent`.
+- `RowDismiss.kindOf` and `nameOf` are null for that row: it never moves, has no OK and no Hide, like URGENT LOW.
+- `ContextSlot.pick` never hides it, whatever is held, and `RowDismiss.back` ends a held LOW dismissal (`Back.WORSE`)
+  when such a reading comes in (a late upload that arrives already old).
+
+Display only, inside `:kusi:calmhome`: no dosing, SMB/AutoISF, limit, loop timing, pump, watch, widget or core change.
+It only removes something that could be hidden. Tests: `CalmStateMapperTest` (a stale 50 stays last LOW and is not
+swipeable; a stale 54 keeps its swipe), `RowDismissTest` (no kind, no name, no snapshot; a held stale LOW comes back on
+a late reading of 50, not of 55) and `RowDismissSlotTest` (never hidden; through the mapper: a stale LOW hidden, then a
+late 50 shows the row and drops the dismissal). No render shows an old reading under 3,0, so no frame changed.

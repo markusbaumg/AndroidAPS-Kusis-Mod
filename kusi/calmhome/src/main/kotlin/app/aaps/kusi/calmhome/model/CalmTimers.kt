@@ -9,7 +9,7 @@ import app.aaps.kusi.widget.WidgetLogic
  *
  * Thresholds: reading + 6 min (forecast hidden), + 12 min (stale), + 30 min (no data); loop run + 6 and + 15 min; the
  * end of a pause, a disconnect or a TT; just bolused + 60 s and + 15 min; the bolus result's 60 s; the carbs trace's
- * 15 min; the end of the OK on "Carbs needed" ([CarbsAck.HOLD_MS]).
+ * 15 min; the end of the OK on "Carbs needed" ([CarbsAck.HOLD_MS]); the time limit of every dismissal ([RowDismiss.backBy]).
  */
 object CalmTimers {
 
@@ -35,6 +35,11 @@ object CalmTimers {
         i.bolusEnd?.let { add(it.endedAt + CalmStateMapper.BOLUS_DONE_MS) }
         i.lastCarbs?.let { add(it.at + CalmStateMapper.CARBS_TRACE_MS) }
         i.carbsAck?.let { add(it.at + CarbsAck.HOLD_MS) }
+        // CHANGE 3: each dismissal's time limit, and the eat reminder's ring while its row is hidden
+        i.dismissals.values.forEach { d ->
+            add(RowDismiss.backBy(d))
+            if (d.kind == RowDismiss.Kind.EAT_REMINDER) i.eatReminderEndsAt?.let { add(it) }
+        }
     }
 
     /** The next threshold after [now] (at most [maxAheadMs] ahead), null = none */

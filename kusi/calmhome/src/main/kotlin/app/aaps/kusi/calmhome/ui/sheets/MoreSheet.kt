@@ -74,6 +74,7 @@ import app.aaps.kusi.calmhome.nav.RunningModeCommand
 import app.aaps.kusi.calmhome.ui.CalmCallbacks
 import app.aaps.kusi.calmhome.ui.CalmFormat
 import app.aaps.kusi.calmhome.ui.FitText
+import app.aaps.kusi.calmhome.ui.HiddenOnHome
 import app.aaps.kusi.calmhome.ui.CalmSize
 import app.aaps.kusi.calmhome.ui.CalmType
 import app.aaps.kusi.calmhome.ui.LocalCalmColors
@@ -122,6 +123,13 @@ fun MoreSheet(
         // the same context strip as every sheet: the glucose with its state word stays in view (§7)
         ContextStrip(listOf(StripCells.glucose(state), StripCells.insulin(state), StripCells.carbs(state), StripCells.lastBolus(state)))
         Spacer(Modifier.height(16.dp))
+
+        // ---- 0. CHANGE 3: the rows hidden on home, each with Show (the row is back at once)
+        if (state.hidden.isNotEmpty() && cb.onShowHidden != null) {
+            SectionTitle(stringResource(R.string.kusi_calm_hidden_title))
+            HiddenOnHome(state.hidden, cb.onShowHidden)
+            Spacer(Modifier.height(18.dp))
+        }
 
         // ---- 1. Loop and pump
         if (cb.onModes != null || cb.onRunningMode != null) {
@@ -295,7 +303,7 @@ private fun LoopPumpSection(state: CalmHomeState, more: MoreData, cb: CalmCallba
     }
     offer.resume?.let { cmd ->
         // finding (b): while paused, Resume with the running pause's end, never a second "Pause 1 h" that replaces it
-        val until = (state.context as? ContextRow.Paused)?.until ?: (state.loopLine as? LoopLine.Mode)?.row?.until
+        val until = (state.rawRow as? ContextRow.Paused)?.until ?: (state.loopLine as? LoopLine.Mode)?.row?.until
         val sub = until?.let { stringResource(R.string.kusi_calm_more_paused_until, f.time(it)) } ?: stringResource(R.string.kusi_calm_more_confirm_sub)
         SheetRow(Icons.Filled.PlayCircle, c.mint, stringResource(R.string.kusi_calm_more_resume), sub, SheetTags.MORE_RESUME, { run(cmd) })
         Spacer(Modifier.height(10.dp))

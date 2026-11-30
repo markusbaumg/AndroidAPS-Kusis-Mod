@@ -27,18 +27,19 @@ class CalmHomeKeysTest {
         assertThat(CalmHomeBooleanKey.Forecast.defaultValue).isFalse()
         // 0 = follow the AAPS sensor critical age, the stock setting is never written
         assertThat(CalmHomeIntKey.SensorLifeHours.defaultValue).isEqualTo(0)
-        // Insulin opens the menu (Calculator + Any amount) unless the owner picks a direct dialog
-        assertThat(CalmHomeStringKey.InsulinOpens.defaultValue).isEqualTo("menu")
+        // KUSI: insulin flow. Insulin opens Calm home's insulin sheet (owner, 30 Nov 2026); the menu and the stock dialogs stay selectable
+        assertThat(CalmHomeStringKey.InsulinOpens.defaultValue).isEqualTo("sheet")
         // the design the owner has installed (1606): Family
         assertThat(CalmHomeStringKey.Design.defaultValue).isEqualTo("family")
     }
 
     @Test
-    fun `Insulin opens - a list of the three choices, an unknown value falls back to the menu`() {
+    fun `Insulin opens - a list of the four choices, an unknown value falls back to the menu`() {
         val k = CalmHomeStringKey.InsulinOpens
         assertThat(k.key).isEqualTo("kusi_calm_home_insulin_opens")
         assertThat(k.preferenceType).isEqualTo(PreferenceType.LIST)
-        assertThat(k.entries.keys).containsExactly("menu", "calculator", "insulin").inOrder()
+        assertThat(k.entries.keys).containsExactly("sheet", "menu", "calculator", "insulin").inOrder()
+        assertThat(CalmActions.InsulinOpens.of("sheet")).isEqualTo(CalmActions.InsulinOpens.SHEET)
         assertThat(CalmActions.InsulinOpens.entries.map { it.value }).containsExactlyElementsIn(k.entries.keys)
         assertThat(CalmActions.InsulinOpens.of("menu")).isEqualTo(CalmActions.InsulinOpens.MENU)
         assertThat(CalmActions.InsulinOpens.of("calculator")).isEqualTo(CalmActions.InsulinOpens.CALCULATOR)

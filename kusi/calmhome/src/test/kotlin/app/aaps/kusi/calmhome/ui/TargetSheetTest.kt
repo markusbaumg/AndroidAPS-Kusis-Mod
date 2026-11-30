@@ -10,6 +10,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import app.aaps.kusi.calmhome.ui.onAllNodesWithText
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.onNodeWithTag
 import app.aaps.kusi.calmhome.ui.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -146,8 +147,8 @@ class TargetSheetTest {
     fun `a running TT shows on the button, in the facts, and Change or end goes straight to the stock screen`() {
         home("01_in_range") { it.copy(tt = running) }
         compose.onNodeWithText("Change or end").assertIsDisplayed()
-        compose.onNodeWithText("Activity · set by you").assertIsDisplayed()
-        compose.onNodeWithText("Until 15:44 · 1 h 12 min").assertIsDisplayed()
+        // facts compact: the violet TT pill at rest, its source and end in the card and the pill's words
+        compose.onNodeWithTag(CalmTags.FACTS_TARGET).assertContentDescriptionContains("Activity · set by you, until 15:44, 1 hour 12 minutes left", substring = true)
         compose.onNodeWithTag(CalmTags.BTN_TARGET).performClick()
         assertThat(sent).containsExactly("tt_management")
         compose.onNodeWithTag(SheetTags.TARGET).assertDoesNotExist()
@@ -156,10 +157,10 @@ class TargetSheetTest {
     @Test
     fun `an automation TT and a scene TT name their source`() {
         home("01_in_range") { it.copy(tt = running.copy(reason = TT.Reason.AUTOMATION)) }
-        compose.onNodeWithText("Temp target · by automation").assertIsDisplayed()
+        compose.onNodeWithTag(CalmTags.FACTS_TARGET).assertContentDescriptionContains("Temp target · by automation", substring = true)
         input = input!!.copy(tt = running.copy(sceneName = "Sport"))
         compose.waitForIdle()
-        compose.onNodeWithText("Activity · scene Sport").assertIsDisplayed()
+        compose.onNodeWithTag(CalmTags.FACTS_TARGET).assertContentDescriptionContains("Activity · scene Sport", substring = true)
     }
 
     @Test

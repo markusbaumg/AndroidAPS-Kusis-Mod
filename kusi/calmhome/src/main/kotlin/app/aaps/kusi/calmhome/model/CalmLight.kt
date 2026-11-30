@@ -66,7 +66,7 @@ object CalmLight {
             state.meta.ageMinutes.let { it == null || it >= FRESH_MAX_MIN } -> Out.READING_AGE
             hero.arrowGrey || state.noInsulinFlowing                    -> Out.NOT_TRUSTED
             state.banner != null                                        -> Out.BANNER
-            state.context != null && state.context !is ContextRow.InRange24h -> Out.ROW
+            state.rawRow != null && state.rawRow !is ContextRow.InRange24h -> Out.ROW
             SafetyState.ROW_CARBS in state.rowStates                    -> Out.CARBS
             CalmQuiet.linePlace(state) == CalmQuiet.LinePlace.UNDER_HERO -> Out.LOOP_LINE
             !loopFine(state)                                            -> Out.LOOP

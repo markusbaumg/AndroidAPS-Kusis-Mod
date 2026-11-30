@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
@@ -222,6 +223,57 @@ class CalmWideFontTest {
         }
         assertWithMessage("cut texts").that(bad).isEmpty()
     }
+
+    /**
+     * Facts compact (FINAL_SPEC §11): every pill text in every design, at font 1,0 and 1,3, with the app's text style
+     * and the wider font: no ellipsis, no wrap ([ClipAudit]), at least 11 sp, never the short form (fit step 3; the ends'
+     * padding 12 → 6 dp comes first), except English "Target 5,5 · modified" at 1,3 in the wider font
+     */
+    private fun pills(locale: Locale) {
+        val bad = mutableListOf<String>()
+        val tt = fixture(Locale.ENGLISH, "07b_target_running").first.tt!!
+        val variants = listOf<Pair<String, (CalmInput) -> CalmInput>>(
+            "IOB" to { i -> i },
+            "IOB + COB" to { i -> i.copy(cob = 124.0, cobKnown = true) },
+            "unknown" to { i -> i.copy(iobKnown = false) },
+            "negative" to { i -> i.copy(iob = -12.25) },
+            "TT" to { i -> i.copy(tt = tt.copy(start = i.now - 60_000L), targetActive = true) },
+            "range TT" to { i -> i.copy(tt = tt.copy(start = i.now - 60_000L, lowMgdl = 140.0, highMgdl = 150.0), targetActive = true) },
+            "open TT" to { i -> i.copy(tt = tt.copy(start = i.now - 60_000L, duration = 0L), targetActive = true) },
+            "3 h TT" to { i -> i.copy(tt = tt.copy(start = i.now, duration = 3 * 3_600_000L), targetActive = true) },
+            "modified profile" to { i -> i.copy(profileText = "Default (130%) · 1 h 20 min") }
+        )
+        listOf(1f, 1.3f).forEach { font ->
+            listOf(TextUnit.Unspecified, WIDER_FONT).forEach { tracking ->
+                HeroDevice.entries.forEach { design ->
+                    variants.forEach { (name, transform) ->
+                        show(Shown("01_in_range", locale, font, design, tracking, false, transform))
+                        val where = "$locale font $font ${if (tracking == TextUnit.Unspecified) "app style" else "wider font"} $design $name"
+                        ClipAudit.findings(compose.onRoot(useUnmergedTree = true).fetchSemanticsNode()).forEach { bad += "$where: $it" }
+                        val fits = compose.onAllNodes(SemanticsMatcher.keyIsDefined(FactsPillFitKey), useUnmergedTree = true).fetchSemanticsNodes()
+                            .map { it.config[FactsPillFitKey] }
+                        if (fits.isEmpty()) bad += "$where: no pill"
+                        // the one exception, measured: English "Target 5,5 · modified" at font 1,3 in the wider font takes
+                        // its short form "5,5 · modified" (above the Target button, violet: it still says modified)
+                        val shortOk = locale.language == "en" && font == 1.3f && tracking != TextUnit.Unspecified && name == "modified profile"
+                        fits.forEach { f ->
+                            if (f.short && !shortOk) bad += "$where: a pill needed its short form"
+                            if (f.sizeSp < FactsZone.MIN_SP - 0.01f) bad += "$where: a pill at ${f.sizeSp} sp"
+                        }
+                        println("CalmWideFont pills $where: ${fits.joinToString { "${if (it.icon) "icon " else ""}${it.sizeSp} sp" }}")
+                    }
+                }
+            }
+        }
+        assertWithMessage("pills").that(bad).isEmpty()
+    }
+
+    @Test
+    fun `facts compact - every pill text fits without its short form, English`() = pills(Locale.ENGLISH)
+
+    @Test
+    @Config(qualifiers = "de-w384dp-h745dp-xhdpi")
+    fun `facts compact - every pill text fits without its short form, German`() = pills(Locale.GERMAN)
 
     @Test
     fun `the app's text style and a wider font cut nothing, English, font 1,0 and 1,3, all designs`() = check(Locale.ENGLISH)

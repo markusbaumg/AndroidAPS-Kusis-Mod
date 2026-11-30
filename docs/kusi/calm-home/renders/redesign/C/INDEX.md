@@ -14,9 +14,10 @@ recipe (a dark body mixed toward the hue, the light from the upper left, a specu
 the number (`CalmLight`, unchanged): IOB blue, BASAL slate-blue, COB sand from 5 g; under 5 g COB and the profile
 target are quiet. Values AAPS does not know yet are "–" with a dark rim, never "0" (S20). BASAL follows the Loop
 sheet's pump line (`BasalNow`): stopped or disconnected "0" in text, a temp basal its rate (also 0), no APS, no profile
-or the pump not initialized "–", else the profile basal. The facts row is a foot line: active insulin and the last
-bolus (and a bolus running, the carbs trace) on the left, the temp target's source and end and a modified profile on the right. Taps: IOB the
-IOB split, BASAL the Loop sheet, TARGET the Target action (none while viewing only), COB none; single taps only.
+or the pump not initialized "–", else the profile basal. The facts are the quiet pills (facts compact, 30 Nov
+2026): "IOB 1,25 U" over Insulin, a running TT's violet pill over Target; the last bolus, the carbs trace and the
+TT's source and end one tap away in the card. Taps: IOB and a running TT's disc toggle their cards, BASAL the Loop
+sheet, TARGET the Target action (none while viewing only), COB none; single taps only.
 Robolectric renders of `CalmRedesignRenderTest` from the ship fixtures, synthetic data only.
 
 The shape ladder (never colour alone, DESIGN_AND_PLAN §7) stays: calm is **open** (the rim open at the lower right,
@@ -36,14 +37,14 @@ over it (build 1609).
 | `S1a_reading_8min.png` | S1 with the reading 8 min old: "+0,1 · 8 min" under the number, the discs keep their values unlit | ring, open | unlit (age) |
 | `S1n_in_range_night.png` | S1 at night: the discs' rims at × 0,7 | ring, open | lit |
 | `S2_above_range.png` | S2: 14,0 rising, amber digits, ↑ beside them, HIGH in the row; COB 32 in sand, unlit with the number (ship `02_high_rising`) | ring, open | unlit |
-| `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin locked (ship `03b`): every disc a well | ring, closed | unlit |
+| `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin not locked, its normal label (owner, 30 Nov; ship `03b`): every disc a well | ring, closed | unlit |
 | `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night: the shared block, the disc row, the curve with 3,9 / 3,0 (M1) | compact, shared block | unlit |
 | `S5_no_glucose.png` | S5: no glucose for 20 min, struck grey number, NO DATA and "last reading 14:12" (ship `04`) | ring, dashed | unlit |
 | `S18_no_data_45min.png` | No glucose for 45 min: "– –", NO DATA and "last reading 13:47", never the old value | ring, dashed | unlit |
 | `S6_pod_fault.png` | S6: pod fault, the URGENT banner owns the top (ship `05_pod_fault`): BASAL "0" in text (M3) | compact | unlit |
-| `S7_bolus_running.png` | S7: bolus running, Stop in its row (ship `06c`); the foot line says "Bolus running · 1,00 U" in blue, IOB 1,70 | ring, open | unlit |
+| `S7_bolus_running.png` | S7: bolus running, Stop in its row (ship `06c`); IOB 1,70 on the pill and the disc, "Bolus running · 1,00 U" in the IOB card and the pill's words | ring, open | unlit |
 | `S8_tt_loop_not_running.png` | S8: temp target 7,8 (TT disc) + loop not running 16 min: BASAL 1,40, the temp basal the pod runs | ring, open | unlit |
-| `S8b_tt_running_loop_fine.png` | Temp target running, loop fine (ship `07b`): the violet TT disc, "Activity · set by you / Until 15:44" in the foot line | ring, open | lit |
+| `S8b_tt_running_loop_fine.png` | Temp target running, loop fine (ship `07b`): the violet TT disc and the TT pill "TT 7,8 · 1 h 12"; "Activity · set by you / Until 15:44" in its card (F2) | ring, open | lit |
 | `S9_curve_12h.png` | S9: 0,5 s after a double tap on the curve: the 12 h chip | ring, open | lit |
 | `S9b_curve_12h_caption.png` | S9b: the chip has faded, the settled "12 h" caption | ring, open | lit |
 | `S11_bg_frozen.png` | BG frozen (ship `01q_bg_flat`): grey number, FROZEN? in the row | ring, dashed | unlit |
@@ -56,7 +57,11 @@ over it (build 1609).
 | `S19n_carbs_needed_night.png` | S19 at night | ring, open | unlit (row) |
 | `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone, the number stays unlit while AAPS asks | ring, open | unlit (carbs) |
 | `S19c_carbs_ok_more.png` | The OK was for 7 g, AAPS now asks for 15 g: the row is back | ring, open | unlit (row) |
-| `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g after an OK: the LOW row, no OK | ring, closed | unlit (LOW) |
+| `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and its own OK (CHANGE 3: it hides the LOW row for 15 min at most), never the carbs OK | ring, closed | unlit (LOW) |
+| `D3_carbs_hidden_undo.png` | CHANGE 3: S19 just after the OK: the 48 dp Undo strip holds the slot ("Carbs needed hidden · back by 15:02", Undo) for 6 s; AAPS's note goes only when it ends without Undo | ring, open | unlit (carbs) |
+| `L1_low_hidden_undo.png` | CHANGE 3: S3 (LOW 3,6, 15 g) just after its OK: the strip "Low hidden · back by 14:47" with Undo; the number stays LOW | ring, closed | unlit (LOW) |
+| `L2_low_hidden.png` | CHANGE 3: S3 after the strip: no row, the loop line under the number, the number still LOW; the row is back after 15 min, a fall of 0,5 mmol/L, URGENT LOW, lost data or 5 g more | ring, closed | unlit (LOW) |
+| `D2_swipe_past.png` | CHANGE 3: S19 mid-swipe past 40 % (the finger still down, the last frame): the row slides, behind it eye-off and "Hide" in the row's tone | ring, open | unlit (row) |
 | `S20_app_start_iob_cob_unknown.png` | New: just after the app starts, IOB and COB not known yet: "–" with a dark rim, never "0" (M6) | ring, open | lit |
 | `S21_tt_range.png` | New: a range temp target 7,8–8,3 on the TT disc | ring, open | lit |
 | `S22_negative_iob_zero_temp.png` | New: IOB −1,25 after a zero temp that still runs: BASAL "0" (a known 0) | ring, open | lit |
@@ -76,7 +81,7 @@ over it (build 1609).
 | `S15_de_f130_745_banner_bolus.png` | URGENT banner + running bolus in German at 1,3 / 745: "Keine Glukosewerte" said once, Stopp at 48 dp | compact | unlit |
 | `S16_de_f130_745_banner_loop_low.png` | "Loop läuft nicht" in the banner during the LOW: Family's LOW tile in the compact form, the banner's whole AAPS text (checked) | compact, shared (LOW tile) | unlit |
 | `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen, both whole | ring, open | unlit (row) |
-| `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the foot line wraps "Szene Nachmittagsspaziergang" | ring, open | lit |
+| `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the TT pill at rest; "Szene Nachmittagsspaziergang" in the pill's words and its card (F4) | ring, open | lit |
 | `S1_s24_747.png`, `S19_s24_747.png`, `S19p_s24_747_carbs_zero_temp_tt.png` | The S24 (747 dp at 450 dpi) in the app's text style; S19p: 15 g needed, a zero temp, an automation's TT 7,9 | ring, open | lit / unlit |
 | `S1f_s24_747_forecast.png`, `S19pf_s24_747_forecast_carbs_tt.png`, `S8bf_s24_747_forecast_tt.png` | The S24 with the forecast on (review 1609 F1): the now line at 0,857 of the curve, the band right of it, all inside the ring above the TARGET disc | ring, open | lit / unlit / lit |
 
@@ -178,11 +183,45 @@ text at font 1,3 with a wider font).
   centred 0,44 R above the centre, smaller only where its cap would come within 2 dp of the upper discs or the
   unit's widest value with the arrow would reach within 8 dp of the rim. The digits' ink (not their tabular box)
   on the axis, the arrow's ink 0,15 × the size right of it (the 1608 "7,1" had 35 dp of gap).
-- The air split evenly: the drawn discs sit as far under the status row as over the foot line (was: at most 48 dp
+- The air split evenly: the drawn discs sit as far under the status row as over the pills (was: at most 48 dp
   under the ring, 123 dp of black over it on the S24).
-- §7: the foot line starts with "IOB 1,25 U" (the disc's caption; a tap: the IOB split), one line with the last
-  bolus where both fit, so active insulin and the last bolus stand directly above Insulin in every state, also
-  with a LOW row under the IOB disc.
+- §7 (amended 30 Nov, facts compact): the IOB pill "IOB 1,25 U" stands directly above Insulin in every state, also
+  with a LOW row under the IOB disc; the last bolus is one tap away (the IOB card).
 - The BASAL disc and the context row read the same temp basal in every fixture (the zero-temp fixtures carry
   their zero temp; `BasalNowTest` checks the disc against the basal state).
 - The old lens code (moon, socket, caps words, the strip and the bleed) is gone; the disc fit searches by halves.
+
+
+## Facts compact (30 Nov 2026, "Calm home: compact facts that light up on tap")
+
+The facts row became two quiet pills in a 48 dp zone (12 above, the 28 dp pill, 8 below; 51,6 dp at font 1,3):
+"1,25 U active" (or "1,25 U · ◇ 43 g" from 5 g of active carbs; Orbit "IOB 1,25 U") over Insulin, and over Target
+the violet TT pill "TT 7,8 · 1 h 12", "Target 5,5 · modified", or the quiet "Target 5,5" (its tap is Target's).
+A tap lights the pill and grows its card upward over the screen (nothing moves); over a row it floats with a caret.
+The card never covers row 1, the banner, the hero, the loop line, a row or the buttons (the room rule: fewer lines,
+then the 344 dp panel). The freed height goes to the curve (caps: Family 260, Halo 180, Glass 330 and the rest inside its card, Orbit 180).
+Review 1610: in Orbit a card never covers its own lit disc (with no room beside it, it floats above the disc, its
+caret on it), the lit disc has a 12 dp glow, and the TT pill reads "TT 7,8" in violet with the time left in grey.
+
+| File | State |
+|---|---|
+| `F1_iob_open.png` | The IOB card: the IOB disc lights in blue with its glow; the card grows from its pill under the disc, never over it |
+| `F2_tt_open.png` | The TT card, the TT disc lit in violet |
+| `F3_low_iob_open.png` | LOW: no room above the row beside the lit IOB disc, so the IOB card floats above the disc, its caret on it (1610) |
+| `F4_de_f130_745_tt_open.png` | German, 1,3, 745 dp: the TT card as the wide panel |
+| `F2_s24_747_tt_open.png` | The S24: the TT card grows from its pill |
+| `F3_s24_747_carbs_iob_open.png` | The S24: Carbs needed with OK, the IOB card floats above its lit IOB disc (level 2), the disc stays free |
+
+## Swipe a warning away (30 Nov 2026, "Calm home: swipe a warning away, it comes back when it matters")
+
+Every context row that needs no action can be swiped away (left or right: past 40 % of its width, or a fling of
+1000 dp/s after 56 dp; under that it springs back), hidden with TalkBack's "Hide", or, on Carbs needed and on LOW,
+with its quiet OK left of Carbs eaten. A 48 dp Undo strip holds the slot for 6 s (or the phone's "Time to take
+action"), then the slot collapses. The row comes back when it matters (`RowDismiss`): LOW after 15 min, a further
+fall of 0,5 mmol/L (9 mg/dL), URGENT LOW, lost data or 5 g more carbs; Carbs needed as before (`CarbsAck`); the
+other rows on a change, their end or a time limit. Rows that need action (a running or finished bolus, a pod fault,
+a suspended pod, the loop not running, the pump not reached) and URGENT LOW, also as "Last reading was low", never
+move and have no OK and no Hide (the owner, 30 Nov 2026: URGENT LOW cannot be swiped away; S4 shows its row with
+Carbs eaten only). Display only: the number, the light, the locks, the facts and Insulin read the row before any
+dismissal. More lists what is hidden ("Hidden on home: Low · back by 14:47 [Show]"). New frames: D3, L1, L2 and D2
+(last, the finger stays down; the clip and fit audits skip it). S19d now shows the LOW row's own OK.

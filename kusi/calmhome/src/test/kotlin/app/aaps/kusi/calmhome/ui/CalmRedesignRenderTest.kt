@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -16,14 +17,19 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.geometry.Offset
 import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.kusi.calmhome.host.RowDismissStore
+import app.aaps.kusi.calmhome.host.applied
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.kusi.calmhome.model.CalmHomeState
 import app.aaps.kusi.calmhome.model.CalmLight
@@ -131,6 +137,11 @@ class CalmRedesignRenderTest {
          * the Carbs card)
          */
         val fullCurve: Boolean = false,
+        /**
+         * The row is mid-swipe (the finger still down, CHANGE 3): it is shifted out of its place on purpose, so the clip
+         * and fit audits are not run for this frame (they would flag the row's own text past its parent)
+         */
+        val moving: Boolean = false,
         val act: (CalmRedesignRenderTest.() -> Unit)? = null
     )
 
@@ -143,12 +154,20 @@ class CalmRedesignRenderTest {
         val density = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(density.density, frame.fontScale)) {
             key(frame.name) {
+                // CHANGE 3: the host's one path ([RowDismissStore.applied]), one store per frame, seeded with the frame's
+                // carbs OK; a swipe, an OK or Hide in an act dismisses through it
+                val store = remember { RowDismissStore().also { st -> frame.s.input.carbsAck?.let { st.carbs.give(it) } } }
+                val shown = store.applied(frame.s.input)
                 CalmHome(
-                    state = CalmStateMapper.map(frame.s.input),
+                    state = CalmStateMapper.map(shown),
                     curve = frame.curve,
                     colors = frame.colors,
                     format = format(locale),
-                    callbacks = CalmFixtures.allCallbacks(mutableListOf()),
+                    callbacks = CalmFixtures.allCallbacks(mutableListOf()).copy(
+                        onDismissRow = { row -> store.dismiss(row, shown) },
+                        onUndoDismiss = { store.undo(it) },
+                        onShowHidden = { store.undo(it) }
+                    ),
                     initialSheet = frame.s.sheet,
                     more = frame.s.more,
                     glance = frame.s.glance,
@@ -333,11 +352,15 @@ class CalmRedesignRenderTest {
             compose.mainClock.advanceTimeBy(InWindowSheetDefaults.SETTLE_MS + InWindowSheetDefaults.LOCKOUT_MS + 400L)
             compose.waitForIdle()
             frame.act?.invoke(this)
-            ClipAudit.findings(compose.onRoot(useUnmergedTree = true).fetchSemanticsNode()).forEach { bad += "${frame.name}: $it" }
-            fit().forEach { bad += "${frame.name}: $it" }
+            if (!frame.moving) {
+                ClipAudit.findings(compose.onRoot(useUnmergedTree = true).fetchSemanticsNode()).forEach { bad += "${frame.name}: $it" }
+                fit().forEach { bad += "${frame.name}: $it" }
+            }
             // the words in any case (Halo's and Orbit's captions are drawn in caps)
             frame.expect.forEach { t ->
-                if (compose.onAllNodes(hasText(t, substring = true, ignoreCase = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) bad += "${frame.name}: \"$t\" not on the screen"
+                // facts compact: a pill's drawn words are in its content description (its semantics are cleared)
+                val m = hasText(t, substring = true, ignoreCase = true) or hasContentDescription(t, substring = true, ignoreCase = true)
+                if (compose.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) bad += "${frame.name}: \"$t\" not on the screen"
             }
             frame.once.forEach { t ->
                 val n = compose.onAllNodes(hasText(t, substring = true, ignoreCase = true), useUnmergedTree = true).fetchSemanticsNodes().size
@@ -578,11 +601,19 @@ class CalmRedesignRenderTest {
         // corner, the curve's band right of it; calm, the busy state and a running TT
         Triple("S1f_s24_747_forecast", screens(l).getValue("01f_forecast_on"), true),
         Triple("S19pf_s24_747_forecast_carbs_tt", forecastOn(phoneCarbs(l), from = 5.0, slopePer5 = 0.05), false),
-        Triple("S8bf_s24_747_forecast_tt", forecastOn(screens(l).getValue("07b_target_running")), true)
+        Triple("S8bf_s24_747_forecast_tt", forecastOn(screens(l).getValue("07b_target_running")), true),
+        // facts compact: the TT card and the IOB card over a row, on the phone
+        Triple("F2_s24_747_tt_open", screens(l).getValue("07b_target_running"), true),
+        Triple("F3_s24_747_carbs_iob_open", phoneCarbs(l), false)
     ).map { (name, s, lit) ->
         val f = forms(name)
-        val ok = if (name.startsWith("S19")) true else null
-        Frame(name, s, dark, lit = lit, ring = f.ring, pane = f.pane, orbit = f.orbit, fullCurve = true, okVerb = ok)
+        val ok = if (name.startsWith("S19") || name.startsWith("F3")) true else null
+        val act = when {
+            name.startsWith("F2") -> reveal(CalmTags.FACTS_TARGET)
+            name.startsWith("F3") -> reveal(CalmTags.FACTS_IOB)
+            else                  -> null
+        }
+        Frame(name, s, dark, lit = lit, ring = f.ring, pane = f.pane, orbit = f.orbit, fullCurve = act == null, okVerb = ok, act = act)
     }
 
     /**
@@ -629,6 +660,40 @@ class CalmRedesignRenderTest {
     private fun sceneTarget(l: Locale): ShipFixtures.Screen {
         val s = screens(l).getValue("07b_target_running")
         return s.copy(name = "S8s", input = s.input.copy(tt = s.input.tt?.copy(sceneName = "Nachmittagsspaziergang")))
+    }
+
+    /** Facts compact: [s] with the host's IOB split (bolus 0,90 + basal 0,35 = the 1,25 U active) */
+    private fun split(s: ShipFixtures.Screen) = s.copy(input = s.input.copy(iobBolus = 0.90, iobBasal = 0.35))
+
+    /** Facts compact: a tap on a pill (its card opens) and the 180 ms grow */
+    private fun reveal(tag: String): CalmRedesignRenderTest.() -> Unit = {
+        compose.onNodeWithTag(tag).performClick()
+        compose.mainClock.advanceTimeBy(400L)
+        compose.waitForIdle()
+    }
+
+    /** CHANGE 3: a tap on the row's OK ([tag]), then the strip's fade-in */
+    private fun okTap(tag: String): CalmRedesignRenderTest.() -> Unit = {
+        compose.onNodeWithTag(tag).performClick()
+        compose.mainClock.advanceTimeBy(400L)
+        compose.waitForIdle()
+    }
+
+    /** CHANGE 3: the OK, then the strip's time: the slot as it stays while the dismissal holds */
+    private fun okAndStripGone(tag: String): CalmRedesignRenderTest.() -> Unit = {
+        compose.onNodeWithTag(tag).performClick()
+        compose.mainClock.advanceTimeBy(RowSwipe.STRIP_MS + 400L)
+        compose.waitForIdle()
+    }
+
+    /** CHANGE 3: a finger drags the row right past 40 % and stays down (the reveal in the row's tone, "Hide") */
+    private val midSwipe: CalmRedesignRenderTest.() -> Unit = {
+        compose.onNodeWithTag(CalmTags.CONTEXT_ROW).performTouchInput {
+            down(center)
+            repeat(12) { moveBy(Offset(width * 0.5f / 12f, 0f), delayMillis = 16L) }
+        }
+        compose.mainClock.advanceTimeBy(100L)
+        compose.waitForIdle()
     }
 
     private fun doubleTap() {
@@ -684,12 +749,22 @@ class CalmRedesignRenderTest {
                 Frame("S1w_variant_white_digits", all.getValue("01_in_range"), dark.copy(litDigits = dark.text), lit = true),
                 Frame("S2_above_range", all.getValue("02_high_rising"), dark, lit = false),
                 Frame("S3_low_carbs", all.getValue("03b_low_carbs_required"), dark, lit = false),
+                // owner, 30 Nov 2026: Insulin is not locked in a low; the menu warns, the calculator counts the low
+                Frame(
+                    "S3i_low_insulin_menu", all.getValue("03b_low_carbs_required").copy(name = "S3i", sheet = CalmSheet.INSULIN), dark, lit = false,
+                    expect = listOf("Glucose is low: 3,6", "The calculator counts it", "Calculator", "Any amount")
+                ),
                 Frame("S4_urgent_low_night", all.getValue("03_urgent_low_night"), night, lit = false),
                 Frame("S5_no_glucose", all.getValue("04_no_glucose_20min"), dark, lit = false),
                 Frame("S6_pod_fault", all.getValue("05_pod_fault"), dark, lit = false),
                 Frame("S7_bolus_running", all.getValue("06c_bolus_running"), dark, lit = false),
                 Frame("S8_tt_loop_not_running", s8(en), dark, lit = false),
                 Frame("S8b_tt_running_loop_fine", all.getValue("07b_target_running"), dark, lit = true),
+                // facts compact (30 Nov 2026): the pill lights up and grows into its card; over a row it floats with a caret
+                Frame("F1_iob_open", split(all.getValue("01g_carbs_trace")), dark, lit = true, expect = listOf("Carbs 45 grams"), act = reveal(CalmTags.FACTS_IOB)),
+                Frame("F2_tt_open", all.getValue("07b_target_running"), dark, lit = true, expect = listOf("Activity"), act = reveal(CalmTags.FACTS_TARGET)),
+                Frame("F3_low_iob_open", all.getValue("03b_low_carbs_required"), dark, lit = false, expect = listOf("Carbs eaten"), act = reveal(CalmTags.FACTS_IOB)),
+                Frame("F5_profile_open", all.getValue("01p_profile_130"), dark, lit = true, expect = listOf("Default (130%)"), act = reveal(CalmTags.FACTS_TARGET)),
                 Frame("S9_curve_12h", s9(en), dark, lit = true) {
                     doubleTap()
                     compose.mainClock.advanceTimeBy(500L)
@@ -716,7 +791,13 @@ class CalmRedesignRenderTest {
                 // the OK on Carbs needed (CarbsAck): after the OK the row is gone and the screen calm, the light stays out
                 Frame("S19b_carbs_ok", carbsOk(en), dark, lit = false, absent = listOf("Carbs needed", "Carbs eaten", "1 note"), okVerb = false),
                 Frame("S19c_carbs_ok_more", carbsOkMore(en), dark, lit = false, expect = listOf("Carbs needed", "15\u00A0g"), okVerb = true),
-                Frame("S19d_low_carbs_no_ok", lowCarbsOk(en), dark, lit = false, expect = listOf("Glucose is low", "Carbs eaten"), okVerb = false)
+                Frame("S19d_low_carbs_no_ok", lowCarbsOk(en), dark, lit = false, expect = listOf("Glucose is low", "Carbs eaten"), okVerb = false),
+                // CHANGE 3, swipe a warning away: the Undo strip after the OK (Carbs needed, LOW), the LOW row hidden
+                // after the strip (the hero stays red), and a swipe past 40 % with the finger still down (last: it stays down)
+                Frame("D3_carbs_hidden_undo", carbsNeeded(en), dark, lit = false, expect = listOf("Carbs needed hidden", "Undo"), absent = listOf("Carbs eaten"), act = okTap(CalmTags.CARBS_OK)),
+                Frame("L1_low_hidden_undo", all.getValue("03b_low_carbs_required"), dark, lit = false, expect = listOf("Low hidden", "Undo"), absent = listOf("Carbs eaten"), act = okTap(CalmTags.LOW_OK)),
+                Frame("L2_low_hidden", all.getValue("03b_low_carbs_required"), dark, lit = false, absent = listOf("Carbs eaten", "Undo", "Glucose is low"), act = okAndStripGone(CalmTags.LOW_OK)),
+                Frame("D2_swipe_past", carbsNeeded(en), dark, lit = false, expect = listOf("Hide", "Carbs needed"), moving = true, act = midSwipe)
             )
         )
     }
@@ -758,6 +839,8 @@ class CalmRedesignRenderTest {
                     once = listOf("Der Loop reagiert nicht auf alte Werte"), absent = listOf("BZ-Werte fehlen")
                 ),
                 Frame("S8s_de_f130_745_scene_target", sceneTarget(de), dark, fontScale = 1.3f, lit = true, expect = listOf("Szene Nachmittagsspaziergang")),
+                Frame("F4_de_f130_745_tt_open", sceneTarget(de), dark, fontScale = 1.3f, lit = true, expect = listOf("Szene Nachmittagsspaziergang"), act = reveal(CalmTags.FACTS_TARGET)),
+                Frame("F6_de_f130_745_iob_open", all.getValue("01g_carbs_trace"), dark, fontScale = 1.3f, lit = true, act = reveal(CalmTags.FACTS_IOB)),
                 // the OK beside KH gegessen at the tightest size: both verbs whole, the OK at least 48 dp
                 Frame("S19_de_f130_745", carbsNeeded(de), dark, fontScale = 1.3f, lit = false, expect = listOf("KH nötig", "7\u00A0g", "KH gegessen", "1 Meldung"), okVerb = true)
             )
@@ -788,6 +871,11 @@ class CalmRedesignRenderTest {
                 Frame("S6_pod_fault", all.getValue("05_pod_fault"), dark, lit = false, ring = HaloRing.OPEN, expect = listOf("Pod fault")),
                 Frame("S7_bolus_running", all.getValue("06c_bolus_running"), dark, lit = false, ring = HaloRing.OPEN, expect = listOf("Stop")),
                 Frame("S8_tt_loop_not_running", s8(en), dark, lit = false, ring = HaloRing.OPEN, expect = listOf("Loop not running")),
+                // facts compact: the cards (the TT frame at rest too: Halo had none)
+                Frame("S8b_tt_running_loop_fine", all.getValue("07b_target_running"), dark, lit = true, ring = HaloRing.OPEN),
+                Frame("F1_iob_open", split(all.getValue("01g_carbs_trace")), dark, lit = true, ring = HaloRing.OPEN, act = reveal(CalmTags.FACTS_IOB)),
+                Frame("F2_tt_open", all.getValue("07b_target_running"), dark, lit = true, ring = HaloRing.OPEN, act = reveal(CalmTags.FACTS_TARGET)),
+                Frame("F3_low_iob_open", all.getValue("03b_low_carbs_required"), dark, lit = false, ring = HaloRing.CLOSED, act = reveal(CalmTags.FACTS_IOB)),
                 Frame("S11_bg_frozen", all.getValue("01q_bg_flat"), dark, lit = false, ring = HaloRing.DASHED, expect = listOf("FROZEN?", "Sensor readings look frozen")),
                 Frame(
                     "S12_pod_not_reached", all.getValue("05e_pump_not_reached"), dark, lit = false, ring = HaloRing.OPEN,
@@ -803,7 +891,13 @@ class CalmRedesignRenderTest {
                 // the OK on Carbs needed (CarbsAck): after the OK the row is gone and the screen calm, the light stays out
                 Frame("S19b_carbs_ok", carbsOk(en), dark, lit = false, ring = HaloRing.OPEN, absent = listOf("Carbs needed", "Carbs eaten", "1 note"), okVerb = false),
                 Frame("S19c_carbs_ok_more", carbsOkMore(en), dark, lit = false, ring = HaloRing.OPEN, expect = listOf("Carbs needed", "15\u00A0g"), okVerb = true),
-                Frame("S19d_low_carbs_no_ok", lowCarbsOk(en), dark, lit = false, ring = HaloRing.CLOSED, expect = listOf("Glucose is low", "Carbs eaten"), okVerb = false)
+                Frame("S19d_low_carbs_no_ok", lowCarbsOk(en), dark, lit = false, ring = HaloRing.CLOSED, expect = listOf("Glucose is low", "Carbs eaten"), okVerb = false),
+                // CHANGE 3, swipe a warning away: the Undo strip after the OK (Carbs needed, LOW), the LOW row hidden
+                // after the strip (the hero stays red), and a swipe past 40 % with the finger still down (last: it stays down)
+                Frame("D3_carbs_hidden_undo", carbsNeeded(en), dark, lit = false, ring = HaloRing.OPEN, expect = listOf("Carbs needed hidden", "Undo"), absent = listOf("Carbs eaten"), act = okTap(CalmTags.CARBS_OK)),
+                Frame("L1_low_hidden_undo", all.getValue("03b_low_carbs_required"), dark, lit = false, ring = HaloRing.CLOSED, expect = listOf("Low hidden", "Undo"), absent = listOf("Carbs eaten"), act = okTap(CalmTags.LOW_OK)),
+                Frame("L2_low_hidden", all.getValue("03b_low_carbs_required"), dark, lit = false, ring = HaloRing.CLOSED, absent = listOf("Carbs eaten", "Undo", "Glucose is low"), act = okAndStripGone(CalmTags.LOW_OK)),
+                Frame("D2_swipe_past", carbsNeeded(en), dark, lit = false, ring = HaloRing.OPEN, expect = listOf("Hide", "Carbs needed"), moving = true, act = midSwipe)
             ),
             device = HeroDevice.A_HALO, sub = "A", index = INDEX_A
         )
@@ -819,33 +913,35 @@ class CalmRedesignRenderTest {
                 Frame("S10_de_f130_745", all.getValue("05_pod_fault"), dark, fontScale = 1.3f, lit = false, ring = null, expect = listOf("Okklusion um 14:27."), bannerText = true, bannerWhole = true),
                 Frame("S1_de_f130_745", all.getValue("01_in_range"), dark, fontScale = 1.3f, lit = true, ring = HaloRing.OPEN),
                 Frame("S3_de_f130_745", all.getValue("03b_low_carbs_required"), dark, fontScale = 1.3f, lit = false, ring = HaloRing.CLOSED, expect = listOf("TIEF", "KH gegessen")),
-                // review F3: the disc inside the closed track; the full curve fits at its smallest, the track shrinks to R 101,5
-                Frame("S4_de_f130_745", all.getValue("03_urgent_low_night"), night, fontScale = 1.3f, lit = false, ring = HaloRing.FILLED, expect = listOf("SEHR TIEF"), radius = 101.0f..102.0f),
+                // review F3: the disc inside the closed track. Facts compact: the freed height lets the full curve in (it
+                // was the summary line), with the hero at its minimum (CalmFit's order), so the track is R 93
+                Frame("S4_de_f130_745", all.getValue("03_urgent_low_night"), night, fontScale = 1.3f, lit = false, ring = HaloRing.FILLED, expect = listOf("SEHR TIEF"), radius = 92.5f..93.5f),
                 Frame("S5_de_f130_745", all.getValue("04_no_glucose_20min"), dark, fontScale = 1.3f, lit = false, ring = HaloRing.DASHED, expect = listOf("KEINE DATEN", "letzter Wert")),
                 Frame("S7_de_f130_745", all.getValue("06c_bolus_running"), dark, fontScale = 1.3f, lit = false, ring = HaloRing.OPEN, expect = listOf("Stopp")),
-                // the loop row (3 lines at 1,3) and the activity target leave too little room: the open ring gives way to
-                // the bare number (R2.5, measured), the words and the alarm row keep their size
-                Frame("S8_de_f130_745", s8(de), dark, fontScale = 1.3f, lit = false, ring = null, expect = listOf("Loop läuft nicht", "kein neuer SMB")),
+                // the loop row (3 lines at 1,3) and the activity target: the open ring gave way to the bare number in 1609;
+                // facts compact freed the room, the open ring stays
+                Frame("S8_de_f130_745", s8(de), dark, fontScale = 1.3f, lit = false, ring = HaloRing.OPEN, expect = listOf("Loop läuft nicht", "kein neuer SMB")),
                 Frame("S11_de_f130_745", all.getValue("01q_bg_flat"), dark, fontScale = 1.3f, lit = false, ring = HaloRing.DASHED, expect = listOf("FRAGLICH")),
-                // URGENT banner + LOW (review fix): the closed ring would draw its digits smaller than Family's, so the shared
-                // alarm form (Family's LOW tile) takes its place, at Family's size
+                // URGENT banner + LOW (review fix): in 1609 the closed ring would have drawn its digits smaller than Family's,
+                // so the shared alarm form took its place; facts compact freed the room, the closed ring fits at full size
                 Frame(
-                    "S14_de_f130_745_banner_low", lowNotReached(de), dark, fontScale = 1.3f, lit = false, ring = null, shared = true,
+                    "S14_de_f130_745_banner_low", lowNotReached(de), dark, fontScale = 1.3f, lit = false, ring = HaloRing.CLOSED, shared = false,
                     expect = listOf("TIEF", "Glukose tief", "KH gegessen", "Pod: temp. Basal 0,00"), once = listOf("Pod nicht erreicht"), absent = listOf("Pod öffnen")
                 ),
-                // URGENT banner + stale at 1,3 / 745: not even the dashed ring at the floor leaves room for the curve's
-                // summary, so it gives way (its last step): the struck grey number, KEINE DATEN beside the last reading
-                // (as Family; §7 stale never looks fresh)
+                // URGENT banner + stale at 1,3 / 745: in 1609 not even the dashed ring at the floor left room for the curve's
+                // summary, so it gave way to the struck grey number; facts compact freed the room, the dashed ring stays
+                // (§7 stale never looks fresh: grey, KEINE DATEN)
                 Frame(
-                    "S17_de_f130_745_banner_no_readings", noReadingsBanner(de), dark, fontScale = 1.3f, lit = false, ring = null,
+                    "S17_de_f130_745_banner_no_readings", noReadingsBanner(de), dark, fontScale = 1.3f, lit = false, ring = HaloRing.DASHED,
                     expect = listOf("Keine Glukosewerte", "Keine Glukose seit 20", "Juggluco öffnen", "Pumpe: temp. Basal 0,60"),
                     once = listOf("Der Loop reagiert nicht auf alte Werte"), absent = listOf("BZ-Werte fehlen")
                 ),
                 Frame("S8s_de_f130_745_scene_target", sceneTarget(de), dark, fontScale = 1.3f, lit = true, ring = HaloRing.OPEN, expect = listOf("Szene Nachmittagsspaziergang")),
+                Frame("F4_de_f130_745_tt_open", sceneTarget(de), dark, fontScale = 1.3f, lit = true, ring = HaloRing.OPEN, act = reveal(CalmTags.FACTS_TARGET)),
                 // the OK beside KH gegessen at the tightest size: both verbs whole, the OK at least 48 dp
                 Frame("S19_de_f130_745", carbsNeeded(de), dark, fontScale = 1.3f, lit = false, ring = HaloRing.OPEN, expect = listOf("KH nötig", "7\u00A0g", "KH gegessen", "1 Meldung"), okVerb = true)
             ) + germanSafetyFrames(
-                de, s12 = Forms(ring = HaloRing.OPEN), s13 = Forms(), s15 = Forms(ring = HaloRing.DASHED), s16 = Forms(shared = true)
+                de, s12 = Forms(ring = HaloRing.OPEN), s13 = Forms(ring = HaloRing.OPEN), s15 = Forms(ring = HaloRing.DASHED), s16 = Forms(shared = true)
             ),
             device = HeroDevice.A_HALO, sub = "A", index = INDEX_A
         )
@@ -875,6 +971,10 @@ class CalmRedesignRenderTest {
                 // loop not running (a red row): the card stays, unlit; the loop line sits inside it (spec check 10)
                 Frame("S8_tt_loop_not_running", s8(en), dark, lit = false, pane = GlassPane.CALM, expect = listOf("Loop not running")),
                 Frame("S8b_tt_running_loop_fine", all.getValue("07b_target_running"), dark, lit = true, pane = GlassPane.CALM),
+                // facts compact: the cards
+                Frame("F1_iob_open", split(all.getValue("01g_carbs_trace")), dark, lit = true, pane = GlassPane.CALM, act = reveal(CalmTags.FACTS_IOB)),
+                Frame("F2_tt_open", all.getValue("07b_target_running"), dark, lit = true, pane = GlassPane.CALM, act = reveal(CalmTags.FACTS_TARGET)),
+                Frame("F3_low_iob_open", all.getValue("03b_low_carbs_required"), dark, lit = false, pane = GlassPane.LOW, act = reveal(CalmTags.FACTS_IOB)),
                 Frame("S9_curve_12h", s9(en), dark, lit = true, pane = GlassPane.CALM) {
                     doubleTap()
                     compose.mainClock.advanceTimeBy(500L)
@@ -900,7 +1000,13 @@ class CalmRedesignRenderTest {
                 // the OK on Carbs needed (CarbsAck): after the OK the row is gone and the screen calm, the light stays out
                 Frame("S19b_carbs_ok", carbsOk(en), dark, lit = false, pane = GlassPane.CALM, absent = listOf("Carbs needed", "Carbs eaten", "1 note"), okVerb = false),
                 Frame("S19c_carbs_ok_more", carbsOkMore(en), dark, lit = false, pane = GlassPane.CALM, expect = listOf("Carbs needed", "15\u00A0g"), okVerb = true),
-                Frame("S19d_low_carbs_no_ok", lowCarbsOk(en), dark, lit = false, pane = GlassPane.LOW, expect = listOf("Glucose is low", "Carbs eaten"), okVerb = false)
+                Frame("S19d_low_carbs_no_ok", lowCarbsOk(en), dark, lit = false, pane = GlassPane.LOW, expect = listOf("Glucose is low", "Carbs eaten"), okVerb = false),
+                // CHANGE 3, swipe a warning away: the Undo strip after the OK (Carbs needed, LOW), the LOW row hidden
+                // after the strip (the hero stays red), and a swipe past 40 % with the finger still down (last: it stays down)
+                Frame("D3_carbs_hidden_undo", carbsNeeded(en), dark, lit = false, pane = GlassPane.CALM, expect = listOf("Carbs needed hidden", "Undo"), absent = listOf("Carbs eaten"), act = okTap(CalmTags.CARBS_OK)),
+                Frame("L1_low_hidden_undo", all.getValue("03b_low_carbs_required"), dark, lit = false, pane = GlassPane.LOW, expect = listOf("Low hidden", "Undo"), absent = listOf("Carbs eaten"), act = okTap(CalmTags.LOW_OK)),
+                Frame("L2_low_hidden", all.getValue("03b_low_carbs_required"), dark, lit = false, pane = GlassPane.LOW, absent = listOf("Carbs eaten", "Undo", "Glucose is low"), act = okAndStripGone(CalmTags.LOW_OK)),
+                Frame("D2_swipe_past", carbsNeeded(en), dark, lit = false, pane = GlassPane.CALM, expect = listOf("Hide", "Carbs needed"), moving = true, act = midSwipe)
             ),
             device = HeroDevice.B_CARD, sub = "B", index = INDEX_B
         )
@@ -934,6 +1040,7 @@ class CalmRedesignRenderTest {
                     once = listOf("Der Loop reagiert nicht auf alte Werte"), absent = listOf("BZ-Werte fehlen")
                 ),
                 Frame("S8s_de_f130_745_scene_target", sceneTarget(de), dark, fontScale = 1.3f, lit = true, pane = GlassPane.CALM, expect = listOf("Szene Nachmittagsspaziergang")),
+                Frame("F4_de_f130_745_tt_open", sceneTarget(de), dark, fontScale = 1.3f, lit = true, pane = GlassPane.CALM, act = reveal(CalmTags.FACTS_TARGET)),
                 // the OK beside KH gegessen at the tightest size: both verbs whole, the OK at least 48 dp
                 Frame("S19_de_f130_745", carbsNeeded(de), dark, fontScale = 1.3f, lit = false, pane = GlassPane.CALM, expect = listOf("KH nötig", "7\u00A0g", "KH gegessen", "1 Meldung"), okVerb = true)
             ) + germanSafetyFrames(
@@ -969,6 +1076,10 @@ class CalmRedesignRenderTest {
                 // loop not running: the calm orbit stays, unlit (no highlight, no glow: the row has the focus)
                 Frame("S8_tt_loop_not_running", s8(en), dark, lit = false, orbit = OrbitRim.OPEN, expect = listOf("Loop not running")),
                 Frame("S8b_tt_running_loop_fine", all.getValue("07b_target_running"), dark, lit = true, orbit = OrbitRim.OPEN),
+                // facts compact: the cards; the IOB disc and the TT disc toggle them too
+                Frame("F1_iob_open", split(all.getValue("01g_carbs_trace")), dark, lit = true, orbit = OrbitRim.OPEN, act = reveal(CalmTags.FACTS_IOB)),
+                Frame("F2_tt_open", all.getValue("07b_target_running"), dark, lit = true, orbit = OrbitRim.OPEN, act = reveal(CalmTags.FACTS_TARGET)),
+                Frame("F3_low_iob_open", all.getValue("03b_low_carbs_required"), dark, lit = false, orbit = OrbitRim.CLOSED, act = reveal(CalmTags.FACTS_IOB)),
                 Frame("S9_curve_12h", s9(en), dark, lit = true, orbit = OrbitRim.OPEN) {
                     doubleTap()
                     compose.mainClock.advanceTimeBy(500L)
@@ -1001,7 +1112,13 @@ class CalmRedesignRenderTest {
                 Frame("S21_tt_range", ttRange(en), dark, lit = true, orbit = OrbitRim.OPEN),
                 Frame("S22_negative_iob_zero_temp", negativeIob(en), dark, lit = true, orbit = OrbitRim.OPEN),
                 // the compact form at 776 dp: forced by the URGENT banner over a calm number with a TT (pod not reached)
-                Frame("S23_compact_tt_banner", compactTt(en), dark, lit = false, orbit = null)
+                Frame("S23_compact_tt_banner", compactTt(en), dark, lit = false, orbit = null),
+                // CHANGE 3, swipe a warning away: the Undo strip after the OK (Carbs needed, LOW), the LOW row hidden
+                // after the strip (the hero stays red), and a swipe past 40 % with the finger still down (last: it stays down)
+                Frame("D3_carbs_hidden_undo", carbsNeeded(en), dark, lit = false, orbit = OrbitRim.OPEN, expect = listOf("Carbs needed hidden", "Undo"), absent = listOf("Carbs eaten"), act = okTap(CalmTags.CARBS_OK)),
+                Frame("L1_low_hidden_undo", all.getValue("03b_low_carbs_required"), dark, lit = false, orbit = OrbitRim.CLOSED, expect = listOf("Low hidden", "Undo"), absent = listOf("Carbs eaten"), act = okTap(CalmTags.LOW_OK)),
+                Frame("L2_low_hidden", all.getValue("03b_low_carbs_required"), dark, lit = false, orbit = OrbitRim.CLOSED, absent = listOf("Carbs eaten", "Undo", "Glucose is low"), act = okAndStripGone(CalmTags.LOW_OK)),
+                Frame("D2_swipe_past", carbsNeeded(en), dark, lit = false, orbit = OrbitRim.OPEN, expect = listOf("Hide", "Carbs needed"), moving = true, act = midSwipe)
             ),
             device = HeroDevice.C_ORBIT, sub = "C", index = INDEX_C
         )
@@ -1042,6 +1159,7 @@ class CalmRedesignRenderTest {
                     once = listOf("Der Loop reagiert nicht auf alte Werte"), absent = listOf("BZ-Werte fehlen")
                 ),
                 Frame("S8s_de_f130_745_scene_target", sceneTarget(de), dark, fontScale = 1.3f, lit = true, orbit = OrbitRim.OPEN, expect = listOf("Szene Nachmittagsspaziergang")),
+                Frame("F4_de_f130_745_tt_open", sceneTarget(de), dark, fontScale = 1.3f, lit = true, orbit = OrbitRim.OPEN, act = reveal(CalmTags.FACTS_TARGET)),
                 // the OK beside KH gegessen at the tightest size: both verbs whole, the OK at least 48 dp; the ring stays, smaller
                 Frame("S19_de_f130_745", carbsNeeded(de), dark, fontScale = 1.3f, lit = false, orbit = OrbitRim.OPEN, expect = listOf("KH nötig", "7\u00A0g", "KH gegessen", "1 Meldung"), okVerb = true)
             ) + germanSafetyFrames(
@@ -1173,9 +1291,10 @@ class CalmRedesignRenderTest {
             |the number (`CalmLight`, unchanged): IOB blue, BASAL slate-blue, COB sand from 5 g; under 5 g COB and the profile
             |target are quiet. Values AAPS does not know yet are "–" with a dark rim, never "0" (S20). BASAL follows the Loop
             |sheet's pump line (`BasalNow`): stopped or disconnected "0" in text, a temp basal its rate (also 0), no APS, no profile
-            |or the pump not initialized "–", else the profile basal. The facts row is a foot line: active insulin and the last
-            |bolus (and a bolus running, the carbs trace) on the left, the temp target's source and end and a modified profile on the right. Taps: IOB the
-            |IOB split, BASAL the Loop sheet, TARGET the Target action (none while viewing only), COB none; single taps only.
+            |or the pump not initialized "–", else the profile basal. The facts are the quiet pills (facts compact, 30 Nov
+            |2026): "IOB 1,25 U" over Insulin, a running TT's violet pill over Target; the last bolus, the carbs trace and the
+            |TT's source and end one tap away in the card. Taps: IOB and a running TT's disc toggle their cards, BASAL the Loop
+            |sheet, TARGET the Target action (none while viewing only), COB none; single taps only.
             |Robolectric renders of `CalmRedesignRenderTest` from the ship fixtures, synthetic data only.
             |
             |The shape ladder (never colour alone, DESIGN_AND_PLAN §7) stays: calm is **open** (the rim open at the lower right,
@@ -1195,14 +1314,14 @@ class CalmRedesignRenderTest {
             || `S1a_reading_8min.png` | S1 with the reading 8 min old: "+0,1 · 8 min" under the number, the discs keep their values unlit | ring, open | unlit (age) |
             || `S1n_in_range_night.png` | S1 at night: the discs' rims at × 0,7 | ring, open | lit |
             || `S2_above_range.png` | S2: 14,0 rising, amber digits, ↑ beside them, HIGH in the row; COB 32 in sand, unlit with the number (ship `02_high_rising`) | ring, open | unlit |
-            || `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin locked (ship `03b`): every disc a well | ring, closed | unlit |
+            || `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin not locked, its normal label (owner, 30 Nov; ship `03b`): every disc a well | ring, closed | unlit |
             || `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night: the shared block, the disc row, the curve with 3,9 / 3,0 (M1) | compact, shared block | unlit |
             || `S5_no_glucose.png` | S5: no glucose for 20 min, struck grey number, NO DATA and "last reading 14:12" (ship `04`) | ring, dashed | unlit |
             || `S18_no_data_45min.png` | No glucose for 45 min: "– –", NO DATA and "last reading 13:47", never the old value | ring, dashed | unlit |
             || `S6_pod_fault.png` | S6: pod fault, the URGENT banner owns the top (ship `05_pod_fault`): BASAL "0" in text (M3) | compact | unlit |
-            || `S7_bolus_running.png` | S7: bolus running, Stop in its row (ship `06c`); the foot line says "Bolus running · 1,00 U" in blue, IOB 1,70 | ring, open | unlit |
+            || `S7_bolus_running.png` | S7: bolus running, Stop in its row (ship `06c`); IOB 1,70 on the pill and the disc, "Bolus running · 1,00 U" in the IOB card and the pill's words | ring, open | unlit |
             || `S8_tt_loop_not_running.png` | S8: temp target 7,8 (TT disc) + loop not running 16 min: BASAL 1,40, the temp basal the pod runs | ring, open | unlit |
-            || `S8b_tt_running_loop_fine.png` | Temp target running, loop fine (ship `07b`): the violet TT disc, "Activity · set by you / Until 15:44" in the foot line | ring, open | lit |
+            || `S8b_tt_running_loop_fine.png` | Temp target running, loop fine (ship `07b`): the violet TT disc and the TT pill "TT 7,8 · 1 h 12"; "Activity · set by you / Until 15:44" in its card (F2) | ring, open | lit |
             || `S9_curve_12h.png` | S9: 0,5 s after a double tap on the curve: the 12 h chip | ring, open | lit |
             || `S9b_curve_12h_caption.png` | S9b: the chip has faded, the settled "12 h" caption | ring, open | lit |
             || `S11_bg_frozen.png` | BG frozen (ship `01q_bg_flat`): grey number, FROZEN? in the row | ring, dashed | unlit |
@@ -1215,7 +1334,11 @@ class CalmRedesignRenderTest {
             || `S19n_carbs_needed_night.png` | S19 at night | ring, open | unlit (row) |
             || `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone, the number stays unlit while AAPS asks | ring, open | unlit (carbs) |
             || `S19c_carbs_ok_more.png` | The OK was for 7 g, AAPS now asks for 15 g: the row is back | ring, open | unlit (row) |
-            || `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g after an OK: the LOW row, no OK | ring, closed | unlit (LOW) |
+            || `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and its own OK (CHANGE 3: it hides the LOW row for 15 min at most), never the carbs OK | ring, closed | unlit (LOW) |
+            || `D3_carbs_hidden_undo.png` | CHANGE 3: S19 just after the OK: the 48 dp Undo strip holds the slot ("Carbs needed hidden · back by 15:02", Undo) for 6 s; AAPS's note goes only when it ends without Undo | ring, open | unlit (carbs) |
+            || `L1_low_hidden_undo.png` | CHANGE 3: S3 (LOW 3,6, 15 g) just after its OK: the strip "Low hidden · back by 14:47" with Undo; the number stays LOW | ring, closed | unlit (LOW) |
+            || `L2_low_hidden.png` | CHANGE 3: S3 after the strip: no row, the loop line under the number, the number still LOW; the row is back after 15 min, a fall of 0,5 mmol/L, URGENT LOW, lost data or 5 g more | ring, closed | unlit (LOW) |
+            || `D2_swipe_past.png` | CHANGE 3: S19 mid-swipe past 40 % (the finger still down, the last frame): the row slides, behind it eye-off and "Hide" in the row's tone | ring, open | unlit (row) |
             || `S20_app_start_iob_cob_unknown.png` | New: just after the app starts, IOB and COB not known yet: "–" with a dark rim, never "0" (M6) | ring, open | lit |
             || `S21_tt_range.png` | New: a range temp target 7,8–8,3 on the TT disc | ring, open | lit |
             || `S22_negative_iob_zero_temp.png` | New: IOB −1,25 after a zero temp that still runs: BASAL "0" (a known 0) | ring, open | lit |
@@ -1235,7 +1358,7 @@ class CalmRedesignRenderTest {
             || `S15_de_f130_745_banner_bolus.png` | URGENT banner + running bolus in German at 1,3 / 745: "Keine Glukosewerte" said once, Stopp at 48 dp | compact | unlit |
             || `S16_de_f130_745_banner_loop_low.png` | "Loop läuft nicht" in the banner during the LOW: Family's LOW tile in the compact form, the banner's whole AAPS text (checked) | compact, shared (LOW tile) | unlit |
             || `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen, both whole | ring, open | unlit (row) |
-            || `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the foot line wraps "Szene Nachmittagsspaziergang" | ring, open | lit |
+            || `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the TT pill at rest; "Szene Nachmittagsspaziergang" in the pill's words and its card (F4) | ring, open | lit |
             || `S1_s24_747.png`, `S19_s24_747.png`, `S19p_s24_747_carbs_zero_temp_tt.png` | The S24 (747 dp at 450 dpi) in the app's text style; S19p: 15 g needed, a zero temp, an automation's TT 7,9 | ring, open | lit / unlit |
             || `S1f_s24_747_forecast.png`, `S19pf_s24_747_forecast_carbs_tt.png`, `S8bf_s24_747_forecast_tt.png` | The S24 with the forecast on (review 1609 F1): the now line at 0,857 of the curve, the band right of it, all inside the ring above the TARGET disc | ring, open | lit / unlit / lit |
             |
@@ -1337,14 +1460,48 @@ class CalmRedesignRenderTest {
             |  centred 0,44 R above the centre, smaller only where its cap would come within 2 dp of the upper discs or the
             |  unit's widest value with the arrow would reach within 8 dp of the rim. The digits' ink (not their tabular box)
             |  on the axis, the arrow's ink 0,15 × the size right of it (the 1608 "7,1" had 35 dp of gap).
-            |- The air split evenly: the drawn discs sit as far under the status row as over the foot line (was: at most 48 dp
+            |- The air split evenly: the drawn discs sit as far under the status row as over the pills (was: at most 48 dp
             |  under the ring, 123 dp of black over it on the S24).
-            |- §7: the foot line starts with "IOB 1,25 U" (the disc's caption; a tap: the IOB split), one line with the last
-            |  bolus where both fit, so active insulin and the last bolus stand directly above Insulin in every state, also
-            |  with a LOW row under the IOB disc.
+            |- §7 (amended 30 Nov, facts compact): the IOB pill "IOB 1,25 U" stands directly above Insulin in every state, also
+            |  with a LOW row under the IOB disc; the last bolus is one tap away (the IOB card).
             |- The BASAL disc and the context row read the same temp basal in every fixture (the zero-temp fixtures carry
             |  their zero temp; `BasalNowTest` checks the disc against the basal state).
             |- The old lens code (moon, socket, caps words, the strip and the bleed) is gone; the disc fit searches by halves.
+            |
+            |
+            |## Facts compact (30 Nov 2026, "Calm home: compact facts that light up on tap")
+            |
+            |The facts row became two quiet pills in a 48 dp zone (12 above, the 28 dp pill, 8 below; 51,6 dp at font 1,3):
+            |"1,25 U active" (or "1,25 U · ◇ 43 g" from 5 g of active carbs; Orbit "IOB 1,25 U") over Insulin, and over Target
+            |the violet TT pill "TT 7,8 · 1 h 12", "Target 5,5 · modified", or the quiet "Target 5,5" (its tap is Target's).
+            |A tap lights the pill and grows its card upward over the screen (nothing moves); over a row it floats with a caret.
+            |The card never covers row 1, the banner, the hero, the loop line, a row or the buttons (the room rule: fewer lines,
+            |then the 344 dp panel). The freed height goes to the curve (caps: Family 260, Halo 180, Glass 330 and the rest inside its card, Orbit 180).
+            |Review 1610: in Orbit a card never covers its own lit disc (with no room beside it, it floats above the disc, its
+            |caret on it), the lit disc has a 12 dp glow, and the TT pill reads "TT 7,8" in violet with the time left in grey.
+            |
+            || File | State |
+            ||---|---|
+            || `F1_iob_open.png` | The IOB card: the IOB disc lights in blue with its glow; the card grows from its pill under the disc, never over it |
+            || `F2_tt_open.png` | The TT card, the TT disc lit in violet |
+            || `F3_low_iob_open.png` | LOW: no room above the row beside the lit IOB disc, so the IOB card floats above the disc, its caret on it (1610) |
+            || `F4_de_f130_745_tt_open.png` | German, 1,3, 745 dp: the TT card as the wide panel |
+            || `F2_s24_747_tt_open.png` | The S24: the TT card grows from its pill |
+            || `F3_s24_747_carbs_iob_open.png` | The S24: Carbs needed with OK, the IOB card floats above its lit IOB disc (level 2), the disc stays free |
+            |
+            |## Swipe a warning away (30 Nov 2026, "Calm home: swipe a warning away, it comes back when it matters")
+            |
+            |Every context row that needs no action can be swiped away (left or right: past 40 % of its width, or a fling of
+            |1000 dp/s after 56 dp; under that it springs back), hidden with TalkBack's "Hide", or, on Carbs needed and on LOW,
+            |with its quiet OK left of Carbs eaten. A 48 dp Undo strip holds the slot for 6 s (or the phone's "Time to take
+            |action"), then the slot collapses. The row comes back when it matters (`RowDismiss`): LOW after 15 min, a further
+            |fall of 0,5 mmol/L (9 mg/dL), URGENT LOW, lost data or 5 g more carbs; Carbs needed as before (`CarbsAck`); the
+            |other rows on a change, their end or a time limit. Rows that need action (a running or finished bolus, a pod fault,
+            |a suspended pod, the loop not running, the pump not reached) and URGENT LOW, also as "Last reading was low", never
+            |move and have no OK and no Hide (the owner, 30 Nov 2026: URGENT LOW cannot be swiped away; S4 shows its row with
+            |Carbs eaten only). Display only: the number, the light, the locks, the facts and Insulin read the row before any
+            |dismissal. More lists what is hidden ("Hidden on home: Low · back by 14:47 [Show]"). New frames: D3, L1, L2 and D2
+            |(last, the finger stays down; the clip and fit audits skip it). S19d now shows the LOW row's own OK.
             |""".trimMargin()
 
         /** renders/redesign/INDEX.md: file → state */
@@ -1363,7 +1520,8 @@ class CalmRedesignRenderTest {
             || `S1n_in_range_night.png` | S1 in the night palette (black field, dimmer ink, bloom 5 %, half glass) | lit |
             || `S1w_variant_white_digits.png` | S1 with the neutral white digits: the owner's alternative (`HeroLight.PALE_MINT_DIGITS = false`) | lit |
             || `S2_above_range.png` | S2: above range, 14,0 rising after a meal, the outlined "HIGH" pill (ship `02_high_rising`) | unlit (not in range) |
-            || `S3_low_carbs.png` | S3: LOW 3,6 with 15 g carbs needed, LOW tile + pill, Insulin locked (ship `03b`) | unlit (LOW) |
+            || `S3_low_carbs.png` | S3: LOW 3,6 with 15 g carbs needed, LOW tile + pill, Insulin not locked, its normal label (owner, 30 Nov; ship `03b`) | unlit (LOW) |
+            || `S3i_low_insulin_menu.png` | S3 with Insulin tapped and "Insulin opens" set to Insulin menu (the default since 1611 is the Insulin flow sheet, see its frame 14): the menu opens with the red low warning on top (value, trend, "the calculator counts it"), Calculator and Any amount (owner, 30 Nov: no Insulin lock in a low) | unlit (LOW) |
             || `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night palette, filled block (ship `03_urgent_low_night`) | unlit (URGENT LOW) |
             || `S5_no_glucose.png` | S5: no glucose for 20 min, struck number, NO DATA, row with what the pump delivers (ship `04`) | unlit (stale) |
             || `S6_pod_fault.png` | S6: pod fault, URGENT banner under row 1, pod row, both buttons locked (ship `05_pod_fault`) | unlit (no insulin) |
@@ -1392,7 +1550,11 @@ class CalmRedesignRenderTest {
             || `S19n_carbs_needed_night.png` | S19 at night | unlit (row) |
             || `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone and the screen is calm (no row, no loop line); the number stays unlit while AAPS still asks for carbs | unlit (carbs) |
             || `S19c_carbs_ok_more.png` | The OK was given for 7 g ten minutes ago, AAPS now asks for 15 g (5 g or more above): the row is back, with its OK | unlit (row) |
-            || `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and has no OK (a low is never acknowledged away) | unlit (LOW) |
+            || `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and its own OK (CHANGE 3: it hides the LOW row for 15 min at most), never the carbs OK | unlit (LOW) |
+            || `D3_carbs_hidden_undo.png` | CHANGE 3: S19 just after the OK: the 48 dp Undo strip holds the slot ("Carbs needed hidden · back by 15:02", Undo) for 6 s; AAPS's note goes only when it ends without Undo | unlit (carbs) |
+            || `L1_low_hidden_undo.png` | CHANGE 3: S3 (LOW 3,6, 15 g) just after its OK: the strip "Low hidden · back by 14:47" with Undo; the number stays LOW | unlit (LOW) |
+            || `L2_low_hidden.png` | CHANGE 3: S3 after the strip: no row, the loop line under the number, the number still LOW; the row is back after 15 min, a fall of 0,5 mmol/L, URGENT LOW, lost data or 5 g more | unlit (LOW) |
+            || `D2_swipe_past.png` | CHANGE 3: S19 mid-swipe past 40 % (the finger still down, the last frame): the row slides, behind it eye-off and "Hide" in the row's tone | unlit (row) |
             || `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen under the text, both whole, the OK at least 48 dp | unlit (row) |
             || `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745 ("Aktivität · Szene Nachmittagsspaziergang"): wraps at the word, never cut | lit |
             |
@@ -1514,6 +1676,47 @@ class CalmRedesignRenderTest {
             |- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
             |  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
             |  `COMPARE.png` (renders/redesign) has S19, S19p and S19pf on the S24 as its last three rows.
+            |
+            |
+            |## Facts compact (30 Nov 2026, "Calm home: compact facts that light up on tap")
+            |
+            |The facts row became two quiet pills in a 48 dp zone (12 above, the 28 dp pill, 8 below; 51,6 dp at font 1,3):
+            |"1,25 U active" (or "1,25 U · ◇ 43 g" from 5 g of active carbs; Orbit "IOB 1,25 U") over Insulin, and over Target
+            |the violet TT pill "TT 7,8 · 1 h 12", "Target 5,5 · modified", or the quiet "Target 5,5" (its tap is Target's).
+            |A tap lights the pill and grows its card upward over the screen (nothing moves); over a row it floats with a caret.
+            |The card never covers row 1, the banner, the hero, the loop line, a row or the buttons (the room rule: fewer lines,
+            |then the 344 dp panel). The freed height goes to the curve (caps: Family 260, Halo 180, Glass 330 and the rest inside its card, Orbit 180).
+            |Review 1610: in Orbit a card never covers its own lit disc (with no room beside it, it floats above the disc, its
+            |caret on it), the lit disc has a 12 dp glow, and the TT pill reads "TT 7,8" in violet with the time left in grey.
+            |
+            || File | State |
+            ||---|---|
+            || `F1_iob_open.png` | The IOB card over the curve: LAST BOLUS 13:50, 1,0 U · 42 min ago, the split bolus 0,90 / basal 0,35, active carbs, the carbs trace (ship `01g` with the split) |
+            || `F2_tt_open.png` | The TT card: TEMPORARY TARGET, Activity · set by you, Until 15:44, 1 h 12 min left, then the profile target 5,5 |
+            || `F3_low_iob_open.png` | LOW 3,6 with its row: the IOB card floats above the row with a caret, the row and the hero stay free |
+            || `F5_profile_open.png` | A modified profile: the "Target 5,5 · modified" pill and its card with AAPS's name verbatim, broken before a " · " |
+            || `F4_de_f130_745_tt_open.png` | German, 1,3, 745 dp: the scene's long name does not fit the column, so the TT card takes the 344 dp panel (two lines) |
+            || `F6_de_f130_745_iob_open.png` | German, 1,3, 745 dp: "LETZTER BOLUS" and its clock do not fit the column, so the IOB card takes the 344 dp panel (1610) |
+            || `F2_s24_747_tt_open.png` | The S24: the TT card grows from its pill |
+            || `F3_s24_747_carbs_iob_open.png` | The S24: Carbs needed with OK, the IOB card floats above the row |
+            |
+            |`COMPARE.png` now has the rows S1, S1n, S1l, F1 (the IOB card open), F2 (the TT card), S19, S19b, S3, F3 (LOW, the IOB
+            |card above the row), S4, S12, S16, S19n and the S24 rows S19, S19p, S19pf (240 px a cell).
+            |
+            |## Swipe a warning away (30 Nov 2026, "Calm home: swipe a warning away, it comes back when it matters")
+            |
+            |Every context row that needs no action can be swiped away (left or right: past 40 % of its width, or a fling of
+            |1000 dp/s after 56 dp; under that it springs back), hidden with TalkBack's "Hide", or, on Carbs needed and on LOW,
+            |with its quiet OK left of Carbs eaten. A 48 dp Undo strip holds the slot for 6 s (or the phone's "Time to take
+            |action"), then the slot collapses. The row comes back when it matters (`RowDismiss`): LOW after 15 min, a further
+            |fall of 0,5 mmol/L (9 mg/dL), URGENT LOW, lost data or 5 g more carbs; Carbs needed as before (`CarbsAck`); the
+            |other rows on a change, their end or a time limit. Rows that need action (a running or finished bolus, a pod fault,
+            |a suspended pod, the loop not running, the pump not reached) and URGENT LOW, also as "Last reading was low", never
+            |move and have no OK and no Hide (the owner, 30 Nov 2026: URGENT LOW cannot be swiped away; S4 shows its row with
+            |Carbs eaten only). Display only: the number, the light, the locks, the facts and Insulin read the row before any
+            |dismissal. More lists what is hidden ("Hidden on home: Low · back by 14:47 [Show]"). New frames: D3, L1, L2 and D2
+            |(last, the finger stays down; the clip and fit audits skip it). S19d now shows the LOW row's own OK. `COMPARE.png` gets the rows L1 (LOW after its OK,
+            |the Undo strip) and L2 (LOW hidden) after S3.
             |""".trimMargin()
 
         /** renders/redesign/A/INDEX.md: A "Halo", file → state */
@@ -1549,7 +1752,7 @@ class CalmRedesignRenderTest {
             || `S1a_reading_8min.png` | S1 with the reading 8 min old: "8 min ago" inside the ring (P2) | open | unlit (age) |
             || `S1n_in_range_night.png` | S1 at night: the night ring tones (track `#14171C`, arc `#1F5596` → `#3FAE83`), backdrop 6 %, glow halved | open | lit |
             || `S2_above_range.png` | S2: 14,0 rising, amber digits and arc, the HIGH pill inside (ship `02_high_rising`) | open | unlit |
-            || `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin locked (ship `03b`) | closed | unlit |
+            || `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin not locked, its normal label (owner, 30 Nov; ship `03b`) | closed | unlit |
             || `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night palette (ship `03_urgent_low_night`) | filled | unlit |
             || `S5_no_glucose.png` | S5: no glucose for 20 min, struck grey number, "last reading 14:12" and NO DATA inside (ship `04`) | dashed | unlit |
             || `S18_no_data_45min.png` | No glucose for 45 min: "– –" inside, never the old value (review fix: it drew 7,1 at full size, unstruck) | dashed | unlit |
@@ -1565,22 +1768,26 @@ class CalmRedesignRenderTest {
             || `S10_de_f130_745.png` | S10: S6 in German at font 1,3 and 745 dp, the tightest frame; the banner keeps "Okklusion um 14:27.", the compact ring gives way (fit) | none (bare number, fit) | unlit |
             || `S1_de_f130_745.png` | S1 in German at font 1,3 and 745 dp | open | lit |
             || `S3_de_f130_745.png` | S3 in German at font 1,3 and 745 dp | closed | unlit |
-            || `S4_de_f130_745.png` | S4 in German at font 1,3 and 745 dp, night | filled | unlit |
+            || `S4_de_f130_745.png` | S4 in German at font 1,3 and 745 dp, night: the freed height lets the full curve in (1609: its summary line), the hero at its minimum, R 93 | filled | unlit |
             || `S5_de_f130_745.png` | S5 in German at font 1,3 and 745 dp | dashed | unlit |
             || `S7_de_f130_745.png` | S7 in German at font 1,3 and 745 dp (Stop at 48 dp) | open | unlit |
-            || `S8_de_f130_745.png` | S8 in German at font 1,3 and 745 dp: the 3-line loop row and the activity target leave too little room, the open ring gives way (R2.5) | none (bare number, fit) | unlit |
+            || `S8_de_f130_745.png` | S8 in German at font 1,3 and 745 dp: the 3-line loop row and the activity target; with the facts compact the open ring keeps its place (it gave way in 1609) | open | unlit |
             || `S11_de_f130_745.png` | BG frozen in German at font 1,3 and 745 dp ("FRAGLICH") | dashed | unlit |
-            || `S14_de_f130_745_banner_low.png` | URGENT banner + LOW: the closed ring would draw its digits smaller than Family's, so the shared alarm form (Family's LOW tile, at Family's size) takes its place; the LOW row with KH gegessen | shared (LOW tile) | unlit |
-            || `S17_de_f130_745_banner_no_readings.png` | URGENT banner + no readings at 1,3 / 745: not even the dashed ring at the floor leaves room for the curve's summary, so it takes its last step: the struck grey number, KEINE DATEN beside "letzter Wert 14:12" (as Family) | none (bare number, fit) | unlit |
+            || `S14_de_f130_745_banner_low.png` | URGENT banner + LOW: with the facts compact the closed ring fits at full size (1609: the shared alarm form); the LOW row with KH gegessen | closed | unlit |
+            || `S17_de_f130_745_banner_no_readings.png` | URGENT banner + no readings at 1,3 / 745: with the facts compact the dashed ring stays (1609: the struck grey number) | dashed | unlit |
             || `S12_de_f130_745.png` | Pod not reached in German at 1,3 / 745: "Pod nicht erreicht" once with what the pod runs, no "Pod öffnen" row | open (compact) | unlit |
-            || `S13_de_f130_745.png` | Loop paused in German at 1,3 / 745: "Loop von dir pausiert bis 15:32" with what the pump delivers; the 3-line row leaves too little room, the open ring gives way (fit) | none (bare number, fit) | unlit |
+            || `S13_de_f130_745.png` | Loop paused in German at 1,3 / 745: "Loop von dir pausiert bis 15:32" with what the pump delivers; with the facts compact the open ring keeps its place | open | unlit |
             || `S15_de_f130_745_banner_bolus.png` | URGENT banner + running bolus in German at 1,3 / 745: "Keine Glukosewerte" said once (R3: AAPS's "BZ-Werte fehlen" is not repeated under it), Stopp at 48 dp | dashed | unlit |
             || `S16_de_f130_745_banner_loop_low.png` | "Loop läuft nicht" in the banner during the LOW: the shared alarm form (Family's LOW tile) in place of the ring, so the banner keeps its whole AAPS text without the repeated title (X1: "Seit 16 min keine Loop-Entscheidung, obwohl BZ-Werte ankommen"), as in Family (checked); the LOW row keeps its slot with what the pump delivers | shared (LOW tile) | unlit |
             || `S19_carbs_needed.png` | S19: in range 5,0 falling, AAPS asks for 7 g; the "Carbs needed" row with Carbs eaten and the quiet OK puts the light out, the grey arc and knob stay | open | unlit (row) |
             || `S19n_carbs_needed_night.png` | S19 at night | open | unlit (row) |
             || `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone and the screen is calm (no row, no loop line); the number stays unlit while AAPS still asks for carbs | open | unlit (carbs) |
             || `S19c_carbs_ok_more.png` | The OK was given for 7 g ten minutes ago, AAPS now asks for 15 g (5 g or more above): the row is back, with its OK | open | unlit (row) |
-            || `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and has no OK (a low is never acknowledged away) | closed | unlit (LOW) |
+            || `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and its own OK (CHANGE 3: it hides the LOW row for 15 min at most), never the carbs OK | closed | unlit (LOW) |
+            || `D3_carbs_hidden_undo.png` | CHANGE 3: S19 just after the OK: the 48 dp Undo strip holds the slot ("Carbs needed hidden · back by 15:02", Undo) for 6 s; AAPS's note goes only when it ends without Undo | open | unlit (carbs) |
+            || `L1_low_hidden_undo.png` | CHANGE 3: S3 (LOW 3,6, 15 g) just after its OK: the strip "Low hidden · back by 14:47" with Undo; the number stays LOW | closed | unlit (LOW) |
+            || `L2_low_hidden.png` | CHANGE 3: S3 after the strip: no row, the loop line under the number, the number still LOW; the row is back after 15 min, a fall of 0,5 mmol/L, URGENT LOW, lost data or 5 g more | closed | unlit (LOW) |
+            || `D2_swipe_past.png` | CHANGE 3: S19 mid-swipe past 40 % (the finger still down, the last frame): the row slides, behind it eye-off and "Hide" in the row's tone | open | unlit (row) |
             || `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen under the text, both whole, the OK at least 48 dp | open | unlit (row) |
             || `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the caps caption wraps at word ends and shrinks before "NACHMITTAGSSPAZIERGANG" would split | open | lit |
             |
@@ -1664,6 +1871,42 @@ class CalmRedesignRenderTest {
             |- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
             |  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
             |  `COMPARE.png` (renders/redesign) has S19, S19p and S19pf on the S24 as its last three rows.
+            |
+            |
+            |## Facts compact (30 Nov 2026, "Calm home: compact facts that light up on tap")
+            |
+            |The facts row became two quiet pills in a 48 dp zone (12 above, the 28 dp pill, 8 below; 51,6 dp at font 1,3):
+            |"1,25 U active" (or "1,25 U · ◇ 43 g" from 5 g of active carbs; Orbit "IOB 1,25 U") over Insulin, and over Target
+            |the violet TT pill "TT 7,8 · 1 h 12", "Target 5,5 · modified", or the quiet "Target 5,5" (its tap is Target's).
+            |A tap lights the pill and grows its card upward over the screen (nothing moves); over a row it floats with a caret.
+            |The card never covers row 1, the banner, the hero, the loop line, a row or the buttons (the room rule: fewer lines,
+            |then the 344 dp panel). The freed height goes to the curve (caps: Family 260, Halo 180, Glass 330 and the rest inside its card, Orbit 180).
+            |Review 1610: in Orbit a card never covers its own lit disc (with no room beside it, it floats above the disc, its
+            |caret on it), the lit disc has a 12 dp glow, and the TT pill reads "TT 7,8" in violet with the time left in grey.
+            |
+            || File | State |
+            ||---|---|
+            || `S8b_tt_running_loop_fine.png` | A temp target alone at rest: the TT pill over Target |
+            || `F1_iob_open.png` | The IOB card over the curve, below the ring |
+            || `F2_tt_open.png` | The TT card |
+            || `F3_low_iob_open.png` | LOW: the IOB card floats above the LOW row, the closed ring stays free |
+            || `F4_de_f130_745_tt_open.png` | German, 1,3, 745 dp: the TT card as the wide panel (the scene's long name) |
+            || `F2_s24_747_tt_open.png` | The S24: the TT card grows from its pill |
+            || `F3_s24_747_carbs_iob_open.png` | The S24: Carbs needed with OK, the IOB card floats above the row |
+            |
+            |## Swipe a warning away (30 Nov 2026, "Calm home: swipe a warning away, it comes back when it matters")
+            |
+            |Every context row that needs no action can be swiped away (left or right: past 40 % of its width, or a fling of
+            |1000 dp/s after 56 dp; under that it springs back), hidden with TalkBack's "Hide", or, on Carbs needed and on LOW,
+            |with its quiet OK left of Carbs eaten. A 48 dp Undo strip holds the slot for 6 s (or the phone's "Time to take
+            |action"), then the slot collapses. The row comes back when it matters (`RowDismiss`): LOW after 15 min, a further
+            |fall of 0,5 mmol/L (9 mg/dL), URGENT LOW, lost data or 5 g more carbs; Carbs needed as before (`CarbsAck`); the
+            |other rows on a change, their end or a time limit. Rows that need action (a running or finished bolus, a pod fault,
+            |a suspended pod, the loop not running, the pump not reached) and URGENT LOW, also as "Last reading was low", never
+            |move and have no OK and no Hide (the owner, 30 Nov 2026: URGENT LOW cannot be swiped away; S4 shows its row with
+            |Carbs eaten only). Display only: the number, the light, the locks, the facts and Insulin read the row before any
+            |dismissal. More lists what is hidden ("Hidden on home: Low · back by 14:47 [Show]"). New frames: D3, L1, L2 and D2
+            |(last, the finger stays down; the clip and fit audits skip it). S19d now shows the LOW row's own OK.
             |""".trimMargin()
 
         /** renders/redesign/B/INDEX.md: B "Glass", file → state */
@@ -1697,7 +1940,7 @@ class CalmRedesignRenderTest {
             || `S1a_reading_8min.png` | S1 with the reading 8 min old: "8 min ago" under the number inside the pane (P2), glow and bloom out | calm card | unlit (age) |
             || `S1n_in_range_night.png` | S1 at night: the aurora at 20 %, the frost halved, bloom 6 % | calm card | lit |
             || `S2_above_range.png` | S2: 14,0 rising, amber digits, the HIGH pill inside, no glow (ship `02_high_rising`) | calm card | unlit |
-            || `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin locked (ship `03b`) | LOW tile | unlit |
+            || `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin not locked, its normal label (owner, 30 Nov; ship `03b`) | LOW tile | unlit |
             || `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night palette (ship `03_urgent_low_night`) | URGENT LOW block | unlit |
             || `S5_no_glucose.png` | S5: no glucose for 20 min, struck grey number, NO DATA and "last reading 14:12" inside (ship `04`) | grey card | unlit |
             || `S18_no_data_45min.png` | No glucose for 45 min: "– –", NO DATA and "last reading 13:47" inside, never the old value | grey card | unlit |
@@ -1731,7 +1974,11 @@ class CalmRedesignRenderTest {
             || `S19n_carbs_needed_night.png` | S19 at night | calm card | unlit (row) |
             || `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone and the screen is calm (no row, no loop line); the number stays unlit while AAPS still asks for carbs | calm card | unlit (carbs) |
             || `S19c_carbs_ok_more.png` | The OK was given for 7 g ten minutes ago, AAPS now asks for 15 g (5 g or more above): the row is back, with its OK | calm card | unlit (row) |
-            || `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and has no OK (a low is never acknowledged away) | LOW tile | unlit (LOW) |
+            || `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and its own OK (CHANGE 3: it hides the LOW row for 15 min at most), never the carbs OK | LOW tile | unlit (LOW) |
+            || `D3_carbs_hidden_undo.png` | CHANGE 3: S19 just after the OK: the 48 dp Undo strip holds the slot ("Carbs needed hidden · back by 15:02", Undo) for 6 s; AAPS's note goes only when it ends without Undo | calm card | unlit (carbs) |
+            || `L1_low_hidden_undo.png` | CHANGE 3: S3 (LOW 3,6, 15 g) just after its OK: the strip "Low hidden · back by 14:47" with Undo; the number stays LOW | LOW tile | unlit (LOW) |
+            || `L2_low_hidden.png` | CHANGE 3: S3 after the strip: no row, the loop line under the number, the number still LOW; the row is back after 15 min, a fall of 0,5 mmol/L, URGENT LOW, lost data or 5 g more | LOW tile | unlit (LOW) |
+            || `D2_swipe_past.png` | CHANGE 3: S19 mid-swipe past 40 % (the finger still down, the last frame): the row slides, behind it eye-off and "Hide" in the row's tone | calm card | unlit (row) |
             || `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen under the text, both whole, the OK at least 48 dp | calm card | unlit (row) |
             || `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the card's caption takes three lines and shrinks before "Nachmittagsspaziergang" would split | calm card | lit |
             |
@@ -1814,6 +2061,41 @@ class CalmRedesignRenderTest {
             |- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
             |  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
             |  `COMPARE.png` (renders/redesign) has S19, S19p and S19pf on the S24 as its last three rows.
+            |
+            |
+            |## Facts compact (30 Nov 2026, "Calm home: compact facts that light up on tap")
+            |
+            |The facts row became two quiet pills in a 48 dp zone (12 above, the 28 dp pill, 8 below; 51,6 dp at font 1,3):
+            |"1,25 U active" (or "1,25 U · ◇ 43 g" from 5 g of active carbs; Orbit "IOB 1,25 U") over Insulin, and over Target
+            |the violet TT pill "TT 7,8 · 1 h 12", "Target 5,5 · modified", or the quiet "Target 5,5" (its tap is Target's).
+            |A tap lights the pill and grows its card upward over the screen (nothing moves); over a row it floats with a caret.
+            |The card never covers row 1, the banner, the hero, the loop line, a row or the buttons (the room rule: fewer lines,
+            |then the 344 dp panel). The freed height goes to the curve (caps: Family 260, Halo 180, Glass 330 and the rest inside its card, Orbit 180).
+            |Review 1610: in Orbit a card never covers its own lit disc (with no room beside it, it floats above the disc, its
+            |caret on it), the lit disc has a 12 dp glow, and the TT pill reads "TT 7,8" in violet with the time left in grey.
+            |
+            || File | State |
+            ||---|---|
+            || `F1_iob_open.png` | The IOB card (Glass's frosted facts card is gone: the pills sit on the aurora) |
+            || `F2_tt_open.png` | The TT card |
+            || `F3_low_iob_open.png` | LOW: the IOB card floats above the LOW row over the read card's curve, its number zone stays free |
+            || `F4_de_f130_745_tt_open.png` | German, 1,3, 745 dp: the TT card as the wide panel |
+            || `F2_s24_747_tt_open.png` | The S24: the TT card grows from its pill |
+            || `F3_s24_747_carbs_iob_open.png` | The S24: Carbs needed with OK, the IOB card floats above the row |
+            |
+            |## Swipe a warning away (30 Nov 2026, "Calm home: swipe a warning away, it comes back when it matters")
+            |
+            |Every context row that needs no action can be swiped away (left or right: past 40 % of its width, or a fling of
+            |1000 dp/s after 56 dp; under that it springs back), hidden with TalkBack's "Hide", or, on Carbs needed and on LOW,
+            |with its quiet OK left of Carbs eaten. A 48 dp Undo strip holds the slot for 6 s (or the phone's "Time to take
+            |action"), then the slot collapses. The row comes back when it matters (`RowDismiss`): LOW after 15 min, a further
+            |fall of 0,5 mmol/L (9 mg/dL), URGENT LOW, lost data or 5 g more carbs; Carbs needed as before (`CarbsAck`); the
+            |other rows on a change, their end or a time limit. Rows that need action (a running or finished bolus, a pod fault,
+            |a suspended pod, the loop not running, the pump not reached) and URGENT LOW, also as "Last reading was low", never
+            |move and have no OK and no Hide (the owner, 30 Nov 2026: URGENT LOW cannot be swiped away; S4 shows its row with
+            |Carbs eaten only). Display only: the number, the light, the locks, the facts and Insulin read the row before any
+            |dismissal. More lists what is hidden ("Hidden on home: Low · back by 14:47 [Show]"). New frames: D3, L1, L2 and D2
+            |(last, the finger stays down; the clip and fit audits skip it). S19d now shows the LOW row's own OK.
             |""".trimMargin()
     }
 }

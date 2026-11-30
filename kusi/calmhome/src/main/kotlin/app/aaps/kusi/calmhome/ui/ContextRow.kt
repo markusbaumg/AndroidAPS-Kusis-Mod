@@ -56,7 +56,9 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.MultiContentMeasurePolicy
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -427,10 +429,21 @@ fun ContextRowView(
     cb: CalmCallbacks,
     eatReminder: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    foot: LoopLine? = null
+    foot: LoopLine? = null,
+    /**
+     * CHANGE 3: the OK that hides this row ([app.aaps.kusi.calmhome.model.RowDismiss]), on "Carbs needed" and on LOW /
+     * URGENT LOW (left of Carbs eaten); null = the OK on Carbs needed is [CalmCallbacks.onCarbsOk], no OK on LOW
+     */
+    onOk: (() -> Unit)? = null,
+    /** CHANGE 3: TalkBack's "Hide" on the row's text (a swipe's twin), null = the row cannot be hidden */
+    hide: (() -> Unit)? = null,
+    /** the unit of the LOW OK's TalkBack label ("falls 0,5 mmol/L further") */
+    mmol: Boolean = true
 ) {
+    val hideLabel = stringResource(R.string.kusi_calm_dismiss_action)
+    val hideAction = hide?.let { h -> listOf(CustomAccessibilityAction(hideLabel) { h(); true }) }
     if (row is ContextRow.EatReminder) {
-        Box(modifier.fillMaxWidth()) { eatReminder() }
+        Box(modifier.fillMaxWidth().then(if (hideAction != null) Modifier.semantics { customActions = hideAction } else Modifier)) { eatReminder() }
         return
     }
     val c = LocalCalmColors.current
@@ -448,15 +461,17 @@ fun ContextRowView(
     )
     val carbsEaten = stringResource(R.string.kusi_calm_row_carbs_eaten)
     val onCarbs = cb.onCarbs.takeUnless { viewingOnly }
-    // the OK on "Carbs needed" (CarbsAck): only on that row, never on a LOW row
-    val onCarbsOk = cb.onCarbsOk.takeUnless { viewingOnly }
+    // the OK on "Carbs needed" (CarbsAck; CHANGE 3: the same dismissal as its swipe), and on LOW / URGENT LOW (owner, 30 Nov)
+    val onCarbsOk = onOk ?: cb.onCarbsOk.takeUnless { viewingOnly }
+    // the 0,5 mmol/L (9 mg/dL) a LOW falls further before its row comes back, in the user's unit
+    val lowStep = if (mmol) "0${java.text.DecimalFormatSymbols.getInstance(f.locale).decimalSeparator}5 mmol/L" else "9 mg/dL"
     val onPen = cb.onAnyAmount.takeUnless { viewingOnly }
     if (row is ContextRow.InRange24h) {
         // C37 / Loop adoption 10: quiet, no verb, no colour; any real state replaces it at once
         Text(
             stringResource(R.string.kusi_calm_row_in_range_24h, row.percent),
             color = c.text2, fontSize = CalmType.BODY, textAlign = TextAlign.Center,
-            modifier = modifier.fillMaxWidth().testTag(CalmTags.CONTEXT_ROW)
+            modifier = modifier.fillMaxWidth().testTag(CalmTags.CONTEXT_ROW).then(if (hideAction != null) Modifier.semantics { customActions = hideAction } else Modifier)
         )
         return
     }
@@ -531,6 +546,12 @@ fun ContextRowView(
             // the amount only when AAPS posted one: the copy never invents a gram figure
             row.carbsReq.takeIf { it > 0 }?.let { stringResource(R.string.kusi_calm_row_carbs_needed, it) },
             onCarbs?.let { carbsEaten }, onCarbs,
+            // CHANGE 3: OK hides the LOW row (back after 15 min or on any worsening, RowDismiss); the hero stays red. Never on
+            // URGENT LOW (owner, 30 Nov 2026: not dismissible, onOk is null there)
+            verb2 = onOk?.let { stringResource(R.string.kusi_calm_row_low_ok) }, onVerb2 = onOk,
+            verb2Icon = null,
+            verb2Label = stringResource(R.string.kusi_calm_ok_low_a11y, lowStep),
+            verb2Tag = CalmTags.LOW_OK,
             sub2 = row.recorded?.let { stringResource(R.string.kusi_calm_row_carbs_recorded, f.grams(it.grams), f.time(it.at)) }
         )
 
@@ -616,7 +637,8 @@ fun ContextRowView(
                 contentAlignment = Alignment.Center
             ) { Icon(spec.icon, contentDescription = null, tint = if (urgentFill) c.urgentInk else c.bg, modifier = Modifier.size(CalmSize.ROW_ICON)) }
             Spacer(Modifier.width(ROW_TILE_GAP))
-            Column(Modifier.weight(1f)) {
+            // CHANGE 3: the row's words are one node with TalkBack's "Hide" (the verbs stay their own buttons)
+            Column(Modifier.weight(1f).then(if (hideAction != null) Modifier.semantics(mergeDescendants = true) { customActions = hideAction } else Modifier)) {
                 Text(title, color = ink, style = ROW_TITLE_STYLE, lineHeight = CalmType.TITLE_LINE)
                 spec.sub?.let { Text(it, color = inkSub, fontSize = CalmType.BODY, lineHeight = CalmType.BODY_LINE) }
                 spec.sub2?.let { Text(it, color = ink, fontSize = CalmType.BODY, lineHeight = CalmType.BODY_LINE, fontWeight = FontWeight.SemiBold) }
