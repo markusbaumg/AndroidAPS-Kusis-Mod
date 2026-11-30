@@ -42,8 +42,10 @@ data class LoopSettings(
     val approx: Boolean,
     /** Knobs that matched the loop but could not apply to it (e.g. target_low in a temp-target loop). */
     val notApplied: List<String>,
-    /** Knobs that changed this loop. */
-    val applied: List<String>
+    /** Knobs that apply to this loop (a variant is in its window only when this is not empty). */
+    val applied: List<String>,
+    /** A `scale` result was clamped to the AAPS range (warning W04). */
+    val scaleClamped: Boolean = false
 )
 
 /**
@@ -71,11 +73,15 @@ object Settings {
         var maxIobSetting: Double? = null
         var reclampBasal = false
 
+        var scaleClamped = false
         for (change in changes) {
             val knob = change.knob
             val value: Any = when (knob.type) {
                 KnobType.BOOLEAN -> change.value as Boolean
-                else             -> resolveNumber(knob, change, stored, clamps)
+                else             -> {
+                    val before = clamps.size
+                    resolveNumber(knob, change, stored, clamps).also { if (change.op == Op.SCALE && clamps.size > before) scaleClamped = true }
+                }
             }
             if (knob.cls == KnobClass.D) approx = true
             when (knob) {
@@ -103,8 +109,10 @@ object Settings {
         // Constraint chain (max_iob, max_basal): only when a knob touched it, from the `phone:` settings.
         if (maxIobSetting != null) {
             val pt = phone?.patientType ?: error("'max_iob' needs phone.patient_type (E11)")
-            if (ConstraintClamp.isLgs(stored.max_iob, phone.maxIobSetting ?: maxIobSetting)) notApplied += "max_iob (LGS loop: max_iob forced to 0)"
-            else p.max_iob = ConstraintClamp.maxIob(maxIobSetting, pt).also { if (it != maxIobSetting) clamps += "max_iob $maxIobSetting -> $it (hard limit)" }
+            if (ConstraintClamp.isLgs(stored.max_iob, phone.maxIobSetting ?: maxIobSetting)) {
+                notApplied += "max_iob (LGS loop: max_iob forced to 0)"
+                applied -= Knobs.maxIob.name
+            } else p.max_iob = ConstraintClamp.maxIob(maxIobSetting, pt).also { if (it != maxIobSetting) clamps += "max_iob $maxIobSetting -> $it (hard limit)" }
         }
         if (maxBasalSetting != null || reclampBasal) {
             val pt = phone?.patientType ?: error("max_basal and the basal multipliers need phone.patient_type (E11)")
@@ -115,8 +123,11 @@ object Settings {
 
         // Profile target: only in loops without a temp target (with one, the TT decides min/max/target).
         if (targetLow != null || targetHigh != null) {
-            if (input.tempTarget != null) notApplied += "target (temp target active)"
-            else {
+            if (input.tempTarget != null) {
+                notApplied += "target (temp target active)"
+                applied -= Knobs.targetLow.name
+                applied -= Knobs.targetHigh.name
+            } else {
                 val low = targetLow ?: stored.min_bg
                 val high = max(targetHigh ?: stored.max_bg, low)
                 // as invoke(): min/max rounded to 0.1 and hard-limited, target = verifyHardLimits((low + high) / 2)
@@ -127,7 +138,7 @@ object Settings {
         }
 
         val activity = if (activityScale != null || inactivityScale != null) ActivityRecalc.apply(input.activity, activityScale, inactivityScale) else input.activity
-        return LoopSettings(p, activity, p.sens, p.target_bg, clamps, approx, notApplied, applied)
+        return LoopSettings(p, activity, p.sens, p.target_bg, clamps, approx, notApplied, applied, scaleClamped)
     }
 
     /** `set` or `scale` of a numeric knob, rounded for Int knobs and clamped to the AAPS range. */

@@ -534,10 +534,13 @@ from Nightscout. Branch `kusi/4.0.0-r6-ns-bolus`, not merged.
   notification and marks its widgets TEST. With it, a new build can run closed loop on real CGM
   readings next to the real AAPS, with no path to a pump, Nightscout or the cloud. See
   [kusi/testapp/README.md](kusi/testapp/README.md).
-- **What-If AutoISF** (`:kusi:whatif`, desktop tool, in flight): runs the phone's own AutoISF pre-step and
-  `determine_basal` (the jvm build of `:plugins:aps`) on loops from a phone database export, and compares the
-  replay with what the phone decided. Replay only: no dosing code changed, not part of the phone or watch app
-  (a build guard enforces it). See [kusi/whatif/README.md](kusi/whatif/README.md).
+- **What-If AutoISF** (`:kusi:whatif`, desktop tool): runs the phone's own AutoISF pre-step and
+  `determine_basal` (the jvm build of `:plugins:aps`) on loops from a phone database export. A control gate
+  first replays every loop unchanged and compares it with what the phone decided (race classes for temp
+  target and glucose status changes during a loop); then the variants of a strict YAML file (settings with
+  time, day, date and temp target windows) show how each decision would change. Output: four CSV files and
+  one self-contained HTML report in a private folder. Replay only: no dosing code changed, not part of the
+  phone or watch app (a build guard enforces it). See [kusi/whatif/README.md](kusi/whatif/README.md).
 - **Replay harness** (`:kusi:replay`, test-only): reference copies of the AutoISF 3.2.1 code. Synthetic
   1-minute Libre series are run through 3.2.1 and the port, reading by reading. It compares glucose
   status, AutoISF factors, the activity monitor and exercise mode, loop cadence, and `determine_basal`

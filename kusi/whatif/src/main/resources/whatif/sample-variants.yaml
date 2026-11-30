@@ -1,0 +1,48 @@
+# What-If AutoISF: sample variants (version 1). `whatif check <file>` validates a file, `whatif knobs` lists
+# every knob. Start a copy of this file outside the repository, e.g. in ~/.local/share/whatif-autoisf/.
+#
+# set:   an absolute value     scale: a factor on the value stored in each loop
+# when:  time "HH:MM-HH:MM" (local, may cross midnight), days [mon..fri], dates "YYYY-MM-DD..YYYY-MM-DD", tt true|false
+# BG values: a number in mg/dL, or "5.5 mmol/L"
+version: 1
+
+# Settings the loops do not store. Only max_iob, max_basal and the two basal safety multipliers need them;
+# the tool checks them against every loop (E12). Take them from AAPS > Preferences, never guess:
+# phone:
+#   patient_type: adult          # child, teenage, adult, resistantadult, pregnant
+#   max_basal_setting: <U/h>     # "Max U/h a temp basal can be set to" (openapsma_max_basal)
+#   max_iob_setting: <U>         # "Maximum total IOB OpenAPS can't go over" (openapsmb_max_iob)
+
+variants:
+  max-x0.8:
+    note: autoISF_max 20 % lower
+    scale: { autoISF_max: 0.8 }
+
+  bgaccel-x2:
+    note: twice the BG acceleration weight
+    scale: { bgAccel_ISF_weight: 2 }
+
+  no-dura:
+    note: dura_ISF off
+    set: { dura_ISF_weight: 0 }
+
+  pp-x2:
+    note: twice the postprandial weight
+    scale: { pp_ISF_weight: 2 }
+
+  iobth-100:
+    note: iobTH method off (100 %)
+    set: { iob_threshold_percent: 100 }
+
+  smb-ratio-max-x1.5:
+    note: 1.5 x the maximum SMB delivery ratio
+    scale: { smb_delivery_ratio_max: 1.5 }
+
+  even-odd-off:
+    note: SMB on even / off odd targets switched off
+    set: { enableSMB_EvenOn_OddOff_always: false }
+
+  night-max-x0.8:
+    note: autoISF_max 20 % lower at night only
+    scale: { autoISF_max: 0.8 }
+    when: { time: "22:00-06:00" }

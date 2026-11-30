@@ -120,7 +120,9 @@ data class LoopInput(
     /** Reasons to skip the loop in comparisons; empty for a normal loop. */
     val flags: Set<InputFlag> = emptySet(),
     /** The parabola-smoothing line the phone printed (text only), null when the setting was off. */
-    val parabolaEcho: ParabolaEcho? = null
+    val parabolaEcho: ParabolaEcho? = null,
+    /** apsResults.id in its export (control.csv `row_id`); -1 for loops that are not database rows. */
+    val rowId: Long = -1L
 ) {
 
     // Arrays have identity equality in data classes: compare the IOB points by content.
@@ -130,7 +132,7 @@ data class LoopInput(
             profile == other.profile && autosens == other.autosens && meal == other.meal && microBolusAllowed == other.microBolusAllowed &&
             flatBGsDetected == other.flatBGsDetected && activity == other.activity && tempTarget == other.tempTarget && phone == other.phone &&
             provenance == other.provenance && deviations == other.deviations && legacy == other.legacy && flags == other.flags &&
-            parabolaEcho == other.parabolaEcho
+            parabolaEcho == other.parabolaEcho && rowId == other.rowId
 
     override fun hashCode(): Int = 31 * key.hashCode() + iob.contentHashCode()
 

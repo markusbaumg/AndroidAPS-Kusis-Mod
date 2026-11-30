@@ -649,7 +649,8 @@ No ready-made APK is provided. You build and sign it yourself.
 - [docs/kusi/showcase/README.md](docs/kusi/showcase/README.md): how the images on this page are
   rendered, and the synthetic data they use
 - [kusi/whatif/README.md](kusi/whatif/README.md): What-If AutoISF, a desktop tool that replays recorded
-  loops through the phone's own AutoISF code (replay only, not part of the apps)
+  loops through the phone's own AutoISF code and shows how other settings would change each decision (replay
+  only, not part of the apps)
 - [docs/README_AAPS4_AUTOISF.md](docs/README_AAPS4_AUTOISF.md): the README of the base port
   (features, branches, guide)
 - [CHANGELOG-autoISF.md](CHANGELOG-autoISF.md): the base port's changelog (German)

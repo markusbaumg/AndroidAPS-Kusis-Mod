@@ -28,3 +28,9 @@ interface LoopInputSource {
 
     fun toList(range: TimeRange = TimeRange()): List<SourceItem> = ArrayList<SourceItem>().also { l -> forEach(range) { l += it } }
 }
+
+/** The items of a list as a source, in list order (tests: shuffled input; M2 caches). */
+class ListSource(private val items: List<SourceItem>) : LoopInputSource {
+
+    override fun forEach(range: TimeRange, each: (SourceItem) -> Unit) = items.filter { it.key.timestamp in range.from..range.to }.forEach(each)
+}

@@ -106,6 +106,38 @@ object EchoParser {
         return null
     }
 
+    // Lines autoISF() prints that only echo the glucose status it read (race evidence, DESIGN 6.3).
+    private val EXTRAPOLATION = Regex("""^Parabolic fit extrapolates a (maximum|minimum) of .+ in about \S+ minutes$""")
+    private val LOW_CORRELATION = Regex("""^acce_ISF adaptation by-passed as correlation \S+ is too low$""")
+    private val DURA_SHORT = Regex("""^dura_ISF by-passed; bg is only \S+ m at level \S+$""")
+    private val DURA_AVG = Regex("""^dura_ISF by-passed; avg\. glucose (\S+) below target (\S+)$""")
+    private val DURA_MINUTES = Regex("""^dura_ISF adaptation is \S+ because ISF \S+ did not do it for (\S+)m$""")
+    private val DELTA_BYPASS = Regex("""^\w+_ISF adaptation by-passed as average glucose < (\S+)\+10$""")
+
+    /**
+     * The glucose status as autoISF() printed it: the parabola fit line (4.0), the extrapolation (maximum or minimum), the low
+     * correlation by-pass and the dura inputs. They depend on the glucose status only, so when the phone's
+     * lines differ from the replay's (which come from the stored status), the phone's autoISF() read a
+     * different glucose status than the one stored (RACE_GS). [withParabolaFit] false for 3.4 rows (3.4 did not print it).
+     */
+    fun glucoseEcho(lines: List<String>, withParabolaFit: Boolean = true): List<String> = lines.mapNotNull { line ->
+        when {
+            PARABOLA_FIT.matches(line)     -> line.takeIf { withParabolaFit }
+            // kind only: on real 3.4 rows the printed value or minutes also differ (mostly in the last digit) in
+            // rows whose decisions are identical, so the numbers are no race evidence
+            EXTRAPOLATION.matches(line)    -> "Parabolic fit extrapolates a " + EXTRAPOLATION.matchEntire(line)!!.groupValues[1]
+            LOW_CORRELATION.matches(line)  -> line
+            DURA_SHORT.matches(line)       -> line
+            else                           -> DURA_AVG.matchEntire(line)?.let { "dura avg. glucose " + it.groupValues[1] }
+                ?: DURA_MINUTES.matchEntire(line)?.let { "dura for " + it.groupValues[1] + "m" }
+        }
+    }
+
+    /** The BG targets autoISF() printed (its own target, which re-reads the temp target), mg/dL. */
+    fun printedTargets(lines: List<String>): List<Double> = lines.mapNotNull { line ->
+        (DELTA_BYPASS.matchEntire(line)?.groupValues?.get(1) ?: DURA_AVG.matchEntire(line)?.groupValues?.get(2))?.toDoubleOrNull()
+    }
+
     /** The factor lines autoISF() printed (the only record of the factors in 3.4 rows). */
     fun printedFactors(lines: List<String>): PrintedFactors {
         fun find(r: Regex) = lines.firstNotNullOfOrNull { r.find(it)?.groupValues?.get(1)?.toDoubleOrNull() }

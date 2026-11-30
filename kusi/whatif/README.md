@@ -1,8 +1,9 @@
 # What-If AutoISF (`:kusi:whatif`)
 
 A desktop command line tool. It runs the phone's **own** AutoISF code on the JVM, over loops that the phone
-recorded, and shows what this code decides with the stored inputs. It is replay only: it never doses, never
-talks to a pump, a phone or Nightscout, and no module of the apps depends on it.
+recorded, and shows how each decision would change with other settings ("what if autoISF_max were 20 % lower
+at night?"). It is replay only: it never doses, never talks to a pump, a phone or Nightscout, and no module of
+the apps depends on it.
 
 - **Real code, not a copy.** `OpenAPSAutoISFPlugin.autoISF()`, `loop_smb()`, `determine_varSMBratio()` and
   `DetermineBasalAutoISF.determine_basal()` are the classes of `:plugins:aps` (jvm variant). Only the ~25 lines
@@ -11,12 +12,13 @@ talks to a pump, a phone or Nightscout, and no module of the apps depends on it.
 - **Inputs from the phone database.** Every loop is one `apsResults` row: glucose status, temp basal, IOB array,
   profile, autosens, meal data and the phone's result. Schema 32 (the AAPS 3.4 fork) and 36 (AAPS 4.0) are read;
   3.4 rows get two small patches (DESIGN 3.2).
+- **Control first.** Every loop is replayed unchanged and compared with what the phone decided. Only loops that
+  pass enter the variant statistics, and a run whose control gate fails computes no variant.
 - **Not in the apps.** A guard in `build.gradle.kts` fails every build in which another module depends on this
-  one. To see it work, add `implementation(project(":kusi:whatif"))` to any module and run `./gradlew help`:
-  the build stops with "... depends on :kusi:whatif. What-If AutoISF must stay out of the apps."
+  one (see [Guard](#guard)).
 
-Status: part 1 of milestone 1. Import, control (console), the oracle self-check and the CI checks are here.
-Variant files (`check`, `run`), the control gate with race classes, CSV and the HTML report come in part 2.
+Status: milestone 1 (replay of database exports). Nightscout as a source and a full rebuild of the inputs
+(IOB, COB, parabola) are milestone 2.
 
 ## Build
 
@@ -24,32 +26,203 @@ Variant files (`check`, `run`), the control gate with race classes, CSV and the 
 ./gradlew --offline :kusi:whatif:installDist     # with other kusi builds running: wrap in gradle-locked.sh
 alias whatif=$PWD/kusi/whatif/build/install/whatif/bin/whatif
 whatif golden                                    # 11/11 golden cases, about 0.5 s
+whatif selftest                                  # synthetic export end to end, about 2 s
 ```
 
 JDK 21 builds it; the launcher also runs on 25.
 
-## Use
+## From the phone to a report
+
+1. **Export.** AAPS > Maintenance > Export databases, or a full backup tar. Copy the file to the computer, not
+   into a repository.
+2. **Import.** `whatif import ~/Downloads/export.tar` copies `databases/androidaps.db` (and `-wal`/`-shm`) into
+   the private home folder, checks it and prints the export id. Nothing else in the tar is extracted. Several
+   exports may be imported; overlapping loops are kept once (`CONFLICT` when they differ).
+3. **Control.** `whatif control` replays every loop unchanged and writes `control.csv` and `report.html`.
+   `PASS` or `WARN` means the tool reproduces the phone; `FAIL` means it does not (see
+   [Control gate](#control-gate)).
+4. **Variants.** Copy the sample file out of the repository, e.g. `cp kusi/whatif/src/main/resources/whatif/sample-variants.yaml
+   ~/.local/share/whatif-autoisf/my.yaml`, edit it, and check it with `whatif check my.yaml`.
+5. **Run.** `whatif run my.yaml` runs the gate and the variants in one pass and writes the four CSV files and
+   `report.html` into `<home>/reports/<yyyyMMdd-HHmmss>-run/`. Two weeks of loops with 8 variants take about
+   20 s on a laptop.
+6. **One loop.** `whatif show <yyyy-MM-ddTHH:mm> --variants my.yaml` prints the loop nearest that local time
+   (within 5 minutes): the inputs with their provenance, phone against replay per column, the reason and
+   consoleError differences, the race evidence and every variant. `--json` prints the loop's inputs as JSON.
+
+## Commands
 
 ```
 whatif import <export.tar | folder | androidaps.db>   copy, verify, write the manifest; prints the export id
 whatif info                                         imported exports, builds and eras
-whatif control [--from D] [--to D] [--limit N]      replay every loop unchanged and compare with the phone
-whatif selfcheck --oracle [--limit N]               route A against the real invoke() on imported rows
+whatif control [--from D] [--to D]                  control gate only -> control.csv + report.html
+whatif check <variants.yaml> [--from D] [--to D]    validate a variants file, also against the loops
+whatif run <variants.yaml> [--from D] [--to D]      gate, then the variants -> 4 CSV files + report.html
+whatif show <YYYY-MM-DDTHH:MM> [--variants F] [--json]   one loop in detail
 whatif knobs                                        the settings a variant may change, by class
+whatif selfcheck --oracle [--limit N]               route A against the real invoke() on imported rows
 whatif golden | selftest                            synthetic checks (CI)
 whatif forget <export-id>                           delete an imported export
 ```
 
-- **Where data goes.** `--home`, else `$WHATIF_HOME`, else `~/.local/share/whatif-autoisf` (folders 700, files
-  600). An import copies only `databases/androidaps.db`, `-wal` and `-shm` out of a tar; nothing else in the tar
-  is extracted. Never point `--home` into a repository.
-- **Time zone.** `--tz`, else `$WHATIF_TZ`, else `Europe/Zurich`, set before any AAPS class loads. A row whose
-  stored UTC offset does not match the zone is skipped (`TZ_MISMATCH`).
-- **Build eras.** Each row is matched to the phone build that wrote it (`versionChanges`): `SAME_CODE` when its
-  commit is listed in `src/main/resources/whatif/dosing-equivalent-builds.txt`, `CROSS_VERSION` for the 3.4 fork
-  (only the pre-step is compared: variable_sens, loop power level, SMB ratio), `UNKNOWN_BUILD` otherwise.
-- **Exit codes.** 0 ok, 1 unexpected error, 2 usage, 3 control or check failed, 4 input error (unreadable
-  export, integrity check, unknown schema, no rows, dosing tree changed since the build).
+| Option | Meaning |
+|---|---|
+| `--home DIR` | data folder; else `$WHATIF_HOME`, else `~/.local/share/whatif-autoisf` |
+| `--out DIR` | output folder; else `<home>/reports/<yyyyMMdd-HHmmss>-<command>/` |
+| `--tz ZONE` | else `$WHATIF_TZ`, else `Europe/Zurich`; set before any AAPS class loads. A loop whose stored UTC offset does not match is skipped (`TZ_MISMATCH`). |
+| `--from D`, `--to D` | local dates, both inclusive |
+| `--threads N` | worker threads, each with its own engine (1..64); the output does not depend on it |
+| `--csv-sep ;` | `;` instead of `,` (Excel with Swiss settings); decimals stay `.` |
+| `--force` | compute the variants even after a control gate FAIL (the report says so) |
+| `--limit N` | the first N loops only |
+| `--allow-dirty` | the dosing code changed since the build (development only) |
+
+Exit codes: 0 ok (PASS or WARN), 1 unexpected error, 2 usage or variants file error (E codes, E12 included),
+3 control gate FAIL (or golden, selftest, selfcheck failed), 4 input error (no export, unreadable export,
+integrity check, unknown schema, no loops, dosing tree changed since the build).
+
+## Variants file
+
+```yaml
+version: 1
+phone:                          # only for max_iob, max_basal and the two basal safety multipliers
+  patient_type: adult           # child, teenage, adult, resistantadult, pregnant
+  max_basal_setting: 2.5        # AAPS "Max U/h a temp basal can be set to" (openapsma_max_basal)
+  max_iob_setting: 5            # AAPS "Maximum total IOB OpenAPS can't go over" (openapsmb_max_iob)
+variants:
+  night-max-x0.8:
+    note: autoISF_max 20 % lower at night
+    scale: { autoISF_max: 0.8 }         # factor on the value stored in each loop
+    when: { time: "22:00-06:00" }
+  morning-target:
+    rules:                              # applied in order; a later rule wins on the same knob
+      - when: { time: "06:00-10:00", days: [mon..fri] }
+        set: { target_low: "5.5 mmol/L", target_high: 110 }
+      - when: { tt: true }
+        set: { dura_ISF_weight: 0 }
+```
+
+(The `phone:` values above are an example; take yours from AAPS > Preferences.)
+
+- `set` gives an absolute value, `scale` a factor (above 0, at most 100) on the loop's stored value; the result
+  is clamped to the AAPS range of the knob (W04). BG values are mg/dL, or `"<n> mmol/L"` (× 18.01559 as AAPS).
+- `when`: `time` `"HH:MM-HH:MM"` (local, start included, end not, may cross midnight), `days` (`[sat, sun]`,
+  `[mon..fri]`; the loop's own local date), `dates` `"YYYY-MM-DD..YYYY-MM-DD"` (inclusive), `tt` true/false
+  (only loops with / without a temp target). All given conditions must hold; no `when` means every loop.
+- Variant names: lower case letters, digits, `.`, `_`, `-`, at most 40 characters; `control` is reserved.
+- The `phone:` values are not stored in the loops and have no default. The tool checks them against every
+  loop (the stored max_iob and max_basal must come out of them); when they do not match, `check` and `run`
+  stop with E12.
+- `whatif knobs` lists every knob with its class, AAPS key and range:
+  - **A** the AutoISF pre-step: autoISF(), the glue, loop_smb and determine_varSMBratio run again.
+  - **B** a determine_basal profile field (SMB switches, limits, targets).
+  - **C** the activity ratio, recomputed from the stored category.
+  - **D** APPROX (`isf`, `half_basal_exercise_target`, `high_temptarget_raises_sensitivity`): exact code, but some
+    stored inputs keep the phone's value. Every line of such a variant says APPROX.
+  - Not supported (E02): settings that change IOB, COB, the parabola or autosens (profile, DIA, insulin,
+    smoothing), and values the phone computes in every loop.
+
+### Errors and warnings
+
+Every error names the file, line and column, the problem and a fix, e.g.
+`E01 my.yaml:9:12 unknown knob 'autoIsf_max' - did you mean 'autoISF_max'? (whatif knobs lists all)`.
+
+| Code | Problem |
+|---|---|
+| E00 | not a YAML map (syntax error, empty file) |
+| E01 | unknown knob or key (with a suggestion; also an AAPS preference key used as a knob name) |
+| E02 | a setting v1 does not support, with the reason |
+| E03 | wrong kind of value (number, true/false, map, list, whole number, patient type) |
+| E04 | value outside the AAPS range of the knob, or a scale factor outside (0, 100] |
+| E05 | the same knob twice in one rule (set and scale, or a repeated key) |
+| E06 | scale on a switch, or on a knob the loops do not store |
+| E07 | time window not "HH:MM-HH:MM", or empty |
+| E08 | dates not "YYYY-MM-DD..YYYY-MM-DD", or start after end |
+| E09 | variant name: pattern, reserved `control`, used twice |
+| E10 | a variant or rule changes nothing; no variants |
+| E11 | a knob needs a `phone:` field that is missing |
+| E12 | the `phone:` values do not reproduce the stored loops (count and first loop) |
+| E13 | `version` missing or not 1 |
+| E14 | BG unit not "mmol/L" or "mg/dL" |
+| W01 | a rule's window matches no loop in the selected range |
+| W02 | a knob equals the phone's value in every matching loop (no-op) |
+| W03 | an approximate knob (class D) is used |
+| W04 | a scale result was clamped to the AAPS range in N loops |
+| W05 | rules overlap on the same knob in N loops (the later rule wins) |
+| W06 | an SMB switch was set to true in N loops where the phone had use_smb off |
+| W07 | the engine failed on a variant in N loops (left out of the statistics) |
+
+## Control gate
+
+Each loop gets one status:
+
+| Status | Meaning |
+|---|---|
+| OK | every gated column equal (4.0 rows: units, rate, duration, insulinReq, eventualBG, variable_sens, sensitivityRatio, carbsReq, the autoISF factors, iobTH, smbOn, loop power level, SMB ratio) |
+| NOT_COMPARABLE | a 3.4 row (`CROSS_VERSION`) whose pre-step agrees (variable_sens, loop power level, SMB ratio); its decisions came from 3.4 code and are not compared. Counts as gated OK. |
+| RACE_TT | differs, and a temp target started or ended between the glucose reading − 60 s and the loop + 10 s, or autoISF() printed another target than the stored one |
+| RACE_GS | differs, and the lines autoISF() printed about the glucose status (parabola fit, extrapolation kind, low correlation, dura inputs; on 3.4 rows the printed factors) differ from the replay's for the stored status |
+| ENGINE | differs with no race evidence: a real failure, listed first in the report |
+| SKIPPED | not compared: decode error, non-finite input, time zone mismatch, conflicting exports |
+
+The two RACE classes exist because autoISF() on the phone re-reads the glucose status and the temp target a
+moment after `invoke()` stored its inputs. The verdict is per build era; the run takes the worst:
+
+- **PASS**: ENGINE 0, every gated column ≥ 99.5 %, RACE ≤ 0.5 % of the rows, SKIPPED ≤ 0.1 %.
+- **WARN**: 0 < ENGINE ≤ 0.1 %, or RACE ≤ 1 %. Report with a yellow banner, exit 0.
+- **FAIL**: anything worse. `run` computes no variant unless `--force`; exit 3.
+
+The tables show each column's agreement over every row; the verdict leaves the RACE rows out of that check,
+because they have their own limit.
+
+## Reading the report
+
+`report.html` is one file with no external reference (no fonts, scripts or images from the web), readable on
+a phone, in dark mode and on paper. It holds:
+
+- the period, time zone, export ids, tool build and the phone builds with their eras;
+- the **open-loop notice**: each loop is recomputed on the inputs the phone recorded. The report shows how
+  that one decision would change, not how BG would have developed; later loops still see the phone's real
+  IOB. Totals are sums of per-loop differences, and SMB and TBR are the algorithm's requests before pump and
+  safety limits;
+- the control gate per era (column agreement, statuses, the ENGINE rows and RACE examples);
+- per variant: in how many loops what changed, SMB baseline → variant, the SMB difference by hour of day,
+  the final ISF factor distribution, SMB per day, a per-day table and the 20 loops with the largest SMB change
+  (APPROX variants carry a banner);
+- the warnings and the command line, with paths replaced by `<home>`, `<out>` or the file name.
+
+Tables sort by a click on a column head.
+
+## CSV files
+
+UTF-8, a header row, `.` decimals with fixed places, ISO times, `NaN` as is, empty for a missing value. Two runs
+over the same loops give identical bytes, in any input order and with any `--threads`.
+
+- `control.csv`, one line per loop: `ts_utc, ts_local, export_id, row_id, era, build, status, first_diff,
+  input_flags, bg, tt`, then phone/replay pairs of `smb, rate, dur, insreq, evbg, vsens, sensratio, acce, bgf,
+  pp, dura, final, smbon, loop, smbratio`, then `reason_equal, console_equal`.
+- `runs.csv`, one line per variant × loop (variant order of the file, then time): `variant, ts_utc, ts_local,
+  control_status, in_window, rules, approx, clamps, bg, delta, iob, cob, tt`, then base/variant pairs with
+  the differences `d_smb`, `d_tbr_net30`, `d_insreq`, `d_vsens`, then `var_smboff_reason` and `changed`
+  (e.g. `smb|tbr|insreq|isf|loop`). `tbr_net30` = (rate − current basal) × min(duration, 30)/60 for a new
+  temp basal, else 0. `in_window` is 1 when a rule matched and at least one knob applies; `rules` holds the
+  matched rule numbers.
+- `summary.csv`, one line per variant: `variant, note, loops_total, loops_in_window, loops_gated_ok,
+  smb_changed, tbr_changed, insreq_changed, isf_changed, loop_level_changed, base_smb_u, var_smb_u, d_smb_u,
+  d_smb_pct, base_tbr_net30_u, var_tbr_net30_u, d_tbr_net30_u, mean_base_vsens, mean_var_vsens,
+  mean_base_final, mean_var_final, approx, warnings`. Counts and totals cover the loops in the window whose
+  control status is gated OK.
+- `daily.csv`, one line per variant × local date (the loop's date in `--tz`, days in order): `variant, date`
+  and the same 19 metrics as `summary.csv`, over that day's loops only. Days without loops are left out.
+
+## Limits
+
+- Replay only (open loop): IOB, COB and the BG curve are the phone's. A variant that would have dosed more
+  does not lower the next loop's BG in the tool.
+- Inputs the phone stores already computed (IOB array, COB, parabola fit, autosens ratio) cannot change in v1;
+  knobs that would need them are refused (E02) until milestone 2.
+- 3.4 rows are compared on the pre-step only (`CROSS_VERSION`); their variant results come from 4.0 code.
+- SMB and TBR are requests before the pump's step and the constraints that run after the algorithm.
 
 ## Checks
 
@@ -58,7 +231,10 @@ whatif forget <export-id>                           delete an imported export
 | `GoldenCasesTest` | the jvm build decides the 11 cases of `kusi/replay` as the androidHostTest build does |
 | `GlueParityTest` | the copied glue equals the real `invoke()` on every RT field, over every glue branch |
 | `ReflectionPointsTest` | the private fields and the internal function `AapsInternals` reaches still exist |
-| `KnobRegistryTest` | knob keys, ranges and profile fields; every preference the pre-step reads is mirrored |
+| `KnobRegistryTest`, `SettingsTest` | knob keys, ranges and profile fields; how a variant's settings are applied |
+| `VariantFileTest`, `WindowTest` | every error E00-E14 with its place, the loop warnings, time windows over midnight, days, dates |
+| `ControlGateTest` | row statuses, the race classifier, the verdict thresholds |
+| `ReportOutputTest` | exact CSV columns, byte-identical CSV files (shuffled input, 1 and 4 threads), self-contained report without path, user or host name, files 600 / folders 700, check, run and show on the CLI |
 | `EchoParserTest` | each console text the tool reads, also against what the real code prints |
 | `RowDecoderTest`, `ImportControlE2ETest` | 4.0 and 3.4 rows, tar and folder import, merge of overlapping exports |
 | `DeterminismTest` | the order of the loops never changes a result |
@@ -67,12 +243,23 @@ whatif forget <export-id>                           delete an imported export
 | `whatif selfcheck --oracle` | run after every AAPS upgrade, on real imported rows |
 
 When the phone gets a new build: rebuild the tool from that commit, run `checkDosingEquivalence`, and add the
-commit to `dosing-equivalent-builds.txt`.
+commit to `src/main/resources/whatif/dosing-equivalent-builds.txt`. Rows of builds not listed are
+`UNKNOWN_BUILD` (gated like `SAME_CODE`, with a banner).
+
+## Guard
+
+To see the guard work, add `implementation(project(":kusi:whatif"))` to any other module and run
+`./gradlew help`: the build stops with "... depends on :kusi:whatif. What-If AutoISF must stay out of the
+apps." Remove the line again. `./gradlew -q :app:dependencies --configuration fullReleaseRuntimeClasspath |
+grep -c whatif` prints 0.
 
 ## Privacy
 
-Exports are personal health data. They stay in the private home folder; the tool prints aggregates only
-(counts and percentages, no loop values). `privacyCheck` reads its deny list from `$WHATIF_DENY` (comma
+Exports are personal health data. They, the imported copies, the CSV files and the reports stay in the
+private home folder (folders 700, files 600); `.gitignore` here also blocks databases, tars, CSV files and
+reports in case `--out` points into the tree. Reports and manifests hold no file path, user or host name.
+The console prints aggregates only (counts, percentages, totals), except `show`, which the owner calls for one
+loop. Tests use fabricated loops only. `privacyCheck` reads its deny list from `$WHATIF_DENY` (comma
 separated) or the untracked `~/.config/whatif-autoisf/deny.txt`, so the check itself holds no personal string.
 
 Licence: AGPL-3.0, as AAPS.

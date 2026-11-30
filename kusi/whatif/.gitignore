@@ -6,3 +6,5 @@
 *.db-shm
 *.tar
 report*.html
+/reports/
+*.csv

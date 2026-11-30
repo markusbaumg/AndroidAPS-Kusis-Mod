@@ -59,7 +59,8 @@ object LoopInputFactory {
             deviations = deviations,
             legacy = row.legacy,
             flags = flags,
-            parabolaEcho = EchoParser.parabolaEcho(consoleError)
+            parabolaEcho = EchoParser.parabolaEcho(consoleError),
+            rowId = raw.id
         )
     }
 }

@@ -1,5 +1,6 @@
 package app.aaps.kusi.whatif.input.db
 
+import app.aaps.kusi.whatif.control.TtBoundaries
 import app.aaps.kusi.whatif.input.InputFlag
 import app.aaps.kusi.whatif.input.LoopInputFactory
 import app.aaps.kusi.whatif.input.LoopInputSource
@@ -57,6 +58,24 @@ class DbExportSource(private val store: ExportStore, ids: List<String>? = null, 
         }
     }
 
+    /**
+     * Starts and ends of the temporary targets of every export around [range] (RACE_TT, DESIGN 6.3). The table is
+     * small, so all of it is read at once.
+     */
+    fun tempTargetBoundaries(range: TimeRange): TtBoundaries {
+        val from = if (range.from == Long.MIN_VALUE) Long.MIN_VALUE else range.from - DAY_MS
+        val to = if (range.to == Long.MAX_VALUE) Long.MAX_VALUE else range.to + DAY_MS
+        val starts = HashSet<Long>()
+        val ends = HashSet<Long>()
+        for (m in manifests) Db.open(store.database(m.id)).use { db ->
+            for (t in ContextTables.temporaryTargets(db, from, to)) {
+                starts += t.timestamp
+                ends += t.timestamp + t.duration
+            }
+        }
+        return TtBoundaries(starts.sorted(), ends.sorted())
+    }
+
     private fun flagConflict(item: SourceItem): SourceItem = when (item) {
         is SourceItem.Loop   -> SourceItem.Loop(item.input.copy(flags = item.input.flags + InputFlag.CONFLICT))
         is SourceItem.Failed -> item
@@ -111,5 +130,6 @@ class DbExportSource(private val store: ExportStore, ids: List<String>? = null, 
     companion object {
 
         const val PAGE = 500
+        private const val DAY_MS = 86_400_000L
     }
 }
