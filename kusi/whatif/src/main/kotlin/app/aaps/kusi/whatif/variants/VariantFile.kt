@@ -43,8 +43,8 @@ data class Rule(val index: Int, val window: Window, val changes: List<RuleChange
 /** A named variant: a list of rules applied in order (a later rule overrides the same knob). */
 data class Variant(val name: String, val note: String?, val rules: List<Rule>, val pos: Pos) {
 
-    /** Uses a class D knob: every row of it is labelled APPROX. */
-    val approx: Boolean get() = rules.any { r -> r.changes.any { it.knob.cls == KnobClass.D } }
+    /** Uses a class D knob. Such a variant is APPROX in the loops where the knob meets a stored input (LoopSettings.approxReasons). */
+    val usesClassD: Boolean get() = rules.any { r -> r.changes.any { it.knob.cls == KnobClass.D } }
 
     /** The change as text, e.g. "autoISF_max x0.8 (always)" or "rule 1: ... (time 06:00-10:00); rule 2: ...". */
     fun describe(): String =
@@ -119,10 +119,13 @@ private class VariantParser(private val fileName: String) {
 
             else       -> err("E03", variantsNode, "'variants' must be a map of variant name -> settings")
         }
-        // static warnings
+        // static warnings (the loop checks count the loops that really are approximate, per reason)
         val warnings = ArrayList<Diagnostic>()
         for (v in variants) for (r in v.rules) for (c in r.changes) if (c.knob.cls == KnobClass.D)
-            warnings += Diagnostic("W03", c.pos, "variant '${v.name}': '${c.knob.name}' is approximate (class D, labelled APPROX): ${c.knob.note.removePrefix("APPROX: ")}")
+            warnings += Diagnostic(
+                "W03", c.pos, "variant '${v.name}': '${c.knob.name}' can be approximate (class D; each loop where it is gets the label APPROX): " +
+                    c.knob.note.removePrefix("APPROX: ")
+            )
         if (diags.any { it.isError }) throw VariantFileException(fileName, diags + warnings)
         return VariantFile(fileName, phone, variants, diags + warnings)
     }
@@ -137,7 +140,7 @@ private class VariantParser(private val fileName: String) {
     // ---- phone: ----
     private fun parsePhone(node: YamlNode): PhoneSettings {
         if (node !is YamlMap) {
-            err("E03", node, "'phone' must be a map (patient_type, max_basal_setting, max_iob_setting)")
+            err("E03", node, "'phone' must be a map (patient_type, max_basal_setting, max_iob_setting, temp_basal_step)")
             return PhoneSettings()
         }
         unknownKeys(node, PHONE_KEYS, "phone field")
@@ -149,7 +152,8 @@ private class VariantParser(private val fileName: String) {
         }
         val maxBasal = node.child("max_basal_setting")?.let { number(it, "phone.max_basal_setting", DoubleKey.ApsMaxBasal.min, DoubleKey.ApsMaxBasal.max, "AAPS limit of openapsma_max_basal") }
         val maxIob = node.child("max_iob_setting")?.let { number(it, "phone.max_iob_setting", DoubleKey.ApsSmbMaxIob.min, DoubleKey.ApsSmbMaxIob.max, "AAPS limit of openapsmb_max_iob") }
-        return PhoneSettings(pt, maxBasal, maxIob)
+        val step = node.child("temp_basal_step")?.let { number(it, "phone.temp_basal_step", TEMP_BASAL_STEP_MIN, TEMP_BASAL_STEP_MAX, "temp basal steps of the AAPS pumps; Omnipod DASH 0.05") }
+        return PhoneSettings(pt, maxBasal, maxIob, step)
     }
 
     private fun number(n: YamlNode, what: String, min: Double, max: Double, limit: String): Double? {
@@ -249,6 +253,20 @@ private class VariantParser(private val fileName: String) {
             }
             if (op == Op.SCALE && knob.read == null) {
                 err("E06", k, "scale needs the value stored in each loop, and '${knob.name}' is not stored there", "use set: { ${knob.name}: <value> }")
+                continue
+            }
+            // the loops store max_iob and max_basal after the constraint chain, so a factor on them would scale a clamped
+            // value; scale multiplies the phone's setting instead, which only the phone: block holds
+            val scaleSetting = when (knob) {
+                Knobs.maxIob   -> PhoneField.MAX_IOB_SETTING
+                Knobs.maxBasal -> PhoneField.MAX_BASAL_SETTING
+                else           -> null
+            }
+            if (op == Op.SCALE && scaleSetting != null && (if (scaleSetting == PhoneField.MAX_IOB_SETTING) phone.maxIobSetting else phone.maxBasalSetting) == null) {
+                err(
+                    "E06", k, "scale on '${knob.name}' multiplies phone.${scaleSetting.yaml}, which is missing: the loops store only the clamped ${knob.name}",
+                    "add phone.${scaleSetting.yaml} (AAPS > Preferences), or use set: { ${knob.name}: <value> }"
+                )
                 continue
             }
             val missing = knob.needs.filter { f ->
@@ -427,7 +445,9 @@ private class VariantParser(private val fileName: String) {
 
         const val VERSION_TEXT = "1"
         val TOP_KEYS = listOf("version", "phone", "variants")
-        val PHONE_KEYS = listOf("patient_type", "max_basal_setting", "max_iob_setting")
+        val PHONE_KEYS = listOf("patient_type", "max_basal_setting", "max_iob_setting", "temp_basal_step")
+        const val TEMP_BASAL_STEP_MIN = 0.01
+        const val TEMP_BASAL_STEP_MAX = 0.1
         val VARIANT_KEYS = listOf("note", "set", "scale", "when", "rules")
         val RULE_KEYS = listOf("when", "set", "scale")
         val WHEN_KEYS = listOf("time", "days", "dates", "tt")

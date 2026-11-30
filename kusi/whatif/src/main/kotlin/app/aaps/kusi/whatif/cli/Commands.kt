@@ -72,9 +72,22 @@ class Commands(private val args: Args, private val out: PrintStream, private val
     }
 
     private fun source(): DbExportSource {
-        val source = DbExportSource(store)
+        val source = exportSource()
         if (source.manifests.isEmpty()) throw CliExit(ExitCode.INPUT, "no exports imported (whatif import <export.tar>)")
         return source
+    }
+
+    /** All readable exports; a warning for each export folder whose manifest cannot be read (it is left out). */
+    private fun exportSource(): DbExportSource {
+        warnUnreadable()
+        return DbExportSource(store)
+    }
+
+    private fun warnUnreadable() {
+        for (id in store.unreadable()) out.println(
+            if (id == ExportStore.OTHER_FOLDER) "warning: the exports folder holds a folder that is not an export; it is left out"
+            else "warning: export $id has no readable manifest.json and is left out (whatif forget $id, then import the export again)"
+        )
     }
 
     // ---- import, info, forget, knobs, golden ----
@@ -94,6 +107,7 @@ class Commands(private val args: Args, private val out: PrintStream, private val
         out.println(buildLine())
         out.println("home: $home")
         val ms = store.manifests()
+        warnUnreadable()
         if (ms.isEmpty()) out.println("no exports imported (whatif import <export.tar>)")
         ms.forEach { out.println(describe(it)) }
         return ExitCode.OK
@@ -166,10 +180,10 @@ class Commands(private val args: Args, private val out: PrintStream, private val
         val path = args.positionals.singleOrNull() ?: throw CliExit(ExitCode.USAGE, "usage: whatif check <variants.yaml> [--from D] [--to D]")
         val vf = loadVariants(path)
         out.println(String.format(Locale.ROOT, "check: %s: %d variants, %d rules, no errors", vf.fileName, vf.variants.size, vf.variants.sumOf { it.rules.size }))
-        val source = DbExportSource(store)
+        val source = exportSource()
         if (source.manifests.isEmpty()) {
             vf.warnings.sortedWith(DIAG_ORDER).forEach { out.println(it.format(vf.fileName)) }
-            out.println("check: no exports imported, so W01, W02, W04, W05, W06 and E12 were not checked")
+            out.println("check: no exports imported, so the loop warnings (W01-W07) and E12 were not checked")
             return ExitCode.OK
         }
         val checks = Pipeline(zone, vf).check(source, range())
@@ -224,7 +238,7 @@ class Commands(private val args: Args, private val out: PrintStream, private val
         csv.control(result.records, dir.resolve(CsvWriter.CONTROL))
         if (failed && !force) {
             writeReport(dir, context("run", result, vf, emptyList(), false, listOf(CsvWriter.CONTROL), source))
-            out.println("run: control gate FAIL, no variant computed (--force computes them anyway)")
+            out.println("run: control gate FAIL, no variant results written (--force writes them anyway)")
             out.println("report: ${dir.resolve(REPORT)}")
             return ExitCode.GATE_FAIL
         }

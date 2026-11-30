@@ -27,6 +27,7 @@ class MapPreferences : Preferences by strict<Preferences>() {
 
     fun clear() = values.clear()
     fun clearReads() = reads.clear()
+    /** Test seam: only KnobRegistryTest lists the mirrored keys. */
     fun snapshot(): Map<String, Any> = HashMap(values)
 
     private fun <T> read(key: NonPreferenceKey, default: T): T {

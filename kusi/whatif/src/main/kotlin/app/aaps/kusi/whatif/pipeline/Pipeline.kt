@@ -22,6 +22,7 @@ import app.aaps.kusi.whatif.report.VariantRun
 import app.aaps.kusi.whatif.variants.VariantChecks
 import app.aaps.kusi.whatif.variants.VariantCompiler
 import app.aaps.kusi.whatif.variants.VariantFile
+import app.aaps.kusi.whatif.variants.VariantSettings
 import java.time.ZoneId
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -101,7 +102,7 @@ class Pipeline(
             status = RowStatus.SKIPPED, firstDiff = null, flags = listOf("DECODE"), evidence = item.reason.lineSequence().firstOrNull()?.take(160),
             bg = null, delta = null, iob = null, cob = null, tt = null, currentBasal = null, phone = null, replay = null, reasonEqual = null,
             consoleEqual = null, columns = emptyMap(),
-            variants = variants?.variants?.map { VariantRun(false, emptyList(), it.approx, emptyList(), null) } ?: emptyList()
+            variants = variants?.variants?.map { VariantRun(false, emptyList(), emptyList(), emptyList(), null) } ?: emptyList()
         )
 
         is SourceItem.Loop   -> detail(item.input, engine).record
@@ -153,36 +154,48 @@ class Pipeline(
         val runs = variants?.variants?.map { v ->
             val vs = VariantCompiler.settings(v, input, zone, variants.phone)
             val s = vs.settings
-            if (!vs.inWindow || s == null) {
-                VariantRun(false, vs.compiled.rules, v.approx, s?.clamps ?: emptyList(), replay, appliedKnobs = s?.applied?.toSet() ?: emptySet())
-            } else {
-                val r = try {
-                    engine.run(input, s)
-                } catch (_: Exception) {
-                    null
+            when {
+                vs.error != null           -> failed(vs, vs.error)
+                !vs.inWindow || s == null -> VariantRun(false, vs.compiled.rules, emptyList(), s?.clamps ?: emptyList(), replay, appliedKnobs = s?.applied?.toSet() ?: emptySet())
+                else                       -> {
+                    val r = try {
+                        engine.run(input, s)
+                    } catch (e: Exception) {
+                        return@map failed(vs, VariantCompiler.errorText(e))
+                    }
+                    VariantRun(
+                        true, vs.compiled.rules, s.approxReasons, s.clamps, Decision.replay(r), vs.changedKnobs, s.applied.toSet(),
+                        s.scaleClamped, vs.compiled.overlap, vs.unverifiedSwitches
+                    )
                 }
-                VariantRun(
-                    true, vs.compiled.rules, v.approx || s.approx, s.clamps, r?.let { Decision.replay(it) }, vs.changedKnobs, s.applied.toSet(),
-                    s.scaleClamped, vs.compiled.overlap, vs.smbSwitchWithoutUseSmb, engineError = r == null
-                )
             }
         } ?: emptyList()
         return LoopDetail(input, base, row, record(status, row.firstDiff?.label, evidence, replay, row, runs))
+    }
+
+    /** A variant that has no result in this loop (W07): its settings were refused, or the engine failed on them. */
+    private fun failed(vs: VariantSettings, error: String): VariantRun {
+        val s = vs.settings
+        return VariantRun(
+            true, vs.compiled.rules, emptyList(), s?.clamps ?: emptyList(), null, vs.changedKnobs, s?.applied?.toSet() ?: emptySet(),
+            s?.scaleClamped == true, vs.compiled.overlap, vs.unverifiedSwitches, engineError = true, error = error
+        )
     }
 
     /** The variants of one loop up to the settings, without running the engine (`check`, skipped rows). */
     fun variantsWithoutEngine(input: LoopInput): List<VariantRun> = variants?.variants?.map { v ->
         val vs = VariantCompiler.settings(v, input, zone, variants.phone)
         val s = vs.settings
-        VariantRun(
-            vs.inWindow, vs.compiled.rules, v.approx || (vs.inWindow && s?.approx == true), s?.clamps ?: emptyList(), null, vs.changedKnobs, s?.applied?.toSet() ?: emptySet(),
-            s?.scaleClamped == true, vs.compiled.overlap, vs.smbSwitchWithoutUseSmb
+        if (vs.error != null) failed(vs, vs.error)
+        else VariantRun(
+            vs.inWindow, vs.compiled.rules, if (vs.inWindow) s?.approxReasons ?: emptyList() else emptyList(), s?.clamps ?: emptyList(), null, vs.changedKnobs,
+            s?.applied?.toSet() ?: emptySet(), s?.scaleClamped == true, vs.compiled.overlap, vs.unverifiedSwitches
         )
     } ?: emptyList()
 
     /**
      * `whatif check` on the imported loops: windows, settings and the `phone:` values, no engine (DESIGN 5.6).
-     * Gives the warnings W01, W02, W04, W05, W06 and the error E12.
+     * Gives the warnings W01 to W06, W07 for settings a loop refuses (the engine does not run here), and the error E12.
      */
     fun check(source: LoopInputSource, range: TimeRange): VariantChecks {
         val file = requireNotNull(variants) { "check needs a variants file" }

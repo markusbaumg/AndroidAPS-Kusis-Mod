@@ -8,13 +8,13 @@ enum class KnobClass(val code: String, val title: String, val exact: Boolean) {
     A("A", "AutoISF pre-step: re-runs autoISF(), the glue, loop_smb and determine_varSMBratio", true),
     B("B", "determine_basal profile field, set after the constraint clamp", true),
     C("C", "activity: ratio recomputed from the stored category", true),
-    D("D", "APPROX: exact code, but some stored inputs used the phone's value", false)
+    D("D", "APPROX: exact code, but some stored inputs used the phone's value (labelled per loop where they meet)", false)
 }
 
 /** Value type of a knob. BG takes mg/dL, or a string "<n> mmol/L" / "<n> mg/dL". */
 enum class KnobType { BOOLEAN, DOUBLE, INT, BG }
 
-/** `phone:` fields a knob needs (E11 when missing). */
+/** `phone:` fields a knob needs (E11 when missing; `scale` on max_iob / max_basal needs the setting, E06). */
 enum class PhoneField(val yaml: String) { PATIENT_TYPE("patient_type"), MAX_BASAL_SETTING("max_basal_setting"), MAX_IOB_SETTING("max_iob_setting") }
 
 /**

@@ -156,4 +156,31 @@ class ControlGateTest {
         assertEquals(RowStatus.RACE_GS, e.status)
         assertTrue(e.text.startsWith("printed 'Parabola fit results"), e.text)
     }
+
+    /**
+     * On a 3.4 row only a printed acce_ISF difference is race evidence (the only factor tied to the glucose status
+     * alone); a bg/pp/dura factor can differ between 3.4 and 4.0 code on the same inputs, so it stays ENGINE (review 2, item 9).
+     */
+    @Test
+    fun onA34RowOnlyAPrintedAcceIsfDifferenceIsRaceGs() {
+        val l = Fixtures.replayInputs.first { i ->
+            i.phone?.consoleError?.let { c -> c.any { it.startsWith(ACCE) } && c.any { it.startsWith(BG) } } == true
+        }
+        val cross = l.copy(build = BuildEra(EraKind.CROSS_VERSION, "3.4", null, null))
+        val replay = WhatIfEngine().run(cross)
+        fun changed(prefix: String) = withLines(cross, cross.phone!!.consoleError!!.map { if (it.startsWith(prefix)) "${prefix}9.99" else it })
+        assertNull(RaceClassifier.classify(cross, replay, TtBoundaries.NONE))
+        assertNull(RaceClassifier.classify(changed(BG), replay, TtBoundaries.NONE))
+        val e = RaceClassifier.classify(changed(ACCE), replay, TtBoundaries.NONE)!!
+        assertEquals(RowStatus.RACE_GS, e.status)
+        assertTrue(e.text.startsWith("printed acce_ISF 9.99"), e.text)
+        // on a 4.0 row the factors are compared in RT.autoIsf, not here: the same printed bg_ISF change is no evidence either
+        assertNull(RaceClassifier.classify(withLines(l, changed(BG).phone!!.consoleError!!), WhatIfEngine().run(l), TtBoundaries.NONE))
+    }
+
+    private companion object {
+
+        const val ACCE = "acce_ISF adaptation is "
+        const val BG = "bg_ISF adaptation is "
+    }
 }

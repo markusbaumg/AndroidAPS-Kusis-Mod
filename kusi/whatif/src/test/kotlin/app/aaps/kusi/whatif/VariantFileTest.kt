@@ -2,21 +2,29 @@ package app.aaps.kusi.whatif
 
 import app.aaps.core.data.configuration.Constants
 import app.aaps.kusi.whatif.cli.Commands
+import app.aaps.kusi.whatif.engine.EngineResult
+import app.aaps.kusi.whatif.engine.KnobChange
+import app.aaps.kusi.whatif.engine.LoopSettings
 import app.aaps.kusi.whatif.engine.Op
 import app.aaps.kusi.whatif.engine.PatientType
+import app.aaps.kusi.whatif.engine.WhatIfEngine
+import app.aaps.kusi.whatif.input.LoopInput
 import app.aaps.kusi.whatif.input.ListSource
 import app.aaps.kusi.whatif.input.SourceItem
 import app.aaps.kusi.whatif.input.TimeRange
 import app.aaps.kusi.whatif.pipeline.Pipeline
 import app.aaps.kusi.whatif.variants.Diagnostic
+import app.aaps.kusi.whatif.variants.Knobs
 import app.aaps.kusi.whatif.variants.Pos
 import app.aaps.kusi.whatif.variants.VariantFile
+import app.aaps.kusi.whatif.variants.VariantCompiler
 import app.aaps.kusi.whatif.variants.VariantFileException
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The strict variants file (DESIGN 5.1, 5.6): every error code E00-E14 with its place, and the loop warnings. */
@@ -48,7 +56,7 @@ class VariantFileTest {
         assertTrue(f.warnings.isEmpty(), f.warnings.toString())
         assertEquals(null, f.phone.patientType)
         assertEquals("autoISF_max x0.8 (time 22:00-06:00)", f.variants.last().describe())
-        assertTrue(f.variants.none { it.approx })
+        assertTrue(f.variants.none { it.usesClassD })
     }
 
     @Test
@@ -109,6 +117,22 @@ class VariantFileTest {
     fun e06ScaleOnSwitchOrUnstoredKnob() {
         assertCode("E06", one("scale: { enable_autoISF: 2 }"))
         assertCode("E06", one("scale: { activity_scale_factor: 2 }"))
+    }
+
+    /** The loops store max_iob and max_basal after the constraint chain: scale multiplies the phone setting, so it needs it (review F7). */
+    @Test
+    fun e06ScaleOnMaxIobOrMaxBasalNeedsThePhoneSetting() {
+        assertCode("E06", "version: 1\nphone: { patient_type: adult }\nvariants:\n  a:\n    scale: { max_iob: 0.8 }")
+        assertCode("E06", "version: 1\nphone: { patient_type: adult, max_iob_setting: 5 }\nvariants:\n  a:\n    scale: { max_basal: 0.8 }")
+        assertTrue(errors("version: 1\nphone: { patient_type: adult, max_iob_setting: 5, max_basal_setting: 3 }\nvariants:\n  a:\n    scale: { max_iob: 0.8, max_basal: 0.8 }").isEmpty())
+    }
+
+    @Test
+    fun tempBasalStepIsAPhoneValue() {
+        val f = VariantFile.parse("version: 1\nphone: { patient_type: adult, max_basal_setting: 3, temp_basal_step: 0.05 }\nvariants:\n  a:\n    set: { max_basal: 2 }", "v.yaml")
+        assertEquals(0.05, f.phone.tempBasalStep)
+        assertNull(VariantFile.parse("version: 1\nphone: { patient_type: adult }\nvariants:\n  a:\n    set: { max_basal: 2 }", "v.yaml").phone.tempBasalStep)
+        assertCode("E04", "version: 1\nphone: { patient_type: adult, temp_basal_step: 0.5 }\nvariants:\n  a:\n    set: { autoISF_max: 1.5 }")
     }
 
     @Test
@@ -202,11 +226,11 @@ class VariantFileTest {
         assertEquals(Op.SCALE, t.rules[1].changes.single().op)
         // class D is labelled APPROX and warned about (W03)
         val d = f.variants[1]
-        assertTrue(d.approx)
+        assertTrue(d.usesClassD)
         assertEquals("W03", f.warnings.single().code)
     }
 
-    // ---- checks that need loops: W01, W02, W04, W05, E12 ----
+    // ---- checks that need loops: W01-W07, E12 ----
 
     private val inputs by lazy { Fixtures.replayInputs }
     private fun check(yaml: String, loops: List<app.aaps.kusi.whatif.input.LoopInput> = inputs) =
@@ -253,5 +277,76 @@ class VariantFileTest {
         assertTrue(e.isError)
         assertTrue(e.message.contains("in ${loops.size} loops"), e.message)
         assertNotNull(e.fix)
+    }
+
+    /** W06 (review F8): an SMB switch set to true where the row does not show that the phone would have let it on. */
+    @Test
+    fun w06SmbSwitchesWhereThePhoneMayNotHaveAllowedThem() {
+        fun switches(i: LoopInput, always: Boolean, cob: Boolean, afterCarbs: Boolean) = i.profile.copy(
+            enableSMB_always = always, enableSMB_with_COB = cob, enableSMB_with_temptarget = false, allowSMB_with_high_temptarget = false, enableSMB_after_carbs = afterCarbs
+        )
+        // use_smb not shown: every switch off and microBolusAllowed false
+        val smbOff = inputs.map { it.copy(microBolusAllowed = false, profile = switches(it, false, false, false)) }
+        // use_smb shown (a switch on), advanced filtering not shown (always and after_carbs off)
+        val cobOnly = inputs.map { it.copy(profile = switches(it, false, true, false)) }
+        // both shown
+        val always = inputs.map { it.copy(profile = switches(it, true, false, false)) }
+        val yaml = """
+            version: 1
+            variants:
+              cob:
+                set: { enableSMB_with_COB: true }
+              always:
+                set: { enableSMB_always: true }
+              after_carbs:
+                set: { enableSMB_after_carbs: true }
+            """.trimIndent()
+        fun w06(loops: List<LoopInput>) = check(yaml, loops).warnings().mapValues { (_, w) -> w.filter { it.code == "W06" }.map { it.message } }
+        val n = inputs.size
+
+        val off = w06(smbOff)
+        assertEquals(listOf("variant 'cob': an SMB switch was set to true where the phone may not have allowed it: enableSMB_with_COB where use_smb may have been off ($n loops)"), off.getValue("cob"))
+        assertTrue(off.getValue("always").single().endsWith("enableSMB_always where use_smb may have been off ($n loops)"), off.toString())
+
+        val cob = w06(cobOnly)
+        assertEquals(emptyList(), cob.getValue("cob"))
+        assertTrue(cob.getValue("always").single().endsWith("enableSMB_always where advanced filtering may have been off ($n loops)"), cob.toString())
+        assertTrue(cob.getValue("after_carbs").single().endsWith("enableSMB_after_carbs where advanced filtering may have been off ($n loops)"), cob.toString())
+
+        assertTrue(w06(always).values.all { it.isEmpty() }, w06(always).toString())
+        // use_smb: false wins over a switch set true, so nothing to warn about
+        val both = listOf(KnobChange(Knobs.useSmb, Op.SET, false), KnobChange(Knobs.smbAlways, Op.SET, true))
+        assertTrue(VariantCompiler.unverifiedSwitches(both, smbOff.first()).isEmpty())
+    }
+
+    /** W07 (review F10): settings the phone refuses (isf beyond its hard limit) are no result, counted, and never abort the run. */
+    @Test
+    fun w07ARefusedIsfIsNoResult() {
+        val w = check("version: 1\nvariants:\n  big:\n    scale: { isf: 100 }\n  fine:\n    scale: { isf: 1.1 }").warnings()
+        val e = w.getValue("big").single { it.code == "W07" }
+        assertTrue(e.message.contains("no result in ${inputs.size} loops"), e.message)
+        assertTrue(e.message.contains("; first: isf ") && e.message.endsWith("the phone does not run the loop"), e.message)
+        assertTrue(w.getValue("fine").none { it.code == "W07" })
+        // the same in a run: no decision, the control replay unaffected
+        val r = Pipeline(zone, VariantFile.parse("version: 1\nvariants:\n  big:\n    scale: { isf: 100 }", "v.yaml"))
+            .run(ListSource(inputs.take(4).map { SourceItem.Loop(it) }), TimeRange())
+        assertTrue(r.records.all { it.replay != null && it.variants.single().let { v -> v.inWindow && v.engineError && v.decision == null } })
+    }
+
+    /** W07: an engine failure on one variant is caught per loop, counted, and leaves the other variants and the control replay alone. */
+    @Test
+    fun w07AnEngineFailureIsNoResult() {
+        val failing = {
+            object : WhatIfEngine() {
+                override fun run(input: LoopInput, settings: LoopSettings): EngineResult =
+                    if (settings.profile.autoISF_max == 1.42) throw IllegalStateException("synthetic failure") else super.run(input, settings)
+            }
+        }
+        val file = VariantFile.parse("version: 1\nvariants:\n  bad:\n    set: { autoISF_max: 1.42 }\n  good:\n    set: { autoISF_max: 1.3 }", "v.yaml")
+        val r = Pipeline(zone, file, engineFactory = failing).run(ListSource(inputs.take(6).map { SourceItem.Loop(it) }), TimeRange())
+        val w = r.checks!!.warnings()
+        assertEquals("variant 'bad': no result in 6 loops (left out of the statistics); first: IllegalStateException: synthetic failure", w.getValue("bad").single { it.code == "W07" }.message)
+        assertTrue(w.getValue("good").none { it.code == "W07" })
+        assertTrue(r.records.all { it.replay != null && it.variants[0].decision == null && it.variants[1].decision != null })
     }
 }

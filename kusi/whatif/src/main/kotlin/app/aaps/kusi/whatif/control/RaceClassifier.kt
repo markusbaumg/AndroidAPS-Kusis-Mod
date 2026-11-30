@@ -55,7 +55,9 @@ class RaceEvidence(val status: RowStatus, val text: String)
  *   printed a target other than the stored profile.target_bg.
  * - RACE_GS: the lines autoISF() printed that only echo the glucose status (parabola fit, extrapolation, low
  *   correlation, dura inputs) differ from the replay's lines for the stored status; on 3.4 rows (which did not
- *   print the parabola fit) also the printed acce/bg/pp/dura factor lines.
+ *   print the parabola fit) also the printed acce_ISF line, the only factor tied to the parabola fit alone. A printed
+ *   bg/pp/dura factor that differs on a 3.4 row is no race evidence: 3.4 and 4.0 code can compute them differently
+ *   from the same inputs, so such a row stays ENGINE and shows (review 2, item 9).
  */
 object RaceClassifier {
 
@@ -90,14 +92,9 @@ object RaceClassifier {
             return RaceEvidence(RowStatus.RACE_GS, "printed '${phoneEcho.getOrNull(i) ?: "-"}', stored status gives '${replayEcho.getOrNull(i) ?: "-"}'")
         }
         if (cross) {
-            val p = EchoParser.printedFactors(phoneLines)
-            val r = EchoParser.printedFactors(replay.prestepLines)
-            val diffs = listOf("acce_ISF" to (p.acce to r.acce), "bg_ISF" to (p.bg to r.bg), "pp_ISF" to (p.pp to r.pp), "dura_ISF" to (p.dura to r.dura))
-                .filter { (_, v) -> v.first != v.second }
-            if (diffs.isNotEmpty()) {
-                val (name, v) = diffs.first()
-                return RaceEvidence(RowStatus.RACE_GS, "printed $name ${v.first?.let { n(it) } ?: "-"}, stored status gives ${v.second?.let { n(it) } ?: "-"}")
-            }
+            val p = EchoParser.printedFactors(phoneLines).acce
+            val r = EchoParser.printedFactors(replay.prestepLines).acce
+            if (p != r) return RaceEvidence(RowStatus.RACE_GS, "printed acce_ISF ${p?.let { n(it) } ?: "-"}, stored status gives ${r?.let { n(it) } ?: "-"}")
         }
         return null
     }

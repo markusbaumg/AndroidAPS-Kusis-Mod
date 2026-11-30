@@ -26,6 +26,7 @@ interface LoopInputSource {
 
     fun forEach(range: TimeRange, each: (SourceItem) -> Unit)
 
+    /** Test seam: only the tests collect a source into a list; the tool streams it with [forEach]. */
     fun toList(range: TimeRange = TimeRange()): List<SourceItem> = ArrayList<SourceItem>().also { l -> forEach(range) { l += it } }
 }
 

@@ -8,7 +8,6 @@ import app.aaps.kusi.whatif.control.Tolerances
 import app.aaps.kusi.whatif.control.Verdict
 import app.aaps.kusi.whatif.input.EraKind
 import app.aaps.kusi.whatif.variants.Diagnostic
-import app.aaps.kusi.whatif.variants.KnobClass
 import app.aaps.kusi.whatif.variants.VariantFile
 import java.time.Instant
 import java.time.ZoneId
@@ -41,7 +40,7 @@ class ReportContext(
     val gate: GateSummary,
     val summaries: List<VariantSummary>,
     val variants: VariantFile?,
-    /** False when the gate failed and `--force` was not given: no variant was computed. */
+    /** False when the gate failed and `--force` was not given: no variant result is written or shown. */
     val variantsComputed: Boolean,
     val forced: Boolean,
     /** Static and data warnings of the variants file (codes W..). */
@@ -120,8 +119,8 @@ object HtmlReport {
             .append(
                 when {
                     c.variants == null -> ""
-                    c.forced           -> " The variants were computed anyway (--force): read them with care."
-                    else               -> " No variant was computed (use --force to compute them anyway)."
+                    c.forced           -> " The variant results are shown anyway (--force): read them with care."
+                    else               -> " No variant result is shown (use --force to show them anyway)."
                 }
             ).append("</div>")
         if (v == Verdict.WARN) sb.append("<div class=\"banner warn\">Control gate WARN: a few rows differ without race evidence (ENGINE) or the race rate is high. ENGINE rows are listed first.</div>")
@@ -182,7 +181,7 @@ object HtmlReport {
     private fun variants(sb: StringBuilder, c: ReportContext) {
         sb.append("<section id=\"variants\"><h2>Variants</h2>")
         if (!c.variantsComputed) {
-            sb.append("<p class=\"banner fail\">Not computed: the control gate failed. Fix the gate first, or run with --force.</p></section>")
+            sb.append("<p class=\"banner fail\">No variant results: the control gate failed. Fix the gate first, or run with --force.</p></section>")
             return
         }
         sb.append("<p class=\"muted\">Each variant is compared with the baseline: the engine on the same loop with no change. Counts and totals cover loops in the variant's window whose control status passed (gated OK).</p>")
@@ -220,8 +219,8 @@ object HtmlReport {
             .append(" gated OK. SMB in the window ").append(u(m.baseSmb)).append(" &rarr; ").append(u(m.varSmb)).append(" U (").append(pct2(m.dSmbPct))
             .append("); baseline SMB over all gated-OK loops ").append(u(m.allGatedOkBaseSmb)).append(" U.</p>")
         if (s.approx) {
-            val classD = v.rules.flatMap { r -> r.changes }.filter { it.knob.cls == KnobClass.D }.map { it.knob.name }.distinct()
-            val what = if (v.approx) "this variant uses " + classD.joinToString() else "autosens_max changed in " + n(s.approxLoops) + " loops where autosens was on"
+            val what = "approximate in " + n(s.approxLoops) + " of " + n(m.loopsInWindow) + " loops in the window: " +
+                s.approxReasons.entries.joinToString("; ") { it.key + " in " + n(it.value) }
             sb.append("<p class=\"banner warn\">APPROX: ").append(e(what))
                 .append(". The code runs exactly, but some stored inputs were computed with the phone's value.</p>")
         }
@@ -275,12 +274,16 @@ object HtmlReport {
         val skips = LinkedHashMap<String, Long>()
         c.gate.eras.values.forEach { g -> g.skipReasons.forEach { (k, v) -> skips[k] = (skips[k] ?: 0L) + v } }
         sb.append("<li>Skipped rows: ").append(if (skips.isEmpty()) "none" else e(skips.entries.joinToString { "${it.key} ${n(it.value)}" })).append(" (time-zone mismatches, conflicting exports, decode errors, non-finite inputs).</li>")
-        val approx = c.variants?.variants?.filter { v -> v.approx || c.summaries.any { it.variant === v && it.approx } }?.map { it.name }.orEmpty()
-        sb.append("<li>Approximate knobs (class D, or autosens_max with autosens on; APPROX): ").append(if (approx.isEmpty()) "none in use" else "used by " + e(approx.joinToString())).append(".</li>")
+        val approx = c.summaries.filter { it.approx }.map { it.variant.name }
+        sb.append("<li>Approximate loops (APPROX: class D knobs where they meet a stored input, autosens_max with autosens on, a target that turns ")
+            .append("inactivity detection on, max_basal without phone.temp_basal_step): ").append(if (approx.isEmpty()) "none" else "in " + e(approx.joinToString())).append(".</li>")
         val phone = c.variants?.phone
         val phoneText = when {
-            phone == null || (phone.patientType == null && phone.maxBasalSetting == null && phone.maxIobSetting == null) -> "no phone: values given (no knob needed them)"
-            else -> "phone: values given (" + listOfNotNull(phone.patientType?.let { "patient_type" }, phone.maxBasalSetting?.let { "max_basal_setting" }, phone.maxIobSetting?.let { "max_iob_setting" }).joinToString() +
+            phone == null || (phone.patientType == null && phone.maxBasalSetting == null && phone.maxIobSetting == null && phone.tempBasalStep == null) -> "no phone: values given (no knob needed them)"
+            else -> "phone: values given (" + listOfNotNull(
+                phone.patientType?.let { "patient_type" }, phone.maxBasalSetting?.let { "max_basal_setting" }, phone.maxIobSetting?.let { "max_iob_setting" },
+                phone.tempBasalStep?.let { "temp_basal_step" }
+            ).joinToString() +
                 ") and checked against every loop: E12 passed"
         }
         sb.append("<li>").append(e(phoneText)).append(".</li>")

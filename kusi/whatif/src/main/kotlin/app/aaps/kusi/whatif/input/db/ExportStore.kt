@@ -22,6 +22,8 @@ class ExportStore(val home: Path) {
 
     fun exportDir(id: String): Path = exports.resolve(id)
     fun database(id: String): Path = exportDir(id).resolve(DB_NAME)
+
+    /** Test seam: only the tests read a manifest file directly; the tool reads them through [manifests]. */
     fun manifestFile(id: String): Path = exportDir(id).resolve(MANIFEST)
 
     fun ensure() {
@@ -29,17 +31,35 @@ class ExportStore(val home: Path) {
         privateDir(exports)
     }
 
+    /**
+     * The readable manifests, oldest data first: by the export's newest row, then by import time. A merge lets the later
+     * export win a conflict, so the export with the newest rows wins, whatever order they were imported in.
+     */
     fun manifests(): List<Manifest> =
         if (!exports.isDirectory()) emptyList()
-        else exports.listDirectoryEntries().filter { it.resolve(MANIFEST).exists() }.mapNotNull { dir ->
-            runCatching { Manifest.json.decodeFromString(Manifest.serializer(), dir.resolve(MANIFEST).readText()) }.getOrNull()
-        }.sortedBy { it.importedAt }
+        else exports.listDirectoryEntries().filter { it.resolve(MANIFEST).exists() }.mapNotNull { dir -> read(dir) }
+            .sortedWith(compareBy<Manifest>({ it.lastTimestamp ?: Long.MIN_VALUE }, { it.importedAt }, { it.id }))
+
+    /**
+     * Folders under exports/ that [manifests] leaves out: a manifest.json that cannot be read, or none at all (an import
+     * that stopped half way). Only folder names that look like an export id are named; the tool prints a warning for each.
+     */
+    fun unreadable(): List<String> =
+        if (!exports.isDirectory()) emptyList()
+        else exports.listDirectoryEntries().filter { it.isDirectory() && !it.fileName.toString().startsWith(".") && read(it) == null }
+            .map { it.fileName.toString() }.map { if (it.matches(ID)) it else OTHER_FOLDER }.sorted()
+
+    private fun read(dir: Path): Manifest? {
+        val f = dir.resolve(MANIFEST)
+        if (!f.exists()) return null
+        return runCatching { Manifest.json.decodeFromString(Manifest.serializer(), f.readText()) }.getOrNull()
+    }
 
     fun manifest(id: String): Manifest? = manifests().firstOrNull { it.id == id }
 
     /** Deletes one imported export. */
     fun forget(id: String): Boolean {
-        require(id.matches(Regex("[0-9a-f]{12}"))) { "not an export id: $id" }
+        require(id.matches(ID)) { "not an export id: $id" }
         val dir = exportDir(id)
         if (!dir.isDirectory()) return false
         dir.toFile().deleteRecursively()
@@ -50,6 +70,10 @@ class ExportStore(val home: Path) {
 
         const val DB_NAME = "androidaps.db"
         const val MANIFEST = "manifest.json"
+
+        /** What [unreadable] lists for a folder whose name is not an export id (the name itself is not shown). */
+        const val OTHER_FOLDER = "(a folder with another name)"
+        private val ID = Regex("[0-9a-f]{12}")
 
         fun defaultHome(env: Map<String, String> = System.getenv()): Path =
             env["WHATIF_HOME"]?.takeIf { it.isNotBlank() }?.let { Path.of(it) }

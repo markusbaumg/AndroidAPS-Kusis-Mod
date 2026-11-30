@@ -88,6 +88,7 @@ object EchoParser {
             NUMBER.findAll(line.removePrefix(SMB_RATIO_PREFIX)).firstOrNull()?.value?.toDoubleOrNull()
         }
 
+    /** Test seam: only EchoParserTest reads the fit as numbers; the race classifier compares the printed line ([glucoseEcho]). */
     fun parabolaFit(consoleError: List<String>): ParabolaFit? =
         consoleError.firstNotNullOfOrNull { line ->
             PARABOLA_FIT.matchEntire(line)?.let { m ->

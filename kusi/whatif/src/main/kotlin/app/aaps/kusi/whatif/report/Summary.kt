@@ -111,12 +111,14 @@ class VariantSummary(
     val finalVar: LongArray,
     val top: List<TopLoop>,
     val warnings: List<Diagnostic>,
-    /** Loops in the window whose what-if is approximate (class D knob, or autosens_max with autosens on). */
-    val approxLoops: Long = 0L
+    /** Loops in the window whose what-if is approximate (LoopSettings.approxReasons). */
+    val approxLoops: Long = 0L,
+    /** The same loops per reason (a loop can have several). */
+    val approxReasons: Map<String, Long> = emptyMap()
 ) {
 
-    /** APPROX: the variant uses a class D knob, or was approximate in at least one loop of its window. */
-    val approx: Boolean get() = variant.approx || approxLoops > 0
+    /** APPROX: the variant was approximate in at least one loop of its window (per loop since review F10). */
+    val approx: Boolean get() = approxLoops > 0
 
     companion object {
 
@@ -137,10 +139,14 @@ class VariantSummary(
                 val fv = LongArray(FINAL_BINS)
                 val tops = ArrayList<TopLoop>()
                 var approxLoops = 0L
+                val approxReasons = LinkedHashMap<String, Long>()
                 for (r in records) {
                     val run = r.variants.getOrNull(i) ?: continue
                     total.add(r, run)
-                    if (run.inWindow && run.approx) approxLoops++
+                    if (run.inWindow && run.approx) {
+                        approxLoops++
+                        for (a in run.approxReasons) approxReasons[a] = (approxReasons[a] ?: 0L) + 1
+                    }
                     val local = Instant.ofEpochMilli(r.timestamp).atZone(zone)
                     days.getOrPut(local.toLocalDate()) { Metrics() }.add(r, run)
                     if (!total.counts(r, run)) continue
@@ -152,7 +158,7 @@ class VariantSummary(
                     if (d.smb != b.smb) tops += TopLoop(r, run)
                 }
                 val top = tops.sortedWith(compareBy<TopLoop>({ -kotlin.math.abs(it.dSmb) }, { it.record.timestamp })).take(TOP)
-                VariantSummary(v, total, days, byHour, fb, fv, top, warnings[v.name] ?: emptyList(), approxLoops)
+                VariantSummary(v, total, days, byHour, fb, fv, top, warnings[v.name] ?: emptyList(), approxLoops, approxReasons)
             }
     }
 }

@@ -13,7 +13,7 @@ the apps depends on it.
   profile, autosens, meal data and the phone's result. Schema 32 (the AAPS 3.4 fork) and 36 (AAPS 4.0) are read;
   3.4 rows get two small patches (DESIGN 3.2).
 - **Control first.** Every loop is replayed unchanged and compared with what the phone decided. Only loops that
-  pass enter the variant statistics, and a run whose control gate fails computes no variant.
+  pass enter the variant statistics, and a run whose control gate fails writes no variant results.
 - **Not in the apps.** A guard in `build.gradle.kts` fails every build in which another module depends on this
   one (see [Guard](#guard)).
 
@@ -48,7 +48,9 @@ JDK 21 builds it; the launcher also runs on 25.
 2. **Import.** `whatif import export.tar` copies `databases/androidaps.db` (and `-wal`/`-shm`) into the private
    home folder, checks it and prints the export id. Nothing else in the tar is extracted; a folder or a single
    `.db` file works too. Several exports may be imported; overlapping loops are kept once (`CONFLICT` when they
-   differ).
+   differ). Exports are read oldest data first (by their newest row, then by import time), so the copy of the
+   export with the newest rows is the one kept, whatever order they were imported in. An export folder whose
+   `manifest.json` cannot be read is left out with a warning (`whatif forget <id>`, then import it again).
 3. **Control.** `whatif control` replays every loop unchanged and writes `control.csv` and `report.html`.
    `PASS` or `WARN` means the tool reproduces the phone; `FAIL` means it does not (see
    [Control gate](#control-gate)).
@@ -84,7 +86,7 @@ whatif forget <export-id>                           delete an imported export
 | `--from D`, `--to D` | local dates, both inclusive |
 | `--threads N` | worker threads, each with its own engine (1..64); the output does not depend on it |
 | `--csv-sep ;` | `;` instead of `,` (Excel with Swiss settings); decimals stay `.` |
-| `--force` | compute the variants even after a control gate FAIL (the report says so) |
+| `--force` | write the variant results even after a control gate FAIL (the report says so) |
 | `--limit N` | the first N loops only |
 | `--allow-dirty` | the dosing code changed since the build (development only) |
 | `--help` | the usage, with any command; nothing runs |
@@ -101,6 +103,7 @@ phone:                          # only for max_iob, max_basal and the two basal 
   patient_type: adult           # child, teenage, adult, resistantadult, pregnant
   max_basal_setting: 2.5        # AAPS "Max U/h a temp basal can be set to" (openapsma_max_basal)
   max_iob_setting: 5            # AAPS "Maximum total IOB OpenAPS can't go over" (openapsmb_max_iob)
+  temp_basal_step: 0.05         # the pump's temp basal step (Omnipod DASH 0.05 U/h); optional
 variants:
   night-max-x0.8:
     note: autoISF_max 20 % lower at night
@@ -118,22 +121,38 @@ variants:
 
 - `set` gives an absolute value, `scale` a factor (above 0, at most 100) on the loop's stored value; the result
   is clamped to the AAPS range of the knob (W04). BG values are mg/dL, or `"<n> mmol/L"` (× 18.01559 as AAPS).
+  The loops store max_iob and max_basal after the constraint chain, so `scale` on them multiplies
+  `phone.max_iob_setting` / `phone.max_basal_setting` and needs that value (E06).
 - `when`: `time` `"HH:MM-HH:MM"` (local, start included, end not, may cross midnight), `days` (`[sat, sun]`,
   `[mon..fri]`; the loop's own local date), `dates` `"YYYY-MM-DD..YYYY-MM-DD"` (inclusive), `tt` true/false
   (only loops with / without a temp target). All given conditions must hold; no `when` means every loop.
 - Variant names: lower case letters, digits, `.`, `_`, `-`, at most 40 characters; `control` is reserved.
 - The `phone:` values are not stored in the loops and have no default. The tool checks them against every
-  loop (the stored max_iob and max_basal must come out of them); when they do not match, `check` and `run`
-  stop with E12.
+  loop (the stored max_iob and max_basal must come out of them; max_basal with the rounding of the row's build:
+  4.0 floors to the pump step, 3.4 rounded to the nearest); when they do not match, `check` and `run` stop with
+  E12. A new max_basal goes through the chain as on the phone: AutoISF's limits (the setting, max daily basal ×
+  multiplier, current basal × multiplier), the patient type's hard limit, then the pump step (4.0: floored). The
+  pump's own maximum is left out (DASH 30 U/h, above every hard limit). Without `temp_basal_step` the step is not
+  applied and those loops are APPROX. current_basal is the stored profile value; E12 checks it against the
+  stored max_basal.
 - `whatif knobs` lists every knob with its class, AAPS key and range:
   - **A** the AutoISF pre-step: autoISF(), the glue, loop_smb and determine_varSMBratio run again.
     `autosens_max` is exact only in loops where autosens was off; where it was on, the stored autosens ratio
     was limited with the phone's value, so those loops are APPROX (W03 gives their count).
   - **B** a determine_basal profile field (SMB switches, limits, targets). `use_smb: false` turns SMB off as
-    the phone does: microBolusAllowed false (loop_smb answers "AAPS") and the five SMB switches off.
+    the phone does: microBolusAllowed false (loop_smb answers "AAPS") and the five SMB switches off; it wins over
+    a switch the same variant sets true. The phone stores each SMB switch AND-ed with use_smb, and
+    `enableSMB_always` / `enableSMB_after_carbs` also with advanced filtering (the BG source): a switch set true
+    where the row does not show those on is counted in W06. `enableUAM` is exact (its constraint chain is the
+    preference alone). `target_low` / `target_high` apply only without a temp target; the activity monitor
+    compares BG with the target (`bg < target` skips inactivity detection), so the category is recomputed for the
+    new target: inactivity that BG below the new target turns off is exact; inactivity that a lower target turns
+    on needs `inactivity_scale_factor` in the same variant, otherwise that loop is APPROX.
   - **C** the activity ratio, recomputed from the stored category.
-  - **D** APPROX (`isf`, `half_basal_exercise_target`, `high_temptarget_raises_sensitivity`): exact code, but some
-    stored inputs keep the phone's value. Every line of such a variant says APPROX.
+  - **D** APPROX where they meet a stored input (`isf` in every loop it changes; `half_basal_exercise_target`
+    and `high_temptarget_raises_sensitivity` only in a temp target that uses them): exact code, but some stored
+    inputs keep the phone's value. Only those loops are labelled APPROX, with the reason (W03 counts them). An
+    `isf` outside 2..1000 mg/dL is no result: the phone would not run the loop (W07).
   - Not supported (E02): settings that change IOB, COB, the parabola or autosens (profile, DIA, insulin,
     smoothing), and values the phone computes in every loop.
 
@@ -150,22 +169,22 @@ Every error names the file, line and column, the problem and a fix, e.g.
 | E03 | wrong kind of value (number, true/false, map, list, whole number, patient type) |
 | E04 | value outside the AAPS range of the knob, or a scale factor outside (0, 100] |
 | E05 | the same knob twice in one rule (set and scale, or a repeated key) |
-| E06 | scale on a switch, or on a knob the loops do not store |
+| E06 | scale on a switch, on a knob the loops do not store, or on max_iob/max_basal without the phone setting |
 | E07 | time window not "HH:MM-HH:MM", or empty |
 | E08 | dates not "YYYY-MM-DD..YYYY-MM-DD", or start after end |
 | E09 | variant name: pattern, reserved `control`, used twice |
 | E10 | a variant or rule changes nothing; no variants |
 | E11 | a knob needs a `phone:` field that is missing |
-| E12 | the `phone:` values do not reproduce the stored loops (count and first loop) |
+| E12 | the `phone:` values (patient type, settings, temp basal step) do not reproduce the stored loops (count and first loop) |
 | E13 | `version` missing or not 1 |
 | E14 | BG unit not "mmol/L" or "mg/dL" |
 | W01 | a rule's window matches no loop in the selected range |
 | W02 | a knob equals the phone's value in every matching loop (no-op) |
-| W03 | an approximate knob (class D) is used, or `autosens_max` in N loops where autosens was on |
+| W03 | a class D knob is used; with loops: approximate in N loops, per reason (class D, `autosens_max` with autosens on, a target that turns inactivity on, max_basal without the pump step) |
 | W04 | a scale result was clamped to the AAPS range in N loops |
 | W05 | rules overlap on the same knob in N loops (the later rule wins) |
-| W06 | an SMB switch was set to true in N loops where the phone had use_smb off |
-| W07 | the engine failed on a variant in N loops (left out of the statistics) |
+| W06 | an SMB switch set to true in N loops where the row does not show use_smb on (no switch on, microBolusAllowed false), or for `enableSMB_always` / `enableSMB_after_carbs` advanced filtering on (neither on) |
+| W07 | no result in N loops, left out of the statistics: settings the phone refuses (an `isf` outside 2..1000), or the engine failed |
 
 ## Control gate
 
@@ -176,7 +195,7 @@ Each loop gets one status:
 | OK | every gated column equal (4.0 rows: units, rate, duration, insulinReq, eventualBG, variable_sens, sensitivityRatio, carbsReq, the autoISF factors, iobTH, smbOn, loop power level, SMB ratio) |
 | NOT_COMPARABLE | a 3.4 row (`CROSS_VERSION`) whose pre-step agrees (variable_sens, loop power level, SMB ratio); its decisions came from 3.4 code and are not compared. Counts as gated OK. |
 | RACE_TT | the pre-step differs, and a temp target started or ended between the glucose reading − 60 s and the loop + 10 s, or autoISF() printed another target than the stored one |
-| RACE_GS | the pre-step differs, and the lines autoISF() printed about the glucose status (parabola fit, extrapolation kind, low correlation, dura inputs; on 3.4 rows the printed factors) differ from the replay's for the stored status |
+| RACE_GS | the pre-step differs, and the lines autoISF() printed about the glucose status (parabola fit, extrapolation kind, low correlation, dura inputs; on 3.4 rows, which did not print the parabola fit, the printed acce_ISF) differ from the replay's for the stored status. A printed bg/pp/dura factor that differs on a 3.4 row is no race evidence (3.4 code can compute it differently): ENGINE |
 | ENGINE | differs with no race evidence, or only the decision differs while the pre-step agrees: a real failure, listed first in the report |
 | SKIPPED | not compared: decode error, non-finite input, time zone mismatch, conflicting exports |
 
@@ -187,7 +206,7 @@ run takes the worst:
 
 - **PASS**: ENGINE 0, every gated column ≥ 99.5 %, RACE ≤ 0.5 % of the rows, SKIPPED ≤ 0.1 %.
 - **WARN**: 0 < ENGINE ≤ 0.1 %, or RACE ≤ 1 %. Report with a yellow banner, exit 0.
-- **FAIL**: anything worse. `run` computes no variant unless `--force`; exit 3.
+- **FAIL**: anything worse. `run` writes no variant results unless `--force`; exit 3.
 
 The tables show each column's agreement over every row; the verdict leaves the RACE rows out of that check,
 because they have their own limit.
@@ -205,7 +224,7 @@ a phone, in dark mode and on paper. It holds:
 - the control gate per era (column agreement, statuses, the ENGINE rows and RACE examples);
 - per variant: in how many loops what changed, SMB baseline → variant, the SMB difference by hour of day,
   the final ISF factor distribution, SMB per day, a per-day table and the 20 loops with the largest SMB change
-  (APPROX variants carry a banner);
+  (a variant with APPROX loops carries a banner with their count and reasons);
 - the warnings and the command line, with paths replaced by `<home>`, `<out>` or the file name.
 
 Tables sort by a click on a column head.
@@ -223,12 +242,13 @@ over the same loops give identical bytes, in any input order and with any `--thr
   the differences `d_smb`, `d_tbr_net30`, `d_insreq`, `d_vsens`, then `var_smboff_reason` and `changed`
   (e.g. `smb|tbr|insreq|isf|loop`). `tbr_net30` = (rate − current basal) × min(duration, 30)/60 for a new
   temp basal, else 0. `in_window` is 1 when a rule matched and at least one knob applies; `rules` holds the
-  matched rule numbers.
+  matched rule numbers; `approx` is 1 in the loops whose what-if is approximate (W03 has the reasons). A loop
+  without a result (W07) has `in_window` 1 and empty variant columns.
 - `summary.csv`, one line per variant: `variant, note, loops_total, loops_in_window, loops_gated_ok,
   smb_changed, tbr_changed, insreq_changed, isf_changed, loop_level_changed, base_smb_u, var_smb_u, d_smb_u,
   d_smb_pct, base_tbr_net30_u, var_tbr_net30_u, d_tbr_net30_u, mean_base_vsens, mean_var_vsens,
   mean_base_final, mean_var_final, approx, warnings`. Counts and totals cover the loops in the window whose
-  control status is gated OK.
+  control status is gated OK and that have a result; `approx` is 1 when at least one of them is approximate.
 - `daily.csv`, one line per variant × local date (the loop's date in `--tz`, days in order): `variant, date`
   and the same 19 metrics as `summary.csv`, over that day's loops only. Days without loops are left out.
 

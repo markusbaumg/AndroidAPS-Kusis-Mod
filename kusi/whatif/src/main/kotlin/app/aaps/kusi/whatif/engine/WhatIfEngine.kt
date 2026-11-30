@@ -31,13 +31,15 @@ class EngineResult(
  *
  * Not thread safe: one engine (one [PluginHost]) per thread. State is reset before every run, so the order of
  * the loops never changes a result (DeterminismTest).
+ *
+ * Open only as a test seam: VariantFileTest overrides [run] to make the engine fail on a variant (W07).
  */
-class WhatIfEngine(val host: PluginHost = PluginHost()) {
+open class WhatIfEngine(val host: PluginHost = PluginHost()) {
 
     private val plugin get() = host.plugin
     private val determineBasal get() = host.determineBasal
 
-    fun run(input: LoopInput, settings: LoopSettings = Settings.baseline(input)): EngineResult {
+    open fun run(input: LoopInput, settings: LoopSettings = Settings.baseline(input)): EngineResult {
         val p = settings.profile
         // PluginHost: clock, glucose status of the calculator, temp target, units of the texts, preferences
         host.clock.nowMillis = input.currentTime

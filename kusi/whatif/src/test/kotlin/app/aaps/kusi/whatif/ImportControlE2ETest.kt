@@ -101,6 +101,30 @@ class ImportControlE2ETest {
         assertEquals(4, merged.count { it is SourceItem.Loop && InputFlag.CONFLICT in it.input.flags })
     }
 
+    /** Review 2, item 12: the export with the newest rows wins a merge whatever the import order; a broken manifest is named, not silently dropped. */
+    @Test
+    fun manifestsAreOrderedByTheirNewestRowAndBrokenOnesAreNamed() {
+        val home = dir.resolve("home")
+        val store = ExportStore(home)
+        val newer = ExportImporter(store).import(writeDb("newer.db", 36, n = 8)).manifest
+        val older = ExportImporter(store).import(writeDb("older.db", 36, start = SyntheticLoops.START - 86_400_000L, n = 8)).manifest
+        assertTrue(older.importedAt >= newer.importedAt)
+        assertEquals(listOf(older.id, newer.id), store.manifests().map { it.id })
+        assertEquals(listOf(older.id, newer.id), DbExportSource(store).manifests.map { it.id })
+        assertTrue(store.unreadable().isEmpty())
+
+        store.manifestFile(newer.id).toFile().writeText("{ not json")
+        Files.createDirectories(store.exportDir("not-an-export"))
+        assertEquals(listOf(older.id), store.manifests().map { it.id })
+        assertEquals(listOf(ExportStore.OTHER_FOLDER, newer.id).sorted(), store.unreadable())
+        val buf = ByteArrayOutputStream()
+        assertEquals(0, Cli.run(arrayOf("info", "--home", home.toString()), PrintStream(buf), PrintStream(ByteArrayOutputStream())))
+        val text = buf.toString()
+        assertTrue(text.contains("warning: export ${newer.id} has no readable manifest.json and is left out (whatif forget ${newer.id}"), text)
+        assertTrue(text.contains("a folder that is not an export"), text)
+        assertFalse(text.contains("not-an-export"), text)
+    }
+
     @Test
     fun aTarIsReadWithoutExtractingAnythingElse() {
         val db = writeDb("plain.db", 36, n = 4)

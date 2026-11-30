@@ -18,7 +18,7 @@ import java.util.TimeZone
  */
 class DbExportSource(private val store: ExportStore, ids: List<String>? = null, private val zone: TimeZone = TimeZone.getDefault()) : LoopInputSource {
 
-    /** Oldest import first, so a later export wins a conflict. */
+    /** Oldest data first (ExportStore.manifests), so the export with the newest rows wins a conflict. */
     val manifests: List<Manifest> = store.manifests().filter { ids == null || it.id in ids }
 
     private val equivalent = BuildEras.equivalentBuilds()

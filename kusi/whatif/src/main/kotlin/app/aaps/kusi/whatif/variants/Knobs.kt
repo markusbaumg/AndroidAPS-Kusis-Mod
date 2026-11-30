@@ -52,11 +52,12 @@ object Knobs {
     // ---- class B: determine_basal profile fields (exact) ----
     val maxIob = dbl(
         "max_iob", KnobClass.B, DoubleKey.ApsSmbMaxIob, OapsProfileAutoIsf::max_iob, "determine_basal and the pre-step iobTHvirtual",
-        needs = setOf(PhoneField.PATIENT_TYPE), note = "the setting; clamped by the hard limit of the patient type"
+        needs = setOf(PhoneField.PATIENT_TYPE), note = "the setting; clamped by the hard limit of the patient type; scale multiplies phone.max_iob_setting"
     )
     val maxBasal = dbl(
         "max_basal", KnobClass.B, DoubleKey.ApsMaxBasal, OapsProfileAutoIsf::max_basal, "determine_basal",
-        needs = setOf(PhoneField.PATIENT_TYPE), note = "the setting; clamped as the constraint chain does"
+        needs = setOf(PhoneField.PATIENT_TYPE),
+        note = "the setting; clamped as the constraint chain does (APPROX without phone.temp_basal_step); scale multiplies phone.max_basal_setting"
     )
     val maxDailyMultiplier = dbl(
         "max_daily_safety_multiplier", KnobClass.B, DoubleKey.ApsMaxDailyMultiplier, OapsProfileAutoIsf::max_daily_safety_multiplier, "determine_basal; re-clamps max_basal",
@@ -67,11 +68,12 @@ object Knobs {
         "determine_basal; re-clamps max_basal", needs = setOf(PhoneField.PATIENT_TYPE, PhoneField.MAX_BASAL_SETTING)
     )
     private const val SMB_SWITCH_NOTE = "stored value is already AND-ed with use_smb; true only where the phone had use_smb on (W06)"
-    val smbAlways = bool("enableSMB_always", KnobClass.B, BooleanKey.ApsUseSmbAlways, OapsProfileAutoIsf::enableSMB_always, "determine_basal enable_smb", SMB_SWITCH_NOTE)
+    private const val FILTERED_SMB_SWITCH_NOTE = "stored value is already AND-ed with use_smb and advanced filtering; true only where the phone had both on (W06)"
+    val smbAlways = bool("enableSMB_always", KnobClass.B, BooleanKey.ApsUseSmbAlways, OapsProfileAutoIsf::enableSMB_always, "determine_basal enable_smb", FILTERED_SMB_SWITCH_NOTE)
     val smbWithCob = bool("enableSMB_with_COB", KnobClass.B, BooleanKey.ApsUseSmbWithCob, OapsProfileAutoIsf::enableSMB_with_COB, "determine_basal enable_smb", SMB_SWITCH_NOTE)
     val smbWithLowTt = bool("enableSMB_with_temptarget", KnobClass.B, BooleanKey.ApsUseSmbWithLowTt, OapsProfileAutoIsf::enableSMB_with_temptarget, "determine_basal enable_smb", SMB_SWITCH_NOTE)
     val smbWithHighTt = bool("allowSMB_with_high_temptarget", KnobClass.B, BooleanKey.ApsUseSmbWithHighTt, OapsProfileAutoIsf::allowSMB_with_high_temptarget, "determine_basal enable_smb", SMB_SWITCH_NOTE)
-    val smbAfterCarbs = bool("enableSMB_after_carbs", KnobClass.B, BooleanKey.ApsUseSmbAfterCarbs, OapsProfileAutoIsf::enableSMB_after_carbs, "determine_basal enable_smb", SMB_SWITCH_NOTE)
+    val smbAfterCarbs = bool("enableSMB_after_carbs", KnobClass.B, BooleanKey.ApsUseSmbAfterCarbs, OapsProfileAutoIsf::enableSMB_after_carbs, "determine_basal enable_smb", FILTERED_SMB_SWITCH_NOTE)
 
     /**
      * Shortcut: `use_smb: false` turns SMB off as the phone does: microBolusAllowed false (isSMBModeEnabled) and the
@@ -81,7 +83,12 @@ object Knobs {
         "use_smb", KnobClass.B, KnobType.BOOLEAN, BooleanKey.ApsUseSmb, null, null, null, null, null,
         "microBolusAllowed (loop_smb, determine_basal) and the five SMB switches", note = "only false; true is refused (the stored switches already hold use_smb)"
     )
-    val enableUam = bool("enableUAM", KnobClass.B, BooleanKey.ApsUseUam, OapsProfileAutoIsf::enableUAM, "determine_basal")
+    /**
+     * The phone stores constraintsChecker.isUAMEnabled(). In this build that chain is the preference alone
+     * (OpenAPSAutoISFPlugin.isUAMEnabled; SensitivityOref1Plugin's check only runs while Oref1 is enabled, so it never
+     * refuses), so a what-if on it is exact and needs no W06.
+     */
+    val enableUam = bool("enableUAM", KnobClass.B, BooleanKey.ApsUseUam, OapsProfileAutoIsf::enableUAM, "determine_basal", "the isUAMEnabled chain is the preference alone")
     val maxSmbBasalMinutes = int("maxSMBBasalMinutes", KnobClass.B, IntKey.ApsMaxMinutesOfBasalToLimitSmb, OapsProfileAutoIsf::maxSMBBasalMinutes, "determine_basal SMB cap")
     val maxUamSmbBasalMinutes = int("maxUAMSMBBasalMinutes", KnobClass.B, IntKey.ApsUamMaxMinutesOfBasalToLimitSmb, OapsProfileAutoIsf::maxUAMSMBBasalMinutes, "determine_basal SMB cap")
     val smbInterval = int("SMBInterval", KnobClass.B, IntKey.ApsMaxSmbFrequency, OapsProfileAutoIsf::SMBInterval, "determine_basal")
@@ -100,13 +107,13 @@ object Knobs {
     val resistanceLowersTarget = bool("resistance_lowers_target", KnobClass.B, BooleanKey.ApsResistanceLowersTarget, OapsProfileAutoIsf::resistance_lowers_target, "determine_basal target adjustment")
     val targetLow = Knob(
         "target_low", KnobClass.B, KnobType.BG, null, OapsProfileAutoIsf::min_bg.name, { OapsProfileAutoIsf::min_bg.get(it) }, null,
-        HardLimits.LIMIT_MIN_BG.start, HardLimits.LIMIT_MIN_BG.endInclusive, "min_bg, target_bg and the autoISF() target",
-        note = "profile target; only loops without a temp target"
+        HardLimits.LIMIT_MIN_BG.start, HardLimits.LIMIT_MIN_BG.endInclusive, "min_bg, target_bg, the autoISF() target, the activity monitor's bg < target",
+        note = "profile target; only loops without a temp target; APPROX where it turns inactivity detection on and inactivity_scale_factor is not set"
     )
     val targetHigh = Knob(
         "target_high", KnobClass.B, KnobType.BG, null, OapsProfileAutoIsf::max_bg.name, { OapsProfileAutoIsf::max_bg.get(it) }, null,
-        HardLimits.LIMIT_MAX_BG.start, HardLimits.LIMIT_MAX_BG.endInclusive, "max_bg, target_bg and the autoISF() target",
-        note = "profile target; only loops without a temp target"
+        HardLimits.LIMIT_MAX_BG.start, HardLimits.LIMIT_MAX_BG.endInclusive, "max_bg, target_bg, the autoISF() target, the activity monitor's bg < target",
+        note = "profile target; only loops without a temp target; APPROX where it turns inactivity detection on and inactivity_scale_factor is not set"
     )
 
     // ---- class C: activity (exact, recomputed from the stored category) ----
@@ -125,7 +132,7 @@ object Knobs {
     val isf = Knob(
         "isf", KnobClass.D, KnobType.BG, null, OapsProfileAutoIsf::sens.name, { OapsProfileAutoIsf::sens.get(it) }, { o, v -> OapsProfileAutoIsf::sens.set(o, v as Double) },
         HardLimits.LIMIT_ISF.start, HardLimits.LIMIT_ISF.endInclusive, "autoISF() profile ISF and determine_basal",
-        note = "APPROX: the stored meal slopes and autosens used the phone's ISF; use scale, ISF varies by hour"
+        note = "APPROX: the stored meal slopes and autosens used the phone's ISF; use scale, ISF varies by hour; outside 2..1000 mg/dL the phone does not loop (W07)"
     )
     val highTtRaisesSens = bool(
         "high_temptarget_raises_sensitivity", KnobClass.D, BooleanKey.ApsAutoIsfHighTtRaisesSens, OapsProfileAutoIsf::high_temptarget_raises_sensitivity,
@@ -152,6 +159,9 @@ object Knobs {
 
     /** The five SMB switches `use_smb: false` turns off. */
     val smbSwitches: List<Knob> = listOf(smbAlways, smbWithCob, smbWithLowTt, smbWithHighTt, smbAfterCarbs)
+
+    /** The two SMB switches the phone also AND-s with advanced filtering (isAdvancedFilteringEnabled: the BG source). */
+    val filteredSmbSwitches: List<Knob> = listOf(smbAlways, smbAfterCarbs)
 
     private const val M2_PARABOLA = "the phone stores the glucose status already fitted; needs milestone 2 (rebuild)"
     private const val M2_INPUTS = "the IOB array, COB and meal data are stored precomputed; needs milestone 2"

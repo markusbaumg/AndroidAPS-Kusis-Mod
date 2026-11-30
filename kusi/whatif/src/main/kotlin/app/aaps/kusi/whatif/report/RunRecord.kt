@@ -80,12 +80,13 @@ class Decision(
 /** A loop the phone values of the `phone:` block do not reproduce (error E12). */
 class PhoneMismatch(val field: String, val stored: Double, val computed: Double)
 
-/** One variant on one loop (runs.csv). [decision] is null when the loop was skipped or the engine failed. */
+/** One variant on one loop (runs.csv). [decision] is null when the loop was skipped or the variant could not run. */
 class VariantRun(
     val inWindow: Boolean,
     /** 1-based indexes of the rules whose window matched. */
     val rules: List<Int>,
-    val approx: Boolean,
+    /** Why the what-if is approximate in this loop (LoopSettings.approxReasons); empty when exact or out of the window. */
+    val approxReasons: List<String>,
     val clamps: List<String>,
     val decision: Decision?,
     /** Knobs that applied and whose effective value differs from the phone's (for W02). */
@@ -94,9 +95,16 @@ class VariantRun(
     val appliedKnobs: Set<String> = emptySet(),
     val scaleClamped: Boolean = false,
     val overlap: Boolean = false,
-    val smbSwitchWithoutUseSmb: Boolean = false,
-    val engineError: Boolean = false
-)
+    /** SMB switches set to true where the row does not show that the phone would allow them, with why (W06). */
+    val unverifiedSwitches: List<String> = emptyList(),
+    /** The variant could not run in this loop: its settings were refused or the engine failed (W07); see [error]. */
+    val engineError: Boolean = false,
+    val error: String? = null
+) {
+
+    /** runs.csv `approx`. */
+    val approx: Boolean get() = approxReasons.isNotEmpty()
+}
 
 /**
  * Everything kept of one loop after the control replay and the variants: identity, control status and

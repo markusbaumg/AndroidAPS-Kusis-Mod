@@ -4,5 +4,9 @@ plugins/aps/src/jvmMain
 plugins/aps/src/androidMain
 core/data/src/commonMain
 core/interfaces/src/commonMain/kotlin/app/aaps/core/interfaces/aps
+# HardLimits (LIMIT_*, MAX_IOB_SMB, MAX_BASAL) and Round, used by the clamp and invoke()
+core/interfaces/src/commonMain/kotlin/app/aaps/core/interfaces/utils
+# the constraint chain ConstraintClamp re-applies (SafetyPlugin, ConstraintsCheckerImpl)
+plugins/constraints/src/commonMain
 core/keys/src/commonMain
 core/objects/src/commonMain

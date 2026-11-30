@@ -260,7 +260,7 @@ class ReportOutputTest {
         val (c1, t1) = cli("run", sampleFile.toString(), "--allow-dirty", "--out", dir.resolve("o1").toString())
         assertEquals(3, c1, t1)
         assertTrue(t1.contains("SAME_CODE 24 rows: FAIL"), t1)
-        assertTrue(t1.contains("no variant computed"), t1)
+        assertTrue(t1.contains("no variant results written"), t1)
         assertEquals(setOf("control.csv", "report.html"), dir.resolve("o1").listDirectoryEntries().map { it.name }.toSet())
         val statuses = dir.resolve("o1/control.csv").readLines().drop(1).map { it.split(',')[6] }.groupingBy { it }.eachCount()
         // (a loop whose result has no insulinReq stays OK)
@@ -269,7 +269,7 @@ class ReportOutputTest {
         assertEquals(3, c2, t2)
         assertEquals(5, dir.resolve("o2").listDirectoryEntries().size)
         val html = dir.resolve("o2/report.html").readText()
-        assertTrue(html.contains("computed anyway (--force)"), html.substringAfter("<section id=\"gate\">").take(600))
+        assertTrue(html.contains("shown anyway (--force)"), html.substringAfter("<section id=\"gate\">").take(600))
     }
 
     @Test
