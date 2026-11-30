@@ -523,6 +523,8 @@ New files (no core touch): `core/interfaces/.../rx/weardata/KusiConfirmInputs.kt
 `wear/.../kusi/KusiChangeOnlyStore.kt`, `KusiChartGate.kt`, `KusiResendDebounce.kt`, `KusiInsulinOnly.kt`,
 `wear/.../kusi/confirm/KusiConfirmDetails.kt`, `KusiConfirmText.kt`, `KusiConfirmUi.kt`;
 `wear/src/main/res/values{,-de}/strings_kusi_confirm.xml` (names `kusi_confirm_*`).
+(Track insulin-flow later moved `KusiConfirmDetails`, `KusiConfirmWarning` and `KusiConfirmBuilder` unchanged to
+`:kusi:confirmcore`, with `KusiConfirmBuilderTest`; `KusiConfirmDetails.kt` on the watch keeps `object KusiConfirm`.)
 
 Changed kusi files of round 1 (not core): `watchfaces/common/Contract4x.kt` (its `Status.lastLoopRunAt` extension is
 deleted, the member replaces it), `LoopRunTime.kt` and `LoopTimeMemory.kt` (docs), `HaloWatchface.kt`,
@@ -971,7 +973,7 @@ path with its BOLUS protection and its one stock master confirm.
 | `app/build.gradle.kts` | `implementation(project(":kusi:calmhome"))` | one dependency line, `// KUSI: calm home` | puts the module (plugin 255, composables, resources) into the app | `CalmHomeHookTest` (plugin 255 is `CalmHomePlugin` in the real graph) |
 | `app/src/main/kotlin/app/aaps/ComposeMainActivity.kt` | `overview = { … }` slot of `AppNavGraph` | hook: 8 added lines, all marked (step 3 added `onQuickLaunchActionClick = { action -> handleQuickLaunchAction(action, navController) }`, the same handler the stock `OverviewScreen` call below gets). `app.aaps.kusi.calmhome.host.CalmHomeHook(…) { … }` wraps the **unchanged** stock `OverviewScreen(…)` call, whose arguments are not touched | Calm home is composed *instead of* the stock overview while on, never beside it; Full AAPS shows the stock overview with a "‹ Calm home" pill and Back returns. The hook passes only what the activity already passes to `OverviewScreen` (view models, `pumpCommunicationStatus`, `authorizationfailed`, `_autoShowNotifications`, `finish()`, `handleNavigationRequest`, `handleNotificationAction`, `handleQuickLaunchAction`) | `CalmHomeHookTest` (hook wraps the unchanged call, 8 marked lines, the quick-launch handler inside the hook call), `CalmHomeHostTest` (off → stock only, on → calm only, Full AAPS and back by pill and by Back), compile of `:app` |
 | `app/src/test/kotlin/app/aaps/di/metro/ContributedPluginsTest.kt` | `255` in the expected plugin keys | test data | `CalmHomePlugin` registers itself under `@MetroIntKey(255)` (next free number of the fork block after 254, the kusi loop watchdog) | itself |
-| `app/src/testFull/resources/prefs-schema.txt` | 8 `kusi_calm_home*` lines | test data | the seven settings (exported; step 2 added `kusi_calm_home_insulin_opens`, "Insulin opens": menu / calculator / insulin dialog) and `kusi_calm_home_last_full` (not exported: which screen this phone showed last) | `PreferenceKeySnapshotTest` |
+| `app/src/testFull/resources/prefs-schema.txt` | 9 `kusi_calm_home*` lines | test data | the eight settings (exported; step 2 added `kusi_calm_home_insulin_opens`, "Insulin opens": menu / calculator / insulin dialog / sheet; `kusi_calm_home_design` is the design switch) and `kusi_calm_home_last_full` (not exported: which screen this phone showed last) | `PreferenceKeySnapshotTest` |
 | `app/src/test/kotlin/app/aaps/kusi/CalmHomeHookTest.kt` | new test file | additive | guards the hook, the wiring and plugin 255 | itself (`:app:testFullDebugUnitTest --tests 'app.aaps.kusi.*'`) |
 
 ## Re-hosted while Calm home is shown (design §7)
@@ -1197,3 +1199,338 @@ behaves exactly as before. Test: `KusiLoopWatchdogPluginTest` (`:kusi:safety`), 
 Revert: drop the two marked lines. Port update: if upstream reorders `pluginContents` or renames
 `getPreferenceContentIfEnabled`, `KusiSettingsListTest` fails on the hook position; re-add the line after the block
 that lists the SYNC plugins. If upstream adds a GENERAL block of its own, check it does not list these plugins too.
+
+---
+
+<!-- from track insulin-flow -->
+
+# KUSI patches: track insulin-flow (step 1: thin core hooks and the shared confirm module)
+
+Branch `kusi/4.0.0-insulin-flow` (from Calm home 1609, `a3431e96dd`). The Calm home insulin flow (one confirm with the
+amount AAPS offers, a hold, quick amounts, pen doses) is built in later steps inside `:kusi:calmhome`; this step only
+exposes what it needs. Every core touch is marked `// KUSI: insulin flow`.
+
+Display only. No computed value, cap, parked dose, SMB pause, confirmation line, user entry or delivery changes. The
+new fields are set from values `prepareWizard` / `prepareBatch` had already computed, and nothing that commits or
+delivers reads them: commit and discard take the id. `InsulinFlowHookTest` (`:implementation`) drives the real chain
+(`WizardExecutorImpl` / `BatchExecutorImpl` → master `RoleBranch` → `MasterActionExecutorImpl`, a real `BolusWizard`,
+the real English lines; synthetic profile "Generic ABC") and compares every value the stock callers read with goldens
+recorded on the code before the hooks (`a3431e96dd`): Bolus Wizard dialog (meal, capped 6,25 → 6,00, 80 %, carbs only,
+advisor), watch wizard with eCarbs, insulin dialog (1,0; capped with eating-soon TT; pen record 25 above max), widget
+quick bolus, watch bolus with carbs, TT only, quick wizard.
+
+What the 4 fields hold (null = not stated):
+
+| field | wizard prepare | batch with a bolus | batch without a bolus (TT, profile switch, …), quick wizard, scene |
+|---|---|---|---|
+| `offeredInsulin` | `insulinAfterConstraints`: the BOLUS line; confirm gives `applyBolusConstraints(max(0, parked))`, the same value (decision D2) | the capped dose (`capFixed`); a record-only as typed | null |
+| `requestedInsulin` | `calculatedTotalInsulin` (before the cap) | the typed dose | null |
+| `offeredCarbs` | `wizard.carbs` (carbs now; eCarbs stay in `wizardDetail`) | the carbs | null |
+| `recordOnly` | false | `bolus.recordOnly` | null |
+
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `core/interfaces/.../clientcontrol/ActionProgress.kt` | `Prepared`: 4 trailing fields `offeredInsulin`, `requestedInsulin`, `offeredCarbs`, `recordOnly`, null by default | H1, data class fields | what the master parked, for Calm home's confirm frame. New trailing parameters with defaults: every positional and named caller compiles unchanged | `RoleBranchTest` (copied; a Preview without them gives nulls), `InsulinFlowHookTest` |
+| `core/interfaces/.../bolus/MasterActionExecutor.kt` | `PrepareResult.Preview`: the same 4 fields | H2, data class fields | carries them from the executor; `Preview.insulin` keeps its own meaning (wizard: before the cap; batch: capped) | `InsulinFlowHookTest` |
+| `implementation/.../bolus/MasterActionExecutorImpl.kt` | `prepareWizard` and `prepareBatch`: named arguments in the returned `Preview` | H3, assignments only | fills the fields from existing locals; `prepareQuickWizard` and scenes unchanged (null) | `InsulinFlowHookTest`: 13 legacy goldens unchanged; 16 field cases, each `offeredInsulin` == the BOLUS line == what `commandQueue.bolus` gets (or the stored bolus for a pen record), advisor line and advisor delivery included; step floor 0,1 on a 0,05 wizard |
+| `implementation/.../bolus/RoleBranch.kt` | `prepare`: `Preview → Prepared` mapping | H4, mapping | copies the 4 fields on a master | `RoleBranchTest` (2 new) |
+| `core/nssdk/.../clientcontrol/BolusPreview.kt` | 4 nullable fields at the end | H5, wire DTO | the same fields for a client. kotlinx with `encodeDefaults` off: a preview without them is the same JSON as before; an older client ignores them (`ignoreUnknownKeys`); a newer client reads null from an older master | `BolusPreviewKusiWireTest` (`:core:nssdk:jvmTest`, 4: golden JSON, old → new, new → old, round trip) |
+| `plugins/sync/.../clientcontrol/ClientControlReceiver.kt` | `onVerifiedWizardPrepare`, `onVerifiedBatchPrepare`: the `BolusPreview` built from the result | H6, copy | sends the fields to the client; the scene and `bolus.prepare` (quick wizard) sites unchanged | `ClientControlReceiverTest` (4 new: wizard and batch carry them; without them the payload is the old golden; quick wizard never carries them) |
+| `plugins/sync/.../clientcontrol/ClientControlRoundTrip.kt` | `payloadToPrepared` | H7, mapping | a client's `Prepared` gets the fields | `ClientControlRoundTripTest` (2 new: fields arrive; an older master's payload gives nulls) |
+| `ui/.../wizardDialog/WizardDialogViewModel.kt` | `deliverManualWizard` split into `wizardInputs(state)`, `prepareManualWizard(inputs, label)`, `commitManualWizard(prepared, asAdvisor, label)`, `discardManualWizard(id)` | H8, pure extraction (4 marked lines in `deliverManualWizard`, the 4 functions below it) | Calm home's sheet sends exactly what the stock dialog sends. `deliverManualWizard` keeps its synchronous state capture, `closeAt`, `appScope`, `showWizardBolusConfirmation`, `NavigateBack` and the Rejected dialog; the reminder cleanup moved unchanged into `commitManualWizard` (on `Applied` only) | `WizardDialogViewModelTest` (6 new: `wizardInputs` equals the old inline mapping, copied verbatim, for 576 states; `deliverManualWizard` prepares those inputs; commit cleans both reminders on Applied, keeps the eat reminder as advisor, cleans nothing when rejected; discard) |
+| `settings.gradle` | `include ':kusi:confirmcore'` | build include | new module | `:kusi:confirmcore:jvmTest` |
+| `wear/build.gradle.kts` | `implementation(project(":kusi:confirmcore"))` | one dependency line | the watch's confirm screen uses the moved builder | `:wear:testFullDebugUnitTest` |
+| `.github/workflows/kusi-ci.yml` | kusi-loop shard: `:kusi:confirmcore:jvmTest` | CI | the moved `KusiConfirmBuilderTest` would otherwise leave CI | CI |
+
+Inside kusi (no core touch):
+- New module `:kusi:confirmcore` (`kusi/confirmcore`, KMP library, minSdk = the watch's): `KusiConfirmDetails`,
+  `KusiConfirmWarning`, `KusiConfirmBuilder` moved **unchanged** from `wear/.../kusi/confirm/KusiConfirmDetails.kt`
+  (body byte-identical; only the package is new: `app.aaps.kusi.confirmcore`). The watch keeps `object KusiConfirm`
+  (the JSON codec) in that file and imports the rest. `KusiConfirmBuilderTest` moved with it (15 tests, unchanged
+  apart from the package); `KusiConfirmThresholdsTest` (new, 2) pins the thresholds and warning ids the watch had.
+  `:wear`'s test count drops by the 15 moved tests.
+- `kusi/calmhome/build.gradle.kts`: `implementation(project(":kusi:confirmcore"))`, for the flow's warning chips.
+
+Matched pair: phone and watch still share the weardata contract (`KusiConfirmInputs` unchanged); install as a pair.
+
+Not made (decision D3): no hook in `InsulinDialogViewModel`; Calm home builds its batch itself. No change to
+`HardLimits`, `SafetyPlugin` or `ConstraintsChecker`.
+
+Revert: drop the marked lines and fields (H1–H7 are additive), restore `deliverManualWizard`'s inline body (H8), and
+move the three classes back to `:wear`. Port update: if upstream adds fields to `Prepared` / `Preview` / `BolusPreview`,
+keep the kusi fields last; if it changes `deliverManualWizard`, re-split it and re-copy the old mapping into
+`WizardDialogViewModelTest.legacyInputs`; a changed computed value fails the `InsulinFlowHookTest` goldens.
+
+## Track insulin-flow, step 2: the sheet (no core touch)
+
+The Calm home insulin flow itself (FINAL_SPEC S1–S9, summarised in the design record, with the owner decisions of 30 Nov: "IE", quick amounts on the
+sheet, pen dose above max bolus with a second hold, 0,8 s lockout and 1 s hold). Everything is in `:kusi:calmhome`, plus
+one additive function in `:kusi:widgets`; no file outside `kusi/` changes except the CI shard. It uses the step-1 hooks
+only: H8 (the stock wizard view model's prepare / commit / discard) and the 4 display fields of `Prepared`. Every
+amount is the stock view model's or the master's; nothing here computes a dose, sets a limit or touches the queue. The
+owner's page with every screen and change: [docs/kusi/calm-home/insulin-flow](docs/kusi/calm-home/insulin-flow/README.md).
+
+New (kusi only):
+- `kusi/calmhome/.../model/insulin/`: the pure rules (`InsulinFlowModel`, `QuickAmountRules`, `KeypadRules`,
+  `FingerstickRules`, `PenAmountRule`, `PenLocks`, `CalmBatchActions`, `ConfirmFrame`, `HoldGesture`, `HoldEndCheck`,
+  `FlowHomeEvents`, `InsulinFlowFacts` / `FlowGlucose`, `ConfirmChips`, `InsulinFlowState`).
+- `kusi/calmhome/.../ui/insulin/`: `InsulinFlowController` (the state machine: one prepared id, discarded on every exit,
+  a late prepare discarded on arrival, consume-once commit in the app scope), `InsulinFlowBackend` / `WizardPort` (the
+  AAPS side as an interface), the screens (`InsulinFlow`, `EntryScreens`, `ConfirmScreens`, `HoldToConfirm`,
+  `CalmKeypad`, `FlowKit`).
+- `kusi/calmhome/.../host/InsulinFlowDeps.kt`: the real backend. A fresh stock `WizardDialogViewModel` per open sheet
+  (its own `ViewModelStore`); `BatchExecutor.prepare/commit/discard` with the stock insulin dialog's source and label;
+  limits read from `ConstraintsChecker.getMaxBolusAllowed`, `HardLimits.maxBolus`, `ConcentrationHelper.bolusStep`; the
+  end-of-hold snapshot from the widget's read-only `WidgetBolusFlow.readSnapshot`.
+- `strings_calm_insulin.xml` (EN, DE).
+
+Changed (kusi files, each marked `KUSI: insulin flow`):
+
+| file | what | guarding test |
+|---|---|---|
+| `kusi/widgets/.../WidgetLogic.kt` | new `bolusBlocks(i)`: every block in `bolusBlock`'s order (`bolusBlock` unchanged) | `WidgetLogicTest`: `bolusBlock(i) == bolusBlocks(i).firstOrNull()` on a grid |
+| `kusi/calmhome/.../model/CalmHomeState.kt`, `CalmStateMapper.kt` | `flow`: the reading, its delta, `penAvailability` (`PenLocks`) | `PenLocksTest` (grid parity with `InsulinRules`) |
+| `kusi/calmhome/.../nav/CalmActions.kt` | `InsulinOpens.SHEET`, `InsulinTap.SHEET` (only with the flow wired and both stock elements allowed) | `CalmActionsTest` |
+| `kusi/calmhome/.../CalmHomeKeys.kt` | "Insulin opens" default `sheet`, entry `sheet` (same key: the prefs snapshot is unchanged) | `CalmHomeKeysTest` |
+| `kusi/calmhome/.../ui/CalmHomeScreen.kt` | `CalmCallbacks.insulinFlow` (null = not wired) | `InsulinFlowUiTest` |
+| `kusi/calmhome/.../ui/CalmHome.kt` | `CalmSheet.INSULIN_FLOW`; the tap goes through `insulinFlow.gate` (BOLUS protection); the bolus-start and guard auto-close skip this sheet (the flow decides with `FlowHomeEvents`); urgent, screen off and viewing only still close it. Long press unchanged | `InsulinFlowUiTest`, `CalmSheetsTest` |
+| `kusi/calmhome/.../host/CalmHomeHost.kt` | the flow's hooks, `protectionGate` (the stock `navigateProtected` check), not wired when viewing only or without calculator / insulin dialog | `InsulinFlowUiTest` (gate), `:app:testFullDebugUnitTest` (Metro graph) |
+| `kusi/calmhome/.../CalmHomePlugin.kt` | constructor parameter `insulinFlow: InsulinFlowDeps` | `:app:testFullDebugUnitTest` (Metro graph) |
+| `kusi/calmhome/.../ui/sheets/InsulinSheets.kt` | step 2 made `lockLongText` internal for the lock view; step 4 took the file back as Calm home 1610 has it (`3bd8c493b1`: private again, no LOW text) and the flow keeps its own copy (`flowLockLongText` in `ConfirmScreens.kt`) | — |
+| `strings_calm_home.xml` (EN, DE) | `kusi_calm_lock_long_low` (gone with 1610 in step 4), `kusi_calm_lock_spot` reworded (FINAL_SPEC §5), the "Insulin opens" summary and its new entry | — |
+| `.github/workflows/kusi-ci.yml` | kusi-loop shard: `:kusi:calmhome:testDebugUnitTest` | CI |
+
+Tests (`:kusi:calmhome:testDebugUnitTest`): the pure rules (13 classes), `InsulinFlowControllerTest` against a synthetic
+AAPS (`FakeInsulinFlowBackend`), and `InsulinFlowUiTest` (Robolectric, 384 × 832 dp: the hold gesture, every exit
+discarding, the pen's second hold, TalkBack, "IE" / "U", German at font 1,3 in three palettes).
+
+Revert: set "Insulin opens" back to `menu` (or drop `CalmSheet.INSULIN_FLOW` and `insulinFlow`), and delete the
+`insulin/` packages, `InsulinFlowDeps.kt` and `strings_calm_insulin.xml`. Port update: the flow depends on H8 and the
+`Prepared` fields of step 1; if `WizardDialogViewModel` or `BatchExecutor` change, adapt `InsulinFlowDeps` only.
+
+Test infrastructure (its own commit, test code only): `app/src/test/kotlin/app/aaps/di/metro/TestRoot.kt` builds the
+graph tests' settings store as a subclass mock (`MockMakers.SUBCLASS`), marked `// KUSI: test isolation`.
+**Merged in r16 (build 1611): not kept.** The kusi graph tests that failed (`CalmHomeHookTest`,
+`KusiSettingsListGraphTest`) use `KusiTestGraph` (CI fix `2e29917e04`: a fresh store per graph, put back on close, and
+an application scope that keeps its background failures), so `TestRoot.kt` is stock again.
+
+## Track insulin-flow, step 3: renders, the design record and the review fixes (no core touch)
+
+Every screen and state of the flow rendered from the real code (`InsulinFlowRenderTest`, synthetic AAPS
+`RenderInsulinBackend`, 116 frames in four sets, each through `ClipAudit`) and compared with the approved mocks. The
+design record is [docs/kusi/insulin-flow/DESIGN_AND_PLAN.md](docs/kusi/insulin-flow/DESIGN_AND_PLAN.md) (§12 lists
+every fix); the renders are in `docs/kusi/insulin-flow/renders/`. Display only, plus one stricter-only fix.
+
+| file | what | guarding test |
+|---|---|---|
+| `kusi/calmhome/.../model/insulin/FingerstickRules.kt` | `lowIsFinal(text, mmol)`: a typed low is final when no key the field still takes can reach the LOW line within the stock range | `FingerstickRulesTest` (new case) |
+| `kusi/calmhome/.../ui/insulin/EntryScreens.kt` | the lock view opens on a *final* low fingerstick (the first digit of 12,4 no longer locks; Review stays off either way); zero answer "0"; the two-line "No insulin needed now"; line A numbers semibold; compact quick cells, no hint line while the pills are on | `InsulinFlowUiTest`, `InsulinFlowRenderTest` |
+| `kusi/calmhome/.../ui/insulin/FlowKit.kt` | `FlowHeader` puts the trailing words on the title row when both fit; `QuietCell(compact)` | `InsulinFlowRenderTest` |
+| `kusi/calmhome/.../ui/insulin/ConfirmScreens.kt` | the NEAR MAX chip gives way to the pen's above-max card; tighter line heights (hold hint, lines title, expiry) | `InsulinFlowRenderTest` |
+| `kusi/calmhome/.../ui/CalmHomeScreen.kt`, `CalmHome.kt` | `overlayOverRow1` (marked `KUSI: insulin flow`): the Insulin flow's sheet may grow over row 1 up to the status bar when its content needs it, as the mocks draw it; every other sheet starts below row 1 | `InsulinFlowUiTest`, `CalmSheetsTest` |
+| `strings_calm_insulin.xml` (EN, DE) | non-breaking space between a number and g / h; "active" in the counted line; the carbs-typed quick reason; shorter German lines title; the unused quick hint removed | `InsulinFlowRenderTest` (clip audit) |
+| `kusi/calmhome/src/test/.../ui/insulin/InsulinFlowRenderTest.kt`, `RenderInsulinBackend.kt` | new, test only: the render set | — |
+| `docs/kusi/showcase/tools/d_insulin.py` | new: the README images `docs/kusi/img/phone-insulin-*.webp` and the quantized review set | — |
+
+Revert: drop `overlayOverRow1` (the sheet starts below row 1 again), and `lowIsFinal` (back to locking on any typed low).
+
+Why step 2's `TestRoot.kt` subclass mock was made (not kept in r16, see step 2): `AndroidStorage.useForTests` keeps
+the first store for the whole test JVM and `TestBase` clears every inline mock after each test, so a graph test after
+a `TestBase` test in the same fork failed with `DisabledMockException` (order dependent). Its revert was
+`mock<KeyValueStore>(defaultAnswer = Answers.RETURNS_MOCKS)`; in r16 `TestRoot.kt` is stock and `KusiTestGraph` does
+the isolation.
+
+## Track insulin-flow, step 4: the owner's low change and the review fixes (no core touch)
+
+Owner, 30 Nov 2026: "do not lock the insulin button when you're low. I don't want this restraint." A LOW, an
+URGENT LOW, a stale low and a low fingerstick no longer lock anything in the flow; a red warning line shows on the sheet
+and on the confirm, and the dose goes through the same prepare, confirm and hold. The rule and its words are Calm home
+1610's: `InsulinAvailability.kt`, `ThumbButtons.kt`, `InWindowSheet.kt`, `InsulinSheets.kt`, the low titles in
+`strings_calm_home.xml` and their tests (`InsulinAvailabilityTest`, `CalmStateMapperShipTest`, `CalmA11yTest`,
+`CalmFixtures`, `CalmSheetsTest`, `CalmRedesignRenderTest`, `CalmStep23ScreenshotTest`, `CalmActionsTest`) are taken
+over from `3bd8c493b1` (`kusi/4.0.0-calm-polish`). `WidgetLogic.bolusBlock` is unchanged: on this branch the home
+widget and the watch keep their LOW lock (r16 merges `kusi/4.0.0-nolowlock`, which takes it off the widget's calculator
+pill and the watch picker; `bolusBlock` itself still blocks the widget's quick-bolus pills, which are off). Every
+other lock stays. Then the findings of the four reviews of `7ed133e192` were fixed (list:
+[design record §14](docs/kusi/insulin-flow/DESIGN_AND_PLAN.md)). Everything is in `:kusi:calmhome`; no dosing math,
+limit or file outside `kusi/` and `docs/` changes.
+
+| file | what | guarding test |
+|---|---|---|
+| `kusi/calmhome/.../model/insulin/HoldEndCheck.kt`, `FlowHomeEvents.kt`, `PenLocks.kt`, `QuickAmountRules.kt`, `FingerstickRules.kt` | no low lock at the end of the hold (`Block.LOW` skipped), a live low keeps the sheet, a low locks neither pump nor pen, the pills stay offered in a low (still off while falling fast), no "low" fingerstick result (`lowIsFinal` removed) | `HoldEndCheckTest`, `FlowHomeEventsTest`, `PenLocksTest`, `QuickAmountRulesTest`, `FingerstickRulesTest` |
+| `kusi/calmhome/.../model/insulin/InsulinFlowModel.kt`, `InsulinFlowState.kt` | `Primary.UseFingerstick`, `sensorMissing` (the calculator has no glucose of its own); `Preparing.dialogsAtTap`, `Outcome.asAdvisor`, a live `LockView`, `FlowNotice.PenNoInsulin` | `InsulinFlowModelTest`, `InsulinFlowControllerTest` |
+| `kusi/calmhome/.../model/insulin/ConfirmFrame.kt` | the BOLUS line may differ from the offer by its two-decimal rounding only (`LINE_TOLERANCE`, never a pump step); `cutToMaxBolus` picks the limit card's words | `ConfirmFrameTest` |
+| `kusi/calmhome/.../ui/insulin/InsulinFlowController.kt` | the fingerstick goes to the calculator once, when the field is left, and Review needs calculator = field; keys wait for the calculator and are ignored while busy; availability checked at the tap and after the prepare; the newest bolus noted at the tap; a changed dialogs-only reason refuses; Back while checking; the hold completes only after the required holds; the live lock view and "lock cleared" | `InsulinFlowControllerTest` (43 tests) |
+| `kusi/calmhome/.../ui/insulin/EntryScreens.kt`, `ConfirmScreens.kt`, `FlowKit.kt`, `HoldToConfirm.kt`, `InsulinFlow.kt` | the red low warning (`LowWarningCard`, 1610's titles), one quick row of five, a compact mode from font 1,15, the decimal comma and non-breaking spaces in every amount, chips in a flowing row, the limit card's words, the pen confirm's short band, no strip on Sent, the advisor sentence on Sent, a neutral hold for carbs only, the haptic once, the live lock view with "Back to the calculator" | `InsulinFlowUiTest`, `InsulinFlowRenderTest` |
+| `kusi/calmhome/.../host/InsulinFlowDeps.kt` | no pen batch when AAPS has no insulin to record it with (a pre-existing AAPS gap: such a record was reported as stored); the flow says so | `InsulinFlowControllerTest` |
+| `strings_calm_insulin.xml` (EN, DE) | the low lock strings removed; the warning bodies, "Use 8,4 mmol/L", the limit's "your limits", the advisor's Sent sentence, "lock cleared", the pen's short band and "Which insulin next" added | `InsulinFlowUiTest` (German 1,3 audits) |
+| `kusi/calmhome/src/test/.../ui/ClipAudit.kt` | "IE" counts as a unit (a split "6,00 / IE" fails the audit) | every render test |
+| `kusi/calmhome/src/test/.../ui/insulin/InsulinFlowRenderTest.kt` | 35 frames per set, a fifth set (German 1,3 at 776 dp), S1's quick row and primary button checked fully on screen | itself |
+| `docs/kusi/showcase/tools/d_insulin.py` | the guards image shows the low warning; the fifth set | — |
+
+Revert: the review fixes are kusi-only and revert with their commit. The low lock comes back only together with Calm
+home 1610 (`InsulinAvailability` is shared with the Insulin button).
+
+Merge with `kusi/4.0.0-calm-polish`: the 1610 files above match `3bd8c493b1` except the lines step 2 changed (the
+"Insulin opens" summary, `kusi_calm_lock_spot`). The graph tests' settings store: this branch fixes it in `TestRoot.kt`
+(`MockMakers.SUBCLASS`), calm-polish's CI fix `2e29917e04` isolates the graph tests differently (`KusiTestGraph`): keep
+one of the two when merging. Its prefs snapshot line is the same as here and merges cleanly. A preview merge
+(`git merge-tree`) with calm-polish at `f4634549c7` has no conflict from the low change; three conflicts come from
+calm-polish's later "compact facts" commit and are additions next to each other: `CalmHomeHost.kt` (calm-polish drops
+`onIobInfo`, this branch adds `insulinFlow` after it: keep `insulinFlow`, drop `onIobInfo`) and `strings_calm_home.xml`
+EN/DE (both add at the end: keep the low titles once and the facts strings).
+
+## Track insulin-flow, step 5: the build panel's and the dosing re-check's must-fix items (no core touch)
+
+The dosing re-check of `a31919950d` (ship, no veto, one display finding N1) and the build panel (simulated personas (AI), not real people; not a clinical or usability study; gate passed, three
+must-fix items M1–M3) are summed up in [DOSING_REVIEW_R8_insulin_flow.md](DOSING_REVIEW_R8_insulin_flow.md) and
+[design record §15](docs/kusi/insulin-flow/DESIGN_AND_PLAN.md). Display only: no dose, limit or lock changes;
+everything is in `:kusi:calmhome` and `docs/`.
+
+| file | what | guarding test |
+|---|---|---|
+| `kusi/calmhome/.../model/insulin/InsulinFlowState.kt` | `FlowIntent.Wizard.bgMgdl` (trailing, default null): the glucose in the calculator's inputs at the Review, display only | `InsulinFlowControllerTest` |
+| `kusi/calmhome/.../model/insulin/FlowLowWarning.kt` | `confirmBody(intent, asAdvisor)`: COUNTED only when the prepared glucose was below the LOW line, BEFORE when it was not (the low came after the prepare), NOT_COUNTED for fixed amounts, the advisor's choice and a calculator without glucose | `FlowLowWarningTest` (new) |
+| `kusi/calmhome/.../ui/insulin/InsulinFlowController.kt` | `review()` notes `bgMgdl` from the same view model state the prepare reads | `InsulinFlowControllerTest` (M1, M2 tests) |
+| `kusi/calmhome/.../ui/insulin/ConfirmScreens.kt` | the confirm's red line from `confirmBody`; the fingerstick it names is the prepared one | `InsulinFlowUiTest` (M2, N1) |
+| `kusi/calmhome/.../ui/insulin/EntryScreens.kt` | S1's red line says the calculator does not count the low when it runs without glucose (N1); below the target the zero answer is the low sentence with BolusWizard's own numbers (M3) | `InsulinFlowUiTest` (N1, M3) |
+| `kusi/calmhome/.../model/insulin/InsulinFlowModel.kt` | the unused `glucoseSource(s)` removed (N4) | — |
+| `strings_calm_insulin.xml` (EN, DE) | `kusi_ins_low_sheet_no_bg_body`, `kusi_ins_low_before_body`, `kusi_ins_zero_low_line` | `InsulinFlowRenderTest` (clip audit), `InsulinFlowUiTest` |
+| `kusi/calmhome/src/test/.../ui/insulin/RenderInsulinBackend.kt`, `FakeInsulinFlowBackend.kt`, `InsulinFlowUiTest.kt` | the test doubles' calculators follow a new reading with the stock `withNewReading` and recalculate, as the stock `followNewReading` does (M1: render 16 and the owner page's low frames showed a calculator that ignored the low) | itself |
+| `kusi/calmhome/src/test/.../ui/insulin/InsulinFlowRenderTest.kt` | frame 16 follows the low; frames 36–38 added at the end (a low after the prepare, a low without glucose on S1 and on the confirm): 38 per set, 190 in all | itself |
+
+Revert: the step reverts with its commit; it changes only words and test doubles. Without `bgMgdl` the confirm says
+"This amount does not count it" for a calculator dose too (never "counted").
+
+---
+
+<!-- from track ns-carbs -->
+
+## Track ns-bolus (round 6, ported in round 8 as `kusi/4.0.0-ns-carbs`)
+
+Upload to Nightscout only. Nothing stored in the app, no dose and no pump command changes. See `DOSING_REVIEW_R6.md`
+(the review of the change) and `DOSING_REVIEW_R8_ns_carbs.md` (the port onto the 4.x tip). The two hooked files
+are unchanged between round 3 (953f410f54) and the tip the port starts from (6848cf57c5), so the round 6 commits
+(19f39fd7fe, caa517c8a0) applied as they were.
+
+| File | Symbol | Kind | Why | Guarding test |
+|---|---|---|---|---|
+| `plugins/sync/.../nsclientV3/extensions/CarbsExtension.kt` | `CA.toNSCarbs()` eventType | hook: 1 line, marked `// KUSI: ns-bolus` | carbs of 12 g and more were uploaded as "Meal Bolus", the eventType of a bolus; at the same millisecond Nightscout v3 replaced the insulin document by the carbs one | `KusiBolusCarbsNsCollisionTest`, `KusiRecordOnlyCarbsNsTest` |
+| `core/nssdk/.../NSAndroidClientImpl.kt` | `updateTreatment` | hook: 1 expression, 1 import, marked `// KUSI: ns-bolus` | a carbs PATCH no longer states the eventType, so carbs stored as "Meal Bolus" by 3.4 can still be updated | `KusiCarbsUpdateEventTypeTest` |
+
+Revert: restore `if (amount < 12) EventType.CARBS_CORRECTION else EventType.MEAL_BOLUS` in `CarbsExtension.kt`; the
+`updateTreatment` hook can stay or go with it.
+
+---
+
+<!-- from track lockwidget-rules -->
+
+# KUSI patches: track lockwidget-rules (30 Nov, lock widget loop age 6 / 15 min, German small slots)
+
+Branch `kusi/4.0.0-lockwidget-rules`. No core file is touched: every change is inside `kusi/widgets`. Display only:
+the lock widget reads exactly what it read before; only when a word shows, its colour, the order of two fitting steps
+and, in M, how two lines are arranged change. Thresholds only get stricter.
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `kusi/widgets/.../LockWidgetLogic.kt` | `LOOP_LATE_MIN` 15 → 6, `LOOP_STALLED_MIN` 30 → 15 (LW03) | one loop-age rule on every surface: Calm home (`LoopWords` 6 / 15) and the watch faces (`FaceState` 6 / 15) already had it. The lock widget kept 3.4's 15 / 30: a loop 6..14 min late showed nothing, one 15..29 min late only amber while the watch and Calm home were red. Now: "Loop seit 6′" amber from 6 min, "Loop steht seit 15′" red from 15 min; no data adds "Loop steht" from 15 min; an old reading names the stalled loop from 15 min, on its own line above the IOB (L, and M where the slot is tall enough); with the loop run on every reading almost every old reading now comes with a stalled loop. At LockStar's 192 x 99 a loop line makes the widget S (digits and that one line), as before from 15 min, now from 6 min | `LockWidgetLogicTest` (thresholds, exact boundaries 5′59″ / 6′ / 14′59″ / 15′, stale in M and L, no data, S line), `KusiWidgetLanguageRenderTest` (`looplate` 10 min), `LockWidgetClipAuditTest` (`lock widget rules - the real provider draws …`) |
+| `kusi/widgets/.../LockWidgetLogic.kt` (`fit`, `otherLinesInM`) | an old reading or no data in M has two items below the meta line (the loop or the last range, and the IOB). `build` keeps them as they were (old reading: two lines; no data: one line, "zuletzt im Ziel 9,9  ·  IOB 2,95 U"); where that does not fit, `fit` tries the other arrangement (two lines joined at the "·", or one line split there) before it steps down to S (LW03 review F1) | the stalled loop from 15 min comes with almost every old reading. On two lines it pushed short, wide M slots (lower than about 138 dp, e.g. 280 x 120) down to S; on one line (about 249 dp at font 1.0) narrow, tall M slots (e.g. 210 x 180, 240 x 150, 219 x 240). S shows neither the loop nor the IOB. Now M keeps both wherever one arrangement fits; no data in narrow M slots gains the same where its meta line fits (240 x 150). The 64 review render cases are unchanged (same `index.tsv`) | `LockWidgetLogicTest` (`M keeps the loop and the IOB in one line or two, whichever fits`: German and English, old reading and no data, every M size in 3 dp steps from 150 to 400 x 90 to 300 dp, 4 font scales: M with both items wherever either arrangement fits, else S, and `build`'s arrangement first), `LockWidgetClipAuditTest` (real provider at 280 x 120, 210 x 180, 219 x 240 and 240 x 150) |
+| `kusi/widgets/.../LockWidgetLogic.kt` (`fit`, `shrinkToFit`, `dropTooWideItems`), `app/aaps/ui/widget/LockWidget.kt` (kusi class) | `fit` moves the items after a long pill word below it (`itemsBelowPillWord`) before the last resort leaves out too-wide items, in the meta line and in the moved line; LockWidget calls `fit` only (LW04) | LockWidget called `itemsBelowPillWord` after `fit`, and `fit` had already left out "  ·  seit gestern 23:40" where it is wider than the line after the "·": German no data in small slots at a larger font (by the estimate 160..176 dp wide at font scale 1.15 and 176..200 dp at 1.3, from about 110 dp high) drew only "KEINE DATEN". Now "KEINE DATEN" / "seit gestern 23:40". LockStar's 192 x 99 at font scale 1.0 is unchanged (the old order moved the time there already) | `LockWidgetItemsBelowPillWordTest` (LW04 cases; a sweep of 40 state and text pairs (German 24 h and 12 h dates, English, the test badge) x 90 sizes x 4 font scales: the new order draws what the old one drew, except the LW04 cases, never at 192 x 99 / 1.0 on a German 24 h phone), `LockWidgetClipAuditTest` (real provider at 160 x 110, 176 x 110 / 1.15 and 192 x 120 / 1.3) |
+| `kusi/widgets/src/test/.../LockWidgetClipAuditTest.kt` | new tests: the rules through the real provider (texts up to their break, colour of the first run, nothing cut); review renders when `KUSI_LOCKRULES_OUT` is set | renders of the code before and after, in `docs/kusi/lock-widget/renders` | itself |
+| `README.md`, `docs/kusi/UX_IMPROVEMENTS.md`, `docs/kusi/img/lock-widget-states.webp`, `docs/kusi/showcase/tools/a_widgets.py` | "amber from 6 minutes, red from 15"; the S7 tile "Loop stalled for 23′" is now red (caption "23′, red from 15′"), regenerated from the real renders (`ShowcaseRenderTest`, `a_widgets.py … A7`) | the docs state the rule | – |
+| `docs/kusi/lock-widget/renders/` | before / after renders of 64 cases (36 changed), `compare.webp`, `INDEX.md` | review | – |
+
+Tests: `:kusi:widgets:testDebugUnitTest` 217 tests, 0 failed, 10 skipped (the gated render tests; with
+`KUSI_LOCKRULES_OUT` set the review renders run and give the same `index.tsv`); the clip audit 2484 cases, 0 with a
+problem. Not on a device.
+
+Not in this track: at 192 x 99 "zuletzt tief" and "Loop steht" can still be left out, and "Loop aus" does not say
+why the loop is off.
+
+Revert: `LOOP_LATE_MIN` / `LOOP_STALLED_MIN` back to 15 / 30 (LW03; the `otherLinesInM` step in `fit` can stay, it only keeps
+M where the first arrangement would step down to S); for LW04 `fit` without `belowPillWord` and LockWidget calling
+`itemsBelowPillWord` after `fit` again.
+
+<!-- from track hw07-nolowlock -->
+
+# KUSI patches: track hw07-nolowlock (30 Nov, no insulin lock in a low on the widget and the watch)
+
+Branch `kusi/4.0.0-nolowlock`. Owner decision 30 Nov 2026: "do not lock the insulin button when you're low. I don't
+want this restraint", for the home widget, the lock widget and the watch "Ja, überall gleich" (the rule of Calm home
+1610, calm-polish `3bd8c493b1`). No core file is touched: every change is in `kusi/widgets` and in the kusi watch files
+of `:wear`. No dosing math, limit, constraint, loop input or weardata message changes. Review:
+[DOSING_REVIEW_R8_no_low_lock.md](DOSING_REVIEW_R8_no_low_lock.md).
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `kusi/widgets/.../WidgetLowWarning.kt` (new) | `lowBlind` (glucose below `LOW_MGDL` raised to it), `calculatorBlock` = `bolusBlock(lowBlind(i))`, `kind` (fresh LOW / URGENT LOW by `LockWidgetLogic.urgent`), the warning texts | Calm home's `InsulinRules.bolusInputLowBlind`: the LOW rule never matches, every other rule applies in the same order; a stale low is STALE (D1) | `WidgetLowWarningTest` (open in a low, one test per other lock, sweep vs `bolusBlock`, `kind` boundaries) |
+| `kusi/widgets/.../WidgetWizard.kt` | `calculatorBlock()` / `calculatorBlock(bg, ts, now)`, `lowWarning(context)`; `refusal()` checks `calculatorBlock()` instead of `quickBolusBlock()`; `openIfRequested` shows the warning toast before the wizard opens | the widget tap is not refused in a low; it warns | `WidgetLowWarningTest` (the real `WidgetWizard`: refusal null in a low, every other lock refuses, texts) |
+| `kusi/widgets/.../KusiWidget.kt` | the calculator pill takes `widgetWizard.calculatorBlock` instead of the quick-bolus lock; in a low a red pill (`kusi_widget_pill_low`), red glyph and the TalkBack sentence; a locked pill explains through `SLOT_EXPLAIN_CALC` | the pill is the widget's only live insulin action | `KusiWidgetLanguageRenderTest` (low, urgentlow in EN / de-CH / de-DE), `KusiWidgetLayoutTest` |
+| `kusi/widgets/.../WidgetBolusActivity.kt` | `SLOT_EXPLAIN_CALC = 3`, `explainOnly(slot)`; the explanation uses the calculator's lock for it | a pill that is open in a low never reads "locked: glucose low"; slot 3 is explain only, never a bolus | `WidgetLowWarningTest` (`explainOnly`) |
+| `kusi/widgets/.../WidgetLogic.kt` | doc of `calcPill` only | – | `WidgetLogicTest` unchanged |
+| `kusi/widgets/src/main/res/...` | `kusi_widget_low_title`, `kusi_widget_very_low_title`, `kusi_widget_low_body` (EN / DE), `kusi_widget_calc_low`, `drawable/kusi_widget_pill_low.xml` | warning in words, not colour alone | `KusiWidgetLanguageRenderTest` (every string has German) |
+| `wear/.../QuickBolusPicker.kt` | `Block` without LOW, `Why` without LOW; new `Low` (NONE, LOW, URGENT_LOW), `low()`, `Snapshot.low`, `Screen.low`; `block()` keeps FALLING_FAST only | the picker's LOW lock goes; the same readings only warn; a low that falls fast stays locked | `QuickBolusPickerTest` (a low warns and sends one request; one test per other lock in a low; sweep vs the old `why()` / `block()`) |
+| `wear/.../QuickBolusView.kt`, `wear/src/main/res/values*/strings_face_bolus.xml` | the red warning line in place of the hint ("Glukose tief: 3,6" / "Glukose sehr tief: 2,9"); `quick_bolus_low` replaced by `quick_bolus_low_warning`, `quick_bolus_very_low_warning` | the warning in the watch language with the phone's number | `QuickBolusActivityTest` (real view and activity in a low, DE and EN), `WatchfaceRenderHarness` picker states |
+| `README.md`, `docs/kusi/UX_IMPROVEMENTS.md`, `KUSI_CHANGES.md`, `docs/kusi/img/watch-bolus-guards.webp`, `docs/kusi/img/home-widget-states.webp`, `docs/kusi/showcase/tools/b_watch.py`, `docs/kusi/showcase/tools/a_widgets.py` | the low behaviour of each surface; the guard image's first tile and the widget's S3 tile (captions too) regenerated from the real renders (`WatchfaceRenderHarness` picker states, `ShowcaseRenderTest`; `a_widgets.py … A3`, `b_watch.py` B6); nothing else in either image changed | docs state the rule | – |
+
+Review fixes (commit "No low lock: review fixes", after the dosing review SHIP and the display review APPROVE):
+
+| File | Change | Why | Test |
+|---|---|---|---|
+| `kusi/widgets/.../WidgetWizard.kt` | takes `TrendCalculator` and `IobCobCalculator` (Metro constructor injection; both already in the app graph); `lowWarning` names LOW or URGENT LOW by the arrow the widget shows (`WidgetLogic.trendArrow(overview arrow, reading's arrow)`, as `KusiWidget.updateBg`) | the pill used the overview's arrow and the toast the reading's own arrow: a 3,6 with an overview double arrow read "very low" on the pill and "low" in the toast (text only) | `WidgetLowWarningTest` (toast vs pill over every overview and reading arrow), `WidgetWizardTest` |
+| `wear/.../QuickBolusView.kt`, `wear/src/main/res/values*/strings_face_bolus.xml` | in a low the line under the warning says "Die Menge berücksichtigt das nicht" / "The amount does not count it" (`quick_bolus_low_amount`; an amount above the max bolus keeps that line as before); a low that falls fast shows "TIEF, fällt schnell – kein Bolus" / "LOW, falling fast – no bolus" in the red pill (`quick_bolus_low_falling`, `alertText`) | Calm home warns "Any amount does not" (a fixed amount does not count the low); a fast-falling low said "Fällt schnell" only, the word low was gone | `QuickBolusActivityTest` (DE and EN texts, in range falling fast unchanged), picker renders `low`, `urgent_low`, `urgent_low_steady`, `low_over_max`, `en_low`, `en_urgent_low`, `show_picker_low_en` |
+| `wear/.../QuickBolusPicker.kt`, `README.md`, `docs/kusi/UX_IMPROVEMENTS.md`, `KUSI_CHANGES.md` | "the phone's confirm screen" → "the confirm screen on the watch, built from the phone's data"; the two new watch texts; "Calm home 1610" where the docs say "the same rule as Calm home" | wording | – |
+| `docs/kusi/img/watch-bolus-guards.webp` | tile 1 regenerated (B6 of `b_watch.py` from `WatchfaceRenderHarness`), now with the line under the warning; the other three tiles unchanged | the image shows the shipped text | – |
+
+**Merge condition (Calm home).** This branch does not contain calm-polish `3bd8c493b1`: its Calm home still locks
+Insulin in a low (`InsulinLock.LOW`, `kusi/calmhome/.../model/InsulinAvailability.kt:66, :150`). "Ja, überall gleich"
+holds on a device only once both are in, so ship them in the same build. After the merge, update the texts that
+describe Calm home's old LOW lock: the KDoc of calm-polish `InsulinAvailability` ("The home widget, the lock widget and
+the watch keep their own LOW block"), `README.md:107` (alt text "Insulin locked" of the Halo urgent low in
+`calm-home-safety.webp`, and that image), and `docs/kusi/UX_IMPROVEMENTS.md`, section "Calm home Insulin locks, with
+the reason" ("Insulin is locked … while low").
+
+Weardata: unchanged (`ActionBolusPreCheck`, `SingleBg`, `Status` as before). The watch APK changes, so phone and watch
+still install as a matched pair.
+
+Revert: revert the commits "No low lock: review fixes" and "Widget, lock widget, watch: no insulin lock in a low (owner
+decision), warning instead".
+
+---
+
+<!-- integration r16 -->
+
+# KUSI patches: integration r16 (build 1611, 30 Nov: Calm home 1610 + insulin flow + public tip + ns-carbs + no low lock)
+
+Branch `integration/kusi-4.0.0-r16` from calm-polish `29e0748e84` (Calm home 1610), merged in this order:
+`kusi/4.0.0-insulin-flow` `cea8431713`, `origin/feature/kusi/4.0.0` `2c37e4f5ba`, `kusi/4.0.0-ns-carbs` `6a6b9554b3`,
+`kusi/4.0.0-nolowlock` `00a0aacb2f`. These ids and the ones below are from the integration branch; on the public
+branch build 1611 is a run of linear commits from "Nightscout carbs: keep the carbs of a record-only insulin entry" to
+"README and docs: Calm home 1610, insulin flow, one low rule, Nightscout carbs fix",
+with the same files. No core hook was added or changed by the merges: every core, implementation,
+plugins, ui, database and wear file equals the branch that reviewed it. What the merges themselves changed:
+
+| file | what | why | guarding test |
+|---|---|---|---|
+| `kusi/calmhome/.../nav/CalmActions.kt` | `insulinTap(…, flowAvailable = false, low = false)`: both parameters (insulin flow and review 1610) | both branches added one; the 1610 low rule stays on "Insulin dialog" only, the sheet opens directly in a low (its first screen and confirm show the low warning) | `CalmActionsTest` (`merge r16 - in a low the sheet still opens directly …`) |
+| `kusi/calmhome/.../ui/CalmHome.kt` | the Insulin tap passes both | as above | `CalmSheetsTest`, `InsulinFlowUiTest` |
+| `kusi/calmhome/.../host/CalmHomeHost.kt` | `insulinFlow` kept, `onIobInfo` dropped | 1610's compact facts removed `onIobInfo` from `CalmCallbacks` | `:app:testFullDebugUnitTest` (Metro graph) |
+| `app/src/test/.../di/metro/TestRoot.kt` | stock again (the insulin flow's `MockMakers.SUBCLASS` store not kept) | keep one test isolation: the kusi graph tests use `KusiTestGraph` (CI fix `2e29917e04`) | `:app:testFullDebugUnitTest` |
+| `kusi/calmhome/.../model/InsulinAvailability.kt` | KDoc only: the widget's calculator pill and the watch picker follow the low rule; only the widget's quick-bolus pills keep `bolusBlock`'s LOW block | the no-low-lock merge condition | — |
+| `README.md`, `docs/kusi/UX_IMPROVEMENTS.md`, `docs/kusi/img/calm-home-safety.webp`, `docs/kusi/showcase/tools/calm_home_images.py` | the Halo urgent low says "Insulin not locked, a tap warns"; the image regenerated from the 1610 renders; "Calm home Insulin locks" no longer lists the low | the no-low-lock merge condition | — |
+| `docs/kusi/calm-home/DESIGN_AND_PLAN.md` | 1610 keeps §11.17–11.20, the public "Build 1609" section is §11.21; §4.6, §11.17 and §11.19 say what the widget and the watch do from 1611 | two branches numbered a §11.17 | — |
+| `docs/kusi/calm-home/renders/redesign` | INDEX.md ×4, `S19p`, `S19pf`, `F3_s24` ×4 rendered from the merged code | the public S19p fixture and 1610's facts both changed them | `CalmRedesignRenderTest` |
+
+After the merges, inside `:kusi:calmhome` and docs only (no core touch, display only):
+
+| commit | what | guarding test |
+|---|---|---|
+| `a4bbf335d0` | URGENT LOW cannot be swiped away (owner decision): `RowDismiss.kindOf`/`nameOf` null, `ContextSlot.pick` never hides it, a LOW dismissal comes back on any URGENT LOW | `RowDismissTest`, `RowDismissSlotTest`, `RowDismissStoreTest`, `RowDismissUiTest`, `CarbsOkTest` |
+| `9dfd03d788` | the Design setting names Orbit "a ring with satellites, like the watch" (one string, EN and DE; the designs image rebuilt) | — (string only) |
+| `8f76c02401` | insulin flow panel polish: the quick row before the keypad in a low, one "Quick amounts off" cell, the pen card's ⌫, the neutral "calculator says no insulin now" line | `InsulinFlowUiTest`, `InsulinFlowModelTest`, `InsulinFlowRenderTest` |
+| `b4bd1cdb85` | KDoc and docs: no insulin lock in a low on any screen (the no-low-lock merge condition) | — |
+| r16 review fixes (dosing review R9) | R9-2: an old reading under 54 mg/dL ("Last reading was low") cannot be swiped away either (`CalmStateMapper.lastUrgent`, `ContextRow.Low.lastUrgent`); R9-3: the quick row's place is fixed when the sheet opens (`InsulinFlow.quickRowFirst`); unused imports and strings removed; docs | `CalmStateMapperTest`, `RowDismissTest`, `RowDismissSlotTest`, `InsulinFlowUiTest` |
+
+Review: [DOSING_REVIEW_R9_r16_integration.md](DOSING_REVIEW_R9_r16_integration.md). Revert: revert the commits after
+the merges (newest first), then the four merge commits in reverse order; on the public branch, revert the build
+1611 commits named above, newest first.

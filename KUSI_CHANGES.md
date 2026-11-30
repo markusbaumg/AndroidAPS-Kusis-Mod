@@ -31,8 +31,9 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Watch faces | AAPS Halo, AAPS Glass, AAPS Orbit; real loop run time on the watch | | 4.x |
 | Watch bolus | Opt-in bolus ball and picker on the faces; Insulin-first tile | ⚠️ | 4.x |
 | Watch confirm | Effect, timing and warnings shown before you confirm | | 4.x |
-| Widget bolus | Wizard pill on; quick-bolus pills compiled in, switched off | ⚠️ | 4.x |
-| Calm home actions | Insulin, Target and pause only through the stock AAPS dialogs and confirms | ⚠️ | 4.x |
+| Widget bolus | Wizard pill on (a low warns, it does not lock); quick-bolus pills compiled in, switched off | ⚠️ | 4.x |
+| Calm home actions | Target and pause only through the stock AAPS dialogs and confirms; Insulin through the stock dialogs or the phone insulin flow | ⚠️ | 4.x |
+| Phone insulin flow | Calm home's insulin sheet (from build 1611): the stock calculator live, quick amounts, pen dose (record only), one confirm with AAPS's own lines and a hold, through the stock prepare and commit | ⚠️ | 4.x |
 | Loop timing | Loop on every 1-minute reading; SMB interval tolerance in the trigger at intervals 2 to 4; loop interval default 1 | ⚠️ | 4.x |
 | Loop health | Loop-not-running alarm | | 4.x |
 | History | Cleanup keeps records still in force; retention setting | ⚠️ | 4.x |
@@ -41,9 +42,12 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Upstream fixes | 17 upstream commits from AndroidAPS `dev`; DASH 16.15 U bolus | ⚠️ | 4.x |
 | Battery | NSClient wake lock, UKF save rate, phone sensors, xDrip status line, watch | ⚠️ | 4.x |
 | Logs | Token masking, log file fallback, 7 days / 500 MB, AUTOISF log tag | | 4.x |
+| Nightscout | Carbs uploaded as "Carb Correction", so they cannot replace the record of their bolus | ⚠️ | 4.x |
 | Overview | Zero-temp rate shown; unknown SMB state not drawn as allowed | | 4.x |
 | Objectives | Switched off in this build | ⚠️ | 4.x |
 | Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses; What-If AutoISF, a desktop replay tool | | 4.x |
+
+What each build brought: [Builds](#builds). The latest is build 1611.
 
 ---
 
@@ -78,6 +82,13 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   no longer cuts "Full AAPS"; Halo's arrow sits further under the digits; the bottom pills are 32 dp, with 12 dp of
   air under Insulin and Target and 4 dp over the screen's edge; the curve's full-size test is in pixels, so no empty
   band is left above a card. It adds no setting and no core hook.
+- **Facts compact** (Calm home 1610, in build 1611, display only): the facts are two quiet pills, "1,25 U active"
+  above Insulin (with active carbs from 5 g; Orbit "IOB 1,25 U") and the target or a running temp target above
+  Target. A tap lights the pill and grows its card over the screen, not a dialog: the last bolus, the split, active
+  carbs and their trace, or the temp target's source, end and the target after it. It never covers the status row,
+  the banner, the number, its loop line or the buttons (`FactsRoom`), folds on a second tap, Back, a touch elsewhere,
+  after 8 s or when a safety state starts, and is not saved. The freed height goes to the curve. The stock IOB dialog
+  stays in Full AAPS. [Design §11.18](docs/kusi/calm-home/DESIGN_AND_PLAN.md#1118-facts-compact-30-nov-2026-quiet-pills-that-light-up-on-tap).
 - **The light rule:** the number is lit (pale-mint digits, a small glow) only while the reading is under 6 minutes
   old, in range, and nothing about glucose, the loop or the pump needs attention; reminders such as an amber
   reservoir or sensor-life warning, unread notes or a running temp target leave it lit. One pure function
@@ -92,12 +103,25 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   It ends at the first of: glucose LOW or URGENT LOW, also a low in the last 3 hours of readings that came and went
   while Calm home was not on the screen; a new carbs entry; AAPS asking for 5 g more; AAPS no longer asking; 30
   minutes. An OK that ended never comes back, so AAPS's next request shows the row again. The LOW and URGENT LOW rows
-  never have an OK. OK also clears AAPS's own "carbs required" notification with the stock call; the loop posts it
+  never have this OK (a LOW row has its own, below). OK also clears AAPS's own "carbs required" notification with the stock call; the loop posts it
   again on its next run, and the notes chip leaves it out while the OK holds. The number stays unlit while AAPS asks
   for carbs. One pure rule (`CarbsAck`); the OK lives in memory only, so after a restart the row is back.
-- **Settings:** Design; Insulin opens (Insulin menu, AAPS calculator or AAPS insulin dialog); Dark at night
-  (22:00 to 07:00, on); AAPS forecast (off); In range 24 h (off); Remember Full AAPS (off); Sensor life (Calm
-  home only). They are display settings of this screen: no loop, dialog, constraint or stock screen reads them.
+- **Swipe a warning away** (build 1611, display only): a row that needs no action can be swiped left or right or
+  hidden with TalkBack's "Hide" (a low, Carbs needed, no glucose, frozen or doubled readings, the eat reminder, a
+  pause, a super bolus, a disconnected pump, "In range 24 h"); a LOW row also has its own OK. A 6-second Undo strip
+  holds the place, More lists what is hidden. The row comes back when it matters (`RowDismiss`): a LOW after 15
+  minutes at most, sooner on a further fall of 9 mg/dL, an urgent low (also an old reading under 54 mg/dL), lost
+  data or 5 g more carbs asked; carbs
+  entered keep it hidden. **Not swipeable:** URGENT LOW (also as "Last reading was low" from an old reading under
+  54 mg/dL, dosing review R9-2; owner decision 30 Nov 2026), the loop not running, the pump or pod not reached, a pod
+  fault, a suspended pod, a running or finished bolus. The number, the light, the banner, AAPS's alarms and Insulin's
+  low warning read the row before any dismissal. Memory
+  only (`RowDismissStore`). The one effect beyond the screen is the carbs OK's, as before: a swipe on Carbs needed
+  clears AAPS's carbs-required note once the Undo strip ended.
+- **Settings:** Design; Insulin opens (Insulin sheet, the default from build 1611; Insulin menu, AAPS calculator or
+  AAPS insulin dialog); Dark at night (22:00 to 07:00, on); AAPS forecast (off); In range 24 h (off); Remember Full
+  AAPS (off); Sensor life (Calm home only). They are display settings of this screen: no loop, dialog, constraint or
+  stock screen reads them.
 - **Additive:** module `:kusi:calmhome`. The core gets the module include, one dependency line, a hook of 8 marked
   lines in the overview slot of `ComposeMainActivity` and 2 lines in the settings list (`AllPreferencesScreen`),
   all listed in [KUSI_PATCHES.md](KUSI_PATCHES.md). With the switch off, AAPS composes exactly the stock overview.
@@ -141,6 +165,13 @@ the lock-screen clock.
 
 - BG with a trend arrow, then age and IOB, then **one** extra line only when it matters: a loop
   problem, a temp target, an unusual basal or carbs. Size L adds the 24-hour time in range.
+- **Loop age 6 / 15 min** (build 1611, display only): the loop line is amber ("Loop seit 6′") from 6 minutes
+  and red ("Loop steht seit 15′") from 15, the rule Calm home and the watch faces already used; before it was
+  15 / 30, from the 3.4 build. No data adds "Loop steht" from 15 minutes, and an old reading names the stalled loop.
+- **German small slots** (build 1611, display only): a long pill word such as "KEINE DATEN" moves the items after
+  it to the line below before anything is left out, so "seit gestern 23:39" stays at larger font sizes. LockStar's
+  192 x 99 at font size 1.0 looks as before. Before and after:
+  [docs/kusi/lock-widget/renders](docs/kusi/lock-widget/renders/INDEX.md).
 - Pills: LOW (an urgent low gets a doubled outline), OLD and NO DATA at every size; HIGH when the
   widget has room for it (sizes M and L).
 - It picks a light or ink palette from the wallpaper colours and sets the scrim strength from the
@@ -197,7 +228,14 @@ faces then fall back to the stock time with wider limits.
 - **Guards:** an 800 ms double-tap window and a 5 s cooldown. After the screen turns on, there is a
   1 s wake guard, and the picker locks input from its first frame. The ball is disabled when the phone
   is unreachable, the data or BG is old, max bolus has never been synced, or the amount is above max
-  bolus. In the picker, every amount turns off while BG is low or falling fast.
+  bolus. In the picker, every amount turns off while BG is falling fast.
+- **A low warns, it does not lock** (owner decision 30 Nov 2026, the same rule as Calm home 1610). In a low,
+  an urgent low or the sensor's LO the picker keeps its amounts and shows a red line instead of the hint:
+  "Glukose tief: 3,6" / "Glukose sehr tief: 2,9" (EN "Glucose is low / very low"), and under it "Die Menge
+  berücksichtigt das nicht" (a fixed amount does not count the low). A low that falls fast stays locked as
+  falling fast, its pill "TIEF, fällt schnell – kein Bolus"; old data stays locked. The fixed-amount ball
+  had no low lock. Weardata unchanged (the picker decides on the watch).
+  [Dosing review](DOSING_REVIEW_R8_no_low_lock.md).
 - **The watch only asks.** Both modes send only the stock bolus pre-check
   (`ActionBolusPreCheck(amount, 0)`). The phone checks it against its limits, and the stock
   confirmation follows. On 4.x that confirmation uses a bolus id that can be used only once. Nothing
@@ -230,23 +268,33 @@ bolus pre-check.
 
 ### Home widget: wizard pill and quick bolus ⚠️ (4.x: wizard on, quick bolus off)
 
-- The **calculator pill** opens the stock bolus wizard after app protection.
+- The **calculator pill** opens the stock bolus wizard after app protection. It is locked by every
+  quick-bolus lock except a low: in a fresh LOW or URGENT LOW (owner decision 30 Nov 2026, the same rule as
+  Calm home 1610) it opens and warns: a red rim and glyph, TalkBack "Bolus calculator. Glucose is low: 3,4.", and a
+  toast when the wizard opens, "Glucose is low: 3,4. The calculator counts it." An old low stays locked as old
+  data. `WidgetLogic.bolusBlock` (the quick-bolus pills) keeps its LOW lock; the pills are off in the real build
+  (below; owner, 30 Nov 2026: they stay off), so no insulin control is locked by a low. The lock-screen widget has no
+  buttons, so a low changes nothing there. [Dosing review](DOSING_REVIEW_R8_no_low_lock.md).
 - The **quick-bolus pills** (two per widget, 0.05 to 3.0 U) open a confirm screen that is not exported.
   That screen asks for app and bolus protection, applies constraints and shows a confirmation. At OK it
   checks every lock again on fresh data (low, old data, pump not ready or suspended, bolus running or
   recent, a 60 s time limit, changed amount) and delivers through the standard insulin path.
 - On 4.x the quick bolus is compiled in, but **switched off** in the real build (build property
-  `kusi.widget.quickBolus`). It is switched on only in the virtual-pump test app, until a supervised
-  test on a device has been done. On 3.4 it was on.
+  `kusi.widget.quickBolus`). It is switched on only in the virtual-pump test app. The owner decided on
+  30 Nov 2026 to keep it off; a dose from the widget goes through the calculator. On 3.4 it was on.
 
 ### Calm home: Insulin, Target and pause through the stock paths ⚠️ (4.x)
 
 Calm home adds entry points, not dosing code.
 
-- **Insulin** opens the stock bolus wizard or the stock insulin dialog (setting "Insulin opens"), behind the AAPS
-  bolus protection and with their own checks and confirm. There are no quick amounts. It is locked, with its
-  reason, during LOW and URGENT LOW, a running or very recent bolus, a pod fault, a suspended or disconnected pump
-  and the other stock bolus locks; it never allows what the widget's bolus locks block.
+- **Insulin** opens Calm home's insulin sheet (the default from build 1611, see the insulin flow below), the stock
+  bolus wizard or the stock insulin dialog (setting "Insulin opens"), behind the AAPS bolus protection and with their
+  own checks and confirm. Quick amounts exist only on the sheet and go through the stock insulin path. It is **not
+  locked in a LOW or URGENT LOW** (owner, 30 Nov 2026, build 1610): a red warning shows instead, on every screen (the
+  Insulin menu, and from build 1611 the insulin sheet with its quick amounts, Own amount and the pump confirm), and
+  "Insulin opens = AAPS insulin dialog" goes through the Insulin menu with that warning first. It is locked, with its reason, during a
+  running or very recent bolus, a pod fault, a suspended or disconnected pump and the other stock bolus locks; apart
+  from the low it never allows what the widget's bolus locks block.
 - **Target** presets go through the stock quick-launch temp-target path with exactly one stock confirm; a custom
   target and ending one through the stock temp-target dialog. A temp target is a loop input.
 - **Pause loop 1 h** and **Disconnect pump** (in More) call the stock running-mode actions with the stock
@@ -254,6 +302,87 @@ Calm home adds entry points, not dosing code.
 - **Stop** on a running bolus uses the stock cancel. It is the only pump command Calm home gives directly.
 - **OK** on "Carbs needed" records nothing. Besides hiding the row, it clears AAPS's "carbs required" notification
   with the stock call that the loop itself uses when carbs are no longer needed.
+
+<a name="insulin-flow"></a>
+
+### Phone: Calm home insulin flow ⚠️ (4.x, from build 1611)
+
+Built on `kusi/4.0.0-insulin-flow`: Calm home gets its own insulin flow, with one confirm that shows the amount
+AAPS offers, a hold to confirm, quick amounts and pen doses. Dosing review:
+[DOSING_REVIEW_R8_insulin_flow.md](DOSING_REVIEW_R8_insulin_flow.md) (ship for the pair build, no veto; **needs the
+owner's go before install**). Every screen, every UI/UX
+change (before, after, why) and the tests are on its own page:
+[docs/kusi/calm-home/insulin-flow](docs/kusi/calm-home/insulin-flow/README.md). The design record (brief, how the
+design was chosen, every rule, the owner's decisions, the review against the mocks, open points) and all renders:
+[docs/kusi/insulin-flow](docs/kusi/insulin-flow/DESIGN_AND_PLAN.md).
+
+Step 2, the sheet (inside `:kusi:calmhome`, no core touch):
+
+- **Insulin opens the calculator itself** as one Calm sheet ("Nothing is given yet"): carbs on Calm's keypad, the
+  stock calculator's answer live, quick amounts 0,5 and 1,0 IE, Own amount, Pen dose (record only), Carbs only (the
+  stock dialog). A long press on Insulin still opens the stock calculator; "Insulin opens" defaults to the sheet, and
+  the menu and both stock dialogs stay selectable.
+- **One confirm:** the big number is AAPS's offer (equal to its BOLUS line), AAPS's lines verbatim, a limit in words,
+  the watch's warning chips, and how long AAPS keeps the dose ready.
+- **Hold to give:** a 0,8 s lockout, then about 1 s holding; a tap does nothing, it never re-arms, every exit drops
+  the prepared dose at once. At the end of the hold every lock is checked again on fresh data; it can only refuse.
+- **Pen dose above max bolus:** recorded with an amber line and a second hold up to the AAPS hard limit, refused above.
+- **A low warns, it does not lock** (owner, 30 Nov 2026: "do not lock the insulin button when you're low"): a LOW,
+  URGENT LOW, stale low or low fingerstick shows a red line on the sheet and on the confirm ("Treat the low first",
+  and whether the amount counts the low); the dose still needs the confirm and the hold. Same rule and words as Calm
+  home 1610; the widget's calculator pill and the watch's quick-bolus picker warn the same way (build 1611), only the
+  widget's quick-bolus pills keep their LOW lock (they are off in the real build and stay off, owner 30 Nov 2026).
+  The line says only what is true: "the calculator counted it" only when the glucose that went into the prepare was
+  itself low, "calculated with 7,4 from before this low" when the low came after it, "this amount does not count it"
+  for a fixed amount or a calculator without glucose; below the target the zero answer says "below your target: no
+  insulin now" with AAPS's carbs figure.
+- **Every other lock in words, live,** inside the sheet (it updates when the lock changes, and says when it is over);
+  from 9 min a fingerstick first (old glucose is never used), and the fingerstick reaches the calculator exactly as
+  typed.
+- German uses AAPS's own "IE"; every amount uses Calm home's decimal comma, never split from its unit.
+- **Panel polish (build 1611, display only; the build panel is simulated personas (AI), not real people; not a clinical or usability study):** when the sheet opens in a low the quick row sits before the keypad, so
+  the pills are on screen without scrolling (the place stays while the sheet is open, so a new reading moves no key,
+  dosing review R9-3); while the quick amounts are off one cell in their place says why (the line under the
+  "more below" chevron is gone, the row keeps its height); above max bolus the pen screen's amber card carries the ⌫;
+  a quick amount's confirm says "The calculator says no insulin now." when the calculator answers 0 U.
+
+The first step changed nothing on screen and nothing that is given:
+
+- **AAPS states its offer.** The prepare that the stock wizard, the insulin dialog, the watch and the widget already
+  use now also says, for display only, the amount it will give, the amount asked for before a limit, the carbs and
+  whether it is only a pen record. A client phone gets the same values from the master; an older master sends none,
+  and an older client ignores them. Tests pin every value the stock dialogs, the watch and the widget see to what it
+  was before, and show that the stated amount is the BOLUS line and the dose given.
+- **One wizard path.** The stock bolus wizard's "deliver" is split into its steps (inputs, prepare, commit, discard)
+  without a change, so Calm home will send exactly what the stock wizard sends.
+- **The watch's warnings, shared.** The watch's confirm warnings and thresholds (low, falling, old data, no BG,
+  recent bolus, near max, limited) moved unchanged into a module that phone and watch both use.
+- **Matched pair:** install phone and watch from the same build, as before.
+
+Core hooks (each marked `// KUSI: insulin flow`; file-level detail in [KUSI_PATCHES.md](KUSI_PATCHES.md), track
+insulin-flow):
+
+| | Where | What |
+|---|---|---|
+| H1 | `ActionProgress.Prepared` | 4 display fields, null by default: `offeredInsulin`, `requestedInsulin`, `offeredCarbs`, `recordOnly` |
+| H2 | `MasterActionExecutor.PrepareResult.Preview` | the same 4 fields |
+| H3 | `MasterActionExecutorImpl.prepareWizard` / `prepareBatch` | set them from values already computed |
+| H4 | `RoleBranch.prepare` | copies them on a master |
+| H5 | `BolusPreview` (Nightscout client control) | the same 4 fields on the wire, only when set |
+| H6 | `ClientControlReceiver` (wizard and batch prepare) | sends them to a client |
+| H7 | `ClientControlRoundTrip.payloadToPrepared` | a client reads them |
+| H8 | `WizardDialogViewModel.deliverManualWizard` | split into `wizardInputs`, `prepareManualWizard`, `commitManualWizard`, `discardManualWizard` |
+| | `settings.gradle`, `wear/build.gradle.kts` | the new module `:kusi:confirmcore`, used by the watch |
+| | (test isolation) | test code only: on its branch `TestRoot.kt` made the graph tests' settings store a subclass mock; in build 1611 the kusi graph tests use `app/src/test/.../kusi/KusiTestGraph.kt` instead (CI fix of build 1609), so `TestRoot.kt` is stock again |
+| | `.github/workflows/kusi-ci.yml` | kusi-loop shard runs `:kusi:confirmcore:jvmTest` and `:kusi:calmhome:testDebugUnitTest` |
+
+New and changed kusi modules: `:kusi:confirmcore` (new: `KusiConfirmDetails`, `KusiConfirmWarning`,
+`KusiConfirmBuilder`, moved unchanged from `:wear`), `:kusi:calmhome` (the flow: `model/insulin/`, `ui/insulin/`,
+`host/InsulinFlowDeps.kt`, `strings_calm_insulin.xml`, thin marked changes in `CalmActions`, `CalmHomeKeys`,
+`CalmHome`, `CalmHomeScreen`, `ThumbButtons`, `CalmHomeHost`, `CalmHomePlugin`, `CalmHomeState`, `CalmStateMapper`,
+`strings_calm_home.xml`; the 1610 low change in `InsulinAvailability`, `InWindowSheet`, `InsulinSheets`),
+`:kusi:widgets` (`WidgetLogic.bolusBlocks` added, `bolusBlock` unchanged). "Insulin opens" gains the sheet as its
+default choice; no new setting key.
 
 ---
 
@@ -514,13 +643,46 @@ imported again. That has not been checked on a device.)
 
 ---
 
-## 13. Nightscout: carbs uploaded as "Carb Correction" ⚠️ (in flight)
+<a name="nightscout-carbs"></a>
 
-Carbs of 12 g and more were uploaded as "Meal Bolus", like the bolus itself. Nightscout v3 derives a
-document's identifier from its date and event type, so carbs stamped at the same millisecond as their
-bolus could replace the insulin record. They now go up as "Carb Correction", and a carbs update no
-longer restates the event type. This matters for every follower or AAPSClient that reads treatments
-from Nightscout. Branch `kusi/4.0.0-r6-ns-bolus`, not merged.
+## 13. Nightscout: carbs uploaded as "Carb Correction" ⚠️ (4.x, from build 1611)
+
+AAPS uploads a bolus to Nightscout as "Meal Bolus" (an SMB as "Correction Bolus"). Upstream uploaded carbs
+of 12 g and more as "Meal Bolus" too. Nightscout v3 takes two treatments with the same time and the same
+event type for one document, and the second upload replaces the first. So when a bolus and its carbs had
+the same millisecond, the carbs replaced the insulin record in Nightscout. The AAPS database always had
+both, and the loop was not affected.
+
+When it happened: a dose that is only recorded together with carbs (a pen dose, or the treatment dialog
+while no pod is running or the running mode allows no bolus), and every bolus with carbs on the virtual
+pump. With Omnipod DASH a normal bolus
+is stamped when its pod command starts, after its carbs, so it was not seen there. Everything that reads
+treatments from Nightscout (followers, AAPSClient, reports) was missing that insulin.
+
+What changes:
+
+- Carbs are always uploaded as "Carb Correction", whatever the amount, so a carbs document never has the
+  event type of a bolus. Hook `// KUSI: ns-bolus` in `CA.toNSCarbs()`
+  (`plugins/sync/.../nsclientV3/extensions/CarbsExtension.kt`).
+- An update of carbs that are already in Nightscout no longer states the event type. Nightscout refuses an
+  update that changes it (400), and the sync moves on, so the edit of carbs that 3.4 or an earlier 4.x build
+  uploaded as "Meal Bolus" would never arrive. Hook `// KUSI: ns-bolus` in
+  `NSAndroidClientImpl.updateTreatment` (`core/nssdk`).
+
+What stays: the bolus upload, the carbs amount, time and duration, everything stored in the app, every
+dose. Carbs of 12 g and more entered from now on are listed as "Carb Correction" in Nightscout; older ones
+keep their label. Reading from Nightscout goes by content (insulin or carbs), not by label. The xDrip
+broadcast keeps the upstream label.
+
+Left as it is: two carbs entries in the same millisecond (meal carbs plus eCarbs with delay 0 and carb time
+0) now share their label, and Nightscout keeps one of them. That loses carbs in Nightscout, never insulin,
+and not in the app. Doses that collided before this change keep a single Nightscout record for their two
+app records; the missing insulin is not uploaded again.
+
+Review: [DOSING_REVIEW_R6.md](DOSING_REVIEW_R6.md) (the change) and
+[DOSING_REVIEW_R8_ns_carbs.md](DOSING_REVIEW_R8_ns_carbs.md) (the port onto 4.x). Tests:
+`KusiBolusCarbsNsCollisionTest` and `KusiRecordOnlyCarbsNsTest` (`:plugins:sync`),
+`KusiCarbsUpdateEventTypeTest` (`:core:nssdk`).
 
 ---
 
@@ -601,12 +763,59 @@ shows up. So this mod does not make the port identical to AutoISF 3.2.1.
 - **Lock-screen widget** placement is specific to Samsung Good Lock LockStar.
 - **Calm home** is fitted and checked for one phone size (384 dp wide, 745 to 776 dp tall) and at 360 dp width.
   Other screen sizes are untested.
-- **Widget quick bolus** on 4.x has not been tested on a device and is off.
+- **Widget quick bolus** on 4.x has not been tested on a device; it is off and stays off (owner, 30 Nov 2026).
 - **Language:** the texts this mod adds exist in English and German only; other languages fall back
   to English. This mod adds German for the stock AAPS 4 watch strings that the port had none for.
 - **DASH and daylight saving:** see section 8.
 - **NSClient wake lock:** see section 9.
 - **Version check off:** inherited from the port. There is no notice when a newer build exists.
+
+---
+
+## Builds
+
+The 4.x builds that go onto the maintainer's phone and watch, newest first. Each one is a matched phone and watch pair
+with one versionCode. The sections above describe what this branch has now.
+
+### Build 1611 (r16)
+
+The pair after 1609. Calm home 1610 was built and reviewed, but not installed on its own; it ships here, together with
+the work below. Dosing review: [DOSING_REVIEW_R9_r16_integration.md](DOSING_REVIEW_R9_r16_integration.md) (ship, no
+veto; installed only with the owner's go).
+
+- **Calm home 1610, and the Calm home changes made in r16** (display only): the facts are two small pills that light up on tap and grow a card over the screen
+  (the last bolus, the split, active carbs; a temp target's source and end), and the height they free goes to the
+  curve. A warning row can be swiped away, or hidden with its OK or TalkBack's "Hide", and comes back when it matters:
+  a LOW after 15 minutes at most, sooner on a further fall of 9 mg/dL, an urgent low, lost data or 5 g more carbs
+  asked; carbs entered keep it hidden. The loop not running, the pump or pod not reached, a pod fault and a running
+  bolus cannot be swiped away, and from r16 neither can URGENT LOW (also as "Last reading was low" from an old reading
+  under 54 mg/dL; owner decision and dosing review R9-2). Also from r16: Orbit's name in the Design setting is "a ring
+  with satellites, like the watch". See [Calm home](#calm-home-4x).
+- **A low warns, it never locks, on every screen** ⚠️ (owner, 30 Nov 2026): Calm home's Insulin button and menu, the
+  insulin sheet with its quick amounts, the home widget's calculator pill and the watch's quick-bolus picker open
+  with a red warning in a LOW or URGENT LOW. A low that falls fast stays locked on the watch and turns the sheet's
+  quick amounts off; an old low stays old data; every other lock is unchanged. Reviews:
+  [DOSING_REVIEW_R8_no_low_lock.md](DOSING_REVIEW_R8_no_low_lock.md) and round 9.
+- **The phone insulin flow** ⚠️: "Insulin opens" now defaults to Calm home's insulin sheet: carbs first with the stock
+  calculator live, quick amounts 0,5 and 1,0 U, Own amount, a pen dose (record only; above max bolus with a second
+  hold), one confirm with AAPS's own lines and a hold. See [the insulin flow](#insulin-flow) and
+  [DOSING_REVIEW_R8_insulin_flow.md](DOSING_REVIEW_R8_insulin_flow.md).
+- **Lock widget** (display only): the loop line is amber from 6 and red from 15 minutes (it was 15 / 30); German small
+  slots keep the time after "KEINE DATEN". See [Lock-screen widget](#lock-screen-widget-4x).
+- **Nightscout carbs** ⚠️: carbs go up as "Carb Correction", so a dose that is only recorded together with carbs (a
+  pen dose with carbs, the treatment dialog without a running pod) keeps its insulin in Nightscout. See
+  [section 13](#nightscout-carbs) and [DOSING_REVIEW_R8_ns_carbs.md](DOSING_REVIEW_R8_ns_carbs.md).
+- **The public 1609 commits**: the CI fix (preferences snapshot, graph-test isolation), the hero render test, and
+  What-If AutoISF with its README. Their app code is the same as the installed 1609.
+- The home widget's quick bolus stays off (owner, 30 Nov 2026).
+- No dosing math, SMB or AutoISF logic, limit or loop timing changed: `checkDosingEquivalence` finds the same dosing
+  code as the installed 1609.
+
+### Build 1609 and before
+
+Everything above that build 1611 did not add: Calm home from its first build to Orbit with satellites and the fixes
+from the phone (1609), the widgets, the watch faces, the loop timing and the other sections. The Calm home steps are in
+its [design and build plan](docs/kusi/calm-home/DESIGN_AND_PLAN.md), §11.
 
 ---
 
@@ -617,7 +826,6 @@ Work branches that are not merged into this branch. The list will change.
 | Branch | What | |
 |---|---|---|
 | `kusi/4.0.0-r4-loop-before-graph` | Loop right after IOB/COB; graph-only work only while someone looks | ⚠️ |
-| `kusi/4.0.0-r6-ns-bolus` | Carbs uploaded to Nightscout as "Carb Correction" | ⚠️ |
 | `kusi/4.0.0-r2-real-replay` | Replay of logged 3.4 loop runs (test only; reads data from outside the repo) | |
 
 ---
