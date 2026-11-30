@@ -136,14 +136,15 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 
 - **Before:** The stock overview has one look.
 - **Now:** Four looks for the same screen. Family is a lit number on black. Halo borrows the watch face's ring,
-  with the arrow well under the digits. Glass is one frosted card. Values, words, alarms and controls are the same
-  in all four, and a change shows at once.
+  with the arrow well under the digits. Glass is one frosted card. The alarms, warnings, rows and the paths of the
+  controls are the same in all four (Orbit adds its balls as shortcuts to the same paths and says IOB), and a change
+  shows at once.
 - **Orbit, like the watch:** one ring, as on the Orbit watch face, with the number, its change and age, and the
   3-hour curve inside it. Four balls sit on the ring: carbs and basal (what the pump delivers now) at the top, active
   insulin over Insulin and the target over Target. While a temp target runs, the target ball turns violet and says
   TT. A low closes the ring and the balls turn into quiet wells; no ball takes a warning colour, and a value AAPS
   does not know yet shows "–", never "0". A tap on insulin, basal or the target opens the IOB split, the loop status
-  or the Target sheet. Under an URGENT banner or in an urgent low, the balls move into a row with the curve below.
+  or the Target button's action (the Target sheet, or Change or end while a temp target runs). Under an URGENT banner or in an urgent low, the balls move into a row with the curve below.
   The foot line under the ring, "IOB 1,25 U · Last bolus 1,0 U · 42 min", keeps active insulin right above Insulin.
 - **Setting:** Settings → Calm home → **Design**. Default: Family. The setting still names Orbit "a lit lens rim",
   from its first look.

@@ -1220,8 +1220,9 @@ banner, the context row (on the shared opaque base), the loop line, the safety s
 
 Under an URGENT banner each calm device steps back first (Halo's compact ring, Glass's compact card, Orbit's compact
 form with its disc row, then the compact number); LOW, URGENT LOW and the old-data forms are safety shapes and stay.
-Halo's and Orbit's LOW and URGENT LOW give way to Family's tile or block (the same safety shape, at Family's size)
-when the ring would draw the digits smaller than Family's (§11.14). No design can change a safety tone
+Halo's LOW and URGENT LOW, and Orbit's LOW where its ring does not fit (R under 120 or the curve under its full size),
+give way to Family's tile or block (the same safety shape, at Family's size) (§11.14); Orbit's URGENT LOW always shows
+Family's block (§11.15). No design can change a safety tone
 (`CalmStyle.colorsFor`, `CalmStyleTest`).
 
 ### 11.13 Carbs needed: OK, and the panel nits (29 Nov)
@@ -1450,7 +1451,7 @@ top, **IOB** over Insulin and **TARGET** over Target, which turns violet and say
 They are lit only with the number; in a LOW the ring closes and every ball becomes a quiet dark well with its value in
 text; no ball ever takes a safety tone, and a value AAPS does not know yet is "–", never "0". URGENT LOW, an URGENT
 banner or a screen without room give the compact form: line 1, a row of four balls, the curve. A tap on IOB opens the
-IOB split, on BASAL the Loop sheet, on TARGET the Target sheet; COB has none. The foot line "IOB 1,25 U · Last bolus
+IOB split, on BASAL the Loop sheet, on TARGET the Target button's action (the Target sheet, or Change or end while a TT runs); COB has none. The foot line "IOB 1,25 U · Last bolus
 1,0 U · 42 min" keeps active insulin and the last bolus directly above Insulin (§7). It differs from the watch on
 purpose: the Loop stays in the status row (no LOOP ball), IOB and TARGET sit over the buttons they belong to, TARGET is
 always there, and there is no bolus ball. The arrow sits beside the number; the watch leads its delta row with it.

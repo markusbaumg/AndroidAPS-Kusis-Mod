@@ -66,8 +66,8 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   carbs, basal (what the pump delivers now), active insulin over Insulin and the target over Target, violet "TT"
   while a temp target runs; a foot line "IOB 1,25 U · Last bolus …" above Insulin; outline pills). A design owns only
   the look: the background, the shape around the number, the curve's style and the material of the buttons and chips.
-  The state, every word, the alarms, the banner, the rows, the place and action of every control, the sheets and the
-  safety colours are shared. A change shows at once, without a restart.
+  The state, the alarms, the banner, the rows, the place and action of every control, the sheets and the safety colours
+  are shared (Orbit's balls are extra taps onto the same paths; its foot line and captions say IOB). A change shows at once, without a restart.
 - **Lows in every design:** an outlined tile for LOW and a filled block for URGENT LOW in Family and Glass; in Halo
   and Orbit the ring closes for LOW (Orbit's balls turn into quiet wells; no ball ever takes a safety colour). For
   URGENT LOW Halo's ring fills, and Orbit always shows Family's block with its balls in a row. Where a ring would draw

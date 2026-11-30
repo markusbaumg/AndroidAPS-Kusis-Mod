@@ -7,7 +7,7 @@ run. Reported but not asserted: the "at the max" columns of section 1, the mean 
 the two sweeps in section 5. Rerun from the worktree:
 
 ```
-/Users/markus/dev/autoisf4-wt/gradle-locked.sh :kusi:replay:testAndroidHostTest
+./gradlew :kusi:replay:testAndroidHostTest
 ```
 
 The raw tables land in `kusi/replay/build/replay-results/` (per-reading CSVs in `steps/`).

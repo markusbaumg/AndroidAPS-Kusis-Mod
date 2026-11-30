@@ -460,7 +460,7 @@ A priming bolus (`BS.Type.PRIMING`) skips that floor, but Dash has no Fill/Prime
 comparison above against a frozen copy of the two old lines, the 0.001 U sweep through `Round.floorTo`, the off-grid
 band, the 1.14 detail, 16.15 as 323 pulses).
 
-| run (`/Users/markus/dev/autoisf4-wt/gradle-locked.sh`) | code | result |
+| run (a local wrapper that runs one Gradle build at a time) | code | result |
 |---|---|---|
 | `:pump:omnipod:dash:testDebugUnitTest --tests '*ProgramBolusCommandTest' --tests '*KusiProgramBolusPulsesTest'` | old builder, new tests | **6 of 11 fail as intended**: upstream `everyStepOf005UpTo30UIsTaken`; kusi `sixteenPointFifteenIsSentAs323Pulses`, `everyStepIsTakenWithItsOwnPulseCount`, `everyAmountFlooredToThePumpStepIsTaken`, `everyStepTheOldCodeTookGetsTheSamePulsesAndTheSameCommand` (it builds 16.15 U as the reference of 323 pulses), `offTheGridTheAcceptedBandMovesByHalfAThousandth`. The 3 kusi tests that hold on both sides pass: `theFrozenCopyIsTheOldBuilderOnTheGrid` (the frozen copy and the old builder give the same pulses for all 3450 amounts the old builder took), `theOldCodeRefusedOnlySixteenPointFifteenOfTheStepsTheDriverForms`, `aStepTheOldCodeKeptOneHundredthLowStillHadItsPulses`. |
 | `:pump:omnipod:dash:testDebugUnitTest :pump:omnipod:common:testDebugUnitTest` | fixed | dash 137 tests, 0 failed (127 before + 2 upstream + 8 kusi); common 78, 0 failed |

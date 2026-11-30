@@ -168,7 +168,7 @@ Not changed, with the reason:
 These mock-ups were not re-tested. The built screens went back to the panel later: one round failed because a tester
 misread a critical state; the fixed build passed at 7.57 out of 10. The four designs of the final build then passed
 with a mean confidence of 7.7 (Family), 7.9 (Halo), 7.7 (Glass) and 7.9 (Orbit), with no critical misreading.
-After Orbit became like the watch (build 1609), the panel gave Orbit 8.2, Halo 7.9, Family 7.7 and Glass 7.7, again
+After Orbit became like the watch (build 1609), a five-persona round of the panel gave Orbit 8.2, Halo 7.9, Family 7.7 and Glass 7.7, again
 with no critical misreading ([design plan §11.17](calm-home/DESIGN_AND_PLAN.md#1117-build-1609-30-nov-from-the-phone-back-to-the-design)).
 
 </details>

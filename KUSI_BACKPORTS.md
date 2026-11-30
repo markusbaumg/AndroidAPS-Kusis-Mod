@@ -198,7 +198,7 @@ SMS bolus already were in 3.4.
 
 ## 5. Tests run
 
-Through `/Users/markus/dev/autoisf4-wt/gradle-locked.sh`, JDK 21 (Temurin 21.0.13.1), 26 Nov 2026. Counts are read
+Through a local wrapper that runs one Gradle build at a time, JDK 21 (Temurin 21.0.13.1), 26 Nov 2026. Counts are read
 from the JUnit XML files of each task, checked to be from that run (file times).
 
 Two rounds. **Round 2** (after the review, code head 3ca4cbae37) ran every module whose code or tests changed in that

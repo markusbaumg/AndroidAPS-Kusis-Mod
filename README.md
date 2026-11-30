@@ -67,8 +67,9 @@ by default), then **Design**: Family (the default), Halo, Glass or Orbit.
   is and how long the pod and the sensor have left. The number and a quiet 3-hour curve fill the
   middle. **Insulin** and **Target** sit in the thumb zone and never move.
 - **Four designs, one meaning.** Each has its own background, number, curve and buttons; Halo and
-  Orbit borrow the look of the watch faces of the same name. The values, words, alarms and controls
-  are the same in all four. In a low, Halo's and Orbit's rings close. In an urgent low, Halo's ring
+  Orbit borrow the look of the watch faces of the same name. The alarms, warnings, rows and the paths
+  of the controls are the same in all four; Orbit adds its balls as shortcuts to the same paths and
+  says IOB, as the watch does. In a low, Halo's and Orbit's rings close. In an urgent low, Halo's ring
   fills and Orbit shows Family's block; where a ring would make the number smaller, Family's tile or
   block takes its place.
 - **Orbit, like the watch.** Orbit is one ring, as on the Orbit watch face, with the number, its
@@ -76,7 +77,8 @@ by default), then **Design**: Family (the default), Halo, Glass or Orbit.
   the pump delivers now) at the top, active insulin over **Insulin** and the target over **Target**;
   while a temp target runs, the target ball turns violet and says TT. A low closes the ring and the
   balls turn into quiet wells; no ball ever takes a warning colour. A tap on insulin, basal or the
-  target opens what it belongs to: the IOB split, the loop status or the Target sheet.
+  target opens what it belongs to: the IOB split, the loop status or the Target button's action (the
+  Target sheet, or Change or end while a temp target runs).
 - **Insulin ends in the stock AAPS dialogs.** By default it opens a small menu, Calculator or Any
   amount; the setting **Insulin opens** can go straight to either. Both are the stock AAPS calculator
   and insulin dialog, with their own checks, protection and confirm. Target and pause also end in the
@@ -336,7 +338,7 @@ error, and scores confidence, ease and calm. For Calm home, 26 of their findings
 ([the panel and its changes](docs/kusi/design-record.md#fifteen-simulated-testers)). The builds went
 back to the panel too: one round failed because a tester misread a critical state; the fixed build
 passed at 7.57 out of 10. The four designs then passed with a mean confidence of 7.7 to 7.9 each
-and no critical misreading, and Orbit with 8.2 once it looked like the watch.
+and no critical misreading, and Orbit 8.2 in a five-persona round once it looked like the watch.
 
 <img src="docs/kusi/img/persona-panel.webp" width="100%"
      alt="Fifteen simulated test personas (AI, not real people), each with first name, age, role, what they look for, and their confidence, ease and calm scores">
