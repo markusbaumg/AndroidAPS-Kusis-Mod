@@ -4,6 +4,9 @@ The images in [`docs/kusi/img`](../img) are made in two steps. First the app's r
 widgets, the watch faces and the watch confirm screen off-device, with [Robolectric](https://robolectric.org/)
 (Android's framework code running on a computer). Then small Python scripts put those renders on one shared stage:
 wallpapers, device frames, captions and callouts. Nothing in the images comes from a phone, a watch or an emulator.
+Calm home is shown like a phone screenshot: each render sits on a drawn phone screen with a generic status bar (a
+clock, signal, wi-fi and battery; no names, no apps, no carrier) and the gesture pill or the three navigation
+buttons below; the app's own pixels are not changed.
 
 **All data is synthetic.** Every value comes from the story below and is set explicitly in the render code; the
 profile is called "Default". The render tests reuse no fixture of the other tests. Calm home has its own render test
@@ -44,9 +47,9 @@ always show a decimal comma. The watch shows numbers as the phone formats them: 
 | [`tools/kstyle.py`](tools/kstyle.py) | The shared look: stage, type (Roboto), meaning colours, phone and watch frames, footnote, WebP output without metadata and under 400 KB |
 | [`tools/a_widgets.py`](tools/a_widgets.py) | Home widget and lock-screen widget images |
 | [`tools/b_watch.py`](tools/b_watch.py) | Watch faces, always-on, language, bolus flow, guards, confirm screen, concept to final |
-| [`tools/calm_home_images.py`](tools/calm_home_images.py) | Calm home: the four designs lit and unlit (`calm-home-designs.webp`) and the states that are never hidden (`calm-home-safety.webp`), from the renders of its real screens |
+| [`tools/calm_home_images.py`](tools/calm_home_images.py) | Calm home, from the renders of its real screens: the hero with the four designs (`hero.webp`), the light rule and the "Carbs needed" OK (`calm-home-lit.webp`), the states that are never hidden (`calm-home-safety.webp`), and night, light and German at font size 1.3 (`calm-home-variants.webp`) |
 | [`tools/c_process.py`](tools/c_process.py) | The design-process figures: process, personas, judge scores |
-| [`tools/z_hero.py`](tools/z_hero.py) | The hero at the top of the README |
+| [`tools/z_hero.py`](tools/z_hero.py) | The hero at the top of the README alone (`calm_home_images.py --only hero`) |
 
 The render code is test-only and is skipped unless its output variable is set, so normal test runs do not change:
 
@@ -78,11 +81,13 @@ JAVA_TOOL_OPTIONS=--add-opens=java.base/java.nio=ALL-UNNAMED WATCHFACE_RENDER_OU
 python3 -I docs/kusi/showcase/tools/a_widgets.py $RAW/A docs/kusi/img
 python3 -I docs/kusi/showcase/tools/b_watch.py $RAW/B docs/kusi/img
 python3 -I docs/kusi/showcase/tools/c_process.py $RAW/C docs/kusi/img
-python3 -I docs/kusi/showcase/tools/z_hero.py $RAW docs/kusi/img
 ```
 
-Calm home renders into the repository, and its script reads them from there (add `--stamp "…"` for a visible draft
-note, `--unlit`, `--safety` or `--dirs` to pick other frames or folders; `--help` lists them):
+Calm home renders into the repository, and one command rebuilds every Calm home image of the README from there, the
+hero included: `hero.webp`, `calm-home-lit.webp`, `calm-home-safety.webp` and `calm-home-variants.webp`. Run it
+again whenever the renders change, for example after a design change (add `--stamp "…"` for a visible draft note;
+`--only`, `--hero`, `--lit`, `--safety`, `--variants` or `--dirs` pick other images, frames or folders; `--help`
+lists them). Its captions repeat a few words and values of the renders: read them again when the fixtures change.
 
 ```sh
 ./gradlew :kusi:calmhome:testDebugUnitTest --tests '*CalmRedesignRenderTest*' \

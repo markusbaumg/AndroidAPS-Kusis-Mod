@@ -5,9 +5,9 @@
 RAW   raw folder of this batch (outside the repository; not read by C3 to C5, kept for the shared call shape)
 OUT   docs/kusi/img
 
-Calm home's own images (calm-home-designs.webp, calm-home-safety.webp) are made by calm_home_images.py from the
-renders of the real screens. The two Calm home figures this script made from the HTML design mock-ups (C1, C2) are
-gone with them.
+Calm home's own images (the hero, calm-home-lit.webp, calm-home-safety.webp, calm-home-variants.webp) are made by
+calm_home_images.py from the renders of the real screens. The two Calm home figures this script made from the HTML
+design mock-ups (C1, C2) are gone with them.
 
 Every figure in C3 to C5 comes from the Calm home design record (docs/kusi/calm-home/DESIGN_AND_PLAN.md, sections 3,
 8 and 9, summarised in docs/kusi/design-record.md) or from the widget audits in KUSI_PATCHES.md. Nothing is invented.

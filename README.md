@@ -1,22 +1,27 @@
 <h1 align="center">AndroidAPS · Kusi's Mod</h1>
 
-<p align="center"><b>My personal take on how AAPS could look.</b></p>
+<p align="center"><b>Calm home: a start screen for AAPS that shows what you need in one second.</b><br>
+My personal take on how AAPS could look.</p>
 
 <p align="center"><a href="https://github.com/markusbaumg/AndroidAPS-Kusis-Mod/actions/workflows/kusi-ci.yml"><img src="https://github.com/markusbaumg/AndroidAPS-Kusis-Mod/actions/workflows/kusi-ci.yml/badge.svg?branch=feature/kusi/4.0.0" alt="Kusi CI"></a></p>
 
 <p align="center">
-An unofficial mod of AndroidAPS 4.0.0 with AutoISF 3.2.1, designed screen by screen: an optional calm
-start screen, a glass home widget, a lock-screen widget, three native watch faces and a watch bolus flow
-that shows what a dose will do. Underneath, the loop runs on every 1-minute reading.
-</p>
-
-<p align="center">
   <img src="docs/kusi/img/hero.webp" width="100%"
-       alt="The AAPS kusi home widget on a phone next to the Halo, Glass and Orbit watch faces, all showing the same calm moment: 6,4 and steady, +0,1, IOB 1,25 U, loop 1 minute ago">
+       alt="Calm home on four phones, one per design, all at the same synthetic moment, 14:32: glucose 7,1, steady and in range, the number lit in pale mint. Family, the lit number: a bare number on black. Halo, the watch ring: the number inside a teal-to-blue ring. Glass, a frosted card: the number and the 3-hour curve in one frosted card on a soft aurora. Orbit, a lit lens rim: thin digits in a round lens. Every screen has the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, the curve, active insulin 1,25 U and target 5,5, the Insulin and Target buttons, and Full AAPS and More at the bottom">
 </p>
 
 <p align="center">
-  <a href="#the-showcase">Showcase</a> ·
+An unofficial mod of AndroidAPS 4.0.0 with AutoISF 3.2.1, designed screen by screen. It leads with
+<b>Calm home</b>, an optional start screen in four designs: one number that glows only while all is
+well, a quiet curve, and Insulin and Target under your thumb. Around it: a glass home widget, a
+lock-screen widget, three native watch faces and a watch bolus flow that shows what a dose will do.
+Underneath, the loop runs on every 1-minute reading.
+</p>
+
+<p align="center">
+  <a href="#calm-home">Calm home</a> ·
+  <a href="#home-widget-aaps-kusi">Widgets</a> ·
+  <a href="#watch-faces-halo-glass-and-orbit">Watch</a> ·
   <a href="#how-it-is-designed">How it is designed</a> ·
   <a href="#under-the-hood">Under the hood</a> ·
   <a href="#safety-notice">Safety</a> ·
@@ -25,7 +30,8 @@ that shows what a dose will do. Underneath, the loop runs on every 1-minute read
 </p>
 
 <p align="center"><sub>Every image on this page uses synthetic data. Calm home, the widgets and the watch
-faces are rendered from their real code (<a href="docs/kusi/showcase/README.md">how</a>).</sub></p>
+faces are rendered from their real code; the device frames and status bars around them are drawn, and no
+image is a screenshot of a real phone or watch (<a href="docs/kusi/showcase/README.md">how</a>).</sub></p>
 
 > [!CAUTION]
 > **This is an unofficial personal build. It is not a medical device, and it can dose insulin.**
@@ -44,39 +50,42 @@ carries a word or a shape.
 
 ### Calm home
 
-<img src="docs/kusi/img/calm-home-designs.webp" width="100%"
-     alt="Calm home in its four designs side by side: Family, a bare number on black; Halo, the number inside a watch-style ring; Glass, the number and the curve in one frosted card on a soft aurora; Orbit, thin digits in a lens with a lit rim. Top row lit: 7,1, fresh, in range and steady, in pale-mint digits with a soft glow. Bottom row unlit: 5,0 falling while AAPS asks for 7 g of carbs, with an amber Carbs needed row offering OK and Carbs eaten. Every screen has the status row across the top, a 3-hour curve, active insulin and the target, the Insulin and Target buttons, and Full AAPS bottom left and More bottom right">
-
 An optional start screen for the phone, for the moments when you only want to know that all is well,
-or give insulin without hunting for it. It started from one sentence: *"A very good AAPS with minimal
-information, like we did for the watch."* It is **off by default**: switch it on under Settings →
-Calm home → **Show Calm home**.
+or give insulin without hunting for it.
+
+**Switch it on, pick a design** (the four at the top): Settings → Calm home → **Show Calm home** (off
+by default), then **Design**: Family (the default), Halo, Glass or Orbit.
 
 - **Read at the top, act at the bottom.** A status row across the top says how old the last loop run
   is and how long the pod and the sensor have left. The number and a quiet 3-hour curve fill the
   middle. **Insulin** and **Target** sit in the thumb zone and never move.
-- **Four designs, one meaning.** **Family**, a lit number on black; **Halo**, the ring of the Halo
-  watch face around the number; **Glass**, the number and the curve in one frosted card on a soft
-  aurora; **Orbit**, thin digits in a lens whose rim catches the light. You pick one under Calm home →
-  Design. Each has its own background, number, curve and buttons; the values, words, alarms and
-  controls are the same in all four. In a low, Halo's ring and Orbit's rim close, in an urgent low
-  they fill; where a ring would make the number smaller, Family's tile or block takes its place.
-- **Lit only when all is well.** The number glows only while the reading is fresh, in range, and
-  nothing about glucose, the loop or the pump needs attention; anything of that kind puts the light
-  out. Reminders such as an amber reservoir or sensor-life warning, unread notes or a running temp
-  target leave it lit. The light only goes out; it never hides a word, a shape or a button.
-- **Insulin opens only the stock AAPS dialogs:** the calculator or the insulin dialog, with their own
-  checks, protection and confirm. Target and pause also end in the existing AAPS paths. Calm home has
-  no dosing code of its own; the only pump command it gives directly is Stop on a running bolus.
+- **Four designs, one meaning.** Each has its own background, number, curve and buttons; Halo and
+  Orbit borrow the look of the watch faces of the same name. The values, words, alarms and controls
+  are the same in all four. In a low, Halo's ring and Orbit's rim close, in an urgent low they fill;
+  where a ring would make the number smaller, Family's tile or block takes its place.
+- **Insulin ends in the stock AAPS dialogs.** By default it opens a small menu, Calculator or Any
+  amount; the setting **Insulin opens** can go straight to either. Both are the stock AAPS calculator
+  and insulin dialog, with their own checks, protection and confirm. Target and pause also end in the
+  existing AAPS paths. Calm home has no dosing code of its own; the only pump command it gives directly
+  is Stop on a running bolus.
 - **Full AAPS is one tap away,** bottom left, with **More** as its twin bottom right. An open sheet
   covers both; Back or Cancel closes it. Everything else is one level away, behind More or a tap on
   the thing it belongs to.
-- **"Carbs needed" has an OK.** When AAPS asks for carbs, the row offers **Carbs eaten** and **OK**.
-  OK hides the row for up to 30 minutes. It ends sooner when AAPS asks for 5 g more, AAPS stops
-  asking, new carbs are entered, or glucose goes low, even a low that came and went while the app was
-  in the background. An OK that ended does not come back. OK also clears AAPS's own "Carbs required"
-  note, as a dismiss in its notification list does; the loop posts it again on its next run. A LOW
-  row never has an OK, and the number stays unlit while AAPS asks.
+
+<img src="docs/kusi/img/calm-home-lit.webp" width="100%"
+     alt="Calm home in the Halo design on four phones. Lit, all is well: 7,1 steady inside a teal-to-blue ring, the digits pale mint with a soft glow. Unlit, AAPS asks for carbs: 5,0 falling in white digits inside a grey ring, with an amber Carbs needed row, AAPS: 7 g carbs needed, and the buttons OK and Carbs eaten. An arrow marked OK leads to the same screen without the row, still unlit. An arrow marked later leads to AAPS asking for 15 g: the Carbs needed row is back, with its OK">
+
+**Lit only when all is well.** The number glows only while the reading is fresh, in range, and nothing
+about glucose, the loop or the pump needs attention; anything of that kind puts the light out.
+Reminders such as an amber reservoir or sensor-life warning, unread notes or a running temp target
+leave it lit. The light only goes out; it never hides a word, a shape or a button.
+
+**"Carbs needed" has an OK.** When AAPS asks for carbs, the row offers **Carbs eaten** and **OK**. OK
+hides the row for up to 30 minutes. It ends sooner when AAPS asks for 5 g more, AAPS stops asking, new
+carbs are entered, or glucose goes low, even a low that came and went while the app was in the
+background. An OK that ended does not come back. OK also clears AAPS's own "Carbs required" note, as a
+dismiss in its notification list does; the loop posts it again on its next run. A LOW row never has an
+OK, and the number stays unlit while AAPS asks.
 
 <img src="docs/kusi/img/calm-home-safety.webp" width="100%"
      alt="Four Calm home screens, one per design, where trouble stays on screen: in Halo an urgent low of 2,9 at night as a filled red disc inside the closed ring with the words URGENT LOW, a Carbs eaten row and Insulin locked; in Orbit no glucose for 20 minutes, the old 7,1 struck through in grey inside a dashed rim with NO DATA, and the temp basal the pump still runs; in Glass a red pod fault banner saying insulin stopped, with Change the pod, Record pen dose and both buttons locked; and in Family the loop not running for 16 minutes, with the temp basal it left running and Check loop">
@@ -86,9 +95,19 @@ never by colour alone), old or missing glucose, a pod fault, a loop that stopped
 a running bolus with Stop stay on the screen in every design, with what the pump delivers right now.
 They cannot be configured away, and AAPS's own alarms and sounds work exactly as before.
 
+<img src="docs/kusi/img/calm-home-variants.webp" width="100%"
+     alt="Four Calm home screens. Glass at night, 03:12: the same 7,1 on a black field, with a dim card and dimmer digits. Glass in the light palette: dark digits on a pale card over a soft pastel aurora. Orbit in German at font size 1.3 with three navigation buttons: 7,1 lit in pale mint inside a round lens with a thin rim and a green dot on it, the status row 1 Min., 1T 4h übrig and 9T übrig, Aktives Insulin 1,25 U, Ziel 5,5, and the buttons Insulin, Ziel, AAPS and Mehr. Family in German at font size 1.3: a red Pod-Fehler banner saying Insulin gestoppt, the number 8,4, a Pod wechseln row with Pen-Dosis erfassen and Pod öffnen, and both buttons locked">
+
+**Night, light and German.** Calm home follows AAPS's light or dark theme. From 22:00 to 07:00 a dark
+screen turns to the night palette, a black field with dimmer ink; with **Dark at night** (on by
+default) also when AAPS is light. In German at font size 1.3 it still fits the smallest frame (745 dp,
+three-button navigation), with nothing cut ([render audits](#the-process)).
+
 **A view on the side.** Calm home lives in its own module, with thin hooks where AAPS draws its
 overview and lists its settings; switched off, AAPS shows exactly the stock overview. The
-[design and build plan](docs/kusi/calm-home/DESIGN_AND_PLAN.md) has every state and every rule.
+[design and build plan](docs/kusi/calm-home/DESIGN_AND_PLAN.md) has every state and every rule; a
+[contact sheet](docs/kusi/calm-home/renders/redesign/COMPARE.png) shows ten states side by side in all
+four designs, and [every render](docs/kusi/calm-home/renders/redesign) is in the repository.
 
 ### Home widget "AAPS kusi"
 

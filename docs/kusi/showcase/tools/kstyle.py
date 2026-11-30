@@ -278,6 +278,24 @@ def gesture_pill(screen, ink=False):
     return screen
 
 
+def nav_buttons(screen, bar_h, ink=False):
+    """Three-button navigation (back, home, recents) as plain outlines, centred in the bottom `bar_h` pixels."""
+    ss = 3
+    k = screen.width / 1080
+    c = (27, 34, 48, 200) if ink else (255, 255, 255, 205)
+    w, h = screen.width, int(round(bar_h))
+    layer = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    cy, s, lw = h / 2 * ss, 19 * k * ss, max(2, int(round(4.5 * k * ss)))
+    bx, hx, rx = w * 0.27 * ss, w * 0.5 * ss, w * 0.73 * ss
+    d.polygon([(bx - s * 0.80, cy), (bx + s * 0.75, cy - s), (bx + s * 0.75, cy + s)], outline=c, width=lw)
+    d.ellipse((hx - s, cy - s, hx + s, cy + s), outline=c, width=lw)
+    d.rounded_rectangle((rx - s * 0.85, cy - s * 0.85, rx + s * 0.85, cy + s * 0.85), 4 * k * ss,
+                        outline=c, width=lw)
+    screen.alpha_composite(layer.resize((w, h), Image.LANCZOS), (0, screen.height - h))
+    return screen
+
+
 # ------------------------------------------------------------------------------------------------ watch
 
 def watch(face, diameter, straps=True):
@@ -326,9 +344,9 @@ def watch(face, diameter, straps=True):
 
 # ------------------------------------------------------------------------------------------------ output
 
-def save_webp(img, path, max_kb=400, lossless_ok=False):
-    """WebP without metadata. Lossy from quality 90 down until it fits max_kb; with lossless_ok (charts, flat
-    graphics) a smaller lossless file wins. Prints the result. Fails loudly when nothing fits."""
+def save_webp(img, path, max_kb=400, lossless_ok=False, qualities=(90, 85, 80, 75, 70)):
+    """WebP without metadata. Lossy from the first of `qualities` down until it fits max_kb; with lossless_ok
+    (charts, flat graphics) a smaller lossless file wins. Prints the result. Fails loudly when nothing fits."""
     limit = max_kb * 1024
 
     def encode(**kw):
@@ -337,7 +355,7 @@ def save_webp(img, path, max_kb=400, lossless_ok=False):
         return b.getvalue()
 
     best = None
-    for q in (90, 85, 80, 75, 70):       # the highest quality that fits
+    for q in qualities:                  # the highest quality that fits
         data = encode(quality=q)
         if len(data) <= limit:
             best = data
@@ -347,7 +365,7 @@ def save_webp(img, path, max_kb=400, lossless_ok=False):
         if len(data) <= limit and (best is None or len(data) <= len(best)):
             best = data
     if best is None:
-        raise SystemExit(f"{path}: over {max_kb} KB even at quality 70, make the image smaller")
+        raise SystemExit(f"{path}: over {max_kb} KB even at quality {qualities[-1]}, make the image smaller")
     with open(path, "wb") as fh:
         fh.write(best)
     print(f"{path}: {img.width} x {img.height}, {len(best) // 1024} KB")

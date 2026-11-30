@@ -5,7 +5,6 @@
 <rawdir> holds the renders of ShowcaseRenderTest (KUSI_SHOWCASE_OUT) and the v1 re-render (v1_4x2_de.png);
 <outdir> is docs/kusi/img. Every widget pixel comes from those renders (the real widget code, synthetic data); this
 script only adds the stage, wallpapers, device frames, captions and callouts, with the shared style of kstyle.py.
-Also writes the raw hero screens hero_home_screen_en.png and hero_lock_screen_en.png into <rawdir>.
 """
 import json
 import os
@@ -242,7 +241,6 @@ def a1():
     H = 1000
     img = K.stage(W, H)
     left = home_screen(raw("home_en_S1_406x207_dusk.png"), "dusk")
-    left.save(os.path.join(RAW, "hero_home_screen_en.png"))
     right = home_screen(raw("home_de_S2_406x207_paper.png"), "paper")
     ph = 810
     y = (H - ph) // 2 - 6
@@ -455,7 +453,6 @@ def a6(m_slots):
     H = 1000
     img = K.stage(W, H)
     left = lock_screen(raw("lock_en_S1_192x99_dusk.png"), "dusk", "en")
-    left.save(os.path.join(RAW, "hero_lock_screen_en.png"))
     right = lock_screen(raw(f"lock_de_S3_{m_slots['S3']}_paper.png"), "paper", "de")
     ph = 810
     y = (H - ph) // 2 - 6
