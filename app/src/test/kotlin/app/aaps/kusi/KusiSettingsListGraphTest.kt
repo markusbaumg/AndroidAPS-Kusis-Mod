@@ -9,7 +9,6 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.keys.interfaces.VisibilityContext
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.search.SearchableItem
-import app.aaps.di.metro.testRoot
 import app.aaps.implementation.plugin.PluginStore
 import app.aaps.kusi.calmhome.CalmHomeBooleanKey
 import app.aaps.kusi.calmhome.CalmHomePlugin
@@ -19,6 +18,7 @@ import app.aaps.ui.search.SearchCategory
 import app.aaps.ui.search.SearchIndexBuilder
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.io.File
 
@@ -29,20 +29,34 @@ import java.io.File
  * The selection rule and the hook itself are tested in `:ui` (`app.aaps.ui.kusi.KusiSettingsListTest`); this test
  * feeds that rule every plugin this app registers, so a new plugin with a `kusi_` screen, or a stock screen that takes
  * one of the kusi keys, shows up here.
+ *
+ * The graph is a [KusiTestGraph], built on first use inside the test and closed after it, so this class neither depends
+ * on nor disturbs the other tests of its test JVM.
  */
 class KusiSettingsListGraphTest {
 
-    private val root = testRoot()
+    private val graph = lazy { KusiTestGraph() }
+    private val root get() = graph.value.root
 
-    /** Every plugin of a full APS build, in plugin order, as `MetroGraphs.allPlugins` merges them into PluginStore. */
-    private val plugins: List<PluginBase> =
+    @AfterEach
+    fun closeGraph() {
+        if (graph.isInitialized()) graph.value.close()
+    }
+
+    /**
+     * Every plugin of a full APS build, in plugin order, as `MetroGraphs.allPlugins` merges them into PluginStore. Put
+     * into the real PluginStore as soon as they are built: some plugins build their screens from the store's list.
+     */
+    private val plugins: List<PluginBase> by lazy {
         listOf(root.contributedPlugins, root.contributedApsPlugins, root.contributedPumpDriverPlugins, root.contributedNotNsClientPlugins)
             .flatMap { it.entries }
             .sortedBy { it.key }
             .map { it.value }
+            .also { root.pluginStore.plugins = it }
+    }
 
     /** The real PluginStore holding them, so getSpecificPluginsList is the app's own. */
-    private val activePlugin: PluginStore = root.pluginStore.also { it.plugins = plugins }
+    private val activePlugin: PluginStore by lazy { root.pluginStore.also { it.plugins = plugins } }
 
     private fun screenOf(plugin: PluginBase): PreferenceSubScreenDef? = plugin.getPreferenceScreenContent() as? PreferenceSubScreenDef
 
@@ -139,7 +153,9 @@ class KusiSettingsListGraphTest {
      * The graph's VisibilityContext, with the answers that need the active pump or APS fixed to a paired tube pump: no
      * pump or APS is elected in a plain graph, so the real ones would throw.
      */
-    private val tubePumpVisibility: VisibilityContext = object : VisibilityContext by root.visibilityContext {
+    private val tubePumpVisibility: VisibilityContext by lazy { tubePump(root.visibilityContext) }
+
+    private fun tubePump(graphVisibility: VisibilityContext): VisibilityContext = object : VisibilityContext by graphVisibility {
         override val isPatchPump = false
         override val isBatteryReplaceable = true
         override val isBatteryChangeLoggingEnabled = false

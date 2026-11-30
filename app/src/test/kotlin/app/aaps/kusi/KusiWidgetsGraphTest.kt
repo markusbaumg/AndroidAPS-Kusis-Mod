@@ -1,6 +1,5 @@
 package app.aaps.kusi
 
-import app.aaps.di.metro.testRoot
 import app.aaps.kusi.widget.KusiWidget
 import app.aaps.kusi.widget.WidgetBolusActivity
 import app.aaps.kusi.widget.WidgetWizardActivity
@@ -17,10 +16,12 @@ import java.io.File
  *
  * A missing member injector is not a build error: Android builds the receiver or activity, the lookup by runtime
  * class finds nothing and `injectMetroMembers` throws, so the widget never loads (see UiMemberInjectorsTest).
+ *
+ * Each lookup builds a [KusiTestGraph] and closes it, so this class leaves nothing behind in its test JVM.
  */
 class KusiWidgetsGraphTest {
 
-    private val injectors get() = testRoot().contributedMemberInjectors
+    private val injectors get() = KusiTestGraph().use { it.root.contributedMemberInjectors }
 
     @Test
     fun `the kusi widgets and their activities have injectors`() {

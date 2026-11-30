@@ -274,6 +274,7 @@ key_equil_tone|EquilIntPreferenceKey|true
 key_reset_boluswizard_percentage_time|IntKey|true
 key_usersuperbolus|BooleanKey|true
 kusi_calm_home_dark_night|CalmHomeBooleanKey|true
+kusi_calm_home_design|CalmHomeStringKey|true
 kusi_calm_home_forecast|CalmHomeBooleanKey|true
 kusi_calm_home_insulin_opens|CalmHomeStringKey|true
 kusi_calm_home_last_full|CalmHomeBooleanNonKey|false

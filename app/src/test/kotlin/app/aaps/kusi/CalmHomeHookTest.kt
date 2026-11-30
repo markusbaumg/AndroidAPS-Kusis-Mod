@@ -1,6 +1,5 @@
 package app.aaps.kusi
 
-import app.aaps.di.metro.testRoot
 import app.aaps.kusi.calmhome.CalmHomeBooleanKey
 import app.aaps.kusi.calmhome.CalmHomePlugin
 import com.google.common.truth.Truth.assertThat
@@ -14,13 +13,15 @@ import java.io.File
  *
  * Independent of the test fork it lands in and of the tests before it (ship round, review finding e): every test builds
  * what it needs itself (its own graph, its own file reads), the sources are found from this class's own location
- * rather than the fork's working directory, and the plugin is matched by its class name, not by class identity.
+ * rather than the fork's working directory, and the plugin is matched by its class name, not by class identity. The
+ * graph is a [KusiTestGraph] (its own settings store and application scope, closed after the lookup): built with
+ * `testRoot()` it shared the store mock of the first graph in the JVM, dead once a TestBase test had cleared the mocks.
  */
 class CalmHomeHookTest {
 
     @Test
     fun `the calm home plugin is contributed under 255`() {
-        val plugin = testRoot().contributedPlugins[255]
+        val plugin = KusiTestGraph().use { it.root.contributedPlugins[255] }
         assertThat(plugin).isNotNull()
         assertThat(plugin!!.javaClass.name).isEqualTo(CalmHomePlugin::class.java.name)
     }
