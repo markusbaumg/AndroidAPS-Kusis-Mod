@@ -30,12 +30,16 @@ import app.aaps.kusi.calmhome.model.CalmLight
 import app.aaps.kusi.calmhome.model.CalmStateMapper
 import app.aaps.kusi.calmhome.model.CarbsAck
 import app.aaps.kusi.calmhome.model.CurveData
+import app.aaps.kusi.calmhome.model.CurveMark
+import app.aaps.kusi.calmhome.model.CurvePoint
 import app.aaps.kusi.calmhome.model.CurveRange
+import app.aaps.kusi.calmhome.model.LastBolus
 import app.aaps.kusi.calmhome.model.Note
 import app.aaps.kusi.calmhome.model.TempBasalNow
 import app.aaps.kusi.calmhome.model.Tone
 import app.aaps.kusi.calmhome.ui.sheets.InWindowSheetDefaults
 import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +50,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -282,11 +287,11 @@ class CalmRedesignRenderTest {
     }
 
     /**
-     * Renders and checks [frames] with the hero [device]; with a render dir, the PNGs go to its [sub] folder (null = the
-     * dir itself) with [index] as its INDEX.md
+     * Renders and checks [frames] with the hero [device]; with a render dir ([root], by default the render dir), the PNGs go
+     * to its [sub] folder (null = the dir itself) with [index] as its INDEX.md
      */
-    private fun run(locale: Locale, frames: List<Frame>, device: HeroDevice = HeroDevice.D_LIT, sub: String? = null, index: String = INDEX) {
-        val dir = renderDir?.let { d -> sub?.let { File(d, it).apply { mkdirs() } } ?: d }
+    private fun run(locale: Locale, frames: List<Frame>, device: HeroDevice = HeroDevice.D_LIT, sub: String? = null, index: String = INDEX, root: File? = renderDir) {
+        val dir = root?.let { d -> sub?.let { File(d, it).apply { mkdirs() } } ?: d }
         var current by mutableStateOf(frames.first())
         compose.setContent { Render(current, locale, device) }
         val bad = mutableListOf<String>()
@@ -932,9 +937,75 @@ class CalmRedesignRenderTest {
         )
     }
 
+    // ---------------------------------------------------------------- the README hero (docs/kusi/showcase)
+
+    /**
+     * S1 at the README showcase's moment (docs/kusi/showcase/README.md, "The synthetic story"), the one the widget and the
+     * watch faces show (ShowcaseRenderTest S1, WatchfaceRenderHarness show_s1), so the hero's three devices agree: Thursday
+     * 26 Nov 2026 14:27, 6,4 steady, +0,1, read 1 min ago, loop 1 min ago, IOB 1,25 U, COB 12 g. The 3 h history is the
+     * watch's (5 min apart: a lunch bump to 8,1, back to 6,4) as 1-min readings, the lunch's carbs and bolus where its
+     * rise starts; the rest is S1 (`01_in_range`).
+     */
+    private fun showcaseS1(l: Locale): ShipFixtures.Screen {
+        val s = screens(l).getValue("01_in_range")
+        val now = Calendar.getInstance(CalmFixtures.ZONE).apply { clear(); set(2026, Calendar.NOVEMBER, 26, 14, 27, 0) }.timeInMillis
+        val mgdl = app.aaps.core.data.configuration.Constants.MMOLL_TO_MGDL
+        // WatchfaceRenderHarness.showCalm (wear tests): oldest first, 5 min apart, the last one read 1 min ago
+        val watch = listOf(
+            5.7, 5.8, 5.8, 5.7, 5.6, 5.6, 5.7, 5.8, 5.8, 5.9, 5.9, 6.0,
+            6.2, 6.6, 7.1, 7.6, 7.9, 8.1, 8.0, 7.8, 7.5, 7.2, 6.9, 6.6,
+            6.4, 6.3, 6.2, 6.1, 6.1, 6.0, 6.0, 6.1, 6.2, 6.3, 6.3, 6.4
+        )
+        val readings = ShipFixtures.oneMin(now, 180, seed = 11, end = 6.4) { m ->
+            val x = (watch.size - 1 - (m - 1) / 5.0).coerceIn(0.0, watch.size - 1.0)
+            val i = x.toInt().coerceAtMost(watch.size - 2)
+            watch[i] + (watch[i + 1] - watch[i]) * (x - i)
+        }
+        val forecast = (0..7).map { k -> CurvePoint(now - MIN + k * 5 * MIN, (6.4 - 0.04 * k) * mgdl) }
+        val boluses = listOf(CurveMark(now - 122 * MIN, 4.2), CurveMark(now - 42 * MIN, 1.0))
+        val smbs = listOf(CurveMark(now - 105 * MIN, 0.3), CurveMark(now - 98 * MIN, 0.4), CurveMark(now - 25 * MIN, 0.2))
+        return s.copy(
+            name = "showcase_s1",
+            input = s.input.copy(
+                now = now, bgMgdl = 6.4 * mgdl, bgTimestamp = now - MIN, lastLoopRun = now - MIN, cob = 12.0, lastBolus = LastBolus(1.0, now - 42 * MIN)
+            ),
+            curve = CurveData(now, readings, forecast, boluses, smbs, listOf(CurveMark(now - 125 * MIN, 50.0)))
+        )
+    }
+
+    /**
+     * The README hero's Calm home: Halo at the showcase moment, beside the home widget and the Halo watch face of the same
+     * moment. Like the other showcase renders it runs only when KUSI_SHOWCASE_OUT names a folder, and writes
+     * `calm_halo_s1_en.png` there.
+     */
+    @Test
+    fun `README hero - A Halo - S1 at the showcase moment, 6,4 at 1427`() {
+        val out = System.getenv("KUSI_SHOWCASE_OUT")?.takeIf { it.isNotBlank() }?.let { File(it).apply { mkdirs() } }
+        assumeTrue("KUSI_SHOWCASE_OUT not set: the showcase render is skipped", out != null)
+        val en = Locale.ENGLISH
+        run(
+            en, listOf(
+                Frame(
+                    "calm_halo_s1_en", showcaseS1(en), dark, lit = true, ring = HaloRing.OPEN,
+                    expect = listOf("6,4", "1,25", "12\u00A0g"), absent = listOf("7,1")
+                )
+            ),
+            device = HeroDevice.A_HALO, index = INDEX_SHOWCASE, root = out
+        )
+    }
+
     companion object {
 
         private const val MIN = 60_000L
+
+        /** KUSI_SHOWCASE_OUT/INDEX.md: the README hero's Calm home */
+        val INDEX_SHOWCASE = """
+            |# Calm home for the README hero (docs/kusi/showcase)
+            |
+            || File | State | Light |
+            ||---|---|---|
+            || `calm_halo_s1_en.png` | A "Halo", S1 at the showcase moment, Thu 26 Nov 2026 14:27: 6,4 steady, +0,1, 1 min, loop 1 min, IOB 1,25 U, COB 12 g, the watch's 3 h history | lit |
+            |""".trimMargin()
 
         /** C: a rim brighter than the field inside it by more than this (max channel, 0–255) is drawn */
         private const val ORBIT_DRAWN = 12

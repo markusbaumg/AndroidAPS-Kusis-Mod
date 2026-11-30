@@ -1,18 +1,18 @@
-"""Calm home images of the README, the hero included: phone-screenshot style, from the renders of its real screens.
+"""Calm home images of the README: phone-screenshot style, from the renders of its real screens.
 
     python3 -I docs/kusi/showcase/tools/calm_home_images.py [RENDERS] [OUT] [options]
 
 RENDERS  the output folder of CalmRedesignRenderTest (default: docs/kusi/calm-home/renders/redesign). Family's frames
          sit at its top, Halo's in A/, Glass's in B/ and Orbit's in C/, the test's own layout.
 OUT      default docs/kusi/img. Writes, all four by default:
-           hero.webp               the top of the README: Calm home in its four designs, lit, named
+           calm-home-designs.webp  the top of the Calm home section: its four designs, lit, named
            calm-home-lit.webp      the light rule and the "Carbs needed" OK: lit, then AAPS asks for carbs, OK, more
            calm-home-safety.webp   states that are never hidden, with what the pump does now
            calm-home-variants.webp night, light, and German at font size 1.3 on the smallest frame
 
 Options
-  --only hero,lit,safety,variants     build only these images
-  --hero NAME                the frame of the hero, shown in every design (default S1_in_range)
+  --only designs,lit,safety,variants  build only these images
+  --designs NAME             the frame of calm-home-designs, shown in every design (default S1_in_range)
   --lit LIST                 the frames of calm-home-lit (default halo:S1_in_range,halo:S19_carbs_needed,
                              halo:S19b_carbs_ok,halo:S19c_carbs_ok_more)
   --safety LIST              the frames of calm-home-safety (default halo:S4_urgent_low_night,orbit:S5_no_glucose,
@@ -37,7 +37,9 @@ on top (a generic clock, signal, wi-fi and battery: no names, no apps, no carrie
 the three navigation buttons, both bars filled with the render's own edge rows; then framed with the shared style
 (kstyle.py). Nothing is drawn over the app's pixels. Pillow only, no absolute paths.
 
-Re-run on new renders (all four images, the hero included):
+The README hero (hero.webp) is z_hero.py's: Calm home there is a render at the widget's and the watch's moment.
+
+Re-run on new renders (all four images):
     ./gradlew :kusi:calmhome:testDebugUnitTest --tests '*CalmRedesignRenderTest*' \\
         -Pkusi.calmhome.renderDir=$PWD/docs/kusi/calm-home/renders/redesign
     python3 -I docs/kusi/showcase/tools/calm_home_images.py
@@ -65,7 +67,7 @@ DIRS_DEFAULT = "family=.,halo=A,glass=B,orbit=C"
 DESCRIPTION_FALLBACK = {"family": "the lit number", "halo": "the watch ring", "glass": "a frosted card",
                         "orbit": "a lit lens rim"}
 
-HERO_DEFAULT = "S1_in_range"
+DESIGNS_DEFAULT = "S1_in_range"
 LIT_DEFAULT = "halo:S1_in_range,halo:S19_carbs_needed,halo:S19b_carbs_ok,halo:S19c_carbs_ok_more"
 SAFETY_DEFAULT = "halo:S4_urgent_low_night,orbit:S5_no_glucose,glass:S6_pod_fault,S8_tt_loop_not_running"
 VARIANTS_DEFAULT = "glass:S1n_in_range_night,glass:S1l_in_range_light,orbit:S1_de_f130_745,S10_de_f130_745"
@@ -184,9 +186,9 @@ def render_path(renders, dirs, design, name):
 
 # ------------------------------------------------------------------------------------------------ phone
 
-def phone_screen(path):
+def phone_screen(path, clock=None):
     """The render as a phone screenshot: status bar on top, gesture pill or navigation buttons below, both bars
-    filled with the render's own edge rows."""
+    filled with the render's own edge rows. The status bar's clock is `clock`, by default the fixtures' time."""
     src = Image.open(path).convert("RGBA")
     if src.width != FRAME_DP[0] * DP:
         raise SystemExit(f"{path}: {src.width} px wide, expected {FRAME_DP[0] * DP} (384 dp at 2 px per dp)")
@@ -208,7 +210,7 @@ def phone_screen(path):
     def light(row):                                       # a light palette gets dark bar ink
         return row.convert("L").resize((1, 1), Image.BOX).getpixel((0, 0)) > 140
 
-    clock = CLOCK_NIGHT if "night" in os.path.basename(path) else CLOCK_DAY
+    clock = clock or (CLOCK_NIGHT if "night" in os.path.basename(path) else CLOCK_DAY)
     K.status_bar(scr, ink=light(app.crop((0, 0, sw, 1))), time=clock)
     ink_bottom = light(app.crop((0, app_h - 1, sw, app_h)))
     if bottom_dp >= NAV_BUTTONS_DP:
@@ -218,8 +220,8 @@ def phone_screen(path):
     return scr
 
 
-def phone(path, height):
-    return K.phone(phone_screen(path), height)
+def phone(path, height, clock=None):
+    return K.phone(phone_screen(path, clock), height)
 
 
 def phone_size(width):
@@ -230,9 +232,9 @@ def phone_size(width):
 # ------------------------------------------------------------------------------------------------ drawing
 
 # caption type: title font, descriptor font, descriptor line pitch; the title's baseline-to-descriptor step is 1.4 x
-# its size. The hero's captions are larger: it is the first image, and on a phone the README shows it about 360 px wide.
+# its size. The designs image's captions are larger: on a phone the README shows it about 360 px wide.
 CAPTION = ((30, "Medium"), (22, "Regular"), 30)
-CAPTION_HERO = ((38, "Medium"), (28, "Regular"), 36)
+CAPTION_LARGE = ((38, "Medium"), (28, "Regular"), 36)
 
 
 def wrap(s, f, maxw):
@@ -338,22 +340,22 @@ def place_phone(img, path, cx, top, ph):
 
 # ------------------------------------------------------------------------------------------------ images
 
-def hero_image(a, dirs, desc, out):
+def designs_image(a, dirs, desc, out):
     """The four designs side by side at the same moment, each named with its line from the Design setting."""
     W = K.W_FULL
     pw, ph = phone_size(338)
     pitch = (W - 2 * K.PAD - pw) / 3
     maxw = pitch - 24
-    lines = {d: caption_lines(d.title(), desc[d], maxw, "hero", CAPTION_HERO) for d in DESIGNS}
+    lines = {d: caption_lines(d.title(), desc[d], maxw, "designs", CAPTION_LARGE) for d in DESIGNS}
     top = 56
     cap_y = top + ph + 26
-    H = cap_y + caption_height(max(len(x) for x in lines.values()), CAPTION_HERO) + 72
+    H = cap_y + caption_height(max(len(x) for x in lines.values()), CAPTION_LARGE) + 72
     img = K.stage(W, H)
     for i, d in enumerate(DESIGNS):
         cx = K.PAD + pw / 2 + i * pitch
-        place_phone(img, render_path(a.renders, dirs, d, a.hero), cx, top, ph)
-        caption(img, cx, cap_y, d.title(), lines[d], CAPTION_HERO)
-    finish(img, a, out, "hero.webp")
+        place_phone(img, render_path(a.renders, dirs, d, a.designs), cx, top, ph)
+        caption(img, cx, cap_y, d.title(), lines[d], CAPTION_LARGE)
+    finish(img, a, out, "calm-home-designs.webp")
 
 
 def lit_image(a, dirs, out):
@@ -422,8 +424,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("renders", nargs="?", default=RENDERS_DEFAULT)
     ap.add_argument("out", nargs="?", default=OUT_DEFAULT)
-    ap.add_argument("--only", default="", help="hero,lit,safety,variants")
-    ap.add_argument("--hero", default=HERO_DEFAULT)
+    ap.add_argument("--only", default="", help="designs,lit,safety,variants")
+    ap.add_argument("--designs", default=DESIGNS_DEFAULT)
     ap.add_argument("--lit", default=LIT_DEFAULT)
     ap.add_argument("--safety", default=SAFETY_DEFAULT)
     ap.add_argument("--variants", default=VARIANTS_DEFAULT)
@@ -434,7 +436,7 @@ def main(argv=None):
     dirs = parse_dirs(a.dirs)
     os.makedirs(a.out, exist_ok=True)
     jobs = {
-        "hero": lambda: hero_image(a, dirs, descriptions(a.strings), a.out),
+        "designs": lambda: designs_image(a, dirs, descriptions(a.strings), a.out),
         "lit": lambda: lit_image(a, dirs, a.out),
         "safety": lambda: row_image(a, dirs, a.safety, "--safety", SAFETY, "SAFETY", "calm-home-safety.webp"),
         "variants": lambda: row_image(a, dirs, a.variants, "--variants", VARIANTS, "VARIANTS",

@@ -7,7 +7,7 @@ My personal take on how AAPS could look.</p>
 
 <p align="center">
   <img src="docs/kusi/img/hero.webp" width="100%"
-       alt="Calm home on four phones, one per design, all at the same synthetic moment, 14:32: glucose 7,1, steady and in range, the number lit in pale mint. Family, the lit number: a bare number on black. Halo, the watch ring: the number inside a teal-to-blue ring. Glass, a frosted card: the number and the 3-hour curve in one frosted card on a soft aurora. Orbit, a lit lens rim: thin digits in a round lens. Every screen has the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, the curve, active insulin 1,25 U and target 5,5, the Insulin and Target buttons, and Full AAPS and More at the bottom">
+       alt="One synthetic moment on three devices, 14:27 on every clock, all showing glucose 6,4, steady and in range, active insulin 1,25 U and 12 g carbs. Left and largest, Calm home on a phone in the Halo design: 6,4 lit in pale mint inside a teal-to-blue ring with a steady arrow, the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, a 3-hour curve with a lunch bump, active insulin 1,25 U and carbs 12 g, last bolus 1,0 U 42 min ago, target 5,5, the Insulin and Target buttons, and Full AAPS and More at the bottom. In the middle, a smaller phone home screen with the AAPS kusi widget: profile Default, target 5,5, ISF 3,2 ×1,1, 6,4 steady, 1 minute ago, time in range 94 % in 24 h, 92 % in 7 days and 88 % in 30 days, mean glucose 6,8, HbA1c 5,9 %, IOB 1,25 U, COB 12 g and TDD 31,6 U. Right, the watch faces, Halo large on top, Glass and Orbit below it, each with 6,4 steady, +0,1, read 1 minute ago, the loop 1 minute ago, IOB 1,25 U and 12 g carbs; Glass and Orbit also show the date, Thu, Nov 26, and a small curve; Orbit also shows the basal, 0,75 U/h">
 </p>
 
 <p align="center">
@@ -50,10 +50,13 @@ carries a word or a shape.
 
 ### Calm home
 
+<img src="docs/kusi/img/calm-home-designs.webp" width="100%"
+     alt="Calm home on four phones, one per design, all at the same synthetic moment, 14:32: glucose 7,1, steady and in range, the number lit in pale mint. Family, the lit number: a bare number on black. Halo, the watch ring: the number inside a teal-to-blue ring. Glass, a frosted card: the number and the 3-hour curve in one frosted card on a soft aurora. Orbit, a lit lens rim: thin digits in a round lens. Every screen has the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, the curve, active insulin 1,25 U and target 5,5, the Insulin and Target buttons, and Full AAPS and More at the bottom">
+
 An optional start screen for the phone, for the moments when you only want to know that all is well,
 or give insulin without hunting for it.
 
-**Switch it on, pick a design** (the four at the top): Settings → Calm home → **Show Calm home** (off
+**Switch it on, pick a design** (the four above): Settings → Calm home → **Show Calm home** (off
 by default), then **Design**: Family (the default), Halo, Glass or Orbit.
 
 - **Read at the top, act at the bottom.** A status row across the top says how old the last loop run

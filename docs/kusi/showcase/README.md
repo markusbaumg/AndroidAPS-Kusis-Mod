@@ -10,7 +10,12 @@ buttons below; the app's own pixels are not changed.
 
 **All data is synthetic.** Every value comes from the story below and is set explicitly in the render code; the
 profile is called "Default". The render tests reuse no fixture of the other tests. Calm home has its own render test
-and fixtures (below): a 14:32 moment with 7,1 in range, and 03:12 for the night.
+and fixtures (below): a 14:32 moment with 7,1 in range, and 03:12 for the night. For the hero at the top of the README
+the same test also renders Calm home (Halo) at the story's moment below, S1 at 14:27 with the watch's 3-hour history,
+so Calm home, the widget and the watch faces in it show the same values. That render adds a few treatments the
+story does not list, set in the same test: the last bolus, 1,0 U 42 min ago, and on the 3-hour curve 50 g carbs at
+−125 min, boluses of 4,2 U at −122 min and 1,0 U at −42 min, and SMBs of 0,3, 0,4 and 0,2 U at −105, −98 and
+−25 min; pod and sensor (1d 4h and 9d left) come from Calm home's own S1 fixture.
 
 ## The synthetic story
 
@@ -47,9 +52,9 @@ always show a decimal comma. The watch shows numbers as the phone formats them: 
 | [`tools/kstyle.py`](tools/kstyle.py) | The shared look: stage, type (Roboto), meaning colours, phone and watch frames, footnote, WebP output without metadata and under 400 KB |
 | [`tools/a_widgets.py`](tools/a_widgets.py) | Home widget and lock-screen widget images |
 | [`tools/b_watch.py`](tools/b_watch.py) | Watch faces, always-on, language, bolus flow, guards, confirm screen, concept to final |
-| [`tools/calm_home_images.py`](tools/calm_home_images.py) | Calm home, from the renders of its real screens: the hero with the four designs (`hero.webp`), the light rule and the "Carbs needed" OK (`calm-home-lit.webp`), the states that are never hidden (`calm-home-safety.webp`), and night, light and German at font size 1.3 (`calm-home-variants.webp`) |
+| [`tools/calm_home_images.py`](tools/calm_home_images.py) | Calm home, from the renders of its real screens: the four designs (`calm-home-designs.webp`), the light rule and the "Carbs needed" OK (`calm-home-lit.webp`), the states that are never hidden (`calm-home-safety.webp`), and night, light and German at font size 1.3 (`calm-home-variants.webp`) |
 | [`tools/c_process.py`](tools/c_process.py) | The design-process figures: process, personas, judge scores |
-| [`tools/z_hero.py`](tools/z_hero.py) | The hero at the top of the README alone (`calm_home_images.py --only hero`) |
+| [`tools/z_hero.py`](tools/z_hero.py) | The hero at the top of the README (`hero.webp`): Calm home (Halo), the home widget on a home screen and the three watch faces, all at S1, 14:27 |
 
 The render code is test-only and is skipped unless its output variable is set, so normal test runs do not change:
 
@@ -64,6 +69,8 @@ The render code is test-only and is skipped unless its output variable is set, s
   Calm home in every design, written to
   [`docs/kusi/calm-home/renders/redesign`](../calm-home/renders/redesign/INDEX.md) with an index per design. The test
   also checks every frame (cut text, fit, the safety texts, the light rule); its renders are kept in the repository.
+  Its test "README hero" renders the hero's Calm home (Halo, S1 at 14:27) with the same checks, only when
+  `KUSI_SHOWCASE_OUT` is set, to `calm_halo_s1_en.png` there.
 
 ## Re-running them
 
@@ -73,6 +80,7 @@ the Gradle cache after any Robolectric test has run.
 
 ```sh
 KUSI_SHOWCASE_OUT=$RAW/A ./gradlew :kusi:widgets:testDebugUnitTest --tests '*ShowcaseRenderTest*'
+KUSI_SHOWCASE_OUT=$RAW/H ./gradlew :kusi:calmhome:testDebugUnitTest --tests '*CalmRedesignRenderTest*README hero*'
 WATCHFACE_RENDER_OUT=$RAW/B WATCHFACE_RENDER_ONLY=show_ \
   ./gradlew :wear:testFullDebugUnitTest --tests '*WatchfaceRenderHarness*'
 JAVA_TOOL_OPTIONS=--add-opens=java.base/java.nio=ALL-UNNAMED WATCHFACE_RENDER_OUT=$RAW/B \
@@ -81,13 +89,19 @@ JAVA_TOOL_OPTIONS=--add-opens=java.base/java.nio=ALL-UNNAMED WATCHFACE_RENDER_OU
 python3 -I docs/kusi/showcase/tools/a_widgets.py $RAW/A docs/kusi/img
 python3 -I docs/kusi/showcase/tools/b_watch.py $RAW/B docs/kusi/img
 python3 -I docs/kusi/showcase/tools/c_process.py $RAW/C docs/kusi/img
+python3 -I docs/kusi/showcase/tools/z_hero.py $RAW docs/kusi/img
 ```
 
-Calm home renders into the repository, and one command rebuilds every Calm home image of the README from there, the
-hero included: `hero.webp`, `calm-home-lit.webp`, `calm-home-safety.webp` and `calm-home-variants.webp`. Run it
-again whenever the renders change, for example after a design change (add `--stamp "…"` for a visible draft note;
-`--only`, `--hero`, `--lit`, `--safety`, `--variants` or `--dirs` pick other images, frames or folders; `--help`
-lists them). Its captions repeat a few words and values of the renders: read them again when the fixtures change.
+The hero needs `$RAW/H/calm_halo_s1_en.png`, `$RAW/A/home_en_S1_406x207_dusk.png` and
+`$RAW/B/{halo,glass,orbit}/show_hero_s1_en.png` (`WATCHFACE_RENDER_ONLY=show_hero` renders only those three). Add
+`--rerun` to a Gradle command whose test task is up to date: the output variables are not task inputs.
+
+Calm home renders into the repository, and one command rebuilds the Calm home section's images from there:
+`calm-home-designs.webp`, `calm-home-lit.webp`, `calm-home-safety.webp` and `calm-home-variants.webp`. Run it again
+whenever the renders change, for example after a design change, and rebuild the hero too (above). Add `--stamp "…"`
+for a visible draft note; `--only`, `--designs`, `--lit`, `--safety`, `--variants` or `--dirs` pick other images,
+frames or folders, and `--help` lists them. Its captions repeat a few words and values of the renders: read them
+again when the fixtures change.
 
 ```sh
 ./gradlew :kusi:calmhome:testDebugUnitTest --tests '*CalmRedesignRenderTest*' \

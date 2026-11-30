@@ -172,30 +172,7 @@ def check_badge(img, cx, cy, r=11):
 
 # ------------------------------------------------------------------------------------------------ screens
 
-def dock(screen, ink):
-    """A quiet dock: four translucent squircles, no logos."""
-    layer = Image.new("RGBA", screen.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    size, gap = 168, 62
-    x0 = (SCREEN_W - (4 * size + 3 * gap)) // 2
-    y = SCREEN_H - 150 - size
-    for i in range(4):
-        x = x0 + i * (size + gap)
-        if ink:
-            d.rounded_rectangle((x, y, x + size, y + size), 52, fill=(255, 255, 255, 120), outline=(27, 34, 48, 28), width=2)
-        else:
-            d.rounded_rectangle((x, y, x + size, y + size), 52, fill=(255, 255, 255, 34), outline=(255, 255, 255, 56), width=2)
-    screen.alpha_composite(layer)
-
-
-def home_screen(widget, kind):
-    ink = kind == "paper"
-    scr = K.wallpaper(SCREEN_W, SCREEN_H, kind)
-    scr.alpha_composite(widget, ((SCREEN_W - widget.width) // 2, round(SCREEN_H * 0.11)))
-    dock(scr, ink)
-    K.status_bar(scr, ink=ink)
-    K.gesture_pill(scr, ink=ink)
-    return scr
+home_screen = K.home_screen     # the home screen around a widget render (shared with z_hero.py)
 
 
 def lock_glyph(screen, cx, cy, c):

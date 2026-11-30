@@ -296,6 +296,36 @@ def nav_buttons(screen, bar_h, ink=False):
     return screen
 
 
+def dock(screen, ink):
+    """A quiet dock: four translucent squircles, no logos."""
+    layer = Image.new("RGBA", screen.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    size, gap = 168, 62
+    sw, sh = PHONE_SCREEN
+    x0 = (sw - (4 * size + 3 * gap)) // 2
+    y = sh - 150 - size
+    for i in range(4):
+        x = x0 + i * (size + gap)
+        if ink:
+            d.rounded_rectangle((x, y, x + size, y + size), 52, fill=(255, 255, 255, 120), outline=(27, 34, 48, 28), width=2)
+        else:
+            d.rounded_rectangle((x, y, x + size, y + size), 52, fill=(255, 255, 255, 34), outline=(255, 255, 255, 56), width=2)
+    screen.alpha_composite(layer)
+
+
+def home_screen(widget, kind):
+    """A phone home screen (PHONE_SCREEN) around a home-widget render: the wallpaper, the widget near the top, a quiet
+    dock, the status bar and the gesture pill."""
+    ink = kind == "paper"
+    sw, sh = PHONE_SCREEN
+    scr = wallpaper(sw, sh, kind)
+    scr.alpha_composite(widget, ((sw - widget.width) // 2, round(sh * 0.11)))
+    dock(scr, ink)
+    status_bar(scr, ink=ink)
+    gesture_pill(scr, ink=ink)
+    return scr
+
+
 # ------------------------------------------------------------------------------------------------ watch
 
 def watch(face, diameter, straps=True):
