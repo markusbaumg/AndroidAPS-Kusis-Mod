@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -47,8 +48,7 @@ import kotlin.math.min
  * the bottom); the curve's safety marks. [colorsFor] keeps every safety tone of the shared palette whatever [palette]
  * returns ([SAFETY_TONES], `CalmStyleTest`).
  *
- * Each slot type holds the forms the four designs draw (Halo's solid pills, Glass's card read group, Orbit's full-bleed
- * curve, …); the exhaustive `when` at the slot's one use shows where each form is drawn.
+ * Each slot type holds the forms the four designs draw (Halo's solid pills, Glass's card read group, Orbit's ring, …); the exhaustive `when` at the slot's one use shows where each form is drawn.
  */
 @Immutable
 internal data class CalmStyle(
@@ -173,14 +173,28 @@ internal sealed interface ReadGroup {
         val insetEnd: Dp = GlassCard.PLOT_INSET_END,
         val padBottom: Dp = GlassCard.CARD_PAD_BOTTOM
     ) : ReadGroup
+
+    /**
+     * Orbit with satellites (30 Nov 2026, the watch's Orbit face): the hero is the ring and owns the curve inside it
+     * ([OrbitRing]); the middle hands it all the room and has no curve of its own. What the ring leaves is air, split so
+     * the drawn discs keep the same distance to the status row above as to the foot line (or the context row) below
+     * (review 1609 F3: the build put all but 48 dp above, a 123 dp void under the status row on the S24). [belowExtra]:
+     * how much more the middle's own gaps leave under the ring than above it (12 dp over the ring, 16 dp under the
+     * middle), so the air above gets that much more.
+     */
+    data class Ring(val belowExtra: Dp = 4.dp) : ReadGroup {
+
+        /** The air above the ring of [air] px in all ([belowExtraPx]: [belowExtra] in px); the rest goes under it */
+        fun airTop(air: Int, belowExtraPx: Int): Int = ((air + belowExtraPx) / 2).coerceIn(0, max(0, air))
+    }
 }
 
 // ---------------------------------------------------------------- 4 curve
 
 /**
  * Slot 4: the curve's frame. [valueMax]: the value area grows to this at most (the rest is air); [band]: how the range
- * 3,9–10 is drawn; [area]: a soft fill under the trace; [inset]: where the plot sits (the gutter, inside the read card,
- * or edge to edge); [nowDot]: how the newest reading is marked; [trace]: the line's width. The curve's safety marks (low
+ * 3,9–10 is drawn; [area]: a soft fill under the trace; [inset]: where the plot sits (its box, or inside the read
+ * card); [nowDot]: how the newest reading is marked; [trace]: the line's width. The curve's safety marks (low
  * tint, the vermilion 3,9 line in a low, the 3,0 line, the range colours, the stale hatch and hollow dot, the TT line,
  * the forecast, the marks lane) are not part of the slot.
  */
@@ -191,7 +205,9 @@ internal data class CurveFrame(
     val band: CurveBand = CurveBand.HAIRLINE,
     val area: Boolean = false,
     val inset: CurveInset = CurveInset.GUTTER,
-    val trace: Dp = CurveMetrics.TRACE
+    val trace: Dp = CurveMetrics.TRACE,
+    /** the smallest value area drawn as a curve; below it the summary line (Orbit's curve in its ring: smaller) */
+    val valueMin: Dp = CurveMetrics.VALUE_MIN
 )
 
 /**
@@ -203,22 +219,24 @@ internal enum class NowDot { DOT, KNOB, ORBIT }
 /**
  * The range 3,9–10 on the curve: [HAIRLINE] the fading 10 line and the dotted 3,9 line (Family); [LANE] a soft moss
  * strip, no lines (Halo, the watch's band arc as a lane); [TINT] a tinted rect, dashed 10 edge, solid 3,9 edge (Glass,
- * the watch's sparkline band); [BLEED_LINES] the 10 and 3,9 lines edge to edge, fading at the screen's edges (Orbit)
+ * the watch's sparkline band); [BLEED_LINES] the 10 and 3,9 lines across the whole curve box, fading at its ends
+ * (Orbit, inside its ring)
  */
 internal enum class CurveBand { HAIRLINE, LANE, TINT, BLEED_LINES }
 
-/** Where the plot sits: in the screen's gutter, inside Glass's read card, or edge to edge ([BLEED], the marks stay in the gutter) */
-internal enum class CurveInset { GUTTER, CARD, BLEED }
+/** Where the plot sits: in its box (the screen's gutter, Orbit's ring), or inside Glass's read card */
+internal enum class CurveInset { GUTTER, CARD }
 
 // ---------------------------------------------------------------- 5 facts
 
 /**
  * Slot 5: the facts' container (content, order, taps and TalkBack are shared, [FactsRow]): [PLAIN] two plain columns
  * (Family); [COMPLICATIONS] two centred watch complications, value first, caps caption under it (Halo); [CARD] the plain
- * columns in a frosted card with a divider (Glass); [STRIP] one quiet strip under an edge-to-edge hairline, value and
- * caps caption on one baseline (Orbit). A caption wraps, it is never cut.
+ * columns in a frosted card with a divider (Glass). [FOOT]: Orbit with satellites, the values are discs on the ring
+ * ([OrbitRing]), the row keeps only its foot line: active insulin and the last bolus left, directly above Insulin (§7),
+ * the TT's source and end right, above Target. A caption wraps, it is never cut.
  */
-internal enum class FactsStyle { PLAIN, COMPLICATIONS, CARD, STRIP }
+internal enum class FactsStyle { PLAIN, COMPLICATIONS, CARD, FOOT }
 
 // ---------------------------------------------------------------- 6–8 controls, chips, capsule
 
@@ -342,7 +360,7 @@ internal fun DrawScope.drawSphereWell(c: CalmColors, centre: Offset, size: Dp) {
  */
 internal object CalmStyles {
 
-    /** The chips' pill: 36 dp drawn, radius 18 */
+    /** The chips' pill: 32 dp drawn, radius 16 */
     val CHIP_RADIUS: Dp = CalmSize.PAIR_CHIP_RADIUS
 
     private val glassControl = ControlStyle(radius = CalmSize.BUTTON_RADIUS, material = ControlMaterial.GLASS)
@@ -399,17 +417,21 @@ internal object CalmStyles {
     )
 
     /**
-     * C "Orbit": a lens with an orbiting light ([OrbitHero]: the lens disc, the rim lit at 10:30, the moon while lit, the
-     * socket unlit), light editorial digits, the curve edge to edge with an area fill, the facts on one quiet strip,
-     * outline pills with the sphere wells
+     * C "Orbit" with satellites (30 Nov 2026, the owner: "closer to the watch, with the IOB etc. in the satellites, and the
+     * temp target"): the watch's Orbit face at phone size ([OrbitRing]). One big open ring, the number with its arrow
+     * beside it and the delta row, the 3 h curve inside the ring, the values as discs on it (COB, BASAL, IOB, TARGET or
+     * TT); the facts row keeps only its foot line; outline pills with the sphere wells
      */
     val ORBIT = CalmStyle(
         device = HeroDevice.C_ORBIT,
         background = Backdrop(field = Backdrops.SPACE, light = Backdrops.bloom(w = Orbit.CORONA_W, h = Orbit.CORONA_H)),
-        hero = HeroType(size = 84.dp, compact = 64.dp, urgent = 84.dp, weight = FontWeight.Light, alarmWeight = FontWeight.Medium, tracking = (-0.03).em, stale = 60.dp),
-        readGroup = ReadGroup.Stacked(airAbove = 0.60f),
-        curve = CurveFrame(valueMax = 180.dp, nowDot = NowDot.ORBIT, band = CurveBand.BLEED_LINES, area = true, inset = CurveInset.BLEED),
-        facts = FactsStyle.STRIP,
+        // review 1609 F4 (the watch's tf600 digits, about a quarter of the ring's height): SemiBold, composed at the ring's
+        // largest number (100 dp at R 172, OrbitRing.numberSize) and drawn at the size the ring gives; the old value at
+        // 0,72 of it as before; alarm digits never lighter than calm ones
+        hero = HeroType(size = 100.dp, compact = 64.dp, urgent = 100.dp, weight = FontWeight.SemiBold, alarmWeight = FontWeight.SemiBold, tracking = (-0.02).em, stale = 72.dp),
+        readGroup = ReadGroup.Ring(),
+        curve = CurveFrame(valueMax = 180.dp, nowDot = NowDot.ORBIT, band = CurveBand.BLEED_LINES, area = true, valueMin = OrbitRing.CURVE_VALUE_MIN),
+        facts = FactsStyle.FOOT,
         control = ControlStyle(radius = 28.dp, material = ControlMaterial.OUTLINE, labelWeight = FontWeight.Medium, iconWell = IconWell.SPHERE),
         chips = ControlStyle(radius = CHIP_RADIUS, material = ControlMaterial.OUTLINE, labelWeight = FontWeight.Medium, role = ControlRole.CHIP),
         capsule = ControlStyle(radius = CalmSize.CAPSULE_RADIUS, material = ControlMaterial.OUTLINE, role = ControlRole.CAPSULE),

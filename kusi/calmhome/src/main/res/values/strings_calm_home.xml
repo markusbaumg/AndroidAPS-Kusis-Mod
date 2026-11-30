@@ -482,4 +482,23 @@
     <string name="kusi_calm_runs_normal">%1$s: normal basal</string>
     <string name="kusi_calm_banner_unreachable_runs">%1$s. The loop cannot change it.</string>
 
+    <!-- C "Orbit" with satellites (30 Nov 2026, ORBIT-WATCH SPEC §3): the discs on the ring, their captions and TalkBack -->
+    <string name="kusi_calm_disc_iob">IOB</string>
+    <string name="kusi_calm_disc_cob">COB</string>
+    <string name="kusi_calm_disc_basal">BASAL</string>
+    <string name="kusi_calm_disc_target">TARGET</string>
+    <string name="kusi_calm_disc_tt">TT</string>
+    <string name="kusi_calm_a11y_disc_iob">Active insulin, %1$s units</string>
+    <string name="kusi_calm_a11y_disc_cob">Carbs on board, %1$s grams</string>
+    <string name="kusi_calm_a11y_disc_basal">Basal now, %1$s units per hour</string>
+    <string name="kusi_calm_a11y_disc_target">Target, %1$s</string>
+    <string name="kusi_calm_a11y_disc_tt">Temp target %1$s, %2$s, %3$s</string>
+    <string name="kusi_calm_a11y_disc_tt_until">until %1$s, %2$s</string>
+    <string name="kusi_calm_a11y_disc_iob_name">Active insulin</string>
+    <string name="kusi_calm_a11y_disc_cob_name">Carbs on board</string>
+    <string name="kusi_calm_a11y_disc_basal_name">Basal now</string>
+    <string name="kusi_calm_a11y_disc_unknown">%1$s, not known yet</string>
+    <string name="kusi_calm_a11y_disc_basal_tap">Loop and pump status</string>
+    <string name="kusi_calm_a11y_disc_target_tap">Target options</string>
+
 </resources>

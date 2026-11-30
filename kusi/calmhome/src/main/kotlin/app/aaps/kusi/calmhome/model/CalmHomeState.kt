@@ -46,7 +46,9 @@ data class CalmHomeState(
      * Safety review m5: the row states of priority 1 to 4 that hold now, from the inputs, whether or not their row won
      * the context slot ([SheetGuard]); a state that starts behind a higher row still closes an open sheet
      */
-    val rowStates: Set<SafetyState> = emptySet()
+    val rowStates: Set<SafetyState> = emptySet(),
+    /** What the pump delivers as basal now (Orbit's BASAL disc), the Loop sheet's pump line in one value ([BasalNow]) */
+    val basalNow: BasalNow = BasalNow.Unknown
 )
 
 /** Tone of a text or shape. Never colour alone: every tone comes with a word or a shape (§4.2). */
@@ -325,6 +327,10 @@ data class CarbsRecord(val grams: Double, val at: Long)
 data class Facts(
     /** active insulin (bolus + basal IOB), U */
     val iob: Double,
+    /** [iob] is AAPS's computed value; false = not computed yet (app start), drawn "–", never "0" (Orbit's discs) */
+    val iobKnown: Boolean = true,
+    /** the active carbs are known ([cobAll]); false = drawn "–", never "0" (Orbit's discs) */
+    val cobKnown: Boolean = true,
     /** active carbs, only from [CalmStateMapper.COB_MIN_G] g */
     val cob: Double?,
     /** active carbs as AAPS reports them (the sheets' context strip shows "0 g" too), null = unknown */

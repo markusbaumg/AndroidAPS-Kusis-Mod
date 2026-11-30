@@ -141,3 +141,25 @@ skipped them).
 after the OK (the re-posted note, no chip), S3 low, S4 urgent low at night (Halo's disc in its closed track against
 Orbit's plain disc), S12 pod not reached, S16 an URGENT banner over a low in German at font 1,3 (the banner whole
 in every design, Halo and Orbit in the shared alarm form) and S19n (240 px a cell; checked at 120 px a cell too).
+
+## Build 1608 review (30 Nov 2026, "Calm home: arrow air, bottom row margin, measured chip labels, no empty band")
+
+- Full AAPS, More and the notes chip measure their labels with the style they are drawn with (the app's Material
+  text style, 0,5 sp tracking): on the S24 "Full AAPS" was cut in every design. `CalmWideFontTest` checks it at
+  384 dp, font 1,0 and 1,3, EN and DE, with a wider font too; "AAPS" only when the measured label does not fit.
+- The bottom row's drawn pills sit 6 dp lower in their 48 dp targets: 12 dp of air under Insulin and Target for
+  Full AAPS and More (6 before), 14 dp for the notes chip; no height taken from the middle.
+- Halo: the arrow 0,445 R under the centre (0,39) and at least 10 dp under the digits (4): its ink about 28 dp under
+  the baseline, 17 dp under the comma's tail (about 22 / 11 before). Orbit: 10 dp under the digits (6).
+- No empty band: the curve's full-size test compared 309 px with 110 dp (309,375 px at 450 dpi), so on the S24
+  the curve dropped to its summary line with about 95 dp empty above the Carbs card. Now in pixels, and a summary
+  that has the room becomes the plot again (or the room goes to the air).
+- `S1_s24_747`, `S19_s24_747`, `S19p_s24_747_carbs_zero_temp_tt`: the S24 (747 dp at 450 dpi) in the app's text
+  style. S19p is a busy state, synthetic: 5,0 steady, 15 g needed, zero temp basal, an automation's temp target
+  7,9. Checked: no cut text, the plot (never the summary) down to the middle's bottom above the Carbs card.
+- `S1f_s24_747_forecast`, `S19pf_s24_747_forecast_carbs_tt`, `S8bf_s24_747_forecast_tt` (review 1609 F1): the same S24
+  with AAPS's forecast on (its line 30 min ahead, synthetic): calm, the busy state of S19p with a rising line,
+  and a running TT.
+- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
+  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
+  `COMPARE.png` (renders/redesign) has S19 and S19p on the S24 as its last two rows.

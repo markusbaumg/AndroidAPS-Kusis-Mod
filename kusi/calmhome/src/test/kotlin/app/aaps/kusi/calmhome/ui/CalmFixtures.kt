@@ -92,6 +92,9 @@ object CalmFixtures {
         mode = RM.Mode.CLOSED_LOOP,
         lastLoopRun = now - MIN,
         iob = 1.25,
+        // Orbit's discs: AAPS's COB (0 g, under COB_MIN_G: no facts change) and the profile basal (BasalNow)
+        cob = 0.0,
+        profileBasal = 0.85,
         lastBolus = LastBolus(1.0, now - 42 * MIN),
         patchPump = true,
         pod = pod(now),
@@ -123,7 +126,9 @@ object CalmFixtures {
         val f02 = Fixture(
             "02_high_rising",
             base(now, locale, 14.0, TrendArrow.SINGLE_UP, 0.4).copy(
-                basal = BasalState.High(2.10, 175), iob = 3.4, cob = 32.0, lastBolus = LastBolus(4.2, now - 47 * MIN)
+                basal = BasalState.High(2.10, 175), iob = 3.4, cob = 32.0, lastBolus = LastBolus(4.2, now - 47 * MIN),
+                // the temp basal the High state is read from (one source, as on the phone: BasalNow, the BASAL disc)
+                tempBasal = TempBasalNow(2.10, now + 20 * MIN)
             ),
             CurveData(now, highReadings, forecast(now, 14.0, 0.12), listOf(CurveMark(now - 47 * MIN, 4.2)), smbs, listOf(CurveMark(now - 47 * MIN, 60.0)))
         )
@@ -133,7 +138,7 @@ object CalmFixtures {
         val f03 = Fixture(
             "03_urgent_low_night",
             base(night, locale, 2.9, TrendArrow.SINGLE_DOWN, -0.3).copy(
-                carbsReq = 20, basal = BasalState.Zero(34), iob = 0.42, lastBolus = LastBolus(3.5, night - 6 * H),
+                carbsReq = 20, basal = BasalState.Zero(34), tempBasal = TempBasalNow(0.0, night + 20 * MIN), iob = 0.42, lastBolus = LastBolus(3.5, night - 6 * H),
                 pod = pod(night), sensor = sensor(night)
             ),
             CurveData(night, lowReadings, forecast(night, 2.9, 0.1)),
@@ -142,7 +147,7 @@ object CalmFixtures {
 
         val f03b = Fixture(
             "03b_low_carbs_required",
-            base(now, locale, 3.6, TrendArrow.FORTY_FIVE_DOWN, -0.2).copy(carbsReq = 15, basal = BasalState.Zero(18), iob = 0.6),
+            base(now, locale, 3.6, TrendArrow.FORTY_FIVE_DOWN, -0.2).copy(carbsReq = 15, basal = BasalState.Zero(18), tempBasal = TempBasalNow(0.0, now + 20 * MIN), iob = 0.6),
             CurveData(now, readings(now, 3.6) { x -> 2.6 * x }, emptyList(), boluses, smbs, carbs)
         )
 
@@ -215,7 +220,7 @@ object CalmFixtures {
         val tt = TtNow(id = 42, start = now - 18 * MIN, duration = 90 * MIN, lowMgdl = mmol(7.8), highMgdl = mmol(7.8), reason = TT.Reason.ACTIVITY)
         val f07b = Fixture(
             "07b_target_running",
-            f01.input.copy(tt = tt, basal = BasalState.Zero(12), targetActive = true, target = String.format(locale, "%.1f", 7.8)),
+            f01.input.copy(tt = tt, basal = BasalState.Zero(12), tempBasal = TempBasalNow(0.0, now + 20 * MIN), targetActive = true, target = String.format(locale, "%.1f", 7.8)),
             f01.curve.copy(tt = CurveTt(tt.start, tt.start + tt.duration, tt.lowMgdl, tt.highMgdl))
         )
         val f05 = byName.getValue("05_pod_fault")

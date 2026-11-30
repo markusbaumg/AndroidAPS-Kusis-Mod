@@ -2,7 +2,7 @@
 
 An optional, simple start screen for the kusi AAPS 4 build. This is the final design after 5 competing designs, 3 judges and a beta panel of 15 simulated testers (simulated personas (AI), not real people; not a clinical or usability study).
 
-Status (29 Nov): **in the build (1608), off by default.** The screen as built is described from §11.8 on (the light rule, the four designs, the bottom row and the OK on "Carbs needed" in §11.10–11.14); where an earlier section differs, the later one wins.
+Status (30 Nov): **in the build (1609), off by default.** The screen as built is described from §11.8 on (the light rule, the four designs, the bottom row and the OK on "Carbs needed" in §11.10–11.14, Orbit with satellites and the 1609 fixes in §11.15–11.16); where an earlier section differs, the later one wins.
 
 History (28 Nov): **steps 1–5 were built** (step 5: its essential parts) on branch `kusi/4.0.0-simple-home` (based on `integration/kusi-4.0.0-r7`). Off by default. Step 1 is the read-only Calm home; step 2 the Insulin button through the stock dialogs (menu: Calculator and Any amount) with the in-window sheets; step 3 the Target sheet with the owner's presets through the stock quick-launch path and its one confirm; step 4 the More sheet (Loop and pump through the stock running-mode view model and its confirm, actions, devices, today, Open full AAPS, gear), the Glance sheet (values of the last loop run), the 12 h / 24 h curve and the hold shortcuts; step 5 TalkBack order and labels, the 200 % font without clipping, 48 dp targets, no endless animation and a curve that redraws only on new data. Verified by unit and Robolectric tests and by renders from synthetic data (`docs/kusi/calm-home/renders/step1/`, `renders/step2-3/`, `renders/step4-5/`); no emulator. The defaults chosen for the open questions are in §11. Step 6 (quick amounts) is out of scope until the owner decides.
 
@@ -1213,7 +1213,7 @@ banner, the context row (on the shared opaque base), the loop line, the safety s
 | **Family** (D, the default) | The baseline: the lit number on the black field, the 3 h curve under it, plain facts, glass-edge controls | pale-mint digits, a tiny glow, one soft bloom, mint arrow and now-dot halo | the neutral number, nothing else changes | outlined vermilion tile + LOW pill / filled deep-red block, inverted pill / grey number, struck when old |
 | **Halo** (A) | The owner's Halo watch face: one big ring open at the bottom (R 108, 10 dp track, round caps) around the 76 dp number, the 3,9–10 band arc with its two cuts, a value arc to a white knob; arrow and words inside. The curve is a short band lane (a soft moss strip, 2,5 dp trace). Facts are two centred complications; Insulin and Target are solid pills on a pure black field | the value arc's blue → mint sweep, the knob's mint dot, a mint backdrop in the ring, pale-mint digits | the arc neutral grey (amber when HIGH), the knob dot grey; the ring, the lane and the pills stay | the ring **closes** (the 10 dp track in vermilion with the two threshold cuts) / **fills** (deep-red disc inside the closed track, a 4 dp gap) / **beads** (grey beads, no knob); under an URGENT banner with no room, Family's tile or block at Family's size |
 | **Glass** (B) | The home widget's look: a soft low-saturation aurora on the field and one large frosted read card (radius 28) with the 72 dp number, a round frosted trend chip, the loop line and the curve on a tinted band; a second frosted card for the facts; frosted tiles for Insulin and Target. The card is top-anchored (air above 24 dp at most, X3: nothing sits low); the free room sits between the read card and the facts | a bloom inside the card behind the digits, pale-mint digits, the band in mint, the chip's mint arrow | the aurora and both cards stay | the **LOW tile** in the card (2 dp vermilion edge) / the deep-red **block** / the **grey card** |
-| **Orbit** (C) | The owner's Orbit watch face: a space field and a lens (a dark disc R 106, a 1,5 dp rim base open from 3 to 6 o'clock) around thin 84 dp numerals; words in tracked caps. The curve runs full bleed without a frame; facts are one quiet strip under a hairline; Insulin and Target are outline pills with a sphere well | the highlight where light catches the rim at 10:30, the mint moon at 225°, a corona behind the digits, pale-mint digits | the lens, the rim base and a grey socket stay | the rim **closes** (3 dp vermilion) / the lens **fills** (deep-red disc R 104) / the rim is **dashed**; under an URGENT banner with no room, Family's tile or block at Family's size |
+| **Orbit** (C) | The owner's Orbit watch face, **with its satellites** (§11.15, 30 Nov): one ring R 172 at the gutters around the SemiBold number (100 dp at R 172, §11.16) with the arrow beside it, the delta · age row under them and the 3 h curve inside the ring; four discs on the ring (COB 10 o'clock, BASAL 1, IOB 7 over Insulin, TARGET / TT 5 over Target) in the watch's ball look; the facts are a foot line (active insulin, the last bolus, the TT's source and end); Insulin and Target are outline pills with a sphere well | the highlight on the rim at 10:30, pale-mint digits; IOB lit blue, BASAL slate-blue, COB sand from 5 g, a TT violet | the ring, the discs and their values stay, without light | the ring **closes** (3 dp vermilion, every disc a dark well) / URGENT LOW: the compact form with Family's block, the disc row, the curve / the ring is **dashed** (or the struck grey number in the compact form); under an URGENT banner or where the ring does not fit, the compact form (line 1, a row of four discs, the curve) |
 
 Under an URGENT banner each calm device steps back first (Halo's compact ring, Glass's compact card, Orbit's dark lens,
 then the compact number); LOW, URGENT LOW and the old-data forms are safety shapes and stay. Halo's and Orbit's LOW and
@@ -1321,3 +1321,95 @@ Three reviews of the polish commits; display only, inside `:kusi:calmhome`. Comm
 - **N1:** `HeroFrame.of` lost its unused row parameter.
 - **Not changed:** §7's loosened words (finding 3 / O1) wait for the owner; word-boundary ellipsis for the banner (F4)
   is not needed while the banner is whole in every design and stays a follow-up.
+
+### 11.15 Orbit with satellites (30 Nov): closer to the watch
+
+The owner: "can we do the Orbit closer to the watch? I mean with the IOB, etc., in the satellites, and the temp target".
+Spec: the Orbit-watch spec, V1 "watch-true" (private design record), with the spec check's must-changes M1–M12.
+Display only, inside `:kusi:calmhome`; Family, Halo and Glass are unchanged (their renders are byte-identical). Built
+through the style slots: `ReadGroup.Ring` (the middle hands the ring all its room, the ring owns the curve),
+`FactsStyle.FOOT`, `CurveFrame.valueMin` (Orbit's curve inside the ring has a 34 dp value area); the ring itself is
+`OrbitRingHero` (`OrbitRing.kt`), the discs `OrbitDisc.kt`. Commit "Calm home: Orbit with satellites like the watch".
+
+| Disc | Shows | From (the mapped state, nothing new from AAPS) | Tap |
+|---|---|---|---|
+| **COB** (10 o'clock) | grams, "0" quiet under 5 g, "–" when AAPS has no COB yet | `Facts.cobAll` / `cobKnown` (the chips' COB) | none |
+| **BASAL** (1 o'clock) | what the pump delivers now (U/h), the Loop sheet's pump line order (M3) | `BasalNow.of(loop status, temp basal, profile basal, pump initialized)`: stopped or disconnected "0" in text, a temp basal its rate (a zero temp "0"), no APS, no profile or the pump not initialized "–", else the profile basal | the Loop sheet |
+| **IOB** (7 o'clock, over Insulin) | units, the sign kept (−1,25); "–" until the chips have a value | `Facts.iob` / `iobKnown` | the IOB split (as the facts row's IOB) |
+| **TARGET** (5 o'clock, over Target) | the profile target, quiet; while a TT runs: **TT** in violet, its value (a range on two lines when one does not fit) | `Facts.tt` (running TT) or `Facts.target` | the Target action (as the Target button); none while viewing only |
+
+- **Ring:** R from min(172, half the width) down to 120 in 2 dp steps, the largest that fits: the upper discs 2 dp over
+  the digits' cap, the curve at its full size (`CurveMetrics.fullMinPx`, in px). The number 84 dp (R/2, 64–84; 1609:
+  SemiBold 100 dp, 0,44 R, see 11.16), its cap centre 0,42 R above the ring's centre, the arrow beside it at 0,36 of the size. The delta · age row is at least 10 dp
+  under the digits' lowest ink (the comma), from the font's real metrics and the laid-out baseline (M2; checked at font
+  1,0 and 1,3: 11 dp). The curve ±0,68 R wide, down to 0,66 R under the centre; no fade at its right end (M4: the now
+  dot, the forecast and the LOW lines keep full contrast). The air under the ring is at most 48 dp and never more
+  than above it; the rest goes above (M10; 1609: split evenly, see 11.16).
+- **Discs:** r = 30 R / 160 (26–32 dp, +2 at font 1,15 and more), 48 dp to touch, at clock 330°, 30°, 210°, 150°. The
+  watch's ball (`OrbitWatchface.drawBall`): a dark body mixed toward the hue (stops 0,48 / 0,32 / 0,18 / 0,12), the
+  light from the upper left, a specular at 68/255, a 1,5 dp rim (85 % lit, 55 % unlit, × 0,7 at night; on paper the
+  hue at 10 %, the rim at 70 % lit). Lit only with the number (`CalmLight`, unchanged); in LOW every disc is a dark well
+  with its value in text (a TT stays violet). No disc ever takes a safety tone (checked in all palettes, M12). The text
+  is measured (`OrbitDiscFit`): the value 18 sp / 600 down to 12, the caption 10 sp / 500 caps down to 9 (tracking
+  first); a range TT goes to two lines at 14 sp; where the floors do not fit (EN "TARGET" at font 1,3 with a wider
+  font) the discs are drawn larger, never cut (M7; the spec's "68 dp" is 56 dp by its own formula). Unknown is "–" with
+  a dark rim, never "0" (M6).
+- **Compact form** (under an URGENT banner, URGENT LOW always (M1), or where the ring does not fit): line 1 (the calm
+  number with its row, or the state's shared form: Family's LOW tile, URGENT LOW block or the struck grey number, M5),
+  a row of four discs r 22 (COB, IOB, TARGET, BASAL, 84 dp apart), the curve full width under it. Line 1 goes down to
+  the fit floor first so the banner keeps its whole AAPS text (S10 in German). There is no "drop the row" step (M8).
+- **Facts → foot line:** the last bolus (a bolus running or starting in blue, the carbs trace) on the left; the TT's
+  source and end, or the profile, on the right (while a TT runs, a tap there is the Target action). "In range 24 h" (C37) stays a
+  context row, unchanged.
+- **TalkBack:** the ring is one traversal group: the number, COB, BASAL, the curve, IOB, TARGET. Each disc one node
+  in words ("Active insulin, 1,25 units", "Temp target 7,8, <its source>, until 15:44, <time> left", "Carbs on board,
+  not known yet"; German too). Taps are single taps on existing paths only (M11): no long press, no
+  double tap, never Insulin, the calculator, any amount, carbs or a TT preset.
+- **Tests:** `OrbitRingTest` (R 172, IOB and TARGET over their buttons within 8 dp, M2, M10, TalkBack words and order,
+  the tap guard, LOW and URGENT LOW), `OrbitDiscsTest` (each disc per state, no safety tone), `BasalNowTest` (the order;
+  every fixture agrees with the pump line), `CalmWideFontTest` (the discs' text at font 1,0 / 1,3, app style and wider
+  font, EN and DE; the foot line through the clip audit), `CalmRedesignRenderTest` (all C frames; new S20 IOB/COB not
+  known, S21 range TT, S22 negative IOB and a zero temp, S23 compact with a TT). Renders: `renders/redesign/C/`,
+  `COMPARE.png`.
+- **For the owner:** (M9) IOB sits above the context row, over Insulin, not directly above it: the last bolus stays
+  in the foot line between them. The stations differ from the watch (the watch: LOOP at 1–2, IOB at 3, BASAL at 4–5,
+  KH at 7–8, the time and date top and bottom); on the phone the Loop is in the status row and the lower discs sit over
+  the thumb buttons they belong to. The watch's progress arcs on the discs (loop age, IOB) and its unit "0g" are not
+  on the phone.
+
+### 11.16 Orbit 1609: review fixes (30 Nov)
+
+Three reviews of build 1609 (safety, design, watch-likeness). Display only, inside `:kusi:calmhome`; nothing in dosing,
+the loop, the pump or the watch. Commit "Calm home 1609: review fixes".
+
+- **BASAL disc and the context row agree (safety F1).** The zero-temp and high-temp fixtures (`f02`, `f03`, `f03b`,
+  `07b`, `07c`) had a basal *state* but no temp basal, so the renders showed "BASAL 0,85" beside "Loop holds basal at
+  0". Each fixture now carries the temp basal its state is read from (as `WidgetLogic.basalState` reads it on the
+  phone). `BasalNowTest` checks every fixture's disc against the basal state too: a zero state shows 0 (stopped or a
+  temp under 0,05 U/h), a high or quiet temp its rate, a stopped pump "0".
+- **§7 in Orbit (safety F2, option b).** The IOB disc sits at 7 o'clock, above the context row; in a LOW the order was
+  IOB disc, LOW row, last bolus, Insulin. The foot line now starts with "Active insulin 1,25 U" ("–" until AAPS has a
+  value; a tap opens the IOB split, as the facts row), then the last bolus: active insulin and the last bolus stand
+  directly above Insulin in every state, as in Family. The disc stays (the watch's satellite).
+- **The number like the watch (review F4).** SemiBold (the watch's tf600), clamp(0,58 R, 64, 100) dp, 100 at R 172 (was
+  Light, R/2 up to 84); its cap centre 0,44 R above the ring's centre. It gets smaller only where its cap would come
+  within 2 dp of the upper discs or the unit's widest value ("88,8" / "888") with the arrow would reach within 8 dp of
+  the rim; the same for every value, so the number never swells with it. Alarm digits are never lighter than calm ones.
+- **Digits on their ink (review F2).** The digits' ink, not their tabular box, is centred on the axis, and the arrow's
+  ink starts 0,15 × the size right of the digits' ink (the 1608 "7,1" had 35 dp of gap, "5,0" 20 dp; the spec says 13
+  dp at 84). `NumberMetrics` reads the ink with the digits' own paint (weight, tracking, tabular figures).
+- **The air split evenly (review F3, design item 3).** The ring's air was at most 48 dp under it and the rest over it
+  (123 dp of black under the status row on the S24). Now the drawn discs sit as far under the status row as over the
+  foot line (`ReadGroup.Ring.airTop`, M10 still holds: never more air under the ring than over it). `OrbitRingTest`
+  measures it to the drawn discs.
+- **The bottom row (design item 4, every design).** The drawn Full AAPS and More ended flush on the navigation bar.
+  They are 32 dp now (was 36; the notes chip's height) in the same 48 dp targets: 12 dp under Insulin and Target and
+  4 dp over the screen's edge, the notes chip on their centre line. A taller row (52 dp) was tried first; it took
+  4 dp from the middle and the tightest frames (German, font 1,3, 745 dp) lost the banner's AAPS text and Halo's
+  radius, so the pills got smaller instead. `CalmBottomRowTest` checks the margins in all four designs.
+- **Forecast on (review F1).** New S24 frames for every design: `S1f_s24_747_forecast`, `S19pf_s24_747_forecast_carbs_tt`
+  and `S8bf_s24_747_forecast_tt` (AAPS's forecast on, its line 30 min ahead). In Orbit the now line sits at 0,857 of
+  the curve's width, inside the ring above the TARGET disc, which keeps its 2 dp clearance under the curve.
+- **Cleanup (design item 2, 5).** The lens hero's code (moon, socket, the words in caps, the facts strip and the curve's
+  bleed) is gone; C only ever draws `OrbitRingHero`. The discs' text fit searches its 1 dp steps by halves and is keyed
+  on the texts only (about 5 fits instead of up to 22).

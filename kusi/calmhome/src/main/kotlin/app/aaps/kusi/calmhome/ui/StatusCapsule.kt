@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -112,9 +113,11 @@ internal fun StatusRow(
     val texts = capsuleTexts(capsule, f, loopTaps = onLoop != null, podTaps = onPod != null, sensorTaps = onSensor != null)
     val tm = rememberTextMeasurer()
     val density = LocalDensity.current
+    // the theme's text style the segments draw with (on the phone the app's Material type and its tracking)
+    val base = LocalTextStyle.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val level = remember(texts, constraints.maxWidth, density.fontScale) {
-            CapsuleFit.level(constraints.maxWidth, texts.sensorQuiet, texts.alarm) { lvl -> CapsuleFit.width(lvl, texts, tm, density) }
+        val level = remember(texts, constraints.maxWidth, density.fontScale, base) {
+            CapsuleFit.level(constraints.maxWidth, texts.sensorQuiet, texts.alarm) { lvl -> CapsuleFit.width(lvl, texts, tm, density, base) }
         }
         val showSensor = !CapsuleFit.hideSensor(level, texts)
         Row(
@@ -285,10 +288,13 @@ internal object CapsuleFit {
             (it != NO_QUIET_SENSOR || sensorQuiet) && (it != ALARM_NO_SENSOR || (sensorQuiet && alarm)) && width(it) <= maxWidth
         } ?: TINY
 
-    /** The width row 1 needs at [level], px: the segments (their widest line, R1's chevron), the dividers and the capsule's ends */
-    fun width(level: Int, t: CapsuleTexts, tm: TextMeasurer, d: Density): Int {
-        val value = TextStyle(fontSize = valueSp(level).sp, fontWeight = FontWeight.SemiBold)
-        val label = TextStyle(fontSize = CalmType.CAPTION, fontWeight = FontWeight.Medium)
+    /**
+     * The width row 1 needs at [level], px: the segments (their widest line, R1's chevron), the dividers and the capsule's
+     * ends; measured on [base], the theme's text style the segments draw with (its tracking widens them on the phone)
+     */
+    fun width(level: Int, t: CapsuleTexts, tm: TextMeasurer, d: Density, base: TextStyle = TextStyle.Default): Int {
+        val value = base.merge(TextStyle(fontSize = valueSp(level).sp, fontWeight = FontWeight.SemiBold))
+        val label = base.merge(TextStyle(fontSize = CalmType.CAPTION, fontWeight = FontWeight.Medium))
         fun w(text: String, style: TextStyle) = tm.measure(text, style, maxLines = 1, softWrap = false).size.width
         val chevron = with(d) { (CalmSize.SEGMENT_CHEVRON_GAP + CalmSize.SEGMENT_CHEVRON).roundToPx() }
         fun seg(lbl: String, v: SegmentText?, valueText: String? = null, leading: Int = 0, chevronAfter: Boolean = false): Int {

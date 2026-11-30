@@ -81,7 +81,7 @@ class HaloTest {
         wordsW = wordsW, wordsH = wordsH,
         rNom = size * (if (ring == HaloRing.FILLED) Halo.DISC_SHARE else Halo.R_SHARE),
         maxR = 344f / 2f - 8f - 6f,
-        inset = 6f, pad = 8f, stroke = Halo.metrics(ring).stroke.value, knobCut = Halo.KNOB_CUT.value, gapArrow = 4f, gapWords = 6f, gapBare = 4f, arrowGap = 5f
+        inset = 6f, pad = 8f, stroke = Halo.metrics(ring).stroke.value, knobCut = Halo.KNOB_CUT.value, gapArrow = Halo.GAP_ARROW.value, gapWords = 6f, gapBare = 4f, arrowGap = 5f
     )
 
     @Test
@@ -129,7 +129,7 @@ class HaloTest {
     }
 
     @Test
-    fun `S1 - the arrow sits where the spec puts it, 0,39 R under the centre, the digits' line box trimmed to the size`() {
+    fun `S1 - the arrow sits 0,445 R under the centre (build 1608, more air under the digits), the digits' line box trimmed to the size`() {
         val b = real(HaloRing.OPEN, 102f, 76f)
         val f = HaloGeometry.full(b)
         assertThat(f.r).isWithin(0.5f).of(108f)

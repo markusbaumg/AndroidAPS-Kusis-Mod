@@ -116,8 +116,8 @@ internal data class HeroFrame(val device: HeroDevice, val ring: HaloRing? = null
 }
 
 /**
- * The hero [frame] draws: A's ring ([HaloHero]), B's pane ([GlassHero]), C's orbit ([OrbitHero]), else the number as
- * Family draws it ([HeroView]). [compact]: an URGENT banner shows. [onDigitsPlaced]: where A's and C's digits are, so the
+ * The hero [frame] draws: A's ring ([HaloHero]), B's pane ([GlassHero]), else the number as Family draws it
+ * ([HeroView]). C "Orbit" draws its ring with the satellites ([OrbitRingHero], [ReadGroup.Ring]) and never comes here. [compact]: an URGENT banner shows. [onDigitsPlaced]: where A's and C's digits are, so the
  * backdrop is centred on them ([HeroFrame.reportsDigits]).
  */
 @Composable
@@ -129,7 +129,6 @@ internal fun DeviceHero(
     when {
         frame.ring != null  -> HaloHero(hero, meta, frame.ring, compact = compact, light = light, onDigitsPlaced = onDigitsPlaced, type = type)
         frame.pane != null  -> GlassHero(hero, meta, frame.pane, compact = compact, light = light, type = type)
-        frame.orbit != null -> OrbitHero(hero, meta, frame.orbit, compact = compact, light = light, onDigitsPlaced = onDigitsPlaced, type = type)
         else                -> HeroView(hero, compact = compact, light = light, type = type)
     }
 }

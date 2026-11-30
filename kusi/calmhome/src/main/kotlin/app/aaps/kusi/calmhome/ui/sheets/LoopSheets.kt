@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.aaps.kusi.calmhome.R
+import app.aaps.kusi.calmhome.model.BasalNow
 import app.aaps.kusi.calmhome.model.CalmHomeState
 import app.aaps.kusi.calmhome.model.CurveRange
 import app.aaps.kusi.calmhome.model.Glance
@@ -194,15 +195,17 @@ internal fun loopTitle(s: LoopStatus, f: CalmFormat): String = when (s.title) {
 /** What the pump does now, in the §4.4 words; null without a loop on this phone */
 @Composable
 private fun pumpNowText(s: LoopStatus, f: CalmFormat): String? {
+    if (s.title == LoopStatusTitle.NO_APS) return null
     val tb = s.tempBasal
-    return when {
-        s.title == LoopStatusTitle.NO_APS                                    -> null
-        s.title == LoopStatusTitle.STOPPED || s.title == LoopStatusTitle.DISCONNECTED -> stringResource(R.string.kusi_calm_loop_pump_nothing)
-        tb != null && tb.endsAt != null                                      -> stringResource(R.string.kusi_calm_loop_pump_tbr_until, f.insulin(tb.rate), f.time(tb.endsAt))
-        tb != null                                                           -> stringResource(R.string.kusi_calm_line_pump_tbr, f.insulin(tb.rate))
-        s.title == LoopStatusTitle.PAUSED || s.title == LoopStatusTitle.CLOCK_CHANGE ||
-            s.title == LoopStatusTitle.DISABLED || s.title == LoopStatusTitle.NOT_RUN -> stringResource(R.string.kusi_calm_row_paused_sub)
-        else                                                                 -> stringResource(R.string.kusi_calm_line_pump_normal)
+    // Orbit's BASAL disc reads the same model in the same order (BasalNow, spec check M3): stopped, then a temp basal
+    return when (val b = BasalNow.of(s.title, tb, profileBasal = null, pumpInitialized = true)) {
+        BasalNow.Stopped                     -> stringResource(R.string.kusi_calm_loop_pump_nothing)
+        is BasalNow.Temp                     -> tb?.endsAt?.let { stringResource(R.string.kusi_calm_loop_pump_tbr_until, f.insulin(b.rate), f.time(it)) }
+            ?: stringResource(R.string.kusi_calm_line_pump_tbr, f.insulin(b.rate))
+        BasalNow.Unknown, is BasalNow.Profile ->
+            if (s.title == LoopStatusTitle.PAUSED || s.title == LoopStatusTitle.CLOCK_CHANGE || s.title == LoopStatusTitle.DISABLED || s.title == LoopStatusTitle.NOT_RUN)
+                stringResource(R.string.kusi_calm_row_paused_sub)
+            else stringResource(R.string.kusi_calm_line_pump_normal)
     }
 }
 

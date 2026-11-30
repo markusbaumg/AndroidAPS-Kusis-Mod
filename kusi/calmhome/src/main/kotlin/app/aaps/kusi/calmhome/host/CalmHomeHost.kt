@@ -300,8 +300,13 @@ internal fun CalmHomeHost(
         bolusInQueue = snap.bolusInQueue,
         basal = snap.basal,
         tempBasal = snap.tempBasal,
+        profileBasal = snap.profileBasal,
         iob = iob.iobTotal,
+        // spec check M6: the chips' first value is not computed yet (app start: empty text), or AAPS has no COB ("n/a"):
+        // unknown, drawn "–" on Orbit's discs, never "0"
+        iobKnown = iob.text.isNotEmpty(),
         cob = cob.cobValue,
+        cobKnown = cob.text.firstOrNull()?.isDigit() == true,
         carbsReq = cob.carbsReq,
         lastBolus = snap.lastBolus,
         bolus = bolusState?.takeIf { !it.isPriming && it.percent < 100 }?.let { RunningBolus(it.insulin, it.delivered.cU, it.percent, it.isSMB, stopping = it.stopPressed) },

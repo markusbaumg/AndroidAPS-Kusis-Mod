@@ -204,7 +204,15 @@ object CurveMetrics {
     fun plotChrome(density: Density): Dp = PLOT_TOP + LANE_GAP + lane(density)
 
     /** The full curve's smallest height: value area and lane (C11) */
-    fun fullMin(density: Density): Dp = VALUE_MIN + plotChrome(density)
+    fun fullMin(density: Density, valueMin: Dp = VALUE_MIN): Dp = valueMin + plotChrome(density)
+
+    /**
+     * [fullMin] in whole px, rounded once: the middle reserves exactly this for the full curve ([CalmMiddle]) and the
+     * curve tests its height against it ([CalmCurve]). Build 1608 on the S24 (2,8125 px/dp): the middle reserved 309 px
+     * for 110 dp, the curve compared in dp, found 109,87 dp too low and drew its summary line in the full curve's box,
+     * an empty band of 92 dp under it.
+     */
+    fun fullMinPx(density: Density, valueMin: Dp = VALUE_MIN): Int = with(density) { fullMin(density, valueMin).roundToPx() }
 
     /** The full curve's largest height (redesign); [valueMax] = the design's curve slot ([CurveFrame.valueMax]) */
     fun fullMax(density: Density, valueMax: Dp = VALUE_MAX): Dp = valueMax + plotChrome(density)
@@ -311,17 +319,17 @@ internal fun CalmCurve(
         lit = lit,
         quiet = old || hero.frozen
     )
-    // Orbit: the plot runs edge to edge, its readings inside the gutter (the box is the gutter wider on both sides)
-    val gutter = if (frame.inset == CurveInset.BLEED) CalmSize.GUTTER else 0.dp
     val shortSummary = curveSummaryShort(range, readings, mmol, f, stale = old, frozen = hero.frozen)
     val summary = curveSummary(range, readings, mmol, f, hero, forecast.isNotEmpty())
     val density = LocalDensity.current
     BoxWithConstraints(modifier) {
-        // C11: too little height for the value area: one line in words instead, never a blank band
-        if (maxHeight < CurveMetrics.fullMin(density)) {
+        // C11: too little height for the value area: one line in words instead, never a blank band. In whole px, the
+        // middle's own measure (CurveMetrics.fullMinPx): a dp test would disagree with it by a rounding
+        // Orbit's curve inside the ring has its own, smaller value area ([CurveFrame.valueMin]), so it stays a curve
+        if (constraints.maxHeight < CurveMetrics.fullMinPx(density, frame.valueMin)) {
             if (maxHeight > 0.dp) Text(
                 shortSummary, color = c.text2, style = SUMMARY_STYLE, maxLines = 2,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = gutter).testTag(CurveTags.SUMMARY).semantics { contentDescription = summary }
+                modifier = Modifier.fillMaxWidth().testTag(CurveTags.SUMMARY).semantics { contentDescription = summary }
             )
             return@BoxWithConstraints
         }
@@ -381,7 +389,6 @@ internal fun CalmCurve(
                 caption, style = CalmType.caption, color = c.text3, maxLines = 1, softWrap = false,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = gutter)
                     .height(CurveMetrics.lane(density))
                     .wrapContentHeight(Alignment.CenterVertically)
                     .testTag(CurveTags.RANGE_CAPTION)
@@ -526,14 +533,12 @@ internal fun Plot.axisShare(mgdl: Double): Float = ((axisTop - mgdl) / (axisTop 
 /** The plot's coordinates in a box of [width] × [height] px; the plot and the now-line layer share them */
 private class Geo(width: Float, height: Float, density: Density, private val p: Plot) {
 
-    /** Orbit: the box reaches into the gutter on both sides, the readings stay inside it */
-    private val gutter = if (p.frame.inset == CurveInset.BLEED) with(density) { CalmSize.GUTTER.toPx() } else 0f
-    val left = gutter
-    val right = width - gutter - with(density) { CurveMetrics.RIGHT_INSET.toPx() }
+    val left = 0f
+    val right = width - with(density) { CurveMetrics.RIGHT_INSET.toPx() }
 
-    /** Where the range lines run: edge to edge in Orbit, else the plot */
-    val lineLeft = if (gutter > 0f) 0f else left
-    val lineRight = if (gutter > 0f) width else right
+    /** Where the range lines run: the plot */
+    val lineLeft = left
+    val lineRight = right
     val top = with(density) { CurveMetrics.PLOT_TOP.toPx() }
     val bottom = (height - with(density) { (CurveMetrics.LANE_GAP + CurveMetrics.lane(density)).toPx() }).coerceAtLeast(top + 1f)
     val laneTop = bottom + with(density) { CurveMetrics.LANE_GAP.toPx() }
@@ -600,7 +605,7 @@ private fun CurveOverlay(plot: Plot, now: Long, old: Boolean, heldX: Float?, mod
             val text = (listOf(if (r != null) "${f.time(r.t)} · ${f.glucose(r.mgdl, plot.mmol)}" else f.time(t)) + marks).joinToString(" · ")
             r?.let { drawCircle(c.text, 4.dp.toPx(), Offset(xx, g.y(it.mgdl).coerceIn(g.top, g.bottom))) }
             val label = tm.measure(text, TextStyle(color = c.text, fontSize = CalmType.BODY, fontWeight = FontWeight.SemiBold))
-            // inside the plot (Orbit: inside the gutter, never on the screen's edge)
+            // inside the plot
             val lx = (xx - label.size.width / 2f).clampTo(g.left + 6.dp.toPx(), g.right + CurveMetrics.RIGHT_INSET.toPx() - label.size.width - 6.dp.toPx())
             drawRect(c.surface, Offset(lx - 6.dp.toPx(), g.top), Size(label.size.width + 12.dp.toPx(), label.size.height + 4.dp.toPx()))
             drawText(label, topLeft = Offset(lx, g.top + 2.dp.toPx()))

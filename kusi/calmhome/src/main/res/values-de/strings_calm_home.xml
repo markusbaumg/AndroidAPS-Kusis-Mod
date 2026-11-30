@@ -481,4 +481,23 @@
     <string name="kusi_calm_runs_normal">%1$s: normales Basal</string>
     <string name="kusi_calm_banner_unreachable_runs">%1$s. Der Loop kann das nicht ändern.</string>
 
+    <!-- C "Orbit" mit Satelliten (30. Nov. 2026, ORBIT-WATCH SPEC §3): die Scheiben am Ring, ihre Beschriftung und TalkBack -->
+    <string name="kusi_calm_disc_iob">IOB</string>
+    <string name="kusi_calm_disc_cob">KH</string>
+    <string name="kusi_calm_disc_basal">BASAL</string>
+    <string name="kusi_calm_disc_target">ZIEL</string>
+    <string name="kusi_calm_disc_tt">TT</string>
+    <string name="kusi_calm_a11y_disc_iob">Aktives Insulin, %1$s Einheiten</string>
+    <string name="kusi_calm_a11y_disc_cob">Kohlenhydrate aktiv, %1$s Gramm</string>
+    <string name="kusi_calm_a11y_disc_basal">Basal jetzt, %1$s Einheiten pro Stunde</string>
+    <string name="kusi_calm_a11y_disc_target">Ziel, %1$s</string>
+    <string name="kusi_calm_a11y_disc_tt">Temporäres Ziel %1$s, %2$s, %3$s</string>
+    <string name="kusi_calm_a11y_disc_tt_until">bis %1$s, %2$s</string>
+    <string name="kusi_calm_a11y_disc_iob_name">Aktives Insulin</string>
+    <string name="kusi_calm_a11y_disc_cob_name">Kohlenhydrate aktiv</string>
+    <string name="kusi_calm_a11y_disc_basal_name">Basal jetzt</string>
+    <string name="kusi_calm_a11y_disc_unknown">%1$s, noch nicht bekannt</string>
+    <string name="kusi_calm_a11y_disc_basal_tap">Loop- und Pumpenstatus</string>
+    <string name="kusi_calm_a11y_disc_target_tap">Ziel-Optionen</string>
+
 </resources>

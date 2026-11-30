@@ -127,13 +127,45 @@ class CalmBottomRowTest {
             val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
             assertWithMessage("$d Full AAPS left").that(dp(full.boundsInRoot.left - root.left)).isWithin(0.5f).of(CalmSize.GUTTER.value)
             assertWithMessage("$d More right").that(dp(root.right - more.boundsInRoot.right)).isWithin(0.5f).of(CalmSize.GUTTER.value)
-            // clearly secondary: under Insulin and Target, a 36 dp pill against their 56 dp
+            // clearly secondary: under Insulin and Target, a 32 dp pill against their 56 dp
             assertWithMessage("$d under the buttons").that(full.boundsInRoot.top).isAtLeast(bounds(CalmTags.BTN_INSULIN).bottom)
             listOf(bounds(CalmTags.BTN_INSULIN), bounds(CalmTags.BTN_TARGET), full.boundsInRoot, more.boundsInRoot)
         }
         // the thumb geometry is shared: Insulin, Target, Full AAPS and More are where they are in all four designs
         assertThat(geometry.distinct()).hasSize(1)
         assertThat(CalmSize.PAIR_CHIP.value).isLessThan(ThumbMetrics.BUTTON_HEIGHT.value)
+    }
+
+    /**
+     * Review 1609: the drawn pills (36 dp in their 48 dp targets) ended flush on the navigation bar. Now 32 dp, 12 dp
+     * under Insulin and Target and at least 4 dp over the screen's bottom edge, in every design, the targets whole
+     */
+    @Test
+    fun `the drawn pair keeps 12 dp under Insulin and Target and 4 dp over the bottom edge, in every design`() {
+        show("01_in_range", transform = notes(NotificationLevel.NORMAL, n = 2))
+        HeroDevice.entries.forEach { d ->
+            design = d
+            settle()
+            val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+            val buttons = maxOf(bounds(CalmTags.BTN_INSULIN).bottom, bounds(CalmTags.BTN_TARGET).bottom)
+            listOf(CalmTags.FULL_AAPS_PILL, CalmTags.MORE).forEach { tag ->
+                val target = bounds(tag)
+                // the drawn pill: centred in its target, DOCK_DROP lower (PairChip)
+                val top = dp(target.top) + (dp(target.height) - CalmSize.PAIR_CHIP.value) / 2f + ThumbMetrics.DOCK_DROP.value
+                val bottom = top + CalmSize.PAIR_CHIP.value
+                assertWithMessage("$d $tag over the buttons").that(top - dp(buttons)).isAtLeast(11.5f)
+                assertWithMessage("$d $tag over the bottom edge").that(dp(root.bottom) - bottom).isAtLeast(3.5f)
+                assertWithMessage("$d $tag target whole").that(target.bottom).isAtMost(root.bottom + 0.5f)
+                assertWithMessage("$d $tag target").that(dp(target.height)).isAtLeast(47.5f)
+            }
+            // the notes chip (32 dp) on the pair's centre line
+            val notes = bounds(CalmTags.NOTES_CHIP)
+            val notesCentre = dp(notes.top + notes.bottom) / 2f + ThumbMetrics.DOCK_DROP.value
+            val pair = bounds(CalmTags.MORE)
+            val pairCentre = dp(pair.top + pair.bottom) / 2f + ThumbMetrics.DOCK_DROP.value
+            assertWithMessage("$d notes on the pair's line").that(notesCentre).isWithin(0.75f).of(pairCentre)
+        }
+        assertThat(ThumbMetrics.DOCK_DROP.value).isWithin(0.01f).of(4f)
     }
 
     @Test

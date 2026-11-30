@@ -298,14 +298,17 @@ private class MiddlePolicy(
         val w = constraints.maxWidth
         val loose = Constraints(maxWidth = w)
         val card = readGroup as? ReadGroup.Card
+        // Orbit with satellites: the ring owns the curve, the middle has none of its own (no curve, no summary, no gap)
+        val ring = readGroup as? ReadGroup.Ring
         val airAbove = when (readGroup) {
             is ReadGroup.Stacked -> readGroup.airAbove
             is ReadGroup.Card    -> readGroup.airShare
+            is ReadGroup.Ring    -> 0.5f
         }
         val gapBanner = if (hasBanner) 8.dp.roundToPx() else 0
         val gapHero = if (hasBanner) 4.dp.roundToPx() else 12.dp.roundToPx()
         val gapLine = if (hasLine) (if (card != null) 0.dp else 8.dp).roundToPx() else 0
-        val curveGap = (if (card != null) CardRules.CURVE_GAP else CalmFit.CURVE_GAP).roundToPx()
+        val curveGap = (if (card != null) CardRules.CURVE_GAP else if (ring != null) 0.dp else CalmFit.CURVE_GAP).roundToPx()
         // inside the card: the loop line and the plot keep off its edges; the card ends under the curve
         val lineInset = if (card != null) CardRules.LINE_INSET.roundToPx() else 0
         val plotStart = card?.insetStart?.roundToPx() ?: 0
@@ -334,10 +337,10 @@ private class MiddlePolicy(
             heroMin = heroMin,
             heroNat = heroNat,
             curveGap = curveGap,
-            curveFull = CurveMetrics.fullMin(this).roundToPx() + plotPad,
+            curveFull = if (ring != null) 0 else CurveMetrics.fullMinPx(this) + plotPad,
             summaryH = summaryHeight,
             gaps = gaps,
-            curveMax = CurveMetrics.fullMax(this, curveValueMax).roundToPx() + plotPad,
+            curveMax = if (ring != null) 0 else CurveMetrics.fullMax(this, curveValueMax).roundToPx() + plotPad,
             airAbove = airAbove
         )
         // The hero is measured before the banner: an adaptive hero (A's ring, C's orbit, HeroGroup) may take less than
@@ -357,16 +360,33 @@ private class MiddlePolicy(
         val bannerRoom = split.banner + if (hasBanner) min(freed, max(0, bannerNat - split.banner)) else 0
         val bannerP = bannerM.map { it.measure(Constraints(maxWidth = w, maxHeight = bannerRoom)) }
         val bannerGrew = (bannerP.sumOf { it.height } - split.banner).coerceIn(0, freed)
-        val curveMaxPx = CurveMetrics.fullMax(this, curveValueMax).roundToPx() + plotPad
-        val give = if (!split.summary) freed - bannerGrew else 0
-        val curveH = if (give > 0) min(split.curve + give, max(split.curve, curveMaxPx)) else split.curve + summaryTaken
-        val air = give - (curveH - split.curve)
+        val curveMaxPx = if (ring != null) 0 else CurveMetrics.fullMax(this, curveValueMax).roundToPx() + plotPad
+        val curveFullPx = if (ring != null) 0 else CurveMetrics.fullMinPx(this) + plotPad
+        // what the hero and the banner left over
+        val rest = max(0, freed - bannerGrew)
+        // Build 1608 (never a blank band): with the summary line, what was left (and the split's extra gaps) brings the
+        // full curve back when it holds the curve's smallest form; else it is air around the number, not a band
+        val summaryRoom = split.curve + summaryTaken
+        val gapsExtra = if (split.summary) split.extraGap * gaps else 0
+        val fullAgain = split.summary && summaryRoom + rest + gapsExtra >= curveFullPx
+        val summary = split.summary && !fullAgain
+        val extra = if (fullAgain) 0 else split.extraGap
+        val curveRoom = when {
+            !split.summary -> split.curve + rest
+            fullAgain      -> summaryRoom + rest + gapsExtra
+            else           -> summaryRoom
+        }
+        val curveH = if (summary) summaryRoom else min(curveRoom, max(if (fullAgain) curveFullPx else split.curve, curveMaxPx))
+        val air = (if (summary) rest else curveRoom - curveH).coerceAtLeast(0)
         // the card is top-anchored: at most its air share and its cap above it, the rest under it (X3)
-        val airTop = if (card != null) CardRules.airTop(split.airTop + split.airBelow + air, card.airAboveMax.roundToPx(), card.airShare)
-        else split.airTop + (air * airAbove).roundToInt()
+        val airTop = when {
+            card != null -> CardRules.airTop(split.airTop + split.airBelow + air, card.airAboveMax.roundToPx(), card.airShare)
+            // the ring: the air split so the drawn discs sit as far under the status row as over the foot line (F3)
+            ring != null -> ring.airTop(split.airTop + split.airBelow + air, ring.belowExtra.roundToPx())
+            else         -> split.airTop + (air * airAbove).roundToInt()
+        }
         // the full plot is measured without the card's extra pad under it (the card draws it)
-        val curveP = curveM.map { it.measure(Constraints.fixed(plotW, if (split.summary) curveH else (curveH - plotPad).coerceAtLeast(0))) }
-        val extra = split.extraGap
+        val curveP = curveM.map { it.measure(Constraints.fixed(plotW, if (summary) curveH else (curveH - plotPad).coerceAtLeast(0))) }
         // the card behind the hero, the loop line and the curve (measured last, placed first: drawn under them)
         val heroH = heroP.sumOf { it.height }
         val heroTop = gapBanner + (if (hasBanner) bannerP.sumOf { it.height } + extra else 0) + sceneP.sumOf { it.height } + gapHero + extra + airTop

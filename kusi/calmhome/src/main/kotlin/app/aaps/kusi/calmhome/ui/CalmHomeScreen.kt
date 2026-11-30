@@ -44,7 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -158,6 +157,12 @@ object CalmTags {
     const val META = "calm_home_meta"
     const val MIDDLE = "calm_home_middle"
     const val FACTS_IOB = "calm_home_facts_iob"
+
+    /** Orbit with satellites: the facts row's foot line (active insulin and the last bolus, the TT's source and end) */
+    const val FOOT_LINE = "calm_home_foot_line"
+
+    /** Orbit with satellites: the foot line's "Active insulin 1,25 U", directly above Insulin (§7, review 1609) */
+    const val FOOT_IOB = "calm_home_foot_iob"
     const val NOTES_CHIP = "calm_home_notes_chip"
 
     /** N3: the IMPORTANT notes chip's leading "!" (a shape, not colour alone) */
@@ -180,6 +185,9 @@ object CalmTags {
 
     /** C "Orbit": the orbit, one tag per form ([orbitTag]: `calm_home_orbit_open`, `_closed`, `_filled`, `_dashed`, `_dark`) */
     const val ORBIT = "calm_home_orbit"
+
+    /** C "Orbit" with satellites: the ring with its number, curve and discs ([OrbitRingHero]) */
+    const val ORBIT_RING = "calm_home_orbit_ring"
 
     /** B "Glass": the read card behind the number, the loop line and the curve ([GlassReadCard]) */
     const val GLASS_CARD = "calm_home_glass_card"
@@ -208,8 +216,8 @@ object CalmTags {
  * backdrop behind the whole screen, centred on the digits; the capsule, the buttons and the chips are glass
  * ([calmGlass]). A "Halo" draws its own hero ([HaloHero], words inside the ring) wherever [Halo.ring] gives a ring; B
  * "Glass" its read card in every state ([GlassHero] in [GlassReadCard], [ReadGroup.Card]: the number, the loop line and
- * the curve in one frosted card on the aurora). C "Orbit" its lens in every state ([OrbitHero], words inside the lens,
- * [Orbit.rim]). Distinct designs (DISTINCT SPEC): each design fills every slot with its own form ([CalmStyles]).
+ * the curve in one frosted card on the aurora). C "Orbit" its ring with the satellites in every state ([OrbitRingHero],
+ * [ReadGroup.Ring], [Orbit.rim]). Distinct designs (DISTINCT SPEC): each design fills every slot with its own form ([CalmStyles]).
  *
  * Fit ([CalmFit], C11): inside the system bars (the app is edge to edge), row 1 and the thumb zone keep their full size;
  * the middle ([CalmMiddle]) gives way: the hero number down to 0,75 of its size (compact with a banner),
@@ -297,6 +305,8 @@ fun CalmHomeScreen(
                     style = style.capsule
                 )
                 val linePlace = CalmQuiet.linePlace(state)
+                // a tap on the target fact (or Orbit's TARGET disc): the Target button's action, never while viewing only
+                val onTargetFact = onTarget.takeIf { state.target.availability != TargetAvailability.ViewingOnly && !state.viewingOnly }
                 // The middle: the only weighted child, so row 1 and the thumb zone below are measured first and keep
                 // their full size (CalmFit). It gives way in its own order and scrolls only if even its smallest form
                 // does not fit. With an URGENT banner or an urgent low it is read first by TalkBack (step 5).
@@ -331,6 +341,8 @@ fun CalmHomeScreen(
                     }
                     // The number and the meta line: one caption for TalkBack, a tap opens Glance (design §6 row 14)
                     val caption = heroCaption(state.hero, state.meta, format)
+                    // C "Orbit" with satellites: the ring owns the number, the curve and the discs (OrbitRingHero)
+                    val ring = style.readGroup is ReadGroup.Ring
                     // m6: while an in-window sheet covers the middle, TalkBack does not reach what is under it; the
                     // banner (and row 1, the context row with Stop and the dock) stay reachable
                     val covered = if (overlay != null) Modifier.semantics { hideFromAccessibility() } else Modifier
@@ -340,8 +352,8 @@ fun CalmHomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(scroll, enabled = scroll.maxValue > 0),
-                        summaryHeight = summaryHeight,
-                        heroYields = frame.yieldsToBanner,
+                        summaryHeight = if (ring) 0 else summaryHeight,
+                        heroYields = frame.yieldsToBanner && !ring,
                         readGroup = style.readGroup,
                         curveValueMax = style.curve.valueMax,
                         card = { GlassReadCard() },
@@ -355,7 +367,35 @@ fun CalmHomeScreen(
                         },
                         scene = sceneBanner,
                         hero = {
-                            HeroGroup(
+                            if (ring) OrbitRingHero(
+                                hero = state.hero,
+                                meta = state.meta,
+                                discs = OrbitDiscs.of(state.facts, state.basalNow, state.hero, light, banner = state.banner != null, mmol = state.hero.mmol, f = format),
+                                now = state.now,
+                                light = light,
+                                banner = state.banner != null,
+                                type = style.hero,
+                                caption = caption,
+                                onGlance = onGlance,
+                                urgentLow = urgentLow,
+                                onIobInfo = callbacks.onIobInfo,
+                                onTarget = onTargetFact,
+                                onBasal = callbacks.onLoop,
+                                summaryHeight = summaryHeight,
+                                curveValueMax = style.curve.valueMax,
+                                curve = {
+                                    CalmCurve(
+                                        data = curve, hero = state.hero, showForecast = state.showForecast, mmol = state.hero.mmol,
+                                        modifier = Modifier.fillMaxSize(), range = range, onRangeCycle = onRangeCycle,
+                                        lit = light == CalmLight.Light.LIT, frame = style.curve
+                                    )
+                                },
+                                modifier = covered,
+                                onDigitsPlaced = { c ->
+                                    val b = c.boundsInRoot()
+                                    heroCentre.value = Offset(b.center.x - screenLeftPx, b.center.y - screenTopPx)
+                                }
+                            ) else HeroGroup(
                                 // 64 dp, 56 with an URGENT banner (SCALE_REVIEW §5.2); the fit may take it to its floor (C11)
                                 number = {
                                     DeviceHero(
@@ -401,14 +441,12 @@ fun CalmHomeScreen(
                             { LoopLineView(l, Modifier.then(covered).testTag(CalmTags.LOOP_LINE)) }
                         },
                         curve = {
-                            CalmCurve(
+                            if (!ring) CalmCurve(
                                 data = curve,
                                 hero = state.hero,
                                 showForecast = state.showForecast,
                                 mmol = state.hero.mmol,
                                 modifier = Modifier
-                                    // Orbit: the curve runs edge to edge (its readings stay inside the gutter)
-                                    .then(if (style.curve.inset == CurveInset.BLEED) Modifier.bleed(CalmSize.GUTTER) else Modifier)
                                     .fillMaxSize()
                                     .then(covered),
                                 range = range,
@@ -432,7 +470,6 @@ fun CalmHomeScreen(
                 val factsGap = if (style.facts == FactsStyle.CARD) GlassCard.FACTS_GAP else CalmSize.IN_ZONE_GAP
                 Spacer(Modifier.height(factsGap))
                 val coveredZone = if (overlay != null) Modifier.semantics { hideFromAccessibility() } else Modifier
-                val onTargetFact = onTarget.takeIf { state.target.availability != TargetAvailability.ViewingOnly && !state.viewingOnly }
                 FactsRow(state.facts, state.now, mmol = state.hero.mmol, onIobInfo = callbacks.onIobInfo, onTarget = onTargetFact, modifier = coveredZone, style = style.facts)
                 Spacer(Modifier.height(if (style.facts == FactsStyle.CARD) GlassCard.FACTS_GAP else ThumbMetrics.GAP_ABOVE_BUTTONS))
                 ThumbButtons(
@@ -467,12 +504,4 @@ fun CalmHomeScreen(
             }
         }
     }
-}
-
-/** The box [gutter] wider on both sides than its slot (Orbit's edge-to-edge curve), centred on it */
-internal fun Modifier.bleed(gutter: Dp): Modifier = layout { measurable, constraints ->
-    val g = gutter.roundToPx()
-    val w = constraints.maxWidth + 2 * g
-    val p = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
-    layout(constraints.maxWidth, p.height) { p.place(-g, 0) }
 }

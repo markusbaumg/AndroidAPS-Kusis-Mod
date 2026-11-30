@@ -33,10 +33,11 @@ class CalmStyleTest {
         assertThat(f.control).isEqualTo(ControlStyle(radius = CalmSize.BUTTON_RADIUS, material = ControlMaterial.GLASS))
         assertThat(f.capsule.radius).isEqualTo(CalmSize.CAPSULE_RADIUS)
         assertThat(f.capsule.filled).isTrue()
-        // the chips: one step quieter than the buttons (edge and highlight, no fill), a 36 dp pill
+        // the chips: one step quieter than the buttons (edge and highlight, no fill), a 32 dp pill (review 1609: 36 ended
+        // flush on the navigation bar)
         assertThat(f.chips.filled).isFalse()
-        assertThat(f.chips.radius).isEqualTo(18.dp)
-        assertThat(CalmSize.PAIR_CHIP).isEqualTo(36.dp)
+        assertThat(f.chips.radius).isEqualTo(16.dp)
+        assertThat(CalmSize.PAIR_CHIP).isEqualTo(32.dp)
         assertThat(f.facts).isEqualTo(FactsStyle.PLAIN)
         assertThat(f.curve.valueMax).isEqualTo(220.dp)
         assertThat(f.readGroup).isEqualTo(ReadGroup.Stacked(CalmFit.AIR_ABOVE_SHARE))
@@ -54,10 +55,15 @@ class CalmStyleTest {
         val all = listOf(CalmStyles.FAMILY, CalmStyles.HALO, CalmStyles.GLASS, CalmStyles.ORBIT)
         // the forms that tell the designs apart at arm's length: none shared between two designs
         assertThat(all.map { it.control.material }.drop(1)).containsExactly(ControlMaterial.SOLID, ControlMaterial.FROST, ControlMaterial.OUTLINE).inOrder()
-        assertThat(all.map { it.facts }).containsExactly(FactsStyle.PLAIN, FactsStyle.COMPLICATIONS, FactsStyle.CARD, FactsStyle.STRIP).inOrder()
+        // Orbit with satellites (30 Nov 2026): the values are discs on the ring, the facts row keeps its foot line only
+        assertThat(all.map { it.facts }).containsExactly(FactsStyle.PLAIN, FactsStyle.COMPLICATIONS, FactsStyle.CARD, FactsStyle.FOOT).inOrder()
         assertThat(all.map { it.curve.band }).containsExactly(CurveBand.HAIRLINE, CurveBand.LANE, CurveBand.TINT, CurveBand.BLEED_LINES).inOrder()
-        assertThat(all.map { it.curve.inset }).containsExactly(CurveInset.GUTTER, CurveInset.GUTTER, CurveInset.CARD, CurveInset.BLEED).inOrder()
-        assertThat(all.map { it.hero.size.value }).containsExactly(64f, 76f, 72f, 84f).inOrder()
+        // Orbit's curve sits inside its ring (no bleed into the gutter), with its own smaller value area
+        assertThat(all.map { it.curve.inset }).containsExactly(CurveInset.GUTTER, CurveInset.GUTTER, CurveInset.CARD, CurveInset.GUTTER).inOrder()
+        assertThat(CalmStyles.ORBIT.readGroup).isInstanceOf(ReadGroup.Ring::class.java)
+        assertThat(CalmStyles.ORBIT.curve.valueMin).isEqualTo(OrbitRing.CURVE_VALUE_MIN)
+        assertThat(all.dropLast(1).map { it.curve.valueMin }.toSet()).containsExactly(CurveMetrics.VALUE_MIN)
+        assertThat(all.map { it.hero.size.value }).containsExactly(64f, 76f, 72f, 100f).inOrder()
         assertThat(all.map { it.background.field }).containsNoDuplicates()
         assertThat(CalmStyles.GLASS.readGroup).isInstanceOf(ReadGroup.Card::class.java)
         assertThat(CalmStyles.ORBIT.control.iconWell).isEqualTo(IconWell.SPHERE)
@@ -67,8 +73,9 @@ class CalmStyleTest {
             assertWithMessage("$name fields").that(all.drop(1).map { it.colorsFor(p).bg }.toSet().size).isEqualTo(if (p.night) 1 else 3)
         }
         assertThat(CalmStyles.HALO.colorsFor(CalmPalette.Dark).bg).isEqualTo(Color.Black)
-        // Orbit's calm digits are Light 300, its alarm digits at least 500 (never thin)
-        assertThat(CalmStyles.ORBIT.hero.weight).isEqualTo(androidx.compose.ui.text.font.FontWeight.Light)
+        // Orbit's calm digits are SemiBold like the watch's (review 1609 F4), its alarm digits never lighter
+        assertThat(CalmStyles.ORBIT.hero.weight).isEqualTo(androidx.compose.ui.text.font.FontWeight.SemiBold)
+        assertThat(CalmStyles.ORBIT.hero.alarmWeight.weight).isAtLeast(CalmStyles.ORBIT.hero.weight.weight)
     }
 
     @Test

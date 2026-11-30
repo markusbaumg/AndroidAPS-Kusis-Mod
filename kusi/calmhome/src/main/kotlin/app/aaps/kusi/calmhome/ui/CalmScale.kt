@@ -107,9 +107,13 @@ object CalmSize {
     val CHEVRON: Dp = 16.dp
 
     // ---- the bottom row: Full AAPS and More, the add-on pair (distinct designs, 29 Nov 2026)
-    /** Full AAPS and More: the same pill, 36 dp drawn in the 48 dp row, radius 18, icon 16 dp, 6 dp to the label */
-    val PAIR_CHIP: Dp = 36.dp
-    val PAIR_CHIP_RADIUS: Dp = 18.dp
+    /**
+     * Full AAPS and More: the same pill, 32 dp drawn in the 48 dp row (the notes chip's height), radius 16, icon 16 dp,
+     * 6 dp to the label. Review 1609: the 36 dp pill ended flush on the navigation bar; 32 dp keeps 12 dp under Insulin
+     * and Target and 4 dp over the screen's edge without taking a dp from the middle (the tightest frames need it)
+     */
+    val PAIR_CHIP: Dp = 32.dp
+    val PAIR_CHIP_RADIUS: Dp = 16.dp
     val PAIR_ICON: Dp = 16.dp
     val PAIR_ICON_GAP: Dp = 6.dp
     val PAIR_PAD_START: Dp = 12.dp
@@ -136,7 +140,7 @@ object CalmSize {
     /** The notes chip: drawn 32 dp, touched 48 dp */
     val TEXT_BUTTON: Dp = 32.dp
 
-    /** The bottom row under the buttons (Full AAPS, the notes chip, pump activity, More) */
+    /** The bottom row under the buttons (Full AAPS, the notes chip, pump activity, More): its 48 dp targets */
     val DOCK: Dp = 48.dp
 
     /** Between the segments of a segmented choice (More → Curve 3 h / 12 h / 24 h) */

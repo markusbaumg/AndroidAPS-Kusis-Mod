@@ -44,9 +44,15 @@ data class CalmInput(
     val bolusInQueue: Boolean = false,
     val basal: BasalState = BasalState.None,
     val tempBasal: TempBasalNow? = null,
+    /** the profile basal now, U/h, null = no profile (Orbit's BASAL disc, [BasalNow]) */
+    val profileBasal: Double? = null,
     // insulin and carbs
     val iob: Double = 0.0,
+    /** AAPS has computed the active insulin (the overview's chip has its first value); false = unknown, "–" (spec check M6) */
+    val iobKnown: Boolean = true,
     val cob: Double? = null,
+    /** AAPS has computed the active carbs; false = unknown, "–" (spec check M6) */
+    val cobKnown: Boolean = true,
     val carbsReq: Int = 0,
     val lastBolus: LastBolus? = null,
     /** a bolus being delivered: amount, delivered so far, SMB or not */
@@ -292,6 +298,7 @@ object CalmStateMapper {
             )
         )
 
+        val status = loopStatus(i, loop, podFault, fresh, pumpUnreachable)
         return CalmHomeState(
             now = i.now,
             capsule = Capsule(
@@ -307,6 +314,8 @@ object CalmStateMapper {
             context = context,
             facts = Facts(
                 iob = i.iob,
+                iobKnown = i.iobKnown,
+                cobKnown = i.cobKnown && i.cob != null,
                 cob = i.cob?.takeIf { it >= COB_MIN_G },
                 cobAll = i.cob,
                 lastBolus = i.lastBolus,
@@ -333,7 +342,8 @@ object CalmStateMapper {
                 presets = TargetRules.presets(i.ttPresets, i.profileTargetMgdl, low = range == GlucoseRange.LOW || range == GlucoseRange.URGENT_LOW),
                 profileTargetMgdl = i.profileTargetMgdl
             ),
-            loopStatus = loopStatus(i, loop, podFault, fresh, pumpUnreachable),
+            loopStatus = status,
+            basalNow = BasalNow.of(status.title, i.tempBasal, i.profileBasal, i.pumpInitialized),
             rowStates = buildSet {
                 if (manualBolus != null) add(SafetyState.ROW_BOLUS)
                 if (podFault) add(SafetyState.ROW_POD_FAULT)

@@ -63,6 +63,26 @@ object ThumbMetrics {
     /** Space between the facts and the buttons (redesign: inside a zone, 16 dp) */
     val GAP_ABOVE_BUTTONS = CalmSize.IN_ZONE_GAP
 
+    /** The bottom row's touch targets (Full AAPS, More, the notes chip): 48 dp, at the row's bottom */
+    val DOCK_TARGET = CalmSize.TOUCH
+
+    /**
+     * The bottom row's drawn pair (Full AAPS, More) starts this far under Insulin and Target (owner, build 1608: "too
+     * little margin to the elements above"; 6 dp in 1608). Review 1609: the 36 dp pills ended flush on the navigation
+     * bar; the 32 dp pills ([CalmSize.PAIR_CHIP]) end 4 dp over the screen's bottom edge, no height taken from the middle
+     * (every dp there is the Halo ring's on the S24 and the banner's text on the tightest frames)
+     */
+    val DOCK_CHIP_TOP = 12.dp
+
+    /**
+     * The drawn pills sit this far below the centre of their targets (4 dp: the targets fill the row, the pills
+     * [DOCK_CHIP_TOP] under its top); the notes chip (32 dp) and the pump activity share the pair's centre line
+     */
+    val DOCK_DROP = DOCK_CHIP_TOP - (DOCK_HEIGHT - DOCK_TARGET) - (DOCK_TARGET - CalmSize.PAIR_CHIP) / 2
+
+    /** The pills' centre line under the row's top */
+    val DOCK_CHIP_CENTRE = DOCK_CHIP_TOP + CalmSize.PAIR_CHIP / 2
+
     /** Orbit: the sphere well under the icon, 28 dp, the glyph 16 dp in it */
     val SPHERE_WELL = 28.dp
     val SPHERE_GLYPH = 16.dp

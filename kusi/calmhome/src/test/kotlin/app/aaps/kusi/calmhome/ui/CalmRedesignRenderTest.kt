@@ -36,6 +36,7 @@ import app.aaps.kusi.calmhome.model.CurveRange
 import app.aaps.kusi.calmhome.model.LastBolus
 import app.aaps.kusi.calmhome.model.Note
 import app.aaps.kusi.calmhome.model.TempBasalNow
+import app.aaps.core.data.configuration.Constants
 import app.aaps.kusi.calmhome.model.Tone
 import app.aaps.kusi.calmhome.ui.sheets.InWindowSheetDefaults
 import com.google.common.truth.Truth.assertWithMessage
@@ -124,6 +125,12 @@ class CalmRedesignRenderTest {
         val radius: ClosedFloatingPointRange<Float>? = null,
         /** the OK on "Carbs needed" ([CalmTags.CARBS_OK]) is on the screen (true) or not (false); null = not checked */
         val okVerb: Boolean? = null,
+        /**
+         * The 3 h curve is drawn as a plot (never the summary line) and reaches the middle's bottom within
+         * [CalmFit.MAX_EMPTY_BAND] (build 1608 on the S24: Halo's summary line with an empty band of about 95 dp above
+         * the Carbs card)
+         */
+        val fullCurve: Boolean = false,
         val act: (CalmRedesignRenderTest.() -> Unit)? = null
     )
 
@@ -182,16 +189,18 @@ class CalmRedesignRenderTest {
      * smaller, so the radius is measured on the capture)
      */
     private fun orbitDrawnAt(rim: OrbitRim, deg: Float): Boolean {
-        val node = compose.onAllNodesWithTag(orbitTag(rim), useUnmergedTree = true)[0]
-        val laidOut = node.fetchSemanticsNode().size.width.toFloat()
-        val bmp = node.captureToImage().asAndroidBitmap()
-        val k = bmp.width / laidOut
+        // on the whole screen: the ring's box reaches past its parent (a node's own capture is cut to its parents' bounds)
+        val n = compose.onAllNodesWithTag(orbitTag(rim), useUnmergedTree = true)[0].fetchSemanticsNode()
+        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
         val density = compose.density.density
-        val r = min(bmp.width, bmp.height) / 2f - Orbit.CUT.value * density * k
+        val k = 1f
+        val r = min(n.size.width, n.size.height) / 2f - Orbit.CUT.value * density * k
+        val cx = n.positionInRoot.x + n.size.width / 2f
+        val cy = n.positionInRoot.y + n.size.height / 2f
         val rad = Math.toRadians(deg.toDouble())
         fun lum(at: Float): Int {
-            val x = (bmp.width / 2f + at * cos(rad).toFloat()).roundToInt().coerceIn(0, bmp.width - 1)
-            val y = (bmp.height / 2f + at * sin(rad).toFloat()).roundToInt().coerceIn(0, bmp.height - 1)
+            val x = (cx + at * cos(rad).toFloat()).roundToInt().coerceIn(0, bmp.width - 1)
+            val y = (cy + at * sin(rad).toFloat()).roundToInt().coerceIn(0, bmp.height - 1)
             val p = bmp.getPixel(x, y)
             return maxOf((p shr 16) and 0xFF, (p shr 8) and 0xFF, p and 0xFF)
         }
@@ -206,8 +215,10 @@ class CalmRedesignRenderTest {
      * on a gap).
      */
     private fun orbitShape(rim: OrbitRim): String? {
-        val lowerRight = orbitDrawnAt(rim, 45f)
-        val upperLeft = orbitDrawnAt(rim, Orbit.LIGHT_AT)
+        // Orbit with satellites: probed beside the discs (TARGET at 5 o'clock = 60°, COB at 11 = 240°), inside the open
+        // side (0 … 90°) and on the lit arc near 10:30
+        val lowerRight = orbitDrawnAt(rim, ORBIT_PROBE_OPEN)
+        val upperLeft = orbitDrawnAt(rim, ORBIT_PROBE_LIT)
         return when (rim) {
             OrbitRim.OPEN, OrbitRim.DARK     -> if (lowerRight || !upperLeft) "$rim orbit not open at the lower right (lower right $lowerRight, 10:30 $upperLeft)" else null
             OrbitRim.CLOSED, OrbitRim.FILLED -> if (!lowerRight || !upperLeft) "$rim orbit not closed (lower right $lowerRight, 10:30 $upperLeft)" else null
@@ -272,6 +283,27 @@ class CalmRedesignRenderTest {
         return bad
     }
 
+    /**
+     * The curve drawn as a plot, never its summary line; with a context row under the middle (the Carbs card) the plot
+     * reaches the middle's bottom within [CalmFit.MAX_EMPTY_BAND] (with none, a curve at its full height leaves the
+     * rest as the calm air the layout shares out). Null = so
+     */
+    private fun fullCurve(): String? {
+        val middle = node(CalmTags.MIDDLE) ?: return "no middle"
+        node(CurveTags.SUMMARY)?.takeIf { it.layoutInfo.isPlaced && it.size.height > 0 }?.let { return "the curve dropped to its summary line (${"%.1f".format(it.top())}..${"%.1f".format(it.bottom())} dp)" }
+        val plot = node(CurveTags.PLOT)?.takeIf { it.size.height > 0 } ?: return "no curve plot"
+        // Orbit with satellites: the curve is inside the ring; never more air under the ring than over it (spec check
+        // M10), the air shared out evenly (review 1609 F3: no void over the ring either)
+        node(CalmTags.ORBIT_RING)?.takeIf { it.layoutInfo.isPlaced && it.size.height > 0 }?.let { ring ->
+            val below = middle.bottom() - ring.bottom()
+            val above = ring.top() - middle.top()
+            return if (below > above + 1f) "an empty band of ${"%.1f".format(below)} dp under the ring (${"%.1f".format(above)} dp over it)" else null
+        }
+        if (node(CalmTags.CONTEXT_ROW)?.takeIf { it.size.height > 0 } == null) return null
+        val band = middle.bottom() - plot.bottom()
+        return if (band > CalmFit.MAX_EMPTY_BAND.value + 0.5f) "an empty band of ${"%.1f".format(band)} dp under the curve, above the context row" else null
+    }
+
     /** Mint-ish pixels in the number (pale mint digits, the mint arrow): green clearly above red, bright */
     private fun mintPixels(): Int {
         val bmp = compose.onNodeWithTag(CalmTags.HERO, useUnmergedTree = true).captureToImage().asAndroidBitmap()
@@ -290,10 +322,11 @@ class CalmRedesignRenderTest {
      * Renders and checks [frames] with the hero [device]; with a render dir ([root], by default the render dir), the PNGs go
      * to its [sub] folder (null = the dir itself) with [index] as its INDEX.md
      */
-    private fun run(locale: Locale, frames: List<Frame>, device: HeroDevice = HeroDevice.D_LIT, sub: String? = null, index: String = INDEX, root: File? = renderDir) {
+    private fun run(locale: Locale, frames: List<Frame>, device: HeroDevice = HeroDevice.D_LIT, sub: String? = null, index: String = INDEX, phone: Boolean = false, root: File? = renderDir) {
         val dir = root?.let { d -> sub?.let { File(d, it).apply { mkdirs() } } ?: d }
         var current by mutableStateOf(frames.first())
-        compose.setContent { Render(current, locale, device) }
+        // phone: the app's Material text style around Calm home, as on the phone ([AppTextTheme])
+        compose.setContent { if (phone) AppTextTheme { Render(current, locale, device) } else Render(current, locale, device) }
         val bad = mutableListOf<String>()
         frames.forEach { frame ->
             current = frame
@@ -328,6 +361,7 @@ class CalmRedesignRenderTest {
                 // a tap target of at least 48 × 48 dp
                 if (ok != null && (dp(ok.size.width.toFloat()) < 47.5f || dp(ok.size.height.toFloat()) < 47.5f)) bad += "${frame.name}: the OK is ${ok.size}, under 48 dp"
             }
+            if (frame.fullCurve) fullCurve()?.let { bad += "${frame.name}: $it" }
             frame.radius?.let { range ->
                 val r = deviceRadius()
                 if (r == null || r !in range) bad += "${frame.name}: the device's radius is $r dp, expected $range"
@@ -385,6 +419,26 @@ class CalmRedesignRenderTest {
         val now = s.input.now
         val readings = ShipFixtures.oneMin(now, 180, seed = 11, end = 7.1, endAgeMin = 8) { m -> 7.1 + 1.3 * kotlin.math.exp(-((m - 125.0) / 30.0) * ((m - 125.0) / 30.0)) - 0.4 * kotlin.math.exp(-((m - 60.0) / 25.0) * ((m - 60.0) / 25.0)) }
         return s.copy(name = "S1a", input = s.input.copy(bgTimestamp = now - 8 * 60_000L)) to s.curve.copy(readings = readings)
+    }
+
+    /** S20: S1 just after the app started: AAPS has no IOB and no COB yet (the chips' first value is empty) */
+    private fun appStart(l: Locale): ShipFixtures.Screen = screens(l).getValue("01_in_range").let { it.copy(name = "S20", input = it.input.copy(iobKnown = false, cobKnown = false)) }
+
+    /** S21: a range TT 7,8–8,3 (the TT of 07b as a range) */
+    private fun ttRange(l: Locale): ShipFixtures.Screen = screens(l).getValue("07b_target_running").let { s ->
+        s.copy(name = "S21", input = s.input.copy(tt = s.input.tt?.copy(lowMgdl = 7.8 * Constants.MMOLL_TO_MGDL, highMgdl = 8.3 * Constants.MMOLL_TO_MGDL)))
+    }
+
+    /** S22: a negative IOB (−1,25) after a zero temp that still runs (BASAL "0") */
+    private fun negativeIob(l: Locale): ShipFixtures.Screen = screens(l).getValue("01_in_range").let { s ->
+        s.copy(name = "S22", input = s.input.copy(iob = -1.25, tempBasal = TempBasalNow(0.0, s.input.now + 20 * MIN)))
+    }
+
+    /** S23: the pod not reached (URGENT banner) while a TT runs: the compact form with the TT disc */
+    private fun compactTt(l: Locale): ShipFixtures.Screen {
+        val all = screens(l)
+        val tt = all.getValue("07b_target_running").input
+        return all.getValue("05e_pump_not_reached").let { s -> s.copy(name = "S23", input = s.input.copy(tt = tt.tt, targetActive = true, target = tt.target)) }
     }
 
     /** S8: a temp target running and the loop not run for 16 min (the ship's 07c without the profile switch) */
@@ -488,6 +542,58 @@ class CalmRedesignRenderTest {
             ),
             curve = s.curve.copy(readings = readings, forecast = emptyList())
         )
+    }
+
+    /**
+     * S19p: a busy state for the S24 frames (build 1608 review), synthetic: 5,0 steady, AAPS asks for 15 g, the loop runs a
+     * zero temp basal, an automation's temp target 7,9 and a bolus 15 h ago (the row, the target pill and the foot line all full)
+     */
+    private fun phoneCarbs(l: Locale): ShipFixtures.Screen {
+        val s = carbsNeeded(l)
+        val now = s.input.now
+        return s.copy(
+            name = "S19p",
+            input = s.input.copy(
+                deltaMgdl = 0.0, trend = app.aaps.core.data.model.TrendArrow.FLAT, carbsReq = 15, notes = emptyList(),
+                tempBasal = TempBasalNow(0.0, now + 20 * MIN), basal = app.aaps.kusi.widget.WidgetLogic.BasalState.Zero(39),
+                lastBolus = app.aaps.kusi.calmhome.model.LastBolus(2.0, now - (15 * 60 + 44) * MIN), iob = 0.99,
+                tt = app.aaps.kusi.calmhome.model.TtNow(
+                    id = 7, start = now - 26 * MIN, duration = 30 * MIN, lowMgdl = 7.9 * 18.0, highMgdl = 7.9 * 18.0,
+                    reason = app.aaps.core.data.model.TT.Reason.AUTOMATION
+                )
+            )
+        )
+    }
+
+    /**
+     * The S24 frames (build 1608 review): the phone's usable height (2340 px less the status and the 3-button bar at
+     * 450 dpi: 747 dp, 2,8125 px a dp) inside the app's text style. Calm, carbs needed and the busy state (S19p): the curve stays
+     * a plot down to the middle's bottom, Full AAPS whole
+     */
+    private fun s24Frames(l: Locale, forms: (name: String) -> Forms) = listOf(
+        Triple("S1_s24_747", screens(l).getValue("01_in_range"), true),
+        Triple("S19_s24_747", carbsNeeded(l), false),
+        Triple("S19p_s24_747_carbs_zero_temp_tt", phoneCarbs(l), false),
+        // review 1609 F1: AAPS's forecast on (its line 30 min ahead): the now line moves left of the TT disc's
+        // corner, the curve's band right of it; calm, the busy state and a running TT
+        Triple("S1f_s24_747_forecast", screens(l).getValue("01f_forecast_on"), true),
+        Triple("S19pf_s24_747_forecast_carbs_tt", forecastOn(phoneCarbs(l), from = 5.0, slopePer5 = 0.05), false),
+        Triple("S8bf_s24_747_forecast_tt", forecastOn(screens(l).getValue("07b_target_running")), true)
+    ).map { (name, s, lit) ->
+        val f = forms(name)
+        val ok = if (name.startsWith("S19")) true else null
+        Frame(name, s, dark, lit = lit, ring = f.ring, pane = f.pane, orbit = f.orbit, fullCurve = true, okVerb = ok)
+    }
+
+    /**
+     * [s] with the forecast on: the setting and AAPS's line from the last run ([from] mmol/l, [slopePer5] a 5-min step, 30
+     * min ahead), or the screen's own line when it has one
+     */
+    private fun forecastOn(s: ShipFixtures.Screen, from: Double? = null, slopePer5: Double = 0.0): ShipFixtures.Screen {
+        val now = s.input.now
+        val line = if (from == null) s.curve.forecast
+        else (0..7).map { k -> app.aaps.kusi.calmhome.model.CurvePoint(now - MIN + k * 5 * MIN, (from + slopePer5 * k) * Constants.MMOLL_TO_MGDL) }
+        return s.copy(input = s.input.copy(forecastSetting = true, hasPrediction = line.isNotEmpty()), curve = s.curve.copy(forecastSetting = true, forecast = line))
     }
 
     /**
@@ -846,17 +952,19 @@ class CalmRedesignRenderTest {
         val (s1a, s1aCurve) = s1a(en)
         run(
             en, listOf(
-                // review M2: the orbit is D 168 at 7,1, with its age, at 14,0 with HIGH and in LOW (never a gauge that swells)
-                Frame("S1_in_range", all.getValue("01_in_range"), dark, lit = true, orbit = OrbitRim.OPEN, radius = 105.5f..106.5f),
-                Frame("S1a_reading_8min", s1a, dark, lit = false, curve = s1aCurve, orbit = OrbitRim.OPEN, expect = listOf("8\u00A0min ago"), radius = 105.5f..106.5f),
+                // Orbit with satellites (30 Nov 2026): the ring R 172 (the gutter) at 7,1, with its age, at 14,0 with HIGH and in
+                // LOW (the same size whatever the value); the delta and the age under the number ("+0,1 · 1 min")
+                Frame("S1_in_range", all.getValue("01_in_range"), dark, lit = true, orbit = OrbitRim.OPEN, radius = 171.5f..172.5f, expect = listOf("+0,1 · 1\u00A0min")),
+                Frame("S1a_reading_8min", s1a, dark, lit = false, curve = s1aCurve, orbit = OrbitRim.OPEN, expect = listOf("8\u00A0min"), radius = 171.5f..172.5f),
                 Frame("S1n_in_range_night", all.getValue("01_in_range"), night, lit = true, orbit = OrbitRim.OPEN),
-                Frame("S2_above_range", all.getValue("02_high_rising"), dark, lit = false, orbit = OrbitRim.OPEN, expect = listOf("HIGH"), radius = 105.5f..106.5f),
-                Frame("S3_low_carbs", all.getValue("03b_low_carbs_required"), dark, lit = false, orbit = OrbitRim.CLOSED, expect = listOf("LOW", "Carbs eaten"), radius = 105.5f..106.5f),
-                Frame("S4_urgent_low_night", all.getValue("03_urgent_low_night"), night, lit = false, orbit = OrbitRim.FILLED, expect = listOf("URGENT LOW"), radius = 103.5f..104.5f),
+                Frame("S2_above_range", all.getValue("02_high_rising"), dark, lit = false, orbit = OrbitRim.OPEN, expect = listOf("HIGH"), radius = 171.5f..172.5f),
+                Frame("S3_low_carbs", all.getValue("03b_low_carbs_required"), dark, lit = false, orbit = OrbitRim.CLOSED, expect = listOf("LOW", "Carbs eaten"), radius = 171.5f..172.5f),
+                // spec check M1: URGENT LOW never inside the ring: the shared block at full width, the disc row, the curve
+                Frame("S4_urgent_low_night", all.getValue("03_urgent_low_night"), night, lit = false, orbit = null, shared = true, expect = listOf("URGENT LOW")),
                 Frame("S5_no_glucose", all.getValue("04_no_glucose_20min"), dark, lit = false, orbit = OrbitRim.DASHED, expect = listOf("NO DATA", "last reading")),
                 Frame("S18_no_data_45min", noData45(en), dark, lit = false, orbit = OrbitRim.DASHED, expect = listOf("NO DATA", "last reading", NO_VALUE), absent = listOf("7,1")),
-                // the URGENT banner owns the top: the calm orbit goes dark (the light off, still open)
-                Frame("S6_pod_fault", all.getValue("05_pod_fault"), dark, lit = false, orbit = OrbitRim.DARK, expect = listOf("Pod fault")),
+                // the URGENT banner owns the top: the compact form (the number, the disc row, the curve full width)
+                Frame("S6_pod_fault", all.getValue("05_pod_fault"), dark, lit = false, orbit = null, expect = listOf("Pod fault")),
                 Frame("S7_bolus_running", all.getValue("06c_bolus_running"), dark, lit = false, orbit = OrbitRim.OPEN, expect = listOf("Stop")),
                 // loop not running: the calm orbit stays, unlit (no highlight, no glow: the row has the focus)
                 Frame("S8_tt_loop_not_running", s8(en), dark, lit = false, orbit = OrbitRim.OPEN, expect = listOf("Loop not running")),
@@ -873,7 +981,7 @@ class CalmRedesignRenderTest {
                 },
                 Frame("S11_bg_frozen", all.getValue("01q_bg_flat"), dark, lit = false, orbit = OrbitRim.DASHED, expect = listOf("FROZEN?", "Sensor readings look frozen")),
                 Frame(
-                    "S12_pod_not_reached", all.getValue("05e_pump_not_reached"), dark, lit = false, orbit = OrbitRim.DARK,
+                    "S12_pod_not_reached", all.getValue("05e_pump_not_reached"), dark, lit = false, orbit = null,
                     expect = listOf("Pod: temp basal 1,40", "The loop cannot change it.", "Not reached"), once = listOf("Pod not reached"), absent = listOf("Open pod")
                 ),
                 Frame("S13_loop_paused", all.getValue("05b_loop_paused"), dark, lit = false, orbit = OrbitRim.OPEN, expect = listOf("Loop paused by you until 15:32", "Normal basal continues")),
@@ -886,7 +994,14 @@ class CalmRedesignRenderTest {
                 // the OK on Carbs needed (CarbsAck): after the OK the row is gone and the screen calm, the light stays out
                 Frame("S19b_carbs_ok", carbsOk(en), dark, lit = false, orbit = OrbitRim.OPEN, absent = listOf("Carbs needed", "Carbs eaten", "1 note"), okVerb = false),
                 Frame("S19c_carbs_ok_more", carbsOkMore(en), dark, lit = false, orbit = OrbitRim.OPEN, expect = listOf("Carbs needed", "15\u00A0g"), okVerb = true),
-                Frame("S19d_low_carbs_no_ok", lowCarbsOk(en), dark, lit = false, orbit = OrbitRim.CLOSED, expect = listOf("Glucose is low", "Carbs eaten"), okVerb = false)
+                Frame("S19d_low_carbs_no_ok", lowCarbsOk(en), dark, lit = false, orbit = OrbitRim.CLOSED, expect = listOf("Glucose is low", "Carbs eaten"), okVerb = false),
+                // Orbit with satellites: the app just started (AAPS has no IOB and COB yet: "–", dashed, never "0", M6)
+                Frame("S20_app_start_iob_cob_unknown", appStart(en), dark, lit = true, orbit = OrbitRim.OPEN),
+                // a range TT on two lines in its disc; a negative IOB and a zero temp ("0" BASAL)
+                Frame("S21_tt_range", ttRange(en), dark, lit = true, orbit = OrbitRim.OPEN),
+                Frame("S22_negative_iob_zero_temp", negativeIob(en), dark, lit = true, orbit = OrbitRim.OPEN),
+                // the compact form at 776 dp: forced by the URGENT banner over a calm number with a TT (pod not reached)
+                Frame("S23_compact_tt_banner", compactTt(en), dark, lit = false, orbit = null)
             ),
             device = HeroDevice.C_ORBIT, sub = "C", index = INDEX_C
         )
@@ -906,11 +1021,12 @@ class CalmRedesignRenderTest {
                 Frame("S1_de_f130_745", all.getValue("01_in_range"), dark, fontScale = 1.3f, lit = true, orbit = OrbitRim.OPEN),
                 Frame("S3_de_f130_745", all.getValue("03b_low_carbs_required"), dark, fontScale = 1.3f, lit = false, orbit = OrbitRim.CLOSED, expect = listOf("TIEF", "KH gegessen")),
                 // distinct designs: row 1 one line (48 dp, was 63,5), the full curve fits at 113 dp, the disc R 77,5 (was 80)
-                Frame("S4_de_f130_745", all.getValue("03_urgent_low_night"), night, fontScale = 1.3f, lit = false, orbit = OrbitRim.FILLED, expect = listOf("SEHR TIEF"), radius = 102.0f..103.0f),
-                Frame("S5_de_f130_745", all.getValue("04_no_glucose_20min"), dark, fontScale = 1.3f, lit = false, orbit = OrbitRim.DASHED, expect = listOf("KEINE DATEN", "letzter Wert")),
+                Frame("S4_de_f130_745", all.getValue("03_urgent_low_night"), night, fontScale = 1.3f, lit = false, orbit = null, shared = true, expect = listOf("SEHR TIEF")),
+                // the 3-line no-glucose row: the ring gives way, the compact line keeps the struck grey form (M5)
+                Frame("S5_de_f130_745", all.getValue("04_no_glucose_20min"), dark, fontScale = 1.3f, lit = false, orbit = null, shared = true, expect = listOf("KEINE DATEN", "letzter Wert")),
                 Frame("S7_de_f130_745", all.getValue("06c_bolus_running"), dark, fontScale = 1.3f, lit = false, orbit = OrbitRim.OPEN, expect = listOf("Stopp")),
-                // the 3-line loop row and the activity target leave too little room: the calm orbit gives way (fit step 3)
-                Frame("S8_de_f130_745", s8(de), dark, fontScale = 1.3f, lit = false, orbit = null, expect = listOf("Loop läuft nicht", "kein neuer SMB")),
+                // the 3-line loop row and the activity target: the ring keeps its place, smaller
+                Frame("S8_de_f130_745", s8(de), dark, fontScale = 1.3f, lit = false, orbit = OrbitRim.OPEN, expect = listOf("Loop läuft nicht", "kein neuer SMB")),
                 Frame("S11_de_f130_745", all.getValue("01q_bg_flat"), dark, fontScale = 1.3f, lit = false, orbit = OrbitRim.DASHED, expect = listOf("FRAGLICH")),
                 // URGENT banner + LOW (review fix): the closed lens would draw its digits smaller than Family's, so the shared
                 // alarm form (Family's LOW tile) takes its place, at Family's size
@@ -926,25 +1042,49 @@ class CalmRedesignRenderTest {
                     once = listOf("Der Loop reagiert nicht auf alte Werte"), absent = listOf("BZ-Werte fehlen")
                 ),
                 Frame("S8s_de_f130_745_scene_target", sceneTarget(de), dark, fontScale = 1.3f, lit = true, orbit = OrbitRim.OPEN, expect = listOf("Szene Nachmittagsspaziergang")),
-                // the OK beside KH gegessen at the tightest size: both verbs whole, the OK at least 48 dp
-                // the two verbs (OK, KH gegessen) under the row's text at 1,3 leave too little room: the calm orbit gives way to
-                // the compact number (fit step 3, as in S8 and S13), the row and both verbs keep their size
-                Frame("S19_de_f130_745", carbsNeeded(de), dark, fontScale = 1.3f, lit = false, orbit = null, expect = listOf("KH nötig", "7\u00A0g", "KH gegessen", "1 Meldung"), okVerb = true)
+                // the OK beside KH gegessen at the tightest size: both verbs whole, the OK at least 48 dp; the ring stays, smaller
+                Frame("S19_de_f130_745", carbsNeeded(de), dark, fontScale = 1.3f, lit = false, orbit = OrbitRim.OPEN, expect = listOf("KH nötig", "7\u00A0g", "KH gegessen", "1 Meldung"), okVerb = true)
             ) + germanSafetyFrames(
-                de, s12 = Forms(orbit = OrbitRim.DARK), s13 = Forms(), s15 = Forms(orbit = OrbitRim.DASHED), s16 = Forms(shared = true)
+                de, s12 = Forms(), s13 = Forms(orbit = OrbitRim.OPEN), s15 = Forms(), s16 = Forms(shared = true)
             ),
             device = HeroDevice.C_ORBIT, sub = "C", index = INDEX_C
         )
     }
+
+    // ---------------------------------------------------------------- the S24 (build 1608 review), every design
+
+    @Test
+    @Config(qualifiers = "w384dp-h747dp-450dpi")
+    fun `S24 747 dp at 450 dpi in the app's text style - Family`() =
+        run(Locale.ENGLISH, s24Frames(Locale.ENGLISH) { Forms() }, phone = true)
+
+    @Test
+    @Config(qualifiers = "w384dp-h747dp-450dpi")
+    fun `S24 747 dp at 450 dpi in the app's text style - A Halo keeps its ring and the curve`() =
+        run(Locale.ENGLISH, s24Frames(Locale.ENGLISH) { Forms(ring = HaloRing.OPEN) }, device = HeroDevice.A_HALO, sub = "A", index = INDEX_A, phone = true)
+
+    @Test
+    @Config(qualifiers = "w384dp-h747dp-450dpi")
+    fun `S24 747 dp at 450 dpi in the app's text style - B Glass`() =
+        run(Locale.ENGLISH, s24Frames(Locale.ENGLISH) { Forms(pane = GlassPane.CALM) }, device = HeroDevice.B_CARD, sub = "B", index = INDEX_B, phone = true)
+
+    @Test
+    @Config(qualifiers = "w384dp-h747dp-450dpi")
+    fun `S24 747 dp at 450 dpi in the app's text style - C Orbit`() =
+        // the ring with its satellites keeps its place in all three, S19p (Carbs card, TT) included
+        run(
+            Locale.ENGLISH, s24Frames(Locale.ENGLISH) { Forms(orbit = OrbitRim.OPEN) },
+            device = HeroDevice.C_ORBIT, sub = "C", index = INDEX_C, phone = true
+        )
 
     // ---------------------------------------------------------------- the README hero (docs/kusi/showcase)
 
     /**
      * S1 at the README showcase's moment (docs/kusi/showcase/README.md, "The synthetic story"), the one the widget and the
      * watch faces show (ShowcaseRenderTest S1, WatchfaceRenderHarness show_s1), so the hero's three devices agree: Thursday
-     * 26 Nov 2026 14:27, 6,4 steady, +0,1, read 1 min ago, loop 1 min ago, IOB 1,25 U, COB 12 g. The 3 h history is the
-     * watch's (5 min apart: a lunch bump to 8,1, back to 6,4) as 1-min readings, the lunch's carbs and bolus where its
-     * rise starts; the rest is S1 (`01_in_range`).
+     * 26 Nov 2026 14:27, 6,4 steady, +0,1, read 1 min ago, loop 1 min ago, IOB 1,25 U, COB 12 g, the profile basal
+     * 0,75 U/h (the story's profile). The 3 h history is the watch's (5 min apart: a lunch bump to 8,1, back to 6,4) as
+     * 1-min readings, the lunch's carbs and bolus where its rise starts; the rest is S1 (`01_in_range`).
      */
     private fun showcaseS1(l: Locale): ShipFixtures.Screen {
         val s = screens(l).getValue("01_in_range")
@@ -967,7 +1107,8 @@ class CalmRedesignRenderTest {
         return s.copy(
             name = "showcase_s1",
             input = s.input.copy(
-                now = now, bgMgdl = 6.4 * mgdl, bgTimestamp = now - MIN, lastLoopRun = now - MIN, cob = 12.0, lastBolus = LastBolus(1.0, now - 42 * MIN)
+                now = now, bgMgdl = 6.4 * mgdl, bgTimestamp = now - MIN, lastLoopRun = now - MIN, cob = 12.0, lastBolus = LastBolus(1.0, now - 42 * MIN),
+                profileBasal = 0.75
             ),
             curve = CurveData(now, readings, forecast, boluses, smbs, listOf(CurveMark(now - 125 * MIN, 50.0)))
         )
@@ -1010,86 +1151,99 @@ class CalmRedesignRenderTest {
         /** C: a rim brighter than the field inside it by more than this (max channel, 0–255) is drawn */
         private const val ORBIT_DRAWN = 12
 
+        /** C: where the shape ladder is probed, Compose degrees: inside the open side, and on the lit arc (clear of the discs) */
+        private const val ORBIT_PROBE_OPEN = 20f
+        private const val ORBIT_PROBE_LIT = 200f
+
         /** renders/redesign/C/INDEX.md: C "Orbit", file → state */
         val INDEX_C = """
-            |# Calm home, design "Orbit" (C) renders (29 Nov 2026)
+            |# Calm home, design "Orbit" (C) renders (30 Nov 2026)
             |
-            |The setting Calm home → Design = Orbit (`kusi_calm_home_design` = `orbit`; Family stays the default). Distinct designs,
-            |step 2 (private design record): the owner's Orbit watch face on the phone. A space field
-            |(`#05060A`, by day a faint glow behind the digits) and a lens: a dark disc R 106 around the 84 dp / 300 number with a
-            |1,5 dp rim base, open from 3 to 6 o'clock (white 34 % → 10 % → 0). Editorial type: the thin numerals (−3 %), a 30 dp
-            |arrow with a 2,2 dp stroke, the words in tracked caps (11 sp, +8 %). The 3 h curve runs full bleed without a frame
-            |(180 dp at most): faint band lines edge to edge, a neutral area under the trace, the orbit now-dot (a ring around the
-            |dot); its marks and labels stay inside the gutter. Facts are one quiet strip under a full-bleed hairline (the value
-            |17 sp and its caps caption on one baseline). Insulin and Target are outline pills (radius 28) with a 28 dp sphere well
-            |for the icon; the chips and the capsule are outlines too. Only while lit (`CalmLight`, unchanged): the highlight where
-            |light catches the rim at 10:30 (2,6 dp, 62 %, 30 % at night), the mint moon at 225°, the corona behind the digits
-            |(144 × 104 dp), the pale-mint digits and their glow. Unlit, the lens, the rim base and a grey socket at 225° stay, so
-            |Orbit stays Orbit. Robolectric renders of `CalmRedesignRenderTest` from the ship fixtures, synthetic data only.
+            |The setting Calm home → Design = Orbit (`kusi_calm_home_design` = `orbit`; Family stays the default). **Orbit with
+            |satellites** (30 Nov 2026, the Orbit-watch spec V1 "watch-true", private design record): the owner's Orbit watch
+            |face on the phone. One ring R 172 at the gutters (R 120 at least, in 2 dp steps) holds the SemiBold number
+            |(clamp(0,58 R, 64, 100) dp, 100 at R 172) with the arrow beside it (its cap 0,44 R above the centre; build 1609), the
+            |delta · age row at least 10 dp under the comma's ink (real font
+            |metrics, checked), and the 3 h curve inside the ring (±0,68 R, down to 0,66 R; no fade at its right end). Four discs
+            |sit on the ring as on the watch: **COB** at 10 o'clock, **BASAL** at 1, **IOB** at 7 (over Insulin), **TARGET** at 5
+            |(over Target; **TT** in violet while a temp target runs, a range on two lines when one does not fit). A disc is
+            |r 26–32 dp (+2 at font 1,15 and more, larger where its text needs it), 48 dp to touch, drawn with the watch's ball
+            |recipe (a dark body mixed toward the hue, the light from the upper left, a specular, a 1,5 dp rim). Lit only with
+            |the number (`CalmLight`, unchanged): IOB blue, BASAL slate-blue, COB sand from 5 g; under 5 g COB and the profile
+            |target are quiet. Values AAPS does not know yet are "–" with a dark rim, never "0" (S20). BASAL follows the Loop
+            |sheet's pump line (`BasalNow`): stopped or disconnected "0" in text, a temp basal its rate (also 0), no APS, no profile
+            |or the pump not initialized "–", else the profile basal. The facts row is a foot line: active insulin and the last
+            |bolus (and a bolus running, the carbs trace) on the left, the temp target's source and end or the profile on the right. Taps: IOB the
+            |IOB split, BASAL the Loop sheet, TARGET the Target action (none while viewing only), COB none; single taps only.
+            |Robolectric renders of `CalmRedesignRenderTest` from the ship fixtures, synthetic data only.
             |
-            |The shape ladder (never colour alone, DESIGN_AND_PLAN §7): calm is **open**; **LOW closes** the rim (an even 3 dp
-            |vermilion circle, a 6 % tint, the LOW pill); **URGENT LOW fills** the lens (a deep-red disc R 104, a 2 dp vermilion
-            |edge, the white 84 dp number with its arrow beside it, the inverted URGENT LOW pill); **stale, no data and frozen
-            |dash** the rim (1,5 dp, 3/5, grey; the grey 60 dp / 400 number, struck when old). Under an URGENT banner the calm lens
-            |goes **dark** (compact R 82: the rim base and the socket, no light) and yields to the banner's text first; with no room,
-            |the compact form (number and arrow on one line). LOW, URGENT LOW and the dashed rim keep their shapes. The digits'
-            |weight follows the state (spec check 9): Light while calm, 400 above range and when old, 500 when HIGH, the alarm
-            |weight in LOW and URGENT LOW.
+            |The shape ladder (never colour alone, DESIGN_AND_PLAN §7) stays: calm is **open** (the rim open at the lower right,
+            |the highlight at 10:30 while lit); **LOW closes** the ring (3 dp vermilion, every disc a dark well, the TT still
+            |violet); **URGENT LOW** is always the compact form with the shared alarm block (Family's URGENT LOW block at full
+            |width), then the disc row, then the curve (M1); **stale, no data and frozen dash** the ring (grey, the struck grey
+            |number). Under an URGENT banner, or where the ring does not fit (R under 120 or the curve under its full size), the
+            |compact form: line 1 (the number with its row, or the shared tile, block or struck grey number of the state), a row
+            |of four discs r 22 (COB, IOB, TARGET, BASAL, 84 dp apart), the curve full width under it; line 1 goes down to the
+            |fit floor first so the banner keeps its text (S10 in German). No disc takes a safety tone. The ring's air is split
+            |evenly: the drawn discs sit as far under the status row as over the foot line, never more air under the ring than
+            |over it (build 1609).
             |
             || File | State (brief) | Orbit | Light |
             ||---|---|---|---|
-            || `S1_in_range.png` | S1: in range 7,1 steady, 1 min (ship `01_in_range`) | open, highlight at 10:30 | lit |
-            || `S1a_reading_8min.png` | S1 with the reading 8 min old: "8 min ago" under the arrow inside the orbit (P2), highlight, glow and corona out | open | unlit (age) |
-            || `S1n_in_range_night.png` | S1 at night: highlight 30 %, corona 5 %, no field glow | open, highlight | lit |
-            || `S2_above_range.png` | S2: 14,0 rising, amber digits, ↑ and the HIGH pill under them (ship `02_high_rising`) | open | unlit |
-            || `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin locked (ship `03b`) | closed | unlit |
-            || `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night palette (ship `03_urgent_low_night`) | filled | unlit |
-            || `S5_no_glucose.png` | S5: no glucose for 20 min, struck grey number, NO DATA and "last reading 14:12" inside (ship `04`) | dashed | unlit |
-            || `S6_pod_fault.png` | S6: pod fault, the URGENT banner owns the top (ship `05_pod_fault`) | dark | unlit |
-            || `S7_bolus_running.png` | S7: bolus running with Stop (ship `06c`) | open | unlit |
-            || `S8_tt_loop_not_running.png` | S8: temp target + loop not running 16 min (ship `07c` without the profile switch): the orbit stays, unlit | open | unlit |
-            || `S8b_tt_running_loop_fine.png` | Temp target running, loop fine (ship `07b`) | open, highlight | lit |
-            || `S9_curve_12h.png` | S9: 0,5 s after a double tap on the curve: the 12 h chip | open, highlight | lit |
-            || `S9b_curve_12h_caption.png` | S9b: the chip has faded, the settled "12 h" caption under the plot | open, highlight | lit |
-            || `S11_bg_frozen.png` | BG frozen (ship `01q_bg_flat`): grey number, FROZEN? inside | dashed | unlit |
-            || `S12_pod_not_reached.png` | Pod not reached in the banner, said once (ship `05e`) | dark | unlit |
-            || `S13_loop_paused.png` | Loop paused by you (ship `05b`) | open | unlit |
-            || `S18_no_data_45min.png` | No glucose for 45 min: "– –", NO DATA and "last reading 13:47" inside, never the old value (review fix) | dashed | unlit |
-            || `S1l_in_range_light.png` | S1 in the light palette: the rim and the highlight in the palette's ink, the light moon, no corona | open, highlight | lit |
-            || `S3l_low_carbs_light.png` | S3 in the light palette | closed | unlit |
-            || `S5l_no_glucose_light.png` | S5 in the light palette | dashed | unlit |
-            || `S10_de_f130_745.png` | S10: S6 in German at font 1,3 and 745 dp, the tightest frame: the dark orbit yields to the banner's AAPS text and gives way to the compact 8,4 (C/SPEC S10); the banner keeps all its texts, "Okklusion um 14:27." included (review fix, checked) | none (compact, fit) | unlit |
-            || `S1_de_f130_745.png` | S1 in German at font 1,3 and 745 dp | open, highlight | lit |
-            || `S3_de_f130_745.png` | S3 in German at font 1,3 and 745 dp | closed | unlit |
-            || `S4_de_f130_745.png` | S4 in German at font 1,3 and 745 dp, night | filled | unlit |
-            || `S5_de_f130_745.png` | S5 in German at font 1,3 and 745 dp: the dashed orbit drawn smaller as a whole | dashed | unlit |
-            || `S7_de_f130_745.png` | S7 in German at font 1,3 and 745 dp (Stop at 48 dp) | open | unlit |
-            || `S8_de_f130_745.png` | S8 in German at font 1,3 and 745 dp: the 3-line loop row and the activity target leave too little room, the calm orbit gives way (fit step 3) | none (compact, fit) | unlit |
-            || `S11_de_f130_745.png` | BG frozen in German at font 1,3 and 745 dp ("FRAGLICH") | dashed | unlit |
-            || `S14_de_f130_745_banner_low.png` | URGENT banner + LOW: the closed lens would draw its digits smaller than Family's, so the shared alarm form (Family's LOW tile, at Family's size) takes its place; the LOW row with KH gegessen | shared (LOW tile) | unlit |
-            || `S17_de_f130_745_banner_no_readings.png` | URGENT banner + no readings at 1,3 / 745: the dashed orbit gives way before the curve's summary line would; the struck grey number, KEINE DATEN beside "letzter Wert 14:12" (as Family) | none (compact, fit) | unlit |
-            || `S12_de_f130_745.png` | Pod not reached in German at 1,3 / 745: "Pod nicht erreicht" once with what the pod runs, no "Pod öffnen" row | dark | unlit |
-            || `S13_de_f130_745.png` | Loop paused in German at 1,3 / 745: "Loop von dir pausiert bis 15:32" with what the pump delivers; the 3-line row leaves too little room, the lens gives way to the compact form (fit) | none (compact, fit) | unlit |
-            || `S15_de_f130_745_banner_bolus.png` | URGENT banner + running bolus in German at 1,3 / 745: "Keine Glukosewerte" said once (R3: AAPS's "BZ-Werte fehlen" is not repeated under it), Stopp at 48 dp | dashed | unlit |
-            || `S16_de_f130_745_banner_loop_low.png` | "Loop läuft nicht" in the banner during the LOW: the shared alarm form (Family's LOW tile) in place of the lens, so the banner keeps its whole AAPS text without the repeated title (X1: "Seit 16 min keine Loop-Entscheidung, obwohl BZ-Werte ankommen"), as in Family (checked); the LOW row keeps its slot with what the pump delivers | shared (LOW tile) | unlit |
-            || `S19_carbs_needed.png` | S19: in range 5,0 falling, AAPS asks for 7 g; the "Carbs needed" row with Carbs eaten and the quiet OK puts the light out, the lens, the rim base and the socket stay | open | unlit (row) |
-            || `S19n_carbs_needed_night.png` | S19 at night | open | unlit (row) |
-            || `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone and the screen is calm (no row, no loop line); the number stays unlit while AAPS still asks for carbs | open | unlit (carbs) |
-            || `S19c_carbs_ok_more.png` | The OK was given for 7 g ten minutes ago, AAPS now asks for 15 g (5 g or more above): the row is back, with its OK | open | unlit (row) |
-            || `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and has no OK (a low is never acknowledged away) | closed | unlit (LOW) |
-            || `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen under the text, both whole, the OK at least 48 dp | none (compact, fit: the two verbs take the lens's room) | unlit (row) |
-            || `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the caps caption wraps at word ends and shrinks before "NACHMITTAGSSPAZIERGANG" would split | open, highlight | lit |
+            || `S1_in_range.png` | S1: in range 7,1 steady, 1 min (ship `01_in_range`): IOB 1,25 lit, BASAL 0,85, COB 0 and TARGET 5,5 quiet | ring R 172, open | lit |
+            || `S1a_reading_8min.png` | S1 with the reading 8 min old: "+0,1 · 8 min" under the number, the discs keep their values unlit | ring, open | unlit (age) |
+            || `S1n_in_range_night.png` | S1 at night: the discs' rims at × 0,7 | ring, open | lit |
+            || `S2_above_range.png` | S2: 14,0 rising, amber digits, ↑ beside them, HIGH in the row; COB 32 lit (ship `02_high_rising`) | ring, open | unlit |
+            || `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin locked (ship `03b`): every disc a well | ring, closed | unlit |
+            || `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night: the shared block, the disc row, the curve with 3,9 / 3,0 (M1) | compact, shared block | unlit |
+            || `S5_no_glucose.png` | S5: no glucose for 20 min, struck grey number, NO DATA and "last reading 14:12" (ship `04`) | ring, dashed | unlit |
+            || `S18_no_data_45min.png` | No glucose for 45 min: "– –", NO DATA and "last reading 13:47", never the old value | ring, dashed | unlit |
+            || `S6_pod_fault.png` | S6: pod fault, the URGENT banner owns the top (ship `05_pod_fault`): BASAL "0" in text (M3) | compact | unlit |
+            || `S7_bolus_running.png` | S7: bolus running, Stop in its row (ship `06c`); the foot line says "Bolus running · 1,00 U" in blue, IOB 1,70 | ring, open | unlit |
+            || `S8_tt_loop_not_running.png` | S8: temp target 7,8 (TT disc) + loop not running 16 min: BASAL 1,40, the temp basal the pod runs | ring, open | unlit |
+            || `S8b_tt_running_loop_fine.png` | Temp target running, loop fine (ship `07b`): the violet TT disc, "Activity · set by you / Until 15:44" in the foot line | ring, open | lit |
+            || `S9_curve_12h.png` | S9: 0,5 s after a double tap on the curve: the 12 h chip | ring, open | lit |
+            || `S9b_curve_12h_caption.png` | S9b: the chip has faded, the settled "12 h" caption | ring, open | lit |
+            || `S11_bg_frozen.png` | BG frozen (ship `01q_bg_flat`): grey number, FROZEN? in the row | ring, dashed | unlit |
+            || `S12_pod_not_reached.png` | Pod not reached in the banner, said once (ship `05e`): BASAL 1,40, the temp basal the pod runs | compact | unlit |
+            || `S13_loop_paused.png` | Loop paused by you (ship `05b`): BASAL the profile's 0,85 the pod delivers | ring, open | unlit |
+            || `S1l_in_range_light.png` | S1 in the light palette: the discs on paper (the hue at 10 %, the rim at 70 % lit) | ring, open | lit |
+            || `S3l_low_carbs_light.png` | S3 in the light palette: paper wells | ring, closed | unlit |
+            || `S5l_no_glucose_light.png` | S5 in the light palette | ring, dashed | unlit |
+            || `S19_carbs_needed.png` | S19: in range 5,0 falling, AAPS asks for 7 g; the "Carbs needed" row with OK puts the light out | ring, open | unlit (row) |
+            || `S19n_carbs_needed_night.png` | S19 at night | ring, open | unlit (row) |
+            || `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone, the number stays unlit while AAPS asks | ring, open | unlit (carbs) |
+            || `S19c_carbs_ok_more.png` | The OK was for 7 g, AAPS now asks for 15 g: the row is back | ring, open | unlit (row) |
+            || `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g after an OK: the LOW row, no OK | ring, closed | unlit (LOW) |
+            || `S20_app_start_iob_cob_unknown.png` | New: just after the app starts, IOB and COB not known yet: "–" with a dark rim, never "0" (M6) | ring, open | lit |
+            || `S21_tt_range.png` | New: a range temp target 7,8–8,3 on the TT disc | ring, open | lit |
+            || `S22_negative_iob_zero_temp.png` | New: IOB −1,25 after a zero temp that still runs: BASAL "0" (a known 0) | ring, open | lit |
+            || `S23_compact_tt_banner.png` | New: pod not reached (URGENT banner) while a TT runs: the compact form with the TT disc and the pod's temp basal | compact | unlit |
+            || `S10_de_f130_745.png` | S6 in German at font 1,3 and 745 dp, the tightest frame: the compact form yields to the banner's AAPS text ("Okklusion um 14:27." whole, checked), the number at the fit floor | compact | unlit |
+            || `S1_de_f130_745.png` | S1 in German at font 1,3 and 745 dp: KH, BASAL, IOB, ZIEL | ring, open | lit |
+            || `S3_de_f130_745.png` | S3 in German at font 1,3 and 745 dp | ring, closed | unlit |
+            || `S4_de_f130_745.png` | S4 in German at font 1,3 and 745 dp, night | compact, shared block | unlit |
+            || `S5_de_f130_745.png` | S5 in German at font 1,3 and 745 dp: the ring does not fit, the compact line keeps the struck grey number and KEINE DATEN (M5) | compact, shared | unlit |
+            || `S7_de_f130_745.png` | S7 in German at font 1,3 and 745 dp (Stopp at 48 dp) | ring, open | unlit |
+            || `S8_de_f130_745.png` | S8 in German at font 1,3 and 745 dp: the 3-line loop row; the ring keeps its place, smaller | ring, open | unlit |
+            || `S11_de_f130_745.png` | BG frozen in German at font 1,3 and 745 dp ("FRAGLICH") | ring, dashed | unlit |
+            || `S14_de_f130_745_banner_low.png` | URGENT banner + LOW: the compact form with Family's LOW tile (the shared alarm form), the LOW row with KH gegessen | compact, shared (LOW tile) | unlit |
+            || `S17_de_f130_745_banner_no_readings.png` | URGENT banner + no readings: the compact form, the struck grey number, KEINE DATEN beside "letzter Wert 14:12" | compact | unlit |
+            || `S12_de_f130_745.png` | Pod not reached in German at 1,3 / 745: "Pod nicht erreicht" once with what the pod runs | compact | unlit |
+            || `S13_de_f130_745.png` | Loop paused in German at 1,3 / 745: "Loop von dir pausiert bis 15:32" | ring, open | unlit |
+            || `S15_de_f130_745_banner_bolus.png` | URGENT banner + running bolus in German at 1,3 / 745: "Keine Glukosewerte" said once, Stopp at 48 dp | compact | unlit |
+            || `S16_de_f130_745_banner_loop_low.png` | "Loop läuft nicht" in the banner during the LOW: Family's LOW tile in the compact form, the banner's whole AAPS text (checked) | compact, shared (LOW tile) | unlit |
+            || `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen, both whole | ring, open | unlit (row) |
+            || `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the foot line wraps "Szene Nachmittagsspaziergang" | ring, open | lit |
+            || `S1_s24_747.png`, `S19_s24_747.png`, `S19p_s24_747_carbs_zero_temp_tt.png` | The S24 (747 dp at 450 dpi) in the app's text style; S19p: 15 g needed, a zero temp, an automation's TT 7,9 | ring, open | lit / unlit |
+            || `S1f_s24_747_forecast.png`, `S19pf_s24_747_forecast_carbs_tt.png`, `S8bf_s24_747_forecast_tt.png` | The S24 with the forecast on (review 1609 F1): the now line at 0,857 of the curve, the band right of it, all inside the ring above the TARGET disc | ring, open | lit / unlit / lit |
             |
-            |Fit (C/SPEC §4, measured, never a per-state flag; A's ring geometry with the orbit's metrics: a closed rim, one
-            |centred stack): the orbit shrinks first; then the calm or the dark orbit gives way to its compact form (number and
-            |arrow on one line, no ring), whose number goes down to the fit floor (S8, S10 in German). Under a banner the dark
-            |orbit yields to the banner's AAPS text: it is handed its share less what the text lacks, so it gives way before
-            |the text does (S10 in German). LOW and URGENT LOW never
-            |give way: they pack and are drawn smaller as a whole, as Family draws its LOW tile and URGENT LOW block (S14). The
-            |dashed orbit is kept as A keeps its dashed ring, drawn smaller as a whole (S5 in German); under an URGENT banner it
-            |gives way before the curve's summary line would (S17 in German, C/SPEC fit order: the strip before the compact
-            |form). Every frame passes the clip audit, the fit check, the light check (mint only while lit, never on the rim)
-            |and the orbit check (the form drawn is the state's, and its shape is on the screen).
+            |Fit (measured, in px, never a per-state flag): the ring takes the largest even R from min(172, half the width) down
+            |to 120 that fits the height, keeps its upper discs 2 dp over the digits' cap and the curve at its full size
+            |(`CurveMetrics.fullMinPx`, Orbit's value area 34 dp); else the compact form. The discs' text is measured
+            |(`OrbitDiscFit`: the value 18 sp down to 12, the caption 10 sp down to 9, tracking first); where the floors do not
+            |fit, the discs are drawn larger, never cut (EN "TARGET" at font 1,3 with a wider font). Every frame passes the clip
+            |audit, the fit check, the light check and the orbit check (the form drawn is the state's, its shape on the screen).
             |
             |## History
             |
@@ -1142,6 +1296,53 @@ class CalmRedesignRenderTest {
             |  alarm form (Family's tile or block at Family's size), so under an URGENT banner the banner's AAPS text is as
             |  whole as in Family (S16 checks it in every design; S10 too). Orbit's "last reading 14:12" and the age of a
             |  frozen value are the shared 13 sp line, not 11 sp caps.
+            |
+            |## Build 1608 review (30 Nov 2026, "Calm home: arrow air, bottom row margin, measured chip labels, no empty band")
+            |
+            |- Full AAPS, More and the notes chip measure their labels with the style they are drawn with (the app's Material
+            |  text style, 0,5 sp tracking): on the S24 "Full AAPS" was cut in every design. `CalmWideFontTest` checks it at
+            |  384 dp, font 1,0 and 1,3, EN and DE, with a wider font too; "AAPS" only when the measured label does not fit.
+            |- The bottom row's drawn pills sit 6 dp lower in their 48 dp targets: 12 dp of air under Insulin and Target for
+            |  Full AAPS and More (6 before), 14 dp for the notes chip; no height taken from the middle.
+            |- Halo: the arrow 0,445 R under the centre (0,39) and at least 10 dp under the digits (4): its ink about 28 dp under
+            |  the baseline, 17 dp under the comma's tail (about 22 / 11 before). Orbit: 10 dp under the digits (6).
+            |- No empty band: the curve's full-size test compared 309 px with 110 dp (309,375 px at 450 dpi), so on the S24
+            |  the curve dropped to its summary line with about 95 dp empty above the Carbs card. Now in pixels, and a summary
+            |  that has the room becomes the plot again (or the room goes to the air).
+            |- `S1_s24_747`, `S19_s24_747`, `S19p_s24_747_carbs_zero_temp_tt`: the S24 (747 dp at 450 dpi) in the app's text
+            |  style. S19p is a busy state, synthetic: 5,0 steady, 15 g needed, zero temp basal, an automation's temp target
+            |  7,9. Checked: no cut text, the plot (never the summary) down to the middle's bottom above the Carbs card.
+            |- `S1f_s24_747_forecast`, `S19pf_s24_747_forecast_carbs_tt`, `S8bf_s24_747_forecast_tt` (review 1609 F1): the same S24
+            |  with AAPS's forecast on (its line 30 min ahead, synthetic): calm, the busy state of S19p with a rising line,
+            |  and a running TT.
+            |- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
+            |  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
+            |  `COMPARE.png` (renders/redesign) has S19 and S19p on the S24 as its last two rows.
+            |
+            |## Orbit with satellites (30 Nov 2026, "Calm home: Orbit with satellites like the watch")
+            |
+            |The lens R 106 with the words in caps and the full-bleed curve and strip gave way to the watch's layout: the ring
+            |R 172 with the number, the row and the curve inside, IOB, COB, BASAL and the target as four discs on it, the facts
+            |as a foot line (see above). The safety shapes, the light rule, the banner, the rows and the bottom row are
+            |unchanged; LOW keeps the closed ring, URGENT LOW the shared block, stale the dashed ring or the struck grey number.
+            |New frames S20–S23. Checked by `OrbitRingTest` (R 172, IOB over Insulin, TARGET over Target, the row ≥ 10 dp under
+            |the comma at font 1,0 and 1,3, the air under the ring, TalkBack words and order, the tap guard), `OrbitDiscsTest`
+            |(each disc per state, no safety tone), `BasalNowTest` (the pump line's order) and `CalmWideFontTest` (the discs'
+            |text at font 1,3 with a wider font).
+            |
+            |## Orbit 1609: review fixes (30 Nov 2026, "Calm home 1609: review fixes")
+            |
+            |- The number like the watch's tf600: SemiBold, clamp(0,58 R, 64, 100) dp (100 at R 172, was Light 84), its cap
+            |  centred 0,44 R above the centre, smaller only where its cap would come within 2 dp of the upper discs or the
+            |  unit's widest value with the arrow would reach within 8 dp of the rim. The digits' ink (not their tabular box)
+            |  on the axis, the arrow's ink 0,15 × the size right of it (the 1608 "7,1" had 35 dp of gap).
+            |- The air split evenly: the drawn discs sit as far under the status row as over the foot line (was: at most 48 dp
+            |  under the ring, 123 dp of black over it on the S24).
+            |- §7: the foot line starts with "Active insulin 1,25 U" (a tap: the IOB split), so active insulin and the last
+            |  bolus stand directly above Insulin in every state, also with a LOW row under the IOB disc.
+            |- The BASAL disc and the context row read the same temp basal in every fixture (the zero-temp fixtures carry
+            |  their zero temp; `BasalNowTest` checks the disc against the basal state).
+            |- The old lens code (moon, socket, caps words, the strip and the bleed) is gone; the disc fit searches by halves.
             |""".trimMargin()
 
         /** renders/redesign/INDEX.md: file → state */
@@ -1289,6 +1490,28 @@ class CalmRedesignRenderTest {
             |after the OK (the re-posted note, no chip), S3 low, S4 urgent low at night (Halo's disc in its closed track against
             |Orbit's plain disc), S12 pod not reached, S16 an URGENT banner over a low in German at font 1,3 (the banner whole
             |in every design, Halo and Orbit in the shared alarm form) and S19n (240 px a cell; checked at 120 px a cell too).
+            |
+            |## Build 1608 review (30 Nov 2026, "Calm home: arrow air, bottom row margin, measured chip labels, no empty band")
+            |
+            |- Full AAPS, More and the notes chip measure their labels with the style they are drawn with (the app's Material
+            |  text style, 0,5 sp tracking): on the S24 "Full AAPS" was cut in every design. `CalmWideFontTest` checks it at
+            |  384 dp, font 1,0 and 1,3, EN and DE, with a wider font too; "AAPS" only when the measured label does not fit.
+            |- The bottom row's drawn pills sit 6 dp lower in their 48 dp targets: 12 dp of air under Insulin and Target for
+            |  Full AAPS and More (6 before), 14 dp for the notes chip; no height taken from the middle.
+            |- Halo: the arrow 0,445 R under the centre (0,39) and at least 10 dp under the digits (4): its ink about 28 dp under
+            |  the baseline, 17 dp under the comma's tail (about 22 / 11 before). Orbit: 10 dp under the digits (6).
+            |- No empty band: the curve's full-size test compared 309 px with 110 dp (309,375 px at 450 dpi), so on the S24
+            |  the curve dropped to its summary line with about 95 dp empty above the Carbs card. Now in pixels, and a summary
+            |  that has the room becomes the plot again (or the room goes to the air).
+            |- `S1_s24_747`, `S19_s24_747`, `S19p_s24_747_carbs_zero_temp_tt`: the S24 (747 dp at 450 dpi) in the app's text
+            |  style. S19p is a busy state, synthetic: 5,0 steady, 15 g needed, zero temp basal, an automation's temp target
+            |  7,9. Checked: no cut text, the plot (never the summary) down to the middle's bottom above the Carbs card.
+            |- `S1f_s24_747_forecast`, `S19pf_s24_747_forecast_carbs_tt`, `S8bf_s24_747_forecast_tt` (review 1609 F1): the same S24
+            |  with AAPS's forecast on (its line 30 min ahead, synthetic): calm, the busy state of S19p with a rising line,
+            |  and a running TT.
+            |- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
+            |  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
+            |  `COMPARE.png` (renders/redesign) has S19 and S19p on the S24 as its last two rows.
             |""".trimMargin()
 
         /** renders/redesign/A/INDEX.md: A "Halo", file → state */
@@ -1417,6 +1640,28 @@ class CalmRedesignRenderTest {
             |  alarm form (Family's tile or block at Family's size), so under an URGENT banner the banner's AAPS text is as
             |  whole as in Family (S16 checks it in every design; S10 too). Orbit's "last reading 14:12" and the age of a
             |  frozen value are the shared 13 sp line, not 11 sp caps.
+            |
+            |## Build 1608 review (30 Nov 2026, "Calm home: arrow air, bottom row margin, measured chip labels, no empty band")
+            |
+            |- Full AAPS, More and the notes chip measure their labels with the style they are drawn with (the app's Material
+            |  text style, 0,5 sp tracking): on the S24 "Full AAPS" was cut in every design. `CalmWideFontTest` checks it at
+            |  384 dp, font 1,0 and 1,3, EN and DE, with a wider font too; "AAPS" only when the measured label does not fit.
+            |- The bottom row's drawn pills sit 6 dp lower in their 48 dp targets: 12 dp of air under Insulin and Target for
+            |  Full AAPS and More (6 before), 14 dp for the notes chip; no height taken from the middle.
+            |- Halo: the arrow 0,445 R under the centre (0,39) and at least 10 dp under the digits (4): its ink about 28 dp under
+            |  the baseline, 17 dp under the comma's tail (about 22 / 11 before). Orbit: 10 dp under the digits (6).
+            |- No empty band: the curve's full-size test compared 309 px with 110 dp (309,375 px at 450 dpi), so on the S24
+            |  the curve dropped to its summary line with about 95 dp empty above the Carbs card. Now in pixels, and a summary
+            |  that has the room becomes the plot again (or the room goes to the air).
+            |- `S1_s24_747`, `S19_s24_747`, `S19p_s24_747_carbs_zero_temp_tt`: the S24 (747 dp at 450 dpi) in the app's text
+            |  style. S19p is a busy state, synthetic: 5,0 steady, 15 g needed, zero temp basal, an automation's temp target
+            |  7,9. Checked: no cut text, the plot (never the summary) down to the middle's bottom above the Carbs card.
+            |- `S1f_s24_747_forecast`, `S19pf_s24_747_forecast_carbs_tt`, `S8bf_s24_747_forecast_tt` (review 1609 F1): the same S24
+            |  with AAPS's forecast on (its line 30 min ahead, synthetic): calm, the busy state of S19p with a rising line,
+            |  and a running TT.
+            |- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
+            |  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
+            |  `COMPARE.png` (renders/redesign) has S19 and S19p on the S24 as its last two rows.
             |""".trimMargin()
 
         /** renders/redesign/B/INDEX.md: B "Glass", file → state */
@@ -1545,6 +1790,28 @@ class CalmRedesignRenderTest {
             |  alarm form (Family's tile or block at Family's size), so under an URGENT banner the banner's AAPS text is as
             |  whole as in Family (S16 checks it in every design; S10 too). Orbit's "last reading 14:12" and the age of a
             |  frozen value are the shared 13 sp line, not 11 sp caps.
+            |
+            |## Build 1608 review (30 Nov 2026, "Calm home: arrow air, bottom row margin, measured chip labels, no empty band")
+            |
+            |- Full AAPS, More and the notes chip measure their labels with the style they are drawn with (the app's Material
+            |  text style, 0,5 sp tracking): on the S24 "Full AAPS" was cut in every design. `CalmWideFontTest` checks it at
+            |  384 dp, font 1,0 and 1,3, EN and DE, with a wider font too; "AAPS" only when the measured label does not fit.
+            |- The bottom row's drawn pills sit 6 dp lower in their 48 dp targets: 12 dp of air under Insulin and Target for
+            |  Full AAPS and More (6 before), 14 dp for the notes chip; no height taken from the middle.
+            |- Halo: the arrow 0,445 R under the centre (0,39) and at least 10 dp under the digits (4): its ink about 28 dp under
+            |  the baseline, 17 dp under the comma's tail (about 22 / 11 before). Orbit: 10 dp under the digits (6).
+            |- No empty band: the curve's full-size test compared 309 px with 110 dp (309,375 px at 450 dpi), so on the S24
+            |  the curve dropped to its summary line with about 95 dp empty above the Carbs card. Now in pixels, and a summary
+            |  that has the room becomes the plot again (or the room goes to the air).
+            |- `S1_s24_747`, `S19_s24_747`, `S19p_s24_747_carbs_zero_temp_tt`: the S24 (747 dp at 450 dpi) in the app's text
+            |  style. S19p is a busy state, synthetic: 5,0 steady, 15 g needed, zero temp basal, an automation's temp target
+            |  7,9. Checked: no cut text, the plot (never the summary) down to the middle's bottom above the Carbs card.
+            |- `S1f_s24_747_forecast`, `S19pf_s24_747_forecast_carbs_tt`, `S8bf_s24_747_forecast_tt` (review 1609 F1): the same S24
+            |  with AAPS's forecast on (its line 30 min ahead, synthetic): calm, the busy state of S19p with a rising line,
+            |  and a running TT.
+            |- The bottom row (review 1609, every design): Full AAPS and More drawn 32 dp (was 36) in their 48 dp targets, 12 dp
+            |  under Insulin and Target and 4 dp over the screen's bottom edge (they ended flush on the navigation bar).
+            |  `COMPARE.png` (renders/redesign) has S19 and S19p on the S24 as its last two rows.
             |""".trimMargin()
     }
 }

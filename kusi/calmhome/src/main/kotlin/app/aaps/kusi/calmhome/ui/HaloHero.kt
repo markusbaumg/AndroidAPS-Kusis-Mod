@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import app.aaps.kusi.calmhome.R
 import app.aaps.kusi.calmhome.model.CalmLight
 import app.aaps.kusi.calmhome.model.CalmQuiet
@@ -129,9 +128,13 @@ object Halo {
     /** Under an URGENT banner the compact calm ring (R 84) stays while the fit gives it R ≥ 72, else the bare number */
     const val SHRINK_COMPACT = 72f / 84f
 
-    /** The digits' centre, the arrow's centre and the words' centre below the ring's centre, in R (DISTINCT SPEC §5) */
+    /**
+     * The digits' centre, the arrow's centre and the words' centre below the ring's centre, in R (DISTINCT SPEC §5). The
+     * arrow: 0,445 R (build 1608, owner: "the arrow under the glucose seems too close"; was 0,39 R), so at the full ring
+     * as at a shrunk one ([GAP_ARROW]) its ink starts about 28 dp under the digits' baseline, 17 dp under the comma's tail
+     */
     const val DIGITS_AT = -0.15f
-    const val ARROW_AT = 0.39f
+    const val ARROW_AT = 0.445f
     const val WORD_AT = 0.62f
 
     /** Without an arrow (stale, no data, frozen) the words take the arrow's and the word's slot together */
@@ -184,8 +187,11 @@ object Halo {
     /** Around the ring */
     val PAD: Dp = 8.dp
 
-    /** Number → arrow under it; arrow (or number) → words */
-    val GAP_ARROW: Dp = 4.dp
+    /**
+     * Number → arrow under it, from the digits' line box (its descent, about 0,16 of the size under the baseline):
+     * 10 dp (build 1608: 4 dp put the arrow's ink 10 dp under the comma's tail on the S24); arrow (or number) → words
+     */
+    val GAP_ARROW: Dp = 10.dp
     val GAP_WORDS: Dp = 6.dp
 
     /** Between two lines of words */
@@ -338,7 +344,7 @@ internal data class HaloBoxes(
 /**
  * What a ring hero is laid out with ([HaloPolicy], [HaloGeometry]): the stroke, the pad around the ring, the drawing
  * margin outside the radius ([cut]: A's knob cut, C's rim), the inset of the content from the stroke, the gaps, and the
- * ring's form ([openBottom], [centred]). A: [Halo.metrics]; C "Orbit": [Orbit.metrics].
+ * ring's form ([openBottom], [centred]). A: [Halo.metrics].
  */
 @Immutable
 internal data class RingMetrics(
@@ -659,21 +665,12 @@ internal data class HaloLook(val ring: HaloRing, val knob: Float?, val lit: Bool
 
 /**
  * The words. Inside the ring one item per line, centred: the reading's age or "last reading 14:12", then the state word
- * or pill (nearest the ring's open bottom, as in A/SPEC S5; [wordFirst]: the word or pill first, as C's orbit stacks
- * number / arrow / word); in the URGENT LOW disc its inverted pill, then the age. Under the bare number (the ring gave
- * way) on one line when the width allows, the state word first, as Family's meta line ([HaloWordsPolicy]: the width
- * they are measured at decides).
+ * or pill (nearest the ring's open bottom, as in A/SPEC S5); in the URGENT LOW disc its inverted pill, then the age.
+ * Under the bare number (the ring gave way) on one line when the width allows, the state word first, as Family's meta
+ * line ([HaloWordsPolicy]: the width they are measured at decides).
  */
 @Composable
-internal fun HaloWords(
-    meta: Meta, hero: Hero, onDisc: Boolean, wordFirst: Boolean = false,
-    /**
-     * Orbit's editorial captions: the age in tracked small caps (11 sp, +8 %); TalkBack reads the hero's caption. Stale,
-     * no data and frozen keep the shared 13 sp line ("last reading 14:12", "1 min ago"), as in every design (review: an
-     * old value's age is a safety cue, never drawn smaller)
-     */
-    caps: Boolean = false
-) {
+internal fun HaloWords(meta: Meta, hero: Hero, onDisc: Boolean) {
     val c = LocalCalmColors.current
     val f = LocalCalmFormat.current
     val word = CalmQuiet.word(meta, hero)
@@ -682,32 +679,23 @@ internal fun HaloWords(
         meta.lastReadingAt?.let { stringResource(R.string.kusi_calm_last_reading, f.time(it)) } ?: stringResource(R.string.kusi_calm_no_reading)
     else null
     if (!onDisc && word == null && age == null && lastReading == null) return
-    val capsNow = caps && lastReading == null && !hero.frozen
     val items = mutableListOf<@Composable () -> Unit>()
     // D/SPEC R2.2 #9: the URGENT LOW pill inverted inside the filled shape
     if (onDisc) items += { Pill(stateWordText(StateWord.URGENT_LOW), c.urgentInk, filled = true, ink = c.urgent) }
-    if (wordFirst) word?.let { w -> items += { StateWordView(w) } }
     listOfNotNull(age, lastReading).forEach { t ->
         items += {
-            if (capsNow && !onDisc) Text(
-                t.uppercase(), color = c.text2, fontSize = CalmType.CAPTION, lineHeight = CalmType.BODY_LINE,
-                fontWeight = FontWeight.Medium, letterSpacing = CAPS_TRACKING, maxLines = 1
-            )
-            else Text(
+            Text(
                 t, color = if (onDisc) c.urgentInk else c.text2, fontSize = CalmType.BODY, lineHeight = CalmType.BODY_LINE,
                 fontWeight = FontWeight.Medium, maxLines = 1
             )
         }
     }
-    if (!wordFirst) word?.let { w -> items += { StateWordView(w) } }
+    word?.let { w -> items += { StateWordView(w) } }
     // on one line the state word leads, as in Family's meta line
-    val inlineOrder = if (word != null && !onDisc && !wordFirst) listOf(items.lastIndex) + (0 until items.lastIndex) else items.indices.toList()
+    val inlineOrder = if (word != null && !onDisc) listOf(items.lastIndex) + (0 until items.lastIndex) else items.indices.toList()
     val policy = remember(inlineOrder) { HaloWordsPolicy(Halo.WORD_LINE_GAP, Halo.WORD_ITEM_GAP, inlineOrder) }
     Layout(content = { items.forEach { item -> Box { item() } } }, modifier = Modifier.testTag(CalmTags.META), measurePolicy = policy)
 }
-
-/** Orbit's tracked small caps (+8 %) */
-internal val CAPS_TRACKING = 0.08.em
 
 /**
  * [HaloWords]' items stacked (one per line, centred, [lineGap] apart) or, when they fit the width they are measured at,
@@ -852,8 +840,7 @@ internal fun haloSweep(from: Color, to: Color, startDeg: Float, endDeg: Float, c
  * hero its room ([HeroGroup]), so the ring shrinks, packs, is drawn smaller as a whole or gives way here. Intrinsic
  * heights: max = the full ring, min = [HaloGeometry.reportedMin].
  *
- * [ring] is the fit policy (open gives way early, closed and filled never, dashed last); [m] the metrics. C's orbit
- * uses the same policy with its own metrics ([Orbit.metrics]: closed rim, the stack always centred).
+ * [ring] is the fit policy (open gives way early, closed and filled never, dashed last); [m] the metrics.
  */
 internal class HaloPolicy(
     private val ring: HaloRing,

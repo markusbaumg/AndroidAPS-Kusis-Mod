@@ -128,7 +128,7 @@ object ShipFixtures {
         val vShape = oneMin(night, 180, seed = 43, end = 6.2) { m -> 6.4 - 3.1 * bump(m, 40.0, 9.0) - 0.2 * (m / 180.0) }
         val s03c = Screen(
             "03c_compression_low_night",
-            f03.input.copy(bgMgdl = mmol(6.2), deltaMgdl = mmol(0.1), trend = TrendArrow.FLAT, carbsReq = 0, basal = BasalState.None, iob = 0.3),
+            f03.input.copy(bgMgdl = mmol(6.2), deltaMgdl = mmol(0.1), trend = TrendArrow.FLAT, carbsReq = 0, basal = BasalState.None, tempBasal = null, iob = 0.3),
             CurveData(night, vShape, emptyList()),
             night = true
         )
@@ -240,7 +240,11 @@ object ShipFixtures {
         // loop with its row: the loop's state stays in view
         val s07c = Screen(
             "07c_target_profile_loop_stalled",
-            f07b.input.copy(profileText = "Default (130%) · 1 h 20 min", lastLoopRun = now - 16 * MIN, tempBasal = TempBasalNow(1.4, now + 14 * MIN)),
+            // the basal state read from the same temp basal (1,40 on the 0,85 profile: 165 %, WidgetLogic.basalState)
+            f07b.input.copy(
+                profileText = "Default (130%) · 1 h 20 min", lastLoopRun = now - 16 * MIN, tempBasal = TempBasalNow(1.4, now + 14 * MIN),
+                basal = BasalState.High(1.4, 165)
+            ),
             ttCurve
         )
 
