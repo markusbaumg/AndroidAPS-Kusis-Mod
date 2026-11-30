@@ -14,7 +14,8 @@ import kotlin.math.pow
  * Pure (Android free) logic of the lock-screen widget "AAPS Sperrbildschirm" ([LockWidget]), unit tested in LockWidgetLogicTest.
  * Display only: nothing here feeds the loop, dosing or limits. It maps the read-only state to a pill, the hero row and up
  * to three text lines of coloured runs. Thresholds come from [WidgetLogic] (3,9 / 10,0 / 12′ / 30′), so the lock screen,
- * the home widget and the watch never disagree.
+ * the home widget and the watch never disagree; the loop age is amber from 6′ and red from 15′ ([LOOP_LATE_MIN]), as on
+ * Calm home and the watch faces.
  */
 object LockWidgetLogic {
 
@@ -231,9 +232,14 @@ object LockWidgetLogic {
     /** Carbs on board shown from this many grams (smaller amounts are noise) */
     const val COB_MIN_G = 5.0
 
-    /** Loop cue (F12): amber from 15′, red ("steht") from 30′ */
-    const val LOOP_LATE_MIN = 15L
-    const val LOOP_STALLED_MIN = 30L
+    /**
+     * Loop cue (F12): amber from 6′, red ("steht") from 15′. KUSI LW03: the one loop-age rule of every surface, as Calm
+     * home (LoopWords.AMBER_MIN / RED_MIN) and the watch faces (FaceState.LOOP_WARN_MIN / LOOP_BAD_MIN). Up to LW03 the lock
+     * widget kept 3.4's 15′ / 30′: a loop 6..14′ late showed nothing here, one 15..29′ late only amber while the watch and
+     * Calm home were red. Display only, and only stricter: a late loop shows sooner, never later.
+     */
+    const val LOOP_LATE_MIN = 6L
+    const val LOOP_STALLED_MIN = 15L
 
     /** The fresh age turns amber and medium from this many minutes (Orbit: after 5 min) */
     const val AGE_WARN_MIN = 6L
@@ -353,8 +359,11 @@ object LockWidgetLogic {
                 val color = withAlpha(rangeColor(last!!, p), STALE_ALPHA)
                 val hero = WidgetLogic.glucose(bg, i.mmol)
                 if (tier == Tier.S) return Model(Pill.ALT, hero, color, null, meta, null, null)
-                // The loop is named only when it is off or stalled: 15..29′ would only repeat the BG age
+                // The loop is named only when it is off or stalled ([LOOP_STALLED_MIN]): a late loop would only repeat the BG age
                 val loopItem = if (i.aps && (i.loopOff || loopStalled(i))) loop else null
+                // KUSI LW03: stalled from 15′, the loop now comes with almost every old reading. Where these two lines are
+                // too tall for M (lower than about 138 dp), fit puts them on one line ([otherLinesInM]) before it steps
+                // down to S, which shows neither the loop nor the IOB
                 return if (loopItem != null) Model(Pill.ALT, hero, color, null, meta, loopItem, iobOld)
                 else Model(Pill.ALT, hero, color, null, meta, iobOld, null)
             }
@@ -375,6 +384,7 @@ object LockWidgetLogic {
                 val metaRuns = listOfNotNull(sinceRun) +
                     if (stalled) (if (sinceRun != null) listOf(sep) else emptyList()) + Run(nb(t.loopStalledShort), p.txt1, Weight.MEDIUM) else emptyList()
                 val meta = metaRuns.ifEmpty { null }
+                // M: one line; where it is too wide, fit splits it in two ([otherLinesInM]) before it steps down to S
                 return when {
                     lastRuns == null -> Model(Pill.NO_DATA, NO_DATA_HERO, p.noData, null, meta, iobOld, null)
                     tier == Tier.M   -> Model(Pill.NO_DATA, NO_DATA_HERO, p.noData, null, meta, lastRuns + sep + iobOld, null)
@@ -525,21 +535,56 @@ object LockWidgetLogic {
 
     /**
      * Tier and model for a widget of [widthDp] x [heightDp]: starts at [tier] and steps down L -> M -> S until everything
-     * fits (a lower tier also puts the loop cue into its one line). If even S is too narrow for the pill, the pill word moves
+     * fits (a lower tier also puts the loop cue into its one line; M first tries its other line arrangement,
+     * [otherLinesInM]). If even S is too narrow for the pill, the pill word moves
      * to the start of the meta line ("TIEF  ·  jetzt …"), so the digits are never cut. If S is still too tall, or the first
      * item of its line still too wide (items after a [SEP] may be left out, see [nb]), the texts shrink below the system
      * font scale ([Model.fontScale]) until they fit: a big system font in the smallest slots. In the 192 x 99 dp
      * One UI LockStar slot at the normal font size only for the English "since yesterday 11:39 PM" (to 0.95), never in German.
+     * When the pill word leaves no room for the item after it, the items after it go to the line below
+     * ([itemsBelowPillWord]); only then is an item wider than its whole line left out ([dropTooWideItems]). This is what
+     * LockWidget draws.
      */
-    fun fit(i: Input, widthDp: Float, heightDp: Float, fontScale: Float, p: Palette, t: Texts = Texts()): Pair<Tier, Model> {
+    fun fit(i: Input, widthDp: Float, heightDp: Float, fontScale: Float, p: Palette, t: Texts = Texts()): Pair<Tier, Model> =
+        fit(i, widthDp, heightDp, fontScale, p, t, belowPillWord = true)
+
+    /**
+     * [fit]; [belowPillWord] false leaves [itemsBelowPillWord] out: the order up to LW04, when LockWidget called it after
+     * [fit], i.e. after the too-wide items were left out (the tests compare with it).
+     */
+    internal fun fit(i: Input, widthDp: Float, heightDp: Float, fontScale: Float, p: Palette, t: Texts, belowPillWord: Boolean): Pair<Tier, Model> {
         val start = tier(widthDp, heightDp)
         for (tier in Tier.entries.filter { it.ordinal <= start.ordinal }.sortedByDescending { it.ordinal }) {
             val m = build(i, tier, p, t)
             if (fits(m, tier, widthDp, heightDp, fontScale, t)) return tier to m
+            // KUSI LW03 review: M tries the other arrangement of its lines below the meta line before it steps down to S
+            if (tier == Tier.M) otherLinesInM(m, p)?.let { if (fits(it, Tier.M, widthDp, heightDp, fontScale, t)) return Tier.M to it }
         }
         val s = build(i, Tier.S, p, t)
         val last = if (s.pill != null && heroRowWidthDp(s, Tier.S, fontScale, t) > widthDp) pillIntoMeta(s, p, t) else s
-        return Tier.S to shrinkToFit(last, widthDp, heightDp, fontScale, t)
+        val shrunk = shrinkToFit(last, widthDp, heightDp, fontScale, t)
+        // KUSI LW04: move first, then leave out. Left out first, "seit gestern 23:40" was gone before it could move
+        val moved = if (belowPillWord) itemsBelowPillWord(Tier.S to shrunk, widthDp, heightDp, fontScale, t).second else shrunk
+        return Tier.S to dropTooWideItems(moved, widthDp, shrunk.fontScale ?: fontScale)
+    }
+
+    /**
+     * KUSI LW03 review. An old reading or no data in M has two items below the meta line, the loop or the last range, and
+     * the IOB. [build] puts them where they were up to LW03: an old reading on two lines (as in L), no data on one line
+     * ("zuletzt im Ziel 9,9  ·  IOB 2,95 U"). This is the other arrangement: two lines joined at a [SEP], or one line split
+     * at its first [SEP]. [fit] tries it when the first does not fit, so a short, wide M slot (280 x 120) gets one line and
+     * a narrow, tall one (210 x 180) two, and both stay M with the loop and the IOB. Either arrangement alone would push
+     * one of these kinds of M slot down to S, which shows neither. Null for every other model (a fresh reading in M has
+     * one line 3 without a [SEP] and no line 4). Display only.
+     */
+    internal fun otherLinesInM(m: Model, p: Palette): Model? {
+        if (m.pill != Pill.ALT && m.pill != Pill.NO_DATA) return null
+        val line3 = m.line3 ?: return null
+        val line4 = m.line4
+        if (line4 != null) return m.copy(line3 = line3 + Run(SEP, p.txt3) + line4, line4 = null)
+        val sep = line3.indexOfFirst { it.text == SEP }
+        if (sep <= 0 || sep == line3.lastIndex) return null
+        return m.copy(line3 = line3.take(sep), line4 = line3.drop(sep + 1))
     }
 
     /** The smallest font scale [fit] shrinks the last resort S to */
@@ -553,27 +598,34 @@ object LockWidgetLogic {
             (firstItem.isNullOrEmpty() || lineWidthDp(firstItem, spec(Tier.S).metaSp, fontScale) <= widthDp)
     }
 
+    /** The font scale of the last resort S: the system's, or below it in steps until S fits. Nothing is left out here. */
     private fun shrinkToFit(m: Model, widthDp: Float, heightDp: Float, fontScale: Float, t: Texts): Model {
-        if (fitsAsLastResort(m, widthDp, heightDp, fontScale, t)) return dropTooWideItems(m, widthDp, fontScale)
+        if (fitsAsLastResort(m, widthDp, heightDp, fontScale, t)) return m
         // what the views draw with: above the clamps a smaller scale changes nothing, so start from there
         var scale = clampScale(fontScale, SECONDARY_MAX_FONT_SCALE)
         while (scale - FIT_FONT_SCALE_STEP >= MIN_FIT_FONT_SCALE - 1e-4f) {
             scale -= FIT_FONT_SCALE_STEP
-            if (fitsAsLastResort(m, widthDp, heightDp, scale, t)) return dropTooWideItems(m.copy(fontScale = scale), widthDp, scale)
+            if (fitsAsLastResort(m, widthDp, heightDp, scale, t)) return m.copy(fontScale = scale)
         }
-        return dropTooWideItems(m.copy(fontScale = MIN_FIT_FONT_SCALE), widthDp, MIN_FIT_FONT_SCALE)
+        return m.copy(fontScale = MIN_FIT_FONT_SCALE)
     }
 
     /**
-     * The one line of the last resort S leaves out what does not fit at a [SEP]. A later item that is wider than the whole
-     * line on its own would instead be broken inside ("NO DATA  ·  since ye"): it and the items after it are left out here.
+     * The lines of the last resort S leave out what does not fit at a [SEP]. A later item that is wider than the whole
+     * line on its own would instead be broken inside ("NO DATA  ·  since ye"): it and the items after it are left out here,
+     * in the meta line and in the line [itemsBelowPillWord] moved below the pill word.
      */
     private fun dropTooWideItems(m: Model, widthDp: Float, fontScale: Float): Model {
-        val meta = m.meta ?: return m
-        val sp = spec(Tier.S).metaSp
+        val s = spec(Tier.S)
+        val meta = m.meta?.let { dropTooWideItems(it, s.metaSp, widthDp, fontScale) }
+        val line3 = m.line3?.let { dropTooWideItems(it, s.line3Sp, widthDp, fontScale) }
+        return if (meta == m.meta && line3 == m.line3) m else m.copy(meta = meta, line3 = line3)
+    }
+
+    private fun dropTooWideItems(line: List<Run>, sp: Float, widthDp: Float, fontScale: Float): List<Run> {
         val items = mutableListOf(mutableListOf<Run>())
         val seps = mutableListOf<Run>()
-        for (r in meta) if (r.text == SEP) {
+        for (r in line) if (r.text == SEP) {
             seps += r; items += mutableListOf<Run>()
         } else items.last() += r
         val kept = mutableListOf<Run>().apply { addAll(items[0]) }
@@ -582,7 +634,7 @@ object LockWidgetLogic {
             if (lineWidthDp(listOf(seps[k - 1]) + items[k], sp, fontScale) > widthDp) break
             kept += seps[k - 1]; kept += items[k]
         }
-        return if (kept.size == meta.size) m else m.copy(meta = kept)
+        return if (kept.size == line.size) line else kept
     }
 
     fun pillIntoMeta(m: Model, p: Palette, t: Texts = Texts()): Model {
@@ -605,8 +657,12 @@ object LockWidgetLogic {
      * that line and its first item fits the width: "KEINE DATEN" / "seit gestern 23:40". Otherwise [fitted] unchanged.
      * Decided with the width estimate, which errs wide as everywhere in [fit]: "KEINE DATEN  ·  seit 13:18" is drawn in
      * 192 dp with Roboto but estimated at 201 dp, so the time gets its own line there too rather than risk being left out
-     * in another font. The test app's [Texts.badge] goes in front of the meta line, so it counts. Display only; called by
-     * LockWidget after [fit].
+     * in another font. The test app's [Texts.badge] goes in front of the meta line, so it counts. Display only.
+     * KUSI LW04: [fit] calls it before the last resort leaves out what is too wide ([dropTooWideItems]). LockWidget called
+     * it after [fit] up to LW04, and in small slots at a larger font that was too late: "  ·  seit gestern 23:40" is wider
+     * than the line there, so it was already left out and only "KEINE DATEN" was drawn (by the estimate 160 to 176 dp wide
+     * at font scale 1.15 and 176 to 200 dp at 1.3, from about 110 dp high; not LockStar's 192 x 99 at 1.0). On a [fit]
+     * result it changes nothing.
      */
     fun itemsBelowPillWord(fitted: Pair<Tier, Model>, widthDp: Float, heightDp: Float, fontScale: Float, t: Texts = Texts()): Pair<Tier, Model> {
         val (tier, m) = fitted

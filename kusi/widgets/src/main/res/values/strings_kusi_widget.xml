@@ -79,6 +79,12 @@
     <string name="kusi_widget_locked">locked</string>
     <string name="kusi_widget_calc_locked">Bolus calculator locked: %1$s</string>
     <string name="kusi_widget_bolus_unlocked">Bolus no longer locked</string>
+    <!-- KUSI HW07 (owner, 30 Nov 2026): the calculator pill is not locked in a low, it warns (Calm home 1610 wording) -->
+    <string name="kusi_widget_low_title">Glucose is low: %1$s.</string>
+    <string name="kusi_widget_very_low_title">Glucose is very low: %1$s.</string>
+    <string name="kusi_widget_low_body">The calculator counts it.</string>
+    <!-- TalkBack of the open calculator pill in a low: "Bolus calculator. Glucose is low: 3,6." -->
+    <string name="kusi_widget_calc_low" translatable="false">%1$s. %2$s</string>
     <string name="kusi_widget_value_unknown" translatable="false">–</string>
     <string name="kusi_widget_percent" translatable="false">%1$d %%</string>
     <!-- 4.x port: own names, the stock widget keeps use_black_color / widget_configuration / widget_description -->

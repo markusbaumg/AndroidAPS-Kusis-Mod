@@ -312,6 +312,29 @@ object WidgetLogic {
         else -> null
     }
 
+    /**
+     * KUSI: insulin flow. Every block that holds for [i], in [bolusBlock]'s order, so `bolusBlock(i)` is always
+     * `bolusBlocks(i).firstOrNull()` (a test proves it). Calm home's insulin flow re-checks at the end of its hold and
+     * may ignore a block that does not apply to its path (no glucose for a pen record); with only the first match, an
+     * ignored block would hide the ones after it (LOW, RECENT_BOLUS). [bolusBlock] itself is unchanged.
+     */
+    fun bolusBlocks(i: BolusInput): List<Block> = buildList {
+        if (!i.aps) add(Block.NOT_SUPPORTED)
+        if (!i.appInitialized) add(Block.NOT_INITIALIZED)
+        if (i.screenLocked) add(Block.SCREEN_LOCKED)
+        if (!i.pumpInitialized) add(Block.PUMP_NOT_READY)
+        if (i.suspended) add(Block.SUSPENDED)
+        if (i.bolusInQueue) add(Block.BOLUS_RUNNING)
+        if (i.bgMgdl == null || i.bgTimestamp == null) add(Block.NO_BG)
+        else {
+            if (isStale(i.bgTimestamp, i.now)) add(Block.STALE)
+            if (i.bgMgdl < LOW_MGDL) add(Block.LOW)
+        }
+        if (i.lastBolusAt != null && abs(i.now - i.lastBolusAt) < RECENT_BOLUS_MS) add(Block.RECENT_BOLUS)
+        if (i.amount != null && (i.amount.isNaN() || i.amount < MIN_AMOUNT - 0.0001 || i.amount > MAX_AMOUNT + 0.0001)) add(Block.INVALID_AMOUNT)
+        if (i.amountAfterConstraints != null && (i.amountAfterConstraints.isNaN() || i.amountAfterConstraints <= 0.0)) add(Block.CONSTRAINED_TO_ZERO)
+    }
+
     enum class Refusal { EXPIRED, CHANGED }
 
     /**
@@ -401,9 +424,10 @@ object WidgetLogic {
     }
 
     /**
-     * What a calculator pill tap does. Every quick-bolus lock disables it too (owner decision 25 Oct): the tap only explains
-     * the lock (WidgetBolusActivity, no bolus offered), the wizard opens only when neither the quick bolus nor the wizard
-     * is blocked. Text and routing only, the lock decision itself is [bolusBlock] / [wizardBlock].
+     * What a calculator pill tap does. Every quick-bolus lock disables it too (owner decision 25 Oct), except LOW (owner,
+     * 30 Nov 2026, KUSI HW07: the widget passes [WidgetLowWarning.calculatorBlock], never [Block.LOW]): the tap only
+     * explains the lock (WidgetBolusActivity, no bolus offered), the wizard opens only when neither the quick bolus nor
+     * the wizard is blocked. Text and routing only, the lock decision itself is [bolusBlock] / [wizardBlock].
      */
     enum class CalcPill { OPEN, BOLUS_LOCKED, WIZARD_BLOCKED }
 

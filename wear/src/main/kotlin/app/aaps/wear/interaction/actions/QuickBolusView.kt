@@ -32,6 +32,12 @@ import kotlin.math.min
  * margin). Draws a [QuickBolusPicker.Screen] plus a [Header]; taps go to [onAmount] / [onClose], nothing is decided
  * here. Orbit's look: flat indigo amount discs with a white ring, 1,5 with a second outer ring (not amber), an amount
  * above the max bolus dark, dashed and struck, the BG line on top (stale: grey and struck through).
+ *
+ * KUSI HW07 (owner, 30 Nov 2026): in a low the amounts stay usable and a red line under them warns ("Glukose tief: 3,6",
+ * "Glukose sehr tief: 2,9") where the hint was; the line under it says that a fixed amount does not count the low ("Die
+ * Menge berücksichtigt das nicht", as Calm home's "Any amount does not"). A low that falls fast is locked and its pill
+ * names both ("TIEF, fällt schnell – kein Bolus"). It is drawn, nothing more: the picker decides, and every tap is still
+ * one request that the phone checks and the watch's confirm screen confirms.
  */
 class QuickBolusView(context: Context) : View(context) {
 
@@ -50,7 +56,8 @@ class QuickBolusView(context: Context) : View(context) {
     data class Labels(
         val title: String, val iobFormat: String, val ageFormat: String, val hint: String, val hintSub: String,
         val maxFormat: String, val maxUnknown: String, val requestedFormat: String, val phoneChecks: String,
-        val noMore: String, val noAnswer: String, val noAnswerSub: String, val low: String, val falling: String,
+        val noMore: String, val noAnswer: String, val noAnswerSub: String, val lowWarning: String, val veryLowWarning: String,
+        val lowAmount: String, val falling: String, val lowFalling: String,
         val overMaxFormat: String, val noPhone: String, val checking: String, val stale: String, val maxNotSynced: String,
         val pending: String, val noWearControl: String, val off: String
     ) {
@@ -70,8 +77,11 @@ class QuickBolusView(context: Context) : View(context) {
                 noMore = c.getString(R.string.quick_bolus_no_more),
                 noAnswer = c.getString(R.string.quick_bolus_no_answer),
                 noAnswerSub = c.getString(R.string.quick_bolus_no_answer_sub),
-                low = c.getString(R.string.quick_bolus_low),
+                lowWarning = c.getString(R.string.quick_bolus_low_warning),
+                veryLowWarning = c.getString(R.string.quick_bolus_very_low_warning),
+                lowAmount = c.getString(R.string.quick_bolus_low_amount),
                 falling = c.getString(R.string.quick_bolus_falling),
+                lowFalling = c.getString(R.string.quick_bolus_low_falling),
                 overMaxFormat = c.getString(R.string.quick_bolus_over_max),
                 noPhone = c.getString(R.string.quick_bolus_why_no_phone),
                 checking = c.getString(R.string.quick_bolus_why_checking),
@@ -352,13 +362,20 @@ class QuickBolusView(context: Context) : View(context) {
         }
         when (s.why) {
             Why.NONE                     -> {
-                drawFitted(canvas, labels.hint, CX, LINE1_Y, 22f, tf500, TXT1)
+                val warning = lowWarning(s)
+                // KUSI HW07: a low warns in red where the hint was (no pill: that is the look of a lock); the line under it
+                // says that the amount does not count the low (an amount above the max bolus keeps that line)
+                if (warning != null) drawFitted(canvas, warning, CX, LINE1_Y, 22f, tf700, RED_TEXT)
+                else drawFitted(canvas, labels.hint, CX, LINE1_Y, 22f, tf500, TXT1)
                 val over = s.overMaxAmount
-                if (over != null) drawFitted(canvas, String.format(locale, labels.overMaxFormat, QuickBolusPicker.amountText(over, locale)), CX, LINE2_Y, 18f, tf600, AMBER)
-                else drawFitted(canvas, labels.hintSub, CX, LINE2_Y, 17f, tf500, TXT3)
+                when {
+                    over != null    -> drawFitted(canvas, String.format(locale, labels.overMaxFormat, QuickBolusPicker.amountText(over, locale)), CX, LINE2_Y, 18f, tf600, AMBER)
+                    warning != null -> drawFitted(canvas, lowNote(s)!!, CX, LINE2_Y, 18f, tf500, TXT2)
+                    else            -> drawFitted(canvas, labels.hintSub, CX, LINE2_Y, 17f, tf500, TXT3)
+                }
             }
 
-            Why.LOW, Why.FALLING_FAST    -> drawAlertPill(canvas, if (s.why == Why.LOW) labels.low else labels.falling)
+            Why.FALLING_FAST             -> drawAlertPill(canvas, alertText(s))
             else                         -> drawFitted(canvas, whyText(s.why), CX, LINE1_Y, 22f, tf600, TXT1)
         }
         drawCloseButton(canvas)
@@ -375,12 +392,38 @@ class QuickBolusView(context: Context) : View(context) {
         Why.NO_PHONE        -> labels.noPhone
         Why.STALE           -> labels.stale
         Why.NO_MAX_BOLUS    -> labels.maxNotSynced
-        Why.LOW             -> labels.low
         Why.FALLING_FAST    -> labels.falling
         Why.NONE            -> ""
     }
 
-    /** "TIEF – kein Bolus": red words in a red outlined pill (urgent, by shape and colour). */
+    /**
+     * The red pill of a fast fall: "Fällt schnell – kein Bolus", in a low "TIEF, fällt schnell – kein Bolus" (KUSI HW07: a
+     * low that falls fast stays locked, and the pill still says low, as it did before)
+     */
+    fun alertText(s: QuickBolusPicker.Screen): String = if (s.low == QuickBolusPicker.Low.NONE) labels.falling else labels.lowFalling
+
+    /**
+     * KUSI HW07: the line under the low warning, "Die Menge berücksichtigt das nicht" (a fixed amount does not count the
+     * low; Calm home: "Any amount does not"), null without a low
+     */
+    fun lowNote(s: QuickBolusPicker.Screen): String? = if (s.low == QuickBolusPicker.Low.NONE) null else labels.lowAmount
+
+    /**
+     * KUSI HW07: the low warning line, "Glukose tief: 3,6" / "Glukose sehr tief: 2,9" with the header's BG as the phone
+     * formats it (decimal comma on a German phone), null without a low. Without a number to name (the sensor's LO
+     * without digits) the words alone: "Glukose sehr tief".
+     */
+    fun lowWarning(s: QuickBolusPicker.Screen): String? {
+        val format = when (s.low) {
+            QuickBolusPicker.Low.NONE       -> return null
+            QuickBolusPicker.Low.LOW        -> labels.lowWarning
+            QuickBolusPicker.Low.URGENT_LOW -> labels.veryLowWarning
+        }
+        val bg = header?.bgText?.takeIf { it.any(Char::isDigit) }
+        return if (bg != null) String.format(locale, format, bg) else String.format(locale, format, "").trimEnd(' ', ':')
+    }
+
+    /** "Fällt schnell – kein Bolus" ([alertText]): red words in a red outlined pill (urgent, by shape and colour). */
     private fun drawAlertPill(canvas: Canvas, word: String) {
         setText(23f, tf700)
         val w = min(text.measureText(word), MAX_LINE_W - 40f) + 40f

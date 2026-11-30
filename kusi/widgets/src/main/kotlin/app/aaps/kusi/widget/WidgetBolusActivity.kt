@@ -61,8 +61,8 @@ import kotlin.time.TimeSource
 /**
  * KUSI: phone widgets. Entry point of the widget's quick-bolus pills. Not exported, no intent filter: only the
  * widget's PendingIntent starts it. The intent carries the widget id and the slot (1 | 2), never a dose. The amount
- * comes from that widget's settings. Slot [SLOT_EXPLAIN] (the lock text and the disabled calculator pill) only explains
- * the current lock: no protection, no confirmation, never a bolus.
+ * comes from that widget's settings. Slots [SLOT_EXPLAIN] (the lock text) and [SLOT_EXPLAIN_CALC] (the disabled
+ * calculator pill) only explain the current lock: no protection, no confirmation, never a bolus.
  *
  * Same path as the 4.x insulin dialog: ProtectionCheck (APPLICATION as the main activity asks it, then the BOLUS
  * authorization the navigation asks before the insulin dialog), then [WidgetBolusFlow]: BatchExecutor.prepare, the
@@ -96,6 +96,16 @@ class WidgetBolusActivity : MetroAppCompatActivity() {
 
         /** Explanation only (lock text, disabled calculator pill): shows why the bolus is locked, never offers OK */
         const val SLOT_EXPLAIN = 0
+
+        /**
+         * KUSI HW07: explanation only, for the disabled calculator pill: its lock is every quick-bolus lock except LOW
+         * ([WidgetWizard.calculatorBlock]), so a pill that is open again in a low does not read "locked: low". Never a
+         * bolus slot: [onCreate] returns to [explain] before anything else.
+         */
+        const val SLOT_EXPLAIN_CALC = 3
+
+        /** The slots that only explain (never protection, never a confirmation) */
+        fun explainOnly(slot: Int): Boolean = slot == SLOT_EXPLAIN || slot == SLOT_EXPLAIN_CALC
 
         /** From tap to confirmation (protection included) */
         private const val REQUEST_CAP_MS = 120 * 1000L
@@ -165,13 +175,13 @@ class WidgetBolusActivity : MetroAppCompatActivity() {
         widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         slot = intent.getIntExtra(EXTRA_SLOT, 0)
         val ids = AppWidgetManager.getInstance(this)?.getAppWidgetIds(ComponentName(this, KusiWidget::class.java)) ?: IntArray(0)
-        if (intent.action != ACTION_WIDGET_BOLUS || slot !in SLOT_EXPLAIN..2 || widgetId !in ids || intent.data != dataUri(widgetId, slot)) {
+        if (intent.action != ACTION_WIDGET_BOLUS || slot !in SLOT_EXPLAIN..SLOT_EXPLAIN_CALC || widgetId !in ids || intent.data != dataUri(widgetId, slot)) {
             aapsLogger.warn(LTag.WIDGET, "Widget bolus: invalid request")
             return done()
         }
         if (!config.APS) return done()
         setContent { Content() }
-        if (slot == SLOT_EXPLAIN) return explain()
+        if (explainOnly(slot)) return explain(calculator = slot == SLOT_EXPLAIN_CALC)
         // Quick bolus switched off in this build: never ask for protection, never prepare
         if (!KusiWidgets.QUICK_BOLUS_ENABLED) return refuse(Block.NOT_SUPPORTED)
         if (!config.appInitialized) return refuse(Block.NOT_INITIALIZED)
@@ -279,12 +289,15 @@ class WidgetBolusActivity : MetroAppCompatActivity() {
         done()
     }
 
-    /** Lock text / disabled calculator pill: the lock on fresh data, explained; the widget renders again either way */
-    private fun explain() {
+    /**
+     * Lock text / disabled calculator pill: the lock on fresh data, explained; the widget renders again either way.
+     * [calculator]: the calculator pill's lock (no LOW, KUSI HW07), else the quick-bolus lock.
+     */
+    private fun explain(calculator: Boolean) {
         phase = Phase.DONE
         lifecycleScope.launch {
             try {
-                val block = widgetWizard.quickBolusBlock()
+                val block = if (calculator) widgetWizard.calculatorBlock() else widgetWizard.quickBolusBlock()
                 KusiWidgets.update(applicationContext, "WidgetBolusExplain")
                 if (isFinishing) return@launch
                 if (block != null) ui = Ui.Message(getString(R.string.kusi_widget_bolus_locked) + ": " + getString(blockText(block)))

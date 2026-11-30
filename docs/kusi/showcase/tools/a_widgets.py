@@ -314,7 +314,7 @@ def a2():
 STATES_A3 = [
     ("S1", "In range", "6,4 steady, 1′ ago"),
     ("S2", "High and rising", "temp basal chip 1,40 U/h"),
-    ("S3", "Low: the low takes over", "meters step back, 0 U/h for 25′"),
+    ("S3", "Low: the low takes over", "0 U/h for 25′, the calculator warns"),
     ("S5", "17 min old", "greyed and smaller, no arrow, age in amber"),
     ("S10", "Loop paused", "said in words, 1 h 30 left"),
     ("S8", "Temp target", "8,0 in blue, 1 h 05 left"),
@@ -469,7 +469,7 @@ def a7(m_slots, tiers):
     rows = [
         ("dusk", [("S1", "In range", "6,4 steady"), ("S3", "LOW", "falling"), ("S4", "Urgent LOW", "doubled outline"),
                   ("S2", "HIGH", "with the basal line")]),
-        ("dusk", [("S5", "OLD", "17′, last in range"), ("S6", "NO DATA", "since 13:42"), ("S7", "Loop 23′ ago", "in amber"),
+        ("dusk", [("S5", "OLD", "17′, last in range"), ("S6", "NO DATA", "since 13:42"), ("S7", "Loop stalled", "23′, red from 15′"),
                   ("S8", "Temp target", "one extra line")]),
         ("paper", [("S1", "In range", "6,4 steady"), ("S3", "LOW", "falling"), ("S4", "Urgent LOW", "doubled outline"),
                    ("S5", "OLD", "17′, last in range")]),

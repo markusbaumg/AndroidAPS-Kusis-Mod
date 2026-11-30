@@ -70,6 +70,9 @@
     <string name="kusi_widget_locked">gesperrt</string>
     <string name="kusi_widget_calc_locked">Bolus-Rechner gesperrt: %1$s</string>
     <string name="kusi_widget_bolus_unlocked">Bolus nicht mehr gesperrt</string>
+    <string name="kusi_widget_low_title">Glukose tief: %1$s.</string>
+    <string name="kusi_widget_very_low_title">Glukose sehr tief: %1$s.</string>
+    <string name="kusi_widget_low_body">Der Rechner berücksichtigt das.</string>
     <string name="kusi_widget_configuration">Widget-Einstellungen</string>
     <string name="kusi_widget_use_black">Schwarz verwenden</string>
     <string name="kusi_widget_description">AAPS kusi Glas-Widget: Glukose, Zeit im Zielbereich, IOB, Schnellbolus</string>

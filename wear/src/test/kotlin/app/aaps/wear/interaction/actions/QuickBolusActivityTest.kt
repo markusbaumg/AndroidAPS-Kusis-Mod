@@ -90,11 +90,17 @@ class QuickBolusActivityTest {
         QuickBolusActivity.testClock = null
     }
 
+    /** The reading the phone sends (a German phone: decimal comma); in range unless a test sets a low */
+    private data class Reading(val sgv: Double = 115.0, val sgvString: String = "6,4", val level: Long = 0, val arrow: String = "→", val deltaMgdl: Double = 1.8)
+
+    private var reading = Reading()
+
     private fun data(now: Long): ComplicationData {
+        val r = reading
         val bg = EventData.SingleBg(
-            dataset = 0, timeStamp = now - 60_000L, sgvString = "6,4", glucoseUnits = "mmol", slopeArrow = "→", delta = "+0,1",
-            deltaDetailed = "+0,1", avgDelta = "+0,1", avgDeltaDetailed = "+0,1", sgvLevel = 0, sgv = 115.0, high = 180.0, low = 70.0,
-            color = 0, deltaMgdl = 1.8, avgDeltaMgdl = 1.8
+            dataset = 0, timeStamp = now - 60_000L, sgvString = r.sgvString, glucoseUnits = "mmol", slopeArrow = r.arrow, delta = "+0,1",
+            deltaDetailed = "+0,1", avgDelta = "+0,1", avgDeltaDetailed = "+0,1", sgvLevel = r.level, sgv = r.sgv, high = 180.0, low = 70.0,
+            color = 0, deltaMgdl = r.deltaMgdl, avgDeltaMgdl = r.deltaMgdl
         )
         val st = EventData.Status(
             dataset = 0, externalStatus = "", iobSum = "1,25", iobDetail = "", cob = "0g", currentBasal = "0,85 U/h", battery = "78",
@@ -299,6 +305,71 @@ class QuickBolusActivityTest {
         idle(QuickBolusPicker.IDLE_MS)
         assertThat(a.isFinishing).isTrue()
         verify(rxBus, never()).send(any())
+    }
+
+    /**
+     * KUSI HW07 (owner, 30 Nov 2026): in LOW and URGENT LOW the picker is not locked. The real view on the real data shows
+     * the red warning line with the phone's value ("Glukose tief: 3,5"), every amount is usable, and one tap sends exactly
+     * one ActionBolusPreCheck: the phone checks it and the watch's confirm screen must still be accepted.
+     */
+    @Test fun inALowThePickerWarnsAndSendsOneRequest() {
+        for ((r, text) in listOf(
+            Reading(63.0, "3,5", -1, "↘", -4.0) to "Glukose tief: 3,5",
+            Reading(50.0, "2,8", -1, "→", -1.0) to "Glukose sehr tief: 2,8"
+        )) {
+            reading = r
+            sp.putLong(BolusRequestPrefs.KEY_LAST_SENT_AT, 0L)
+            rxBus = mock()
+            val a = open(allow15 = true)
+            val v = view(a)
+            assertThat(v.screen!!.why).isEqualTo(QuickBolusPicker.Why.NONE)
+            assertThat(v.screen!!.buttons.all { it.enabled }).isTrue()
+            assertThat(v.lowWarning(v.screen!!)).isEqualTo(text)
+            // the line under it: a fixed amount does not count the low (Calm home: "Any amount does not")
+            assertThat(v.lowNote(v.screen!!)).isEqualTo("Die Menge berücksichtigt das nicht")
+            tap(v, v.buttonX(1, 3), QuickBolusView.BUTTON_Y)
+            assertThat(sentAmounts()).containsExactly(1.0)
+            tap(v, v.buttonX(0, 3), QuickBolusView.BUTTON_Y)
+            verify(rxBus, times(1)).send(any())
+            controller.pause().stop().destroy()
+        }
+    }
+
+    /** A low that falls fast is still locked, as falling fast (the fall lock stays), and its pill still says low */
+    @Test fun aLowFallingFastStaysLocked() {
+        reading = Reading(65.0, "3,6", -1, "⇊", -12.0)
+        val a = open(allow15 = true)
+        val v = view(a)
+        assertThat(v.screen!!.why).isEqualTo(QuickBolusPicker.Why.FALLING_FAST)
+        assertThat(v.screen!!.buttons.none { it.enabled }).isTrue()
+        assertThat(v.alertText(v.screen!!)).isEqualTo("TIEF, fällt schnell – kein Bolus")
+        tap(v, v.buttonX(0, 3), QuickBolusView.BUTTON_Y)
+        verify(rxBus, never()).send(any())
+        controller.pause().stop().destroy()
+        // in range and falling fast: the pill as before, no low note
+        reading = Reading(148.0, "8,2", 0, "⇊", -12.0)
+        val b = view(open(allow15 = true))
+        assertThat(b.screen!!.why).isEqualTo(QuickBolusPicker.Why.FALLING_FAST)
+        assertThat(b.alertText(b.screen!!)).isEqualTo("Fällt schnell – kein Bolus")
+        assertThat(b.lowNote(b.screen!!)).isNull()
+    }
+
+    /** English watch: "Glucose is low: 3.5" with the phone's own number */
+    @Config(qualifiers = "en-rUS-w225dp-h225dp-round-xhdpi")
+    @Test fun inALowTheWarningIsInTheWatchLanguage() {
+        reading = Reading(63.0, "3.5", -1, "→", -1.0)
+        val a = open(allow15 = false)
+        val v = view(a)
+        assertThat(v.lowWarning(v.screen!!)).isEqualTo("Glucose is low: 3.5")
+        assertThat(v.lowNote(v.screen!!)).isEqualTo("The amount does not count it")
+        reading = Reading(50.0, "2.8", -1, "→", -1.0)
+        controller.pause().stop().destroy()
+        val b = open(allow15 = false)
+        assertThat(view(b).lowWarning(view(b).screen!!)).isEqualTo("Glucose is very low: 2.8")
+        controller.pause().stop().destroy()
+        reading = Reading(50.0, "2.8", -1, "⇊", -12.0)
+        val c = open(allow15 = false)
+        assertThat(view(c).alertText(view(c).screen!!)).isEqualTo("LOW, falling fast – no bolus")
     }
 
     @Test fun noKeepScreenOnFlag() {

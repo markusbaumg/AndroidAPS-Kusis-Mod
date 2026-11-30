@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.activity.ComponentActivity
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.navigation.ElementType
 import app.aaps.core.interfaces.overview.LastBgData
@@ -13,6 +14,7 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.protection.ProtectionResult
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
@@ -31,7 +33,7 @@ class WidgetWizardTest {
 
     private val aapsLogger: AAPSLogger = mock()
 
-    private fun sut() = WidgetWizard(mock<Context>(), aapsLogger, mock<Config>(), mock<ProfileFunction>(), mock<ActivePlugin>(), mock<Loop>(), mock<CommandQueue>(), mock<LastBgData>(), mock<DateUtil>())
+    private fun sut() = WidgetWizard(mock<Context>(), aapsLogger, mock<Config>(), mock<ProfileFunction>(), mock<ActivePlugin>(), mock<Loop>(), mock<CommandQueue>(), mock<LastBgData>(), mock<DateUtil>(), mock<TrendCalculator>(), mock<IobCobCalculator>())
 
     /** A widget tap: WidgetWizardActivity arms, then the main activity gets the OPEN_WIZARD intent */
     private fun WidgetWizard.tapped() {

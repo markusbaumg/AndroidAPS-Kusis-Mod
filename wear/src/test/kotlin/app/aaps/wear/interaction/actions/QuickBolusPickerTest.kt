@@ -1,6 +1,7 @@
 package app.aaps.wear.interaction.actions
 
 import app.aaps.wear.interaction.actions.QuickBolusPicker.Block
+import app.aaps.wear.interaction.actions.QuickBolusPicker.Low
 import app.aaps.wear.interaction.actions.QuickBolusPicker.Phase
 import app.aaps.wear.interaction.actions.QuickBolusPicker.TapResult
 import app.aaps.wear.interaction.actions.QuickBolusPicker.Tick
@@ -10,6 +11,9 @@ import app.aaps.wear.watchfaces.common.BolusRequestGuard.Reason
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.State
 import app.aaps.wear.watchfaces.common.BolusRequestGuard.TapResult as FaceTap
 import app.aaps.wear.watchfaces.common.BolusRequestPrefs
+import app.aaps.wear.watchfaces.common.FaceState
+import app.aaps.wear.watchfaces.common.PhoneReach
+import app.aaps.wear.watchfaces.orbit.OrbitFaceLogic
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -38,8 +42,8 @@ class QuickBolusPickerTest {
         lastPhoneMessage = lastPhone, bgTimeStamp = bgTime, firstStart = firstStart, allowedAmounts = amounts
     )
 
-    private fun snap(block: Block = Block.NONE, amounts: List<Double> = three, maxBolus: Double = 2.0, bgTime: Long = now - 60_000L) =
-        QuickBolusPicker.Snapshot(input(amounts, maxBolus, bgTime = bgTime), block)
+    private fun snap(block: Block = Block.NONE, amounts: List<Double> = three, maxBolus: Double = 2.0, bgTime: Long = now - 60_000L, low: Low = Low.NONE) =
+        QuickBolusPicker.Snapshot(input(amounts, maxBolus, bgTime = bgTime), block, low)
 
     /** Opened, the phone answered "reachable" after opening, input lock over. */
     private fun ready(amounts: List<Double> = three): QuickBolusPicker {
@@ -213,49 +217,254 @@ class QuickBolusPickerTest {
         assertThat(s.maxBolus.isNaN()).isTrue()
     }
 
-    @Test fun urgentLowAndFastFallBlockEverything() {
+    @Test fun fastFallBlocksEverything() {
         val p = ready()
-        for ((block, why) in listOf(Block.LOW to Why.LOW, Block.FALLING_FAST to Why.FALLING_FAST)) {
-            val s = p.screen(snap(block = block))
-            assertThat(s.why).isEqualTo(why)
-            assertThat(s.buttons.none { it.enabled }).isTrue()
-            assertThat(p.onAmountTap(0.5, snap(block = block))).isEqualTo(TapResult.Refused(why))
-        }
+        val s = p.screen(snap(block = Block.FALLING_FAST))
+        assertThat(s.why).isEqualTo(Why.FALLING_FAST)
+        assertThat(s.buttons.none { it.enabled }).isTrue()
+        assertThat(p.onAmountTap(0.5, snap(block = Block.FALLING_FAST))).isEqualTo(TapResult.Refused(Why.FALLING_FAST))
         assertThat(store.lastSentAt).isEqualTo(0L)
+    }
+
+    // ------------------------------------------------------------------ KUSI HW07: no lock in a low, a warning instead
+
+    /**
+     * Owner, 30 Nov 2026 ("do not lock the insulin button when you're low", Q5 "Ja, überall gleich"): in LOW and URGENT
+     * LOW every amount stays usable and the screen carries the low for the warning line. One tap is still exactly one
+     * request (ActionBolusPreCheck), the phone checks it and the watch's confirm screen must be accepted; nothing more is
+     * sent.
+     */
+    @Test fun aLowWarnsAndKeepsEveryAmountWithOneRequestToConfirm() {
+        for (low in listOf(Low.LOW, Low.URGENT_LOW)) {
+            store.lastSentAt = 0L
+            val p = ready()
+            val s = p.screen(snap(low = low))
+            assertThat(s.why).isEqualTo(Why.NONE)
+            assertThat(s.low).isEqualTo(low)
+            assertThat(s.buttons.all { it.enabled }).isTrue()
+            assertThat(p.onAmountTap(1.0, snap(low = low))).isEqualTo(TapResult.Send(1.0))
+            assertThat(p.phase).isEqualTo(Phase.WAITING)
+            assertThat(store.lastSentAt).isEqualTo(now)
+            // a request, not a dose: every later tap is ignored, the phone's confirm screen decides
+            now += 100
+            for (a in three) assertThat(p.onAmountTap(a, snap(low = low))).isEqualTo(TapResult.Ignored)
+            assertThat(p.screen(snap(low = low)).buttons.none { it.enabled }).isTrue()
+            now += BolusRequestGuard.PENDING_MS
+        }
+    }
+
+    @Test fun lowFromBg() {
+        val flat = "→"
+        assertThat(QuickBolusPicker.low(65.0, -1, flat, -1.0, 1)).isEqualTo(Low.LOW)
+        assertThat(QuickBolusPicker.low(65.0, -1, "↓", -5.0, 1)).isEqualTo(Low.LOW)
+        // urgent: under 54 mg/dL, the sensor's LOW sentinel, or a low that falls fast (as the faces)
+        assertThat(QuickBolusPicker.low(50.0, -1, flat, -2.0, 1)).isEqualTo(Low.URGENT_LOW)
+        assertThat(QuickBolusPicker.low(39.0, -1, "", 0.0, 1)).isEqualTo(Low.URGENT_LOW)
+        assertThat(QuickBolusPicker.low(65.0, -1, "⇊", -12.0, 1)).isEqualTo(Low.URGENT_LOW)
+        // in range, high, falling fast in range, no reading
+        assertThat(QuickBolusPicker.low(150.0, 0, flat, 1.0, 1)).isEqualTo(Low.NONE)
+        assertThat(QuickBolusPicker.low(250.0, 1, "↗", 5.0, 1)).isEqualTo(Low.NONE)
+        assertThat(QuickBolusPicker.low(150.0, 0, "⇊", -12.0, 1)).isEqualTo(Low.NONE)
+        assertThat(QuickBolusPicker.low(0.0, 0, "", null, null)).isEqualTo(Low.NONE)
+        // any age, as the old LOW block (old data is the guard's STALE lock anyway)
+        assertThat(QuickBolusPicker.low(65.0, -1, flat, 0.0, 20)).isEqualTo(Low.LOW)
+        assertThat(QuickBolusPicker.low(39.0, -1, "", 0.0, 13)).isEqualTo(Low.URGENT_LOW)
     }
 
     @Test fun blockFromBg() {
         val arrowFlat = "→"
-        // urgent low (< 54 mg/dL)
-        assertThat(QuickBolusPicker.block(50.0, -1, arrowFlat, -2.0, 1)).isEqualTo(Block.LOW)
-        // below the low mark
-        assertThat(QuickBolusPicker.block(65.0, -1, arrowFlat, -1.0, 1)).isEqualTo(Block.LOW)
-        // sensor LOW sentinel
-        assertThat(QuickBolusPicker.block(39.0, -1, "", 0.0, 1)).isEqualTo(Block.LOW)
-        // falling fast at any level
+        // a low is no block any more (KUSI HW07)
+        assertThat(QuickBolusPicker.block(50.0, -1, arrowFlat, -2.0, 1)).isEqualTo(Block.NONE)
+        assertThat(QuickBolusPicker.block(65.0, -1, arrowFlat, -1.0, 1)).isEqualTo(Block.NONE)
+        assertThat(QuickBolusPicker.block(39.0, -1, "", 0.0, 1)).isEqualTo(Block.NONE)
+        // falling fast at any level, a low included (it was blocked as LOW before: still blocked)
         assertThat(QuickBolusPicker.block(150.0, 0, "⇊", -12.0, 1)).isEqualTo(Block.FALLING_FAST)
         assertThat(QuickBolusPicker.block(150.0, 0, "↘", -20.0, 1)).isEqualTo(Block.FALLING_FAST)
+        assertThat(QuickBolusPicker.block(65.0, -1, "⇊", -12.0, 1)).isEqualTo(Block.FALLING_FAST)
+        assertThat(QuickBolusPicker.block(50.0, -1, "↓", -20.0, 1)).isEqualTo(Block.FALLING_FAST)
         // in range, high
         assertThat(QuickBolusPicker.block(150.0, 0, arrowFlat, 1.0, 1)).isEqualTo(Block.NONE)
         assertThat(QuickBolusPicker.block(250.0, 1, "↗", 5.0, 1)).isEqualTo(Block.NONE)
-        // the low / fall block never depends on the age: at the 12-min stale boundary and on old data it still holds
-        // (the guard's STALE wins in why(), so this is only stricter)
-        assertThat(QuickBolusPicker.block(50.0, -1, arrowFlat, 0.0, 11)).isEqualTo(Block.LOW)
-        assertThat(QuickBolusPicker.block(50.0, -1, arrowFlat, 0.0, 12)).isEqualTo(Block.LOW)
-        assertThat(QuickBolusPicker.block(65.0, -1, arrowFlat, 0.0, 20)).isEqualTo(Block.LOW)
-        assertThat(QuickBolusPicker.block(39.0, -1, "", 0.0, 13)).isEqualTo(Block.LOW)
+        // the fall block never depends on the age (the guard's STALE wins in why(), so this is only stricter)
         assertThat(QuickBolusPicker.block(150.0, 0, "⇊", -12.0, 12)).isEqualTo(Block.FALLING_FAST)
         // no reading at all: nothing to block on (the guard's STALE)
         assertThat(QuickBolusPicker.block(0.0, 0, "", null, null)).isEqualTo(Block.NONE)
     }
 
-    @Test fun lowAtTheStaleBoundaryIsBlockedThroughSnapshot() {
+    @Test fun aLowAtTheStaleBoundaryWarnsThenTheStaleLockTakesOver() {
         val p = ready()
-        // exactly 12:00.000 old: the guard still accepts the reading for this millisecond, the low must block
+        // exactly 12:00.000 old: the guard still accepts the reading for this millisecond; a low no longer blocks
         val bgTime = now - BolusRequestGuard.DATA_FRESH_MS
-        val s = p.screen(QuickBolusPicker.Snapshot(input(bgTime = bgTime), QuickBolusPicker.block(50.0, -1, "→", 0.0, 12)))
-        assertThat(s.why).isEqualTo(Why.LOW)
-        assertThat(s.buttons.none { it.enabled }).isTrue()
+        val at = QuickBolusPicker.Snapshot(input(bgTime = bgTime), QuickBolusPicker.block(50.0, -1, "→", 0.0, 12), QuickBolusPicker.low(50.0, -1, "→", 0.0, 12))
+        assertThat(p.screen(at).why).isEqualTo(Why.NONE)
+        assertThat(p.screen(at).low).isEqualTo(Low.URGENT_LOW)
+        // one millisecond older: old data locks, as for any old reading (a stale low is not looser than a stale in-range one)
+        val older = at.copy(input = input(bgTime = bgTime - 1))
+        assertThat(p.screen(older).why).isEqualTo(Why.STALE)
+        assertThat(p.screen(older).buttons.none { it.enabled }).isTrue()
+    }
+
+    // every lock that is not a low still locks in a low (one test each)
+
+    private fun inLow(low: Low = Low.LOW, block: Block = Block.NONE, input: BolusRequestGuard.Input = input()) = QuickBolusPicker.Snapshot(input, block, low)
+
+    private fun assertLockedInLow(p: QuickBolusPicker, s: QuickBolusPicker.Snapshot, why: Why) {
+        for (low in listOf(Low.LOW, Low.URGENT_LOW)) {
+            val lowSnap = s.copy(low = low)
+            val screen = p.screen(lowSnap)
+            assertThat(screen.why).isEqualTo(why)
+            assertThat(screen.buttons.none { it.enabled }).isTrue()
+            assertThat(p.onAmountTap(0.5, lowSnap)).isEqualTo(TapResult.Refused(why))
+        }
+        assertThat(p.phase).isEqualTo(Phase.CHOOSING)
+    }
+
+    @Test fun inALowFallingFastStillLocks() {
+        val p = ready()
+        assertLockedInLow(p, inLow(block = Block.FALLING_FAST), Why.FALLING_FAST)
+        // the real reading: a low with a double arrow is URGENT LOW and falling fast
+        val bg = Triple(65.0, -1L, "⇊")
+        assertThat(QuickBolusPicker.block(bg.first, bg.second, bg.third, -12.0, 1)).isEqualTo(Block.FALLING_FAST)
+        assertThat(QuickBolusPicker.low(bg.first, bg.second, bg.third, -12.0, 1)).isEqualTo(Low.URGENT_LOW)
+        assertThat(store.lastSentAt).isEqualTo(0L)
+    }
+
+    @Test fun inALowOldDataStillLocks() = assertLockedInLow(ready(), inLow(input = input(bgTime = now - 13 * 60_000L)), Why.STALE)
+
+    @Test fun inALowNoPhoneStillLocks() {
+        val p = ready()
+        guard.onReachAnswer(false)
+        assertLockedInLow(p, inLow(), Why.NO_PHONE)
+    }
+
+    @Test fun inALowCheckingThePhoneStillLocks() {
+        val p = QuickBolusPicker({ now }, guard, three)
+        now += 700
+        assertLockedInLow(p, inLow(), Why.CHECKING_PHONE)
+    }
+
+    @Test fun inALowPendingRequestStillLocks() {
+        store.lastSentAt = now - 5_000
+        assertLockedInLow(ready(), inLow(), Why.PENDING)
+    }
+
+    @Test fun inALowUnknownMaxBolusStillLocks() = assertLockedInLow(ready(), inLow(input = input(maxBolus = Double.NaN)), Why.NO_MAX_BOLUS)
+
+    @Test fun inALowSwitchedOffStillLocks() = assertLockedInLow(ready(), inLow(input = input(prefOn = false)), Why.OFF)
+
+    @Test fun inALowFirstStartStillLocks() = assertLockedInLow(ready(), inLow(input = input(firstStart = true)), Why.OFF)
+
+    @Test fun inALowWearControlOffStillLocks() = assertLockedInLow(ready(), inLow(input = input(wearControl = false)), Why.NO_WEAR_CONTROL)
+
+    @Test fun inALowAnAmountAboveMaxBolusStillLocks() {
+        val p = ready()
+        val s = p.screen(snap(maxBolus = 1.0, low = Low.URGENT_LOW))
+        assertThat(s.buttons.map { it.enabled }).containsExactly(true, true, false).inOrder()
+        assertThat(p.onAmountTap(1.5, snap(maxBolus = 1.0, low = Low.URGENT_LOW))).isEqualTo(TapResult.Refused(Why.NONE, overMax = true))
+        assertThat(store.lastSentAt).isEqualTo(0L)
+    }
+
+    @Test fun inALowTheInputLockStillHolds() {
+        val p = QuickBolusPicker({ now }, guard, three)
+        now += 1
+        guard.onReachAnswer(true)
+        assertThat(p.onAmountTap(0.5, snap(low = Low.LOW))).isEqualTo(TapResult.Ignored)
+        assertThat(store.lastSentAt).isEqualTo(0L)
+    }
+
+    /** The picker before KUSI HW07 (base 7d032317ab), kept here only to compare: its BG block and its why(). */
+    private enum class OldBlock { NONE, LOW, FALLING_FAST }
+
+    private fun oldBlock(sgv: Double, sgvLevel: Long, arrow: String, delta: Double?, ageMinutes: Long?): OldBlock {
+        if (ageMinutes == null) return OldBlock.NONE
+        val range = OrbitFaceLogic.range(sgv, sgvLevel, arrow, delta, FaceState.BgAge.FRESH)
+        return when {
+            FaceState.isLow(range) || (sgv > 0.0 && sgv <= OrbitFaceLogic.SENTINEL_LOW_MGDL) -> OldBlock.LOW
+            OrbitFaceLogic.fastFall(arrow, delta)                                                -> OldBlock.FALLING_FAST
+            else                                                                                 -> OldBlock.NONE
+        }
+    }
+
+    private fun oldWhy(p: QuickBolusPicker, input: BolusRequestGuard.Input, block: OldBlock): String {
+        val smallest = p.amounts.minOrNull() ?: return "OFF"
+        val c = guard.check(input.copy(amount = smallest, allowedAmounts = p.amounts))
+        return when {
+            c.state == State.HIDDEN && c.reason == Reason.NO_WEAR_CONTROL         -> "NO_WEAR_CONTROL"
+            c.state == State.HIDDEN                                               -> "OFF"
+            c.reason == Reason.PENDING                                            -> "PENDING"
+            c.reason == Reason.STALE_DATA                                         -> "STALE"
+            block == OldBlock.LOW                                                 -> "LOW"
+            block == OldBlock.FALLING_FAST                                        -> "FALLING_FAST"
+            c.reason == Reason.NO_PHONE && guard.phoneReach == PhoneReach.UNKNOWN -> "CHECKING_PHONE"
+            c.reason == Reason.NO_PHONE                                           -> "NO_PHONE"
+            c.reason == Reason.NO_MAX_BOLUS                                       -> "NO_MAX_BOLUS"
+            !guard.isReachConfirmedSince(p.openedAt)                              -> "CHECKING_PHONE"
+            else                                                                  -> "NONE"
+        }
+    }
+
+    /**
+     * Sweep: the only condition HW07 changes is the low. Over every guard state (switch, Wear control, first start, a
+     * pending request, the phone's answer, data age, max bolus, 2 or 3 amounts) and readings in range, high, falling fast,
+     * low, urgent low, the sensor's LO, lows that fall fast, at several ages: wherever the old picker did not say LOW, the
+     * new one says exactly the same and enables exactly the same amounts. Where it said LOW, the new one says what the old
+     * one said for the same state without the low (a low that falls fast: FALLING_FAST; another lock: that lock; else
+     * usable), and it warns about the low.
+     */
+    @Test fun sweepOnlyTheLowChanged() {
+        val bgs = listOf(
+            listOf(120.0, 0L, "→", 1.0), listOf(250.0, 1L, "↗", 5.0), listOf(400.0, 1L, "⇈", 15.0),
+            listOf(150.0, 0L, "⇊", -12.0), listOf(150.0, 0L, "↘", -20.0), listOf(150.0, 0L, "X", -3.0),
+            listOf(72.0, 0L, "→", 0.0), listOf(71.0, -1L, "→", 0.0), listOf(65.0, -1L, "→", -1.0), listOf(65.0, -1L, "↓", -5.0),
+            listOf(65.0, -1L, "↓", -10.0), listOf(65.0, -1L, "⇊", -12.0), listOf(65.0, -1L, "X", -3.0), listOf(53.0, -1L, "→", 0.0),
+            listOf(53.0, 0L, "→", 0.0), listOf(50.0, -1L, "⇊", -12.0), listOf(39.0, -1L, "", 0.0), listOf(39.0, 0L, "??", null),
+            listOf(0.0, 0L, "", null)
+        )
+        val ages = listOf<Long?>(null, 1L, 11L, 12L, 13L, 40L)
+        var cases = 0
+        var unlocked = 0
+        var stillLocked = 0
+        for (amounts in listOf(two, three)) for (prefOn in listOf(true, false)) for (wear in listOf(true, false))
+            for (first in listOf(false, true)) for (pending in listOf(false, true)) for (reach in 0..3)
+                for (bgAgeMs in listOf(60_000L, BolusRequestGuard.DATA_FRESH_MS, 13 * 60_000L)) for (max in listOf(2.0, Double.NaN, 0.3)) {
+                    setUp()
+                    if (pending) store.lastSentAt = now - 5_000
+                    if (reach == 1) guard.onReachAnswer(false)
+                    if (reach == 2) guard.onReachAnswer(true) // before the picker opened
+                    now += 10
+                    val p = QuickBolusPicker({ now }, guard, amounts)
+                    now += 50
+                    if (reach == 3) guard.onReachAnswer(true) // after opening
+                    now += QuickBolusPicker.INPUT_LOCK_MS
+                    val input = input(amounts, max, prefOn, wear, bgTime = now - bgAgeMs, firstStart = first)
+                    for (bg in bgs) for (age in ages) {
+                        val sgv = bg[0] as Double
+                        val level = bg[1] as Long
+                        val arrow = bg[2] as String
+                        val delta = bg[3] as Double?
+                        val old = oldBlock(sgv, level, arrow, delta, age)
+                        val snap = QuickBolusPicker.Snapshot(input, QuickBolusPicker.block(sgv, level, arrow, delta, age), QuickBolusPicker.low(sgv, level, arrow, delta, age))
+                        val screen = p.screen(snap)
+                        val oldWhy = oldWhy(p, input, old)
+                        // the warning shows for exactly the readings that were the LOW block
+                        assertThat(snap.low != Low.NONE).isEqualTo(old == OldBlock.LOW)
+                        val expected = if (oldWhy == "LOW") {
+                            oldWhy(p, input, if (OrbitFaceLogic.fastFall(arrow, delta)) OldBlock.FALLING_FAST else OldBlock.NONE)
+                        } else oldWhy
+                        assertThat(screen.why.name).isEqualTo(expected)
+                        // the same amounts as the old picker gave for that state
+                        val oldButtons = amounts.map { a ->
+                            val c = guard.check(input.copy(amount = a, allowedAmounts = amounts))
+                            p.phase == Phase.CHOOSING && expected == "NONE" && c.state == State.IDLE
+                        }
+                        assertThat(screen.buttons.map { it.enabled }).isEqualTo(oldButtons)
+                        if (oldWhy == "LOW") if (screen.why == Why.NONE) unlocked++ else stillLocked++
+                        cases++
+                    }
+                }
+        assertThat(cases).isGreaterThan(100_000)
+        assertThat(unlocked).isGreaterThan(0)
+        assertThat(stillLocked).isGreaterThan(0)
     }
 
     @Test fun maxBolusTextNeverRoundsUp() {

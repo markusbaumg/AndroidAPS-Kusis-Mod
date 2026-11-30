@@ -206,7 +206,9 @@ class KusiWidgetLanguageRenderTest {
         val bolusBlock: Block? = null,
         val wizardBlock: WizardBlock? = null,
         val loopAgoMin: Long? = 2,
-        val badge: String? = null
+        val badge: String? = null,
+        /** KUSI HW07: the calculator pill's lock, every quick-bolus lock except LOW (WidgetWizard.calculatorBlock) */
+        val calculatorBlock: Block? = bolusBlock?.takeUnless { it == Block.LOW }
     )
 
     private fun set(target: Any, name: String, value: Any?) {
@@ -292,6 +294,7 @@ class KusiWidgetLanguageRenderTest {
             val wizard: WidgetWizard = mock()
             wizard.stub {
                 onBlocking { quickBolusBlock(anyOrNull(), anyOrNull(), any()) } doReturn s.bolusBlock
+                onBlocking { calculatorBlock(anyOrNull(), anyOrNull(), any()) } doReturn s.calculatorBlock
                 onBlocking { block() } doReturn s.wizardBlock
             }
             set(w, "widgetWizard", wizard)
@@ -454,6 +457,8 @@ class KusiWidgetLanguageRenderTest {
         S("inrange"),
         S("age3", ageMin = 3),
         S("low", bgMgdl = 63.0, arrow = TrendArrow.FORTY_FIVE_DOWN, bolusBlock = Block.LOW),
+        // KUSI HW07: the calculator pill is open in a low and warns; < 54 mg/dL or a double arrow is "very low"
+        S("urgentlow", bgMgdl = 50.0, arrow = TrendArrow.DOUBLE_DOWN, bolusBlock = Block.LOW),
         S("high", bgMgdl = 225.0, arrow = TrendArrow.SINGLE_UP),
         S("stale", ageMin = 17, bolusBlock = Block.STALE),
         S("stalelow", bgMgdl = 63.0, ageMin = 17, bolusBlock = Block.STALE),
@@ -488,15 +493,23 @@ class KusiWidgetLanguageRenderTest {
             "label0" to "IOB", "iob" to "2,95 U", "label1" to l.t("KH", "COB"), "cob" to "25 g", "label2" to "TDD", "tdd" to "34,2 U",
             "profile" to (if (s.badge != null) "${s.badge}  Generic ABC" else "Generic ABC")
         )
-        val bolusReason = when (s.bolusBlock) {
-            Block.LOW       -> l.t("Glukose tief", "Glucose low")
+        // the calculator pill's lock: every quick-bolus lock except LOW (KUSI HW07)
+        val bolusReason = when (s.calculatorBlock) {
+            Block.LOW       -> error("the calculator is never locked by LOW")
             Block.STALE     -> l.t("Glukose-Daten zu alt", "Glucose data too old")
             Block.NO_BG     -> l.t("Keine Glukosedaten", "No glucose data")
             Block.SUSPENDED -> l.t("Loop pausiert oder Pumpe getrennt", "Loop suspended or pump disconnected")
             else            -> null
         }
         val wizardReason = if (s.wizardBlock == WizardBlock.PUMP_SUSPENDED) l.t("Pumpe pausiert oder getrennt", "Pump suspended or disconnected") else null
-        val carbs = (bolusReason ?: wizardReason)?.let { l.t("Bolus-Rechner gesperrt: $it", "Bolus calculator locked: $it") } ?: l.t("Bolus-Rechner", "Bolus calculator")
+        val lowWarning = when (s.name) {
+            "low"       -> l.t("Glukose tief: 3,5.", "Glucose is low: 3,5.")
+            "urgentlow" -> l.t("Glukose sehr tief: 2,8.", "Glucose is very low: 2,8.")
+            else        -> null
+        }
+        val carbs = (bolusReason ?: wizardReason)?.let { l.t("Bolus-Rechner gesperrt: $it", "Bolus calculator locked: $it") }
+            ?: lowWarning?.let { l.t("Bolus-Rechner. $it", "Bolus calculator. $it") }
+            ?: l.t("Bolus-Rechner", "Bolus calculator")
         val target = if (s.ttMinutesLeft != null) "5,5 " + l.t("noch 35′", "35′ left") else "5,0"
         val targetDesc = if (s.ttMinutesLeft != null) l.t("Ziel 5,5, noch 35′", "Target 5,5, 35′ left") else l.t("Ziel 5,0", "Target 5,0")
         val basal: String? = when (s.name) {
@@ -513,6 +526,7 @@ class KusiWidgetLanguageRenderTest {
                 mapOf("bg" to "6,4", "age" to l.t("jetzt", "now"), "bg_status" to null)
             "age3"            -> mapOf("bg" to "6,4", "age" to l.t("vor 3′", "3′ ago"))
             "low"             -> mapOf("bg" to "3,5", "age" to l.t("jetzt", "now"))
+            "urgentlow"       -> mapOf("bg" to "2,8", "age" to l.t("jetzt", "now"))
             "high"            -> mapOf("bg" to "12,5", "age" to l.t("jetzt", "now"))
             "stale"           -> mapOf("bg" to "6,4", "age" to null, "bg_status" to l.t("vor 17 Min.", "17 min ago"), "desc:bg" to l.t("6,4, vor 17 Min.", "6,4, 17 min ago"))
             "stalelow"        -> mapOf("bg" to "3,5", "bg_status" to l.t("vor 17 Min. · zuletzt tief", "17 min ago · last: low"))
@@ -553,7 +567,8 @@ class KusiWidgetLanguageRenderTest {
         S("never", bgMgdl = null),
         S("nodataloopstalled", bgAt = at1318, loopAgoMin = 45),
         S("loopoff", mode = RM.Mode.DISABLED_LOOP),
-        S("looplate", loopAgoMin = 20),
+        // LW03: late (amber) from 6′, stalled (red) from 15′, as on Calm home and the watch
+        S("looplate", loopAgoMin = 10),
         S("loopstalled", loopAgoMin = 35),
         S("pumpsuspended", pumpSuspended = true),
         S("disconnected", mode = RM.Mode.DISCONNECTED_PUMP, suspendLeftMin = 25),
@@ -597,7 +612,7 @@ class KusiWidgetLanguageRenderTest {
         val since = since(n, l)
         val loop: String? = when (n) {
             "loopoff", "pumpsuspended", "disconnected" -> l.t("Loop aus", "Loop off")
-            "looplate"                                 -> l.t("Loop seit 20′", "Loop 20′ ago")
+            "looplate"                                 -> l.t("Loop seit 10′", "Loop 10′ ago")
             "loopstalled"                              -> l.t("Loop steht seit 35′", "Loop stalled for 35′")
             else                                       -> null
         }
@@ -857,7 +872,7 @@ class KusiWidgetLanguageRenderTest {
         val sameInBoth = setOf(
             "kusi_widget_tir_24h", "kusi_widget_iob", "kusi_widget_tdd", "kusi_widget_unit_carbs", "kusi_widget_unit_insulin",
             "kusi_widget_hba1c", "kusi_widget_value_unknown", "kusi_widget_percent", "kusi_widget_isf", "kusi_widget_unit_rate",
-            "kusi_widget_badge", "kusi_widget_name", "kusi_widget_bolus_label", "kusi_widget_basal_description",
+            "kusi_widget_badge", "kusi_widget_name", "kusi_widget_bolus_label", "kusi_widget_basal_description", "kusi_widget_calc_low",
             "kusi_lock_widget_iob", "kusi_lock_widget_insulin", "kusi_lock_widget_basal", "kusi_lock_widget_basal_rate",
             "kusi_lock_widget_carbs_value", "kusi_lock_widget_percent", "kusi_lock_widget_preview_bg"
         )

@@ -54,8 +54,14 @@
     <string name="quick_bolus_no_more">no further request possible</string>
     <string name="quick_bolus_no_answer">No answer from the phone</string>
     <string name="quick_bolus_no_answer_sub">Nothing was sent again</string>
-    <string name="quick_bolus_low">LOW – no bolus</string>
+    <!-- KUSI HW07 (owner, 30 Nov 2026): a low no longer locks the picker, it warns (Calm home wording, no period on the watch) -->
+    <string name="quick_bolus_low_warning">Glucose is low: %1$s</string>
+    <string name="quick_bolus_very_low_warning">Glucose is very low: %1$s</string>
+    <!-- under the low warning: a fixed amount does not count the low (Calm home: "Any amount does not") -->
+    <string name="quick_bolus_low_amount">The amount does not count it</string>
     <string name="quick_bolus_falling">Falling fast – no bolus</string>
+    <!-- a low that falls fast: still locked, and the pill still says low -->
+    <string name="quick_bolus_low_falling">LOW, falling fast – no bolus</string>
     <string name="quick_bolus_over_max">%1$s U is above the max bolus</string>
     <string name="quick_bolus_why_no_phone">Phone not connected</string>
     <string name="quick_bolus_why_checking">Checking the phone …</string>

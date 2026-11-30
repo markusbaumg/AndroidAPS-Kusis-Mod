@@ -233,7 +233,7 @@ def b6():
     img = K.stage(W, H)
     d = 300
     cell = d + 6
-    items = [("picker/show_picker_low_en.png", "Blocked while low", "the picker says LOW – no bolus"),
+    items = [("picker/show_picker_low_en.png", "Low: a warning", "red line, the amounts stay"),
              ("orbit/show_s11_ball_picker_en.png", "Phone out of reach", "the ball switches off"),
              ("picker/show_picker_over_max_en.png", "Above the max bolus", "1.5 U struck at max 1.0 U"),
              ("picker/show_picker_old_en.png", "Old reading", "No current BG · 17 min ago")]

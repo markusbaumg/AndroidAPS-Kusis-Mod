@@ -59,7 +59,8 @@ import dev.zacsweers.metro.Inject
  *
  * Home-screen widget, design R2 "Luft" (glass card).
  * Shows BG + trend + data age, time in range 24 h / 7 d / 30 d, 14 day mean glucose + HbA1c, IOB / COB / TDD,
- * a calculator pill (bolus wizard) and two quick-bolus pills. Every quick-bolus lock disables the calculator pill too.
+ * a calculator pill (bolus wizard) and two quick-bolus pills. Every quick-bolus lock except LOW disables the calculator pill
+ * too; in a low it opens the wizard and warns (KUSI HW07, owner 30 Nov 2026).
  * The pills never bolus: they open [WidgetBolusActivity], which asks for protection and an extra confirmation.
  */
 class KusiWidget : AppWidgetProvider() {
@@ -144,6 +145,9 @@ class KusiWidget : AppWidgetProvider() {
 
     /** BG text size relative to the fresh size (stale / no data smaller), set by [updateBg], used by [applySize] */
     private var bgScale = 1f
+
+    /** The trend arrow [updateBg] shows next to a fresh BG (null: none, or not fresh), for the low warning (KUSI HW07) */
+    private var shownArrow: TrendArrow? = null
 
     private lateinit var prefs: KusiWidgetPrefs
 
@@ -242,7 +246,10 @@ class KusiWidget : AppWidgetProvider() {
                     updateLongTerm(views, range)
                     updateBottom(views, range)
                     val bolusBlock = updateBolusButtons(context, views, appWidgetId, bg?.recalculated, bg?.timestamp, now)
-                    updateCarbsButton(context, views, appWidgetId, bolusBlock)
+                    // KUSI HW07 (owner, 30 Nov 2026): the calculator pill is not locked by a low, it warns instead
+                    val calculatorBlock = widgetWizard.calculatorBlock(bg?.recalculated, bg?.timestamp, now)
+                    val low = WidgetLowWarning.kind(bg?.recalculated, bg?.timestamp, now, shownArrow)
+                    updateCarbsButton(context, views, appWidgetId, calculatorBlock, low, bg?.recalculated)
                     // Instruct the widget manager to update the widget
                     appWidgetManager.updateAppWidget(appWidgetId, sized(views, appWidgetManager, appWidgetId))
                     scheduleLockFollowUp(context, bolusBlock, now)
@@ -450,6 +457,7 @@ class KusiWidget : AppWidgetProvider() {
             return
         }
         bgScale = 1f
+        shownArrow = null
         val col = rangeColor(range)
         views.setTextViewText(R.id.bg, bgMgdl?.let { WidgetLogic.glucose(it, isMmol()) } ?: gs(R.string.kusi_widget_value_unknown))
         views.setTextColor(R.id.bg, col)
@@ -462,6 +470,7 @@ class KusiWidget : AppWidgetProvider() {
         // Same arrow as the overview; the newest glucose value's own arrow while the bucketed data is not there yet
         // A fresh BG without a known trend gets a neutral dash in txt3, never a blank
         val arrow = WidgetLogic.trendArrow(trendCalculator.getTrendArrow(iobCobCalculator.ads), lastBgArrow)
+        shownArrow = arrow
         val arrowIcon = WidgetLogic.arrowSlotIcon(range, arrow)
         if (arrowIcon != null) {
             views.setImageViewResource(R.id.arrow, arrowIcon)
@@ -494,6 +503,7 @@ class KusiWidget : AppWidgetProvider() {
      * word "zuletzt tief" (never colour alone), a last high a dimmed amber and "zuletzt hoch". No red glow.
      */
     private fun updateBgOld(views: RemoteViews, freshness: WidgetLogic.Freshness, bgMgdl: Double?, bgTimestamp: Long?, now: Long) {
+        shownArrow = null
         val last = bgMgdl?.let { WidgetLogic.lastRange(it) }
         val amber = color(R.color.kusi_widget_glass_high)
         val red = color(R.color.kusi_widget_glass_low)
@@ -715,28 +725,46 @@ class KusiWidget : AppWidgetProvider() {
 
     /**
      * Calculator pill: opens the AAPS bolus wizard (via WidgetWizardActivity). Disabled (dimmed like a locked pill) whenever
-     * the quick bolus is locked, for every reason ([bolusBlock]), or the wizard button's own conditions fail. A tap on a
-     * pill disabled by the quick-bolus lock only explains the lock (WidgetBolusActivity, explanation mode); one disabled by
-     * the wizard conditions lets MainActivity say why. WidgetWizard checks both again before the wizard opens. No dosing change.
+     * the quick bolus is locked, for every reason except a low ([calculatorBlock] = [WidgetWizard.calculatorBlock], KUSI
+     * HW07), or the wizard button's own conditions fail. A tap on a pill disabled by the quick-bolus lock only explains the
+     * lock (WidgetBolusActivity, explanation mode); one disabled by the wizard conditions lets MainActivity say why.
+     * WidgetWizard checks both again before the wizard opens. No dosing change.
+     *
+     * KUSI HW07 (owner, 30 Nov 2026): in a fresh LOW or URGENT LOW ([low]) the open pill warns: red rim and glyph, TalkBack
+     * "Bolus calculator. Glucose is low: 3,6.", and a toast when the wizard opens (WidgetWizard). It still opens only the
+     * stock wizard, behind app protection and the wizard's own BOLUS authorization and confirm.
      */
-    private suspend fun updateCarbsButton(context: Context, views: RemoteViews, appWidgetId: Int, bolusBlock: Block?) {
+    private suspend fun updateCarbsButton(context: Context, views: RemoteViews, appWidgetId: Int, calculatorBlock: Block?, low: WidgetLowWarning.Kind?, bgMgdl: Double?) {
         if (!config.APS) {
             views.setViewVisibility(R.id.carbs, View.GONE)
             return
         }
         val wizardBlock = widgetWizard.block()
-        val pill = WidgetLogic.calcPill(bolusBlock, wizardBlock)
+        val pill = WidgetLogic.calcPill(calculatorBlock, wizardBlock)
         val enabled = pill == CalcPill.OPEN
+        val warn = enabled && low != null && bgMgdl != null
         views.setInt(R.id.carbs_bg, "setImageLevel", 5000)
-        views.setImageViewResource(R.id.carbs_bg, if (enabled) R.drawable.kusi_widget_pill else R.drawable.kusi_widget_pill_disabled)
+        views.setImageViewResource(
+            R.id.carbs_bg, when {
+                warn    -> R.drawable.kusi_widget_pill_low
+                enabled -> R.drawable.kusi_widget_pill
+                else    -> R.drawable.kusi_widget_pill_disabled
+            }
+        )
         views.setInt(R.id.carbs_bg, "setImageAlpha", if (enabled) 255 else 150)
-        views.setInt(R.id.carbs_icon, "setColorFilter", if (enabled) color(R.color.kusi_widget_glass_txt2) else DISABLED_TEXT_COLOR)
+        views.setInt(
+            R.id.carbs_icon, "setColorFilter", when {
+                warn    -> color(R.color.kusi_widget_glass_low)
+                enabled -> color(R.color.kusi_widget_glass_txt2)
+                else    -> DISABLED_TEXT_COLOR
+            }
+        )
         views.setInt(R.id.carbs_icon, "setImageAlpha", if (enabled) 255 else 150)
         when (pill) {
             CalcPill.BOLUS_LOCKED   -> {
-                val reason = gs(WidgetBolusActivity.blockText(bolusBlock!!))
+                val reason = gs(WidgetBolusActivity.blockText(calculatorBlock!!))
                 views.setContentDescription(R.id.carbs, gs(R.string.kusi_widget_calc_locked, reason))
-                views.setOnClickPendingIntent(R.id.carbs, WidgetBolusActivity.pendingIntent(context, appWidgetId, WidgetBolusActivity.SLOT_EXPLAIN))
+                views.setOnClickPendingIntent(R.id.carbs, WidgetBolusActivity.pendingIntent(context, appWidgetId, WidgetBolusActivity.SLOT_EXPLAIN_CALC))
             }
 
             CalcPill.WIZARD_BLOCKED -> {
@@ -746,7 +774,11 @@ class KusiWidget : AppWidgetProvider() {
             }
 
             CalcPill.OPEN           -> {
-                views.setContentDescription(R.id.carbs, gs(R.string.kusi_widget_carbs_description))
+                views.setContentDescription(
+                    R.id.carbs,
+                    if (warn) WidgetLowWarning.pillDescription(textContext, low!!, WidgetLogic.glucose(bgMgdl!!, isMmol()))
+                    else gs(R.string.kusi_widget_carbs_description)
+                )
                 views.setOnClickPendingIntent(R.id.carbs, WidgetWizardActivity.pendingIntent(context, appWidgetId))
             }
         }

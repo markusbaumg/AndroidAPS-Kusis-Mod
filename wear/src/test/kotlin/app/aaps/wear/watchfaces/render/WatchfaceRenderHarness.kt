@@ -597,6 +597,12 @@ class WatchfaceRenderHarness {
         PickerState("over_max_145", allow15 = true, maxBolus = 1.45, data = pickerIn),
         PickerState("urgent_low", allow15 = true) { now -> data(now, 2.9, "\u21ca", "-0.6", -1, ageMin = 1, st = status(now, iob = "0.40")) },
         PickerState("low", allow15 = true) { now -> data(now, 3.6, "→", "-0.1", -1, ageMin = 1, st = status(now, iob = "0.40")) },
+        // KUSI HW07 (owner, 30 Nov 2026): a low warns, it does not lock; urgent_low above (a double arrow) stays locked as falling fast
+        PickerState("urgent_low_steady", allow15 = true) { now -> data(now, 2.9, "→", "-0.1", -1, ageMin = 1, st = status(now, iob = "0.40")) },
+        PickerState("low_over_max", allow15 = true, maxBolus = 1.0) { now -> data(now, 3.6, "↘", "-0.2", -1, ageMin = 1, st = status(now, iob = "0.40")) },
+        PickerState("low_sent_waiting", allow15 = true, tap = 0.5) { now -> data(now, 3.6, "→", "-0.1", -1, ageMin = 1, st = status(now, iob = "0.40")) },
+        PickerState("en_low", lang = "en", allow15 = true) { now -> data(now, 3.6, "→", "-0.1", -1, ageMin = 1, st = status(now, iob = "0.40")) },
+        PickerState("en_urgent_low", lang = "en", allow15 = true) { now -> data(now, 2.9, "→", "-0.1", -1, ageMin = 1, st = status(now, iob = "0.40")) },
         PickerState("falling_fast", allow15 = true) { now -> data(now, 8.2, "\u21ca", "-0.6", 0, ageMin = 1) },
         PickerState("stale", allow15 = true) { now -> data(now, 9.8, "→", "+0.1", 0, ageMin = 14, phoneAgeMin = 14, st = status(now, iob = "3.66")) },
         PickerState("sent_waiting", allow15 = true, tap = 1.0, data = pickerIn),

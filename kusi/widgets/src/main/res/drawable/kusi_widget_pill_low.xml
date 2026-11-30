@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI HW07: the calculator pill in a low. Open (it opens the bolus wizard), warning by colour and in words (TalkBack,
+     the toast when the wizard opens): the glass pill with a faint red film and a red rim (kusi_widget_glass_low #FF7A88) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="15dp" />
+            <gradient
+                android:angle="270"
+                android:endColor="#1FFF7A88"
+                android:startColor="#33FF7A88" />
+            <stroke
+                android:width="1.5dp"
+                android:color="#D9FF7A88" />
+        </shape>
+    </item>
+    <!-- brighter top: the rim again, clipped to the upper half (KusiWidget sets the level) -->
+    <item>
+        <clip
+            android:clipOrientation="vertical"
+            android:gravity="top">
+            <shape android:shape="rectangle">
+                <corners android:radius="15dp" />
+                <solid android:color="@android:color/transparent" />
+                <stroke
+                    android:width="1.5dp"
+                    android:color="#FFFF7A88" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>

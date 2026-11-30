@@ -149,6 +149,26 @@ class WidgetLogicTest {
         assertThat(WidgetLogic.bolusBlock(ok.copy(bgMgdl = 50.0, bgTimestamp = now - 30 * min))).isEqualTo(Block.STALE)
     }
 
+    /** KUSI: insulin flow. bolusBlocks lists every block in bolusBlock's order; bolusBlock is its first, over a grid */
+    @Test
+    fun `bolusBlocks is every block in bolusBlock's order`() {
+        var cases = 0
+        for (aps in listOf(true, false)) for (init in listOf(true, false)) for (locked in listOf(false, true))
+            for (pump in listOf(true, false)) for (susp in listOf(false, true)) for (queue in listOf(false, true))
+                for (bg in listOf(null, 50.0, 117.0)) for (ts in listOf(null, now - min, now - 30 * min, now + 2 * min))
+                    for (last in listOf(null, now - 30_000L, now - 30 * min)) for (amount in listOf(null, 0.0, 0.5, 4.0))
+                        for (after in listOf(null, 0.0, 0.5)) {
+                            val i = BolusInput(aps, init, pump, susp, queue, bg, ts, now, locked, last, amount, after)
+                            assertThat(WidgetLogic.bolusBlocks(i).firstOrNull()).isEqualTo(WidgetLogic.bolusBlock(i))
+                            cases++
+                        }
+        assertThat(cases).isGreaterThan(10_000)
+        // a stale low lists both, in order; nothing is listed twice
+        assertThat(WidgetLogic.bolusBlocks(ok.copy(bgMgdl = 50.0, bgTimestamp = now - 30 * min, lastBolusAt = now - 10_000)))
+            .containsExactly(Block.STALE, Block.LOW, Block.RECENT_BOLUS).inOrder()
+        assertThat(WidgetLogic.bolusBlocks(ok)).isEmpty()
+    }
+
     @Test
     fun `accept at confirm time`() {
         val shownAt = 1_000_000L
@@ -574,15 +594,17 @@ class WidgetLogicTest {
     }
 
     @Test
-    fun `calculator pill is disabled by every quick-bolus lock`() {
-        // every lock the widget can render (refresh-level input) disables the pill, before any wizard condition
+    fun `calculator pill is disabled by every lock it is given`() {
+        // every lock passed in disables the pill, before any wizard condition. KUSI HW07: the widget passes the
+        // calculator's lock (WidgetLowWarning.calculatorBlock, never LOW), so a fresh low opens it (WidgetLowWarningTest);
+        // the quick-bolus lock below still includes LOW
         Block.entries.forEach { block ->
             assertThat(WidgetLogic.calcPill(block, null)).isEqualTo(CalcPill.BOLUS_LOCKED)
             assertThat(WidgetLogic.calcPill(block, WizardBlock.NO_PROFILE)).isEqualTo(CalcPill.BOLUS_LOCKED)
         }
         assertThat(WidgetLogic.calcPill(null, WizardBlock.NO_PROFILE)).isEqualTo(CalcPill.WIZARD_BLOCKED)
         assertThat(WidgetLogic.calcPill(null, null)).isEqualTo(CalcPill.OPEN)
-        // the rendered states: low, stale, no data, paused, pump, bolus running, starting all lock the pill
+        // the quick-bolus lock of the rendered states: low, stale, no data, paused, pump, bolus running, starting
         val refresh = ok.copy(lastBolusAt = null, amount = null, amountAfterConstraints = null)
         listOf(
             refresh.copy(bgMgdl = 60.0),
@@ -594,6 +616,9 @@ class WidgetLogicTest {
             refresh.copy(appInitialized = false)
         ).forEach { assertThat(WidgetLogic.calcPill(WidgetLogic.bolusBlock(it), null)).isEqualTo(CalcPill.BOLUS_LOCKED) }
         assertThat(WidgetLogic.calcPill(WidgetLogic.bolusBlock(refresh), null)).isEqualTo(CalcPill.OPEN)
+        // ... and the calculator's own lock: the same except the fresh low (KUSI HW07)
+        assertThat(WidgetLogic.calcPill(WidgetLowWarning.calculatorBlock(refresh.copy(bgMgdl = 60.0)), null)).isEqualTo(CalcPill.OPEN)
+        assertThat(WidgetLogic.calcPill(WidgetLowWarning.calculatorBlock(refresh.copy(bgMgdl = 60.0, bgTimestamp = now - 15 * min)), null)).isEqualTo(CalcPill.BOLUS_LOCKED)
     }
 
     @Test

@@ -330,6 +330,153 @@ class LockWidgetClipAuditTest {
         }
     }
 
+    // ------------------------------------------------------------------------------------------------ rules: review renders
+
+    /** The text a one-line view draws: up to where its line breaks (a left-out item is not drawn); null = not shown */
+    private fun drawnText(root: ViewGroup, id: Int): String? {
+        val tv = root.findViewById<TextView>(id)?.takeIf { shown(it, root) && it.text.isNotEmpty() } ?: return null
+        val layout = tv.layout ?: return tv.text.toString().replace(' ', ' ')
+        val lines = minOf(layout.lineCount, tv.maxLines.takeIf { it > 0 } ?: Int.MAX_VALUE)
+        return tv.text.substring(0, layout.getLineEnd(lines - 1)).trimEnd().replace(' ', ' ')
+    }
+
+    /** Colour of the first run of a line (its ForegroundColorSpan), null = not shown */
+    private fun firstColor(root: ViewGroup, id: Int): Int? {
+        val tv = root.findViewById<TextView>(id)?.takeIf { shown(it, root) && it.text.isNotEmpty() } ?: return null
+        val sp = tv.text as? android.text.Spanned ?: return tv.currentTextColor
+        return sp.getSpans(0, sp.length, android.text.style.ForegroundColorSpan::class.java).minByOrNull { sp.getSpanStart(it) }?.foregroundColor
+    }
+
+    /** The states of the lock widget rules: LW03 (loop age 6′ / 15′) and LW04 (German small slots keep "seit …") */
+    private val ruleStates = listOf(
+        State("loop05", mmol(7.1), loopAgoMin = 5),
+        State("loop06", mmol(7.1), loopAgoMin = 6),
+        State("loop14", mmol(7.1), loopAgoMin = 14),
+        State("loop15", mmol(7.1), loopAgoMin = 15),
+        State("loop23", mmol(7.1), loopAgoMin = 23),
+        State("loop30", mmol(7.1), loopAgoMin = 30),
+        State("stale17-loop17", mmol(9.9), ageMin = 17, loopAgoMin = 17),
+        State("nodata45-loop20", mmol(9.9), ageMin = 45, loopAgoMin = 20)
+    )
+
+    /** LockStar's slot (192 x 99: S as soon as there is a third line), M and L (LockStar's default) at font scale 1 */
+    private val ruleSizes = listOf(Triple(192, 99, 1.0f), Triple(280, 120, 1.0f), Triple(359, 274, 1.0f))
+
+    /** No data since yesterday / the day before in small slots at a larger font (LW04) */
+    private val lw04States = listOf(
+        State("nodata-yesterday", mmol(5.8), ageMin = 24 * 60 + 11, loopAgoMin = 24 * 60),
+        State("nodata-2days", mmol(5.8), ageMin = 2 * 24 * 60 + 11, loopAgoMin = 2 * 24 * 60)
+    )
+    private val lw04Sizes = listOf(Triple(160, 110, 1.15f), Triple(176, 110, 1.15f), Triple(192, 120, 1.3f), Triple(192, 99, 1.0f))
+
+    /**
+     * LW03 and LW04 as the real provider draws them (text up to its break, colour of the first run), nothing cut:
+     *  - the loop age is amber from 6′ and red from 15′, as on Calm home and the watch (up to LW03 15′ / 30′); an old
+     *    reading names the stalled loop from 15′, in M on its own line above the IOB, or on one line with the IOB where
+     *    two lines do not fit (no data the other way round), so M stays M with the loop and the IOB;
+     *  - German "no data since yesterday" in small slots at a larger font keeps "seit gestern 23:39" below "KEINE DATEN"
+     *    (up to LW04 only "KEINE DATEN" was drawn there).
+     */
+    @Test
+    fun `lock widget rules - the real provider draws loop age 6 and 15 minutes and keeps seit gestern (LW03, LW04)`() {
+        val pal = LockWidgetLogic.LIGHT
+        data class Case(val s: State, val w: Int, val h: Int, val fs: Float, val tier: Tier, val meta: String?, val metaColor: Int?,
+                        val line3: String?, val line3Color: Int?, val line4: String? = null)
+
+        val byName = (ruleStates + lw04States).associateBy { it.name }
+        val de = listOf(
+            Case(byName.getValue("loop05"), 192, 99, 1f, Tier.M, "jetzt  ·  IOB 2,95 U", pal.txt2, null, null),
+            Case(byName.getValue("loop06"), 192, 99, 1f, Tier.S, "Loop seit 6′", pal.high, null, null),
+            Case(byName.getValue("loop14"), 359, 274, 1f, Tier.L, "jetzt  ·  IOB 2,95 U", pal.txt2, "Loop seit 14′", pal.high, "Im Ziel 24 h  93 %"),
+            Case(byName.getValue("loop15"), 192, 99, 1f, Tier.S, "Loop steht seit 15′", pal.low, null, null),
+            Case(byName.getValue("loop23"), 280, 120, 1f, Tier.M, "jetzt  ·  IOB 2,95 U", pal.txt2, "Loop steht seit 23′", pal.low),
+            Case(byName.getValue("stale17-loop17"), 359, 274, 1f, Tier.L, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′", pal.low, "IOB 2,95 U"),
+            // M, short and wide: loop and IOB share line 3, so the slot stays M
+            Case(byName.getValue("stale17-loop17"), 280, 120, 1f, Tier.M, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′  ·  IOB 2,95 U", pal.low),
+            // M, narrow and tall: one line would be too wide, two lines fit (LW03 review F1: was S, without loop and IOB)
+            Case(byName.getValue("stale17-loop17"), 210, 180, 1f, Tier.M, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′", pal.low, "IOB 2,95 U"),
+            Case(byName.getValue("stale17-loop17"), 219, 240, 1f, Tier.M, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′", pal.low, "IOB 2,95 U"),
+            Case(byName.getValue("nodata45-loop20"), 359, 274, 1f, Tier.L, "seit 23:05  ·  Loop steht", pal.txt1, "zuletzt im Ziel 9,9", pal.txt2, "IOB 2,95 U"),
+            // no data in M: one line where it fits (280 x 120), two where it is too wide (240 x 150; was S)
+            Case(byName.getValue("nodata45-loop20"), 280, 120, 1f, Tier.M, "seit 23:05  ·  Loop steht", pal.txt1, "zuletzt im Ziel 9,9  ·  IOB 2,95 U", pal.txt2),
+            Case(byName.getValue("nodata45-loop20"), 240, 150, 1f, Tier.M, "seit 23:05  ·  Loop steht", pal.txt1, "zuletzt im Ziel 9,9", pal.txt2, "IOB 2,95 U"),
+            Case(byName.getValue("nodata-yesterday"), 160, 110, 1.15f, Tier.S, "KEINE DATEN", pal.txt1, "seit gestern 23:39", pal.txt1),
+            Case(byName.getValue("nodata-yesterday"), 176, 110, 1.15f, Tier.S, "KEINE DATEN", pal.txt1, "seit gestern 23:39", pal.txt1),
+            Case(byName.getValue("nodata-yesterday"), 192, 120, 1.3f, Tier.S, "KEINE DATEN", pal.txt1, "seit gestern 23:39", pal.txt1),
+            Case(byName.getValue("nodata-2days"), 160, 110, 1.15f, Tier.S, "KEINE DATEN", pal.txt1, "seit 25.11. 23:39", pal.txt1)
+        )
+        val en = listOf(
+            Case(byName.getValue("loop06"), 192, 99, 1f, Tier.S, "Loop 6′ ago", pal.high, null, null),
+            Case(byName.getValue("loop15"), 192, 99, 1f, Tier.S, "Loop stalled for 15′", pal.low, null, null),
+            Case(byName.getValue("stale17-loop17"), 359, 274, 1f, Tier.L, "17′ ago  ·  last in range", pal.low, "Loop stalled for 17′", pal.low, "IOB 2,95 U"),
+            Case(byName.getValue("stale17-loop17"), 280, 120, 1f, Tier.M, "17′ ago  ·  last in range", pal.low, "Loop stalled for 17′  ·  IOB 2,95 U", pal.low),
+            Case(byName.getValue("stale17-loop17"), 210, 180, 1f, Tier.M, "17′ ago  ·  last in range", pal.low, "Loop stalled for 17′", pal.low, "IOB 2,95 U")
+        )
+        val failures = mutableListOf<String>()
+        for ((lang, cases) in listOf("de" to de, "en" to en)) {
+            setLanguage(lang)
+            for (c in cases) {
+                RuntimeEnvironment.setFontScale(c.fs)
+                val r = renderReal(c.s, c.w, c.h, Wallpaper.DARK)
+                val name = "${c.s.name} ${c.w}x${c.h} $lang ${c.fs}"
+                val cuts = audit(r.root).filter { it.cut }
+                if (cuts.isNotEmpty()) failures += "$name: " + cuts.joinToString("; ") { it.what }
+                assertWithMessage("$name tier").that(r.tier).isEqualTo(c.tier)
+                assertWithMessage("$name meta").that(drawnText(r.root, R.id.lock_meta)).isEqualTo(c.meta)
+                assertWithMessage("$name meta colour").that(firstColor(r.root, R.id.lock_meta)).isEqualTo(c.metaColor)
+                assertWithMessage("$name line 3").that(drawnText(r.root, R.id.lock_line3)).isEqualTo(c.line3)
+                assertWithMessage("$name line 3 colour").that(firstColor(r.root, R.id.lock_line3)).isEqualTo(c.line3Color)
+                assertWithMessage("$name line 4").that(drawnText(r.root, R.id.lock_line4)).isEqualTo(c.line4)
+            }
+        }
+        RuntimeEnvironment.setFontScale(1.0f)
+        assertWithMessage(failures.joinToString("\n")).that(failures).isEmpty()
+    }
+
+    /**
+     * Review renders of the lock widget rules through the real provider, only when KUSI_LOCKRULES_OUT is set:
+     * <state>_<w>x<h>_<lang>_<fontScale>.png (dark wallpaper, every render audited, cuts framed red) and index.tsv with
+     * the tier and the text and first colour of every drawn line. Renders whatever the code does, so the same test
+     * renders the code before and after a change. Display only.
+     */
+    @Test
+    fun `lock widget rules - review renders`() {
+        val dir = System.getenv("KUSI_LOCKRULES_OUT")?.takeIf { it.isNotBlank() }?.let { File(it).also { d -> d.mkdirs() } }
+        org.junit.Assume.assumeTrue("KUSI_LOCKRULES_OUT not set: the review renders are skipped", dir != null)
+        val pal = LockWidgetLogic.LIGHT
+        fun colorName(c: Int?): String = when (c) {
+            null         -> "-"
+            pal.high     -> "amber"
+            pal.low      -> "red"
+            pal.txt1     -> "txt1"
+            pal.txt2     -> "txt2"
+            pal.txt3     -> "txt3"
+            pal.ins      -> "blue"
+            else         -> "#%08X".format(c)
+        }
+        val index = StringBuilder("file\tstate\tsize\tlang\tfontScale\ttier\tpill\tbg\tmeta\tmetaColour\tline3\tline3Colour\tline4\tcuts\n")
+        val cases = ruleStates.flatMap { s -> ruleSizes.map { s to it } } + lw04States.flatMap { s -> lw04Sizes.map { s to it } }
+        for (lang in languages) {
+            setLanguage(lang)
+            for ((s, size) in cases) {
+                val (w, h, fs) = size
+                RuntimeEnvironment.setFontScale(fs)
+                val r = renderReal(s, w, h, Wallpaper.DARK)
+                val found = audit(r.root)
+                val file = "${s.name}_${w}x${h}_${lang}_$fs.png"
+                png(r.root, Wallpaper.DARK, found, file, dir)
+                fun t(id: Int) = drawnText(r.root, id) ?: "-"
+                index.append(
+                    "$file\t${s.name}\t${w}x$h\t$lang\t$fs\t${r.tier}\t${t(R.id.lock_pill)}\t${t(R.id.lock_bg)}\t${t(R.id.lock_meta)}\t" +
+                        "${colorName(firstColor(r.root, R.id.lock_meta))}\t${t(R.id.lock_line3)}\t${colorName(firstColor(r.root, R.id.lock_line3))}\t" +
+                        "${t(R.id.lock_line4)}\t${found.filter { it.cut }.joinToString(" | ") { it.what }.ifEmpty { "-" }}\n"
+                )
+            }
+        }
+        RuntimeEnvironment.setFontScale(1.0f)
+        File(dir, "index.tsv").writeText(index.toString())
+    }
+
     // ------------------------------------------------------------------------------------------------ provider, update
 
     private val androidNs = "http://schemas.android.com/apk/res/android"
@@ -729,8 +876,8 @@ class LockWidgetClipAuditTest {
 
     // ------------------------------------------------------------------------------------------------ PNG
 
-    private fun png(root: View, wp: Wallpaper, found: List<Finding>, file: String) {
-        val dir = outDir ?: return
+    private fun png(root: View, wp: Wallpaper, found: List<Finding>, file: String, into: File? = outDir) {
+        val dir = into ?: return
         val d = density()
         val pad = (14 * d).roundToInt()
         val bmp = Bitmap.createBitmap(root.width + 2 * pad, root.height + 2 * pad, Bitmap.Config.ARGB_8888)

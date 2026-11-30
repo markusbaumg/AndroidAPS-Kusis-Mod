@@ -12,10 +12,12 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.lifecycle.lifecycleScope
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.di.injectMetroMembers
+import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.navigation.ElementType
@@ -26,6 +28,7 @@ import app.aaps.core.interfaces.protection.ProtectionResult
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.kusi.widget.WidgetLogic.Block
 import app.aaps.kusi.widget.WidgetLogic.WizardBlock
@@ -43,9 +46,10 @@ import kotlinx.coroutines.launch
  * The main activity is exported, so it only opens the wizard after this process armed a request: the tap goes through
  * the non-exported [WidgetWizardActivity], which arms [WidgetWizard] and brings the main activity to the front.
  *
- * The widget disables the calculator pill whenever its quick bolus is locked (low, old / no data, paused, pump, bolus
- * running, starting, ...): the tap is refused on fresh data and again before the wizard opens, so a widget that
- * rendered before the lock (or an armed request) never opens the wizard while it is locked.
+ * The widget disables the calculator pill whenever its quick bolus is locked (old / no data, paused, pump, bolus
+ * running, starting, ...), except for a low (KUSI HW07, owner 30 Nov 2026: the pill opens the wizard and warns): the
+ * tap is refused on fresh data and again before the wizard opens, so a widget that rendered before the lock (or an
+ * armed request) never opens the wizard while it is locked.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -58,7 +62,10 @@ class WidgetWizard(
     private val loop: Loop,
     private val commandQueue: CommandQueue,
     private val lastBgData: LastBgData,
-    private val dateUtil: DateUtil
+    private val dateUtil: DateUtil,
+    /** KUSI HW07: the arrow the widget shows (the overview's), for the urgency of the low warning */
+    private val trendCalculator: TrendCalculator,
+    private val iobCobCalculator: IobCobCalculator
 ) {
 
     companion object {
@@ -109,11 +116,8 @@ class WidgetWizard(
         )
     }
 
-    /**
-     * The quick-bolus lock as the widget renders it (no constraints, no bolus history). The widget's calculator pill
-     * follows it too. WidgetBolusActivity checks the full lock again before and at the confirmation.
-     */
-    suspend fun quickBolusBlock(bgMgdl: Double?, bgTimestamp: Long?, now: Long): Block? = WidgetLogic.bolusBlock(
+    /** The quick-bolus lock's input as the widget renders it (no constraints, no bolus history) */
+    private suspend fun bolusInput(bgMgdl: Double?, bgTimestamp: Long?, now: Long): WidgetLogic.BolusInput =
         WidgetLogic.BolusInput(
             aps = config.APS,
             appInitialized = config.appInitialized,
@@ -125,14 +129,45 @@ class WidgetWizard(
             bgTimestamp = bgTimestamp,
             now = now
         )
-    )
+
+    /**
+     * The quick-bolus lock as the widget renders it (no constraints, no bolus history). WidgetBolusActivity checks the
+     * full lock again before and at the confirmation.
+     */
+    suspend fun quickBolusBlock(bgMgdl: Double?, bgTimestamp: Long?, now: Long): Block? = WidgetLogic.bolusBlock(bolusInput(bgMgdl, bgTimestamp, now))
 
     /** [quickBolusBlock] on the current BG */
     suspend fun quickBolusBlock(): Block? = lastBgData.lastBg().let { quickBolusBlock(it?.recalculated, it?.timestamp, dateUtil.now()) }
 
-    /** Why the wizard may not open from the widget now (quick-bolus lock first), null = it may */
+    /**
+     * KUSI HW07 (owner, 30 Nov 2026): the calculator pill's lock, every quick-bolus lock except LOW
+     * ([WidgetLowWarning.calculatorBlock]). A fresh low opens the wizard with a warning; a stale low stays STALE.
+     */
+    suspend fun calculatorBlock(bgMgdl: Double?, bgTimestamp: Long?, now: Long): Block? =
+        WidgetLowWarning.calculatorBlock(bolusInput(bgMgdl, bgTimestamp, now))
+
+    /** [calculatorBlock] on the current BG */
+    suspend fun calculatorBlock(): Block? = lastBgData.lastBg().let { calculatorBlock(it?.recalculated, it?.timestamp, dateUtil.now()) }
+
+    /**
+     * KUSI HW07: the warning toast when the wizard opens in a fresh low ("Glucose is low: 3,6. The calculator counts
+     * it."), null otherwise. Urgent by the arrow the widget shows (the overview's arrow, else the reading's own:
+     * [WidgetLogic.trendArrow], as KusiWidget.updateBg), so the toast and the red pill name the same low. Text only: the
+     * wizard opens either way.
+     */
+    suspend fun lowWarning(context: Context): String? {
+        val bg = lastBgData.lastBg() ?: return null
+        val arrow = WidgetLogic.trendArrow(trendCalculator.getTrendArrow(iobCobCalculator.ads), bg.trendArrow)
+        val kind = WidgetLowWarning.kind(bg.recalculated, bg.timestamp, dateUtil.now(), arrow) ?: return null
+        return WidgetLowWarning.toast(context, kind, WidgetLogic.glucose(bg.recalculated, profileFunction.getUnits() == GlucoseUnit.MMOL))
+    }
+
+    /**
+     * Why the wizard may not open from the widget now (the calculator's lock first: every quick-bolus lock except LOW,
+     * KUSI HW07), null = it may
+     */
     suspend fun refusal(): String? {
-        quickBolusBlock()?.let { return context.getString(R.string.kusi_widget_wizard_not_opened, context.getString(WidgetBolusActivity.blockText(it))) }
+        calculatorBlock()?.let { return context.getString(R.string.kusi_widget_wizard_not_opened, context.getString(WidgetBolusActivity.blockText(it))) }
         block()?.let { return context.getString(R.string.kusi_widget_wizard_not_opened, context.getString(blockText(it))) }
         return null
     }
@@ -209,6 +244,8 @@ class WidgetWizard(
                     KusiWidgets.update(activity, "WidgetWizard")
                     return@launch
                 }
+                // KUSI HW07: in a fresh low the wizard opens with a warning (the wizard shows the BG and its correction)
+                lowWarning(activity)?.let { Toast.makeText(activity, it, Toast.LENGTH_LONG).show() }
                 aapsLogger.debug(LTag.WIDGET, "Widget carbs: opening bolus wizard")
                 val opened = WidgetLogic.retryUntil(OPEN_RETRY_MS, OPEN_RETRY_STEP_MS, { activity.isFinishing }) { open() }
                 if (!opened) aapsLogger.warn(LTag.WIDGET, "Widget carbs: navigation not ready, wizard not opened")

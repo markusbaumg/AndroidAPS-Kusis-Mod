@@ -282,16 +282,17 @@ class ShowcaseRenderTest {
         set(w, "persistenceLayer", persistence); set(w, "statsCache", statsCache); set(w, "processedTbrEbData", tbr)
         set(w, "appContext", ctx)
         if (w is KusiWidget) {
-            val block = WidgetLogic.bolusBlock(
-                WidgetLogic.BolusInput(
-                    aps = true, appInitialized = true, pumpInitialized = true, suspended = paused, bolusInQueue = false,
-                    bgMgdl = bgMgdl, bgTimestamp = bgTime, now = now
-                )
+            val input = WidgetLogic.BolusInput(
+                aps = true, appInitialized = true, pumpInitialized = true, suspended = paused, bolusInQueue = false,
+                bgMgdl = bgMgdl, bgTimestamp = bgTime, now = now
             )
+            val block = WidgetLogic.bolusBlock(input)
             val wizardBlock = if (s.mode == RM.Mode.SUSPENDED_BY_PUMP || s.mode == RM.Mode.DISCONNECTED_PUMP) WidgetLogic.WizardBlock.PUMP_SUSPENDED else null
             val wizard: WidgetWizard = mock()
             wizard.stub {
                 onBlocking { quickBolusBlock(anyOrNull(), anyOrNull(), any()) } doReturn block
+                // KUSI HW07: the calculator pill is not locked by a low
+                onBlocking { calculatorBlock(anyOrNull(), anyOrNull(), any()) } doReturn WidgetLowWarning.calculatorBlock(input)
                 onBlocking { block() } doReturn wizardBlock
             }
             set(w, "widgetWizard", wizard)

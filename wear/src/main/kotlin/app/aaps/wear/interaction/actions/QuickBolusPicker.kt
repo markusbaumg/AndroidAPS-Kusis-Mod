@@ -21,7 +21,10 @@ import kotlin.math.abs
  *   drawn frame, window focus, end of the open animation), not from construction: until then every input is ignored.
  * - [screen] and [onAmountTap] re-run the full [BolusRequestGuard] check (phone reachable with an answer that arrived
  *   after opening and is fresh, data < 12 min, max bolus known, Wear control, nothing pending) for every amount; an
- *   amount above the max bolus is greyed out on its own. A low or a fast fall ([Block]) turns every amount off.
+ *   amount above the max bolus is greyed out on its own. A fast fall ([Block]) turns every amount off. A low does not
+ *   (KUSI HW07, owner 30 Nov 2026: "do not lock the insulin button when you're low", "Ja, überall gleich"): the amounts
+ *   stay usable and the picker warns ([Low], drawn by QuickBolusView); the watch's confirm screen, built from the phone's
+ *   data, shows the low again (its LOW chip).
  * - One tap on an enabled amount sends exactly one request: [BolusRequestGuard.sendSingle] stores the send time (the
  *   30 s lock shared with the face ball) and the picker goes to [Phase.WAITING]; every later tap is ignored.
  * - WAITING ends when the confirm screen appears (the activity is paused and finishes) or after [ANSWER_TIMEOUT_MS]
@@ -43,14 +46,17 @@ class QuickBolusPicker(
 
     enum class Phase { CHOOSING, WAITING, NO_ANSWER, CLOSED }
 
-    /** A BG reason that turns every amount off. */
-    enum class Block { NONE, LOW, FALLING_FAST }
+    /** A BG reason that turns every amount off. (No LOW: a low only warns, see [Low]; KUSI HW07.) */
+    enum class Block { NONE, FALLING_FAST }
 
-    /** Why the amounts are off (one line under the buttons), in priority order of [why]. */
-    enum class Why { NONE, OFF, NO_WEAR_CONTROL, PENDING, CHECKING_PHONE, NO_PHONE, STALE, NO_MAX_BOLUS, LOW, FALLING_FAST }
+    /** KUSI HW07: the low the picker warns about (below the low mark, or urgent: under 54 mg/dL, the sensor's LO, a fast fall). Never a lock. */
+    enum class Low { NONE, LOW, URGENT_LOW }
 
-    /** What the picker reads at a moment: the guard input (its amount is replaced per button) and the BG block. */
-    data class Snapshot(val input: BolusRequestGuard.Input, val block: Block)
+    /** Why the amounts are off (one line under the buttons), in priority order of [why]. (No LOW: KUSI HW07.) */
+    enum class Why { NONE, OFF, NO_WEAR_CONTROL, PENDING, CHECKING_PHONE, NO_PHONE, STALE, NO_MAX_BOLUS, FALLING_FAST }
+
+    /** What the picker reads at a moment: the guard input (its amount is replaced per button), the BG block and the low warning. */
+    data class Snapshot(val input: BolusRequestGuard.Input, val block: Block, val low: Low = Low.NONE)
 
     data class Button(val amount: Double, val enabled: Boolean, val overMax: Boolean)
 
@@ -61,7 +67,9 @@ class QuickBolusPicker(
         val sentAmount: Double?,
         val inputLocked: Boolean,
         /** The phone's max bolus, NaN when unknown. */
-        val maxBolus: Double
+        val maxBolus: Double,
+        /** KUSI HW07: a low to warn about (the amounts stay as they are). */
+        val low: Low = Low.NONE
     ) {
 
         /** The first greyed-out amount above the max bolus (its reason is shown while the others are usable). */
@@ -125,7 +133,7 @@ class QuickBolusPicker(
             val overMax = c.reason == Reason.OVER_MAX_BOLUS
             Button(a, enabled = phase == Phase.CHOOSING && why == Why.NONE && c.state == State.IDLE, overMax = overMax && why == Why.NONE)
         }
-        return Screen(phase, buttons, why, sentAmount, inputLocked(), s.input.maxBolus.takeIf { it > 0.0 } ?: Double.NaN)
+        return Screen(phase, buttons, why, sentAmount, inputLocked(), s.input.maxBolus.takeIf { it > 0.0 } ?: Double.NaN, s.low)
     }
 
     /** The reason that turns every amount off, or NONE (an amount above the max bolus is per button). */
@@ -137,7 +145,7 @@ class QuickBolusPicker(
             c.state == State.HIDDEN                                       -> Why.OFF
             c.reason == Reason.PENDING                                    -> Why.PENDING
             c.reason == Reason.STALE_DATA                                 -> Why.STALE
-            s.block == Block.LOW                                          -> Why.LOW
+            // KUSI HW07: no LOW lock here (owner, 30 Nov 2026); a low only warns (Snapshot.low)
             s.block == Block.FALLING_FAST                                 -> Why.FALLING_FAST
             // no answer at all yet (UNKNOWN): still asking, not "not connected"
             c.reason == Reason.NO_PHONE && guard.phoneReach == PhoneReach.UNKNOWN -> Why.CHECKING_PHONE
@@ -221,18 +229,29 @@ class QuickBolusPicker(
         const val NO_ANSWER_SHOW_MS = 3_000L
 
         /**
-         * Low (below the low mark, under 54 mg/dL, the sensor's LOW sentinel) or falling fast (double arrow or the
-         * fast delta) on any reading, whatever its age: no quick bolus. Old data is also the guard's STALE.
+         * Falling fast (double arrow or the fast delta) on any reading, whatever its age and level: no quick bolus. Old
+         * data is also the guard's STALE. KUSI HW07 (owner, 30 Nov 2026): a low is no block any more, see [low]; a low
+         * that falls fast is still blocked, as falling fast (before, it was blocked as LOW).
          */
         fun block(sgv: Double, sgvLevel: Long, slopeArrow: String, deltaMgdl: Double?, ageMinutes: Long?): Block {
-            // any real reading counts, whatever its age: the low block never depends on the stale boundary (the guard's
+            // any real reading counts, whatever its age: the fall block never depends on the stale boundary (the guard's
             // STALE has priority in [why] anyway, so this only makes the picker stricter)
             if (ageMinutes == null) return Block.NONE
-            val range = OrbitFaceLogic.range(sgv, sgvLevel, slopeArrow, deltaMgdl, FaceState.BgAge.FRESH)
-            return when {
-                FaceState.isLow(range) || (sgv > 0.0 && sgv <= OrbitFaceLogic.SENTINEL_LOW_MGDL) -> Block.LOW
-                OrbitFaceLogic.fastFall(slopeArrow, deltaMgdl)                         -> Block.FALLING_FAST
-                else                                                                   -> Block.NONE
+            return if (OrbitFaceLogic.fastFall(slopeArrow, deltaMgdl)) Block.FALLING_FAST else Block.NONE
+        }
+
+        /**
+         * KUSI HW07: the low the picker warns about, never a lock. The same readings that blocked as LOW before: below the
+         * low mark (the phone's sgvLevel), under 54 mg/dL, the sensor's LOW sentinel, any age (old data is the guard's
+         * STALE lock anyway). URGENT_LOW: under 54 mg/dL, the sentinel, or a low that falls fast (as the faces).
+         */
+        fun low(sgv: Double, sgvLevel: Long, slopeArrow: String, deltaMgdl: Double?, ageMinutes: Long?): Low {
+            if (ageMinutes == null) return Low.NONE
+            if (sgv > 0.0 && sgv <= OrbitFaceLogic.SENTINEL_LOW_MGDL) return Low.URGENT_LOW
+            return when (OrbitFaceLogic.range(sgv, sgvLevel, slopeArrow, deltaMgdl, FaceState.BgAge.FRESH)) {
+                FaceState.Range.URGENT_LOW -> Low.URGENT_LOW
+                FaceState.Range.LOW        -> Low.LOW
+                else                       -> Low.NONE
             }
         }
 
@@ -253,7 +272,7 @@ class QuickBolusPicker(
                 allowedAmounts = amounts
             )
             val ageMin = FaceState.ageMinutes(bg.timeStamp, now)
-            return Snapshot(input, block(bg.sgv, bg.sgvLevel, bg.slopeArrow, bg.deltaMgdl, ageMin))
+            return Snapshot(input, block(bg.sgv, bg.sgvLevel, bg.slopeArrow, bg.deltaMgdl, ageMin), low(bg.sgv, bg.sgvLevel, bg.slopeArrow, bg.deltaMgdl, ageMin))
         }
 
         /**

@@ -1,0 +1,37 @@
+file	before_tier	before_pill	before_bg	before_meta	before_metaColour	before_line3	before_line3Colour	before_line4	after_tier	after_pill	after_bg	after_meta	after_metaColour	after_line3	after_line3Colour	after_line4
+loop06_192x99_de_1.0.png	M	-	7,1	jetzt  ·  IOB 2,95 U	txt2	-	-	-	S	-	7,1	Loop seit 6′	amber	-	-	-
+loop06_280x120_de_1.0.png	M	-	7,1	jetzt  ·  IOB 2,95 U	txt2	-	-	-	M	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop seit 6′	amber	-
+loop06_359x274_de_1.0.png	L	-	7,1	jetzt  ·  IOB 2,95 U	txt2	-	-	Im Ziel 24 h  93 %	L	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop seit 6′	amber	Im Ziel 24 h  93 %
+loop14_192x99_de_1.0.png	M	-	7,1	jetzt  ·  IOB 2,95 U	txt2	-	-	-	S	-	7,1	Loop seit 14′	amber	-	-	-
+loop14_280x120_de_1.0.png	M	-	7,1	jetzt  ·  IOB 2,95 U	txt2	-	-	-	M	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop seit 14′	amber	-
+loop14_359x274_de_1.0.png	L	-	7,1	jetzt  ·  IOB 2,95 U	txt2	-	-	Im Ziel 24 h  93 %	L	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop seit 14′	amber	Im Ziel 24 h  93 %
+loop15_192x99_de_1.0.png	S	-	7,1	Loop seit 15′	amber	-	-	-	S	-	7,1	Loop steht seit 15′	red	-	-	-
+loop15_280x120_de_1.0.png	M	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop seit 15′	amber	-	M	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop steht seit 15′	red	-
+loop15_359x274_de_1.0.png	L	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop seit 15′	amber	Im Ziel 24 h  93 %	L	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop steht seit 15′	red	Im Ziel 24 h  93 %
+loop23_192x99_de_1.0.png	S	-	7,1	Loop seit 23′	amber	-	-	-	S	-	7,1	Loop steht seit 23′	red	-	-	-
+loop23_280x120_de_1.0.png	M	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop seit 23′	amber	-	M	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop steht seit 23′	red	-
+loop23_359x274_de_1.0.png	L	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop seit 23′	amber	Im Ziel 24 h  93 %	L	-	7,1	jetzt  ·  IOB 2,95 U	txt2	Loop steht seit 23′	red	Im Ziel 24 h  93 %
+stale17-loop17_280x120_de_1.0.png	M	ALT	9,9	vor 17′  ·  zuletzt im Ziel	red	IOB 2,95 U	txt2	-	M	ALT	9,9	vor 17′  ·  zuletzt im Ziel	red	Loop steht seit 17′  ·  IOB 2,95 U	red	-
+stale17-loop17_359x274_de_1.0.png	L	ALT	9,9	vor 17′  ·  zuletzt im Ziel	red	IOB 2,95 U	txt2	-	L	ALT	9,9	vor 17′  ·  zuletzt im Ziel	red	Loop steht seit 17′	red	IOB 2,95 U
+nodata45-loop20_280x120_de_1.0.png	M	KEINE DATEN	– –	seit 23:05	txt1	zuletzt im Ziel 9,9  ·  IOB 2,95 U	txt2	-	M	KEINE DATEN	– –	seit 23:05  ·  Loop steht	txt1	zuletzt im Ziel 9,9  ·  IOB 2,95 U	txt2	-
+nodata45-loop20_359x274_de_1.0.png	L	KEINE DATEN	– –	seit 23:05	txt1	zuletzt im Ziel 9,9	txt2	IOB 2,95 U	L	KEINE DATEN	– –	seit 23:05  ·  Loop steht	txt1	zuletzt im Ziel 9,9	txt2	IOB 2,95 U
+nodata-yesterday_160x110_de_1.15.png	S	-	– –	KEINE DATEN	txt1	-	-	-	S	-	– –	KEINE DATEN	txt1	seit gestern 23:39	txt1	-
+nodata-yesterday_176x110_de_1.15.png	S	-	– –	KEINE DATEN	txt1	-	-	-	S	-	– –	KEINE DATEN	txt1	seit gestern 23:39	txt1	-
+nodata-yesterday_192x120_de_1.3.png	S	-	– –	KEINE DATEN	txt1	-	-	-	S	-	– –	KEINE DATEN	txt1	seit gestern 23:39	txt1	-
+nodata-2days_160x110_de_1.15.png	S	-	– –	KEINE DATEN	txt1	-	-	-	S	-	– –	KEINE DATEN	txt1	seit 25.11. 23:39	txt1	-
+loop06_192x99_en_1.0.png	M	-	7,1	now  ·  IOB 2,95 U	txt2	-	-	-	S	-	7,1	Loop 6′ ago	amber	-	-	-
+loop06_280x120_en_1.0.png	M	-	7,1	now  ·  IOB 2,95 U	txt2	-	-	-	M	-	7,1	now  ·  IOB 2,95 U	txt2	Loop 6′ ago	amber	-
+loop06_359x274_en_1.0.png	L	-	7,1	now  ·  IOB 2,95 U	txt2	-	-	In range 24 h  93 %	L	-	7,1	now  ·  IOB 2,95 U	txt2	Loop 6′ ago	amber	In range 24 h  93 %
+loop14_192x99_en_1.0.png	M	-	7,1	now  ·  IOB 2,95 U	txt2	-	-	-	S	-	7,1	Loop 14′ ago	amber	-	-	-
+loop14_280x120_en_1.0.png	M	-	7,1	now  ·  IOB 2,95 U	txt2	-	-	-	M	-	7,1	now  ·  IOB 2,95 U	txt2	Loop 14′ ago	amber	-
+loop14_359x274_en_1.0.png	L	-	7,1	now  ·  IOB 2,95 U	txt2	-	-	In range 24 h  93 %	L	-	7,1	now  ·  IOB 2,95 U	txt2	Loop 14′ ago	amber	In range 24 h  93 %
+loop15_192x99_en_1.0.png	S	-	7,1	Loop 15′ ago	amber	-	-	-	S	-	7,1	Loop stalled for 15′	red	-	-	-
+loop15_280x120_en_1.0.png	M	-	7,1	now  ·  IOB 2,95 U	txt2	Loop 15′ ago	amber	-	M	-	7,1	now  ·  IOB 2,95 U	txt2	Loop stalled for 15′	red	-
+loop15_359x274_en_1.0.png	L	-	7,1	now  ·  IOB 2,95 U	txt2	Loop 15′ ago	amber	In range 24 h  93 %	L	-	7,1	now  ·  IOB 2,95 U	txt2	Loop stalled for 15′	red	In range 24 h  93 %
+loop23_192x99_en_1.0.png	S	-	7,1	Loop 23′ ago	amber	-	-	-	S	-	7,1	Loop stalled for 23′	red	-	-	-
+loop23_280x120_en_1.0.png	M	-	7,1	now  ·  IOB 2,95 U	txt2	Loop 23′ ago	amber	-	M	-	7,1	now  ·  IOB 2,95 U	txt2	Loop stalled for 23′	red	-
+loop23_359x274_en_1.0.png	L	-	7,1	now  ·  IOB 2,95 U	txt2	Loop 23′ ago	amber	In range 24 h  93 %	L	-	7,1	now  ·  IOB 2,95 U	txt2	Loop stalled for 23′	red	In range 24 h  93 %
+stale17-loop17_280x120_en_1.0.png	M	OLD	9,9	17′ ago  ·  last in range	red	IOB 2,95 U	txt2	-	M	OLD	9,9	17′ ago  ·  last in range	red	Loop stalled for 17′  ·  IOB 2,95 U	red	-
+stale17-loop17_359x274_en_1.0.png	L	OLD	9,9	17′ ago  ·  last in range	red	IOB 2,95 U	txt2	-	L	OLD	9,9	17′ ago  ·  last in range	red	Loop stalled for 17′	red	IOB 2,95 U
+nodata45-loop20_280x120_en_1.0.png	M	NO DATA	– –	since 11:05 PM	txt1	last in range 9,9  ·  IOB 2,95 U	txt2	-	M	NO DATA	– –	since 11:05 PM  ·  Loop stalled	txt1	last in range 9,9  ·  IOB 2,95 U	txt2	-
+nodata45-loop20_359x274_en_1.0.png	L	NO DATA	– –	since 11:05 PM	txt1	last in range 9,9	txt2	IOB 2,95 U	L	NO DATA	– –	since 11:05 PM  ·  Loop stalled	txt1	last in range 9,9	txt2	IOB 2,95 U

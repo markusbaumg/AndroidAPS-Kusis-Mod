@@ -195,6 +195,9 @@ class LockWidgetLogicTest {
         assertThat(hi.meta.str()).isEqualTo("seit 17:16")
         assertThat(hi.line3.str()).isEqualTo("zuletzt hoch 11,8")
         assertThat(hi.line3!![1].color).isEqualTo(p.txt1)
+        // "Loop steht" from 15′ (LW03; up to then from 30′), a late loop is not named
+        assertThat(build(noData.copy(lastLoopRun = now - 15 * min)).meta.str()).isEqualTo("seit 17:16  ·  Loop steht")
+        assertThat(build(noData.copy(lastLoopRun = now - 14 * min)).meta.str()).isEqualTo("seit 17:16")
     }
 
     @Test
@@ -209,12 +212,21 @@ class LockWidgetLogicTest {
         assertThat(s.meta).isNull()
     }
 
+    /**
+     * LW03: amber from 6′, red from 15′, the rule of Calm home (LoopWords.AMBER_MIN / RED_MIN) and the watch faces
+     * (FaceState.LOOP_WARN_MIN / LOOP_BAD_MIN). Up to LW03 the lock widget had 15′ / 30′: nothing at 9′, amber at 20′.
+     */
     @Test
-    fun `loop cue thresholds F12`() {
-        assertThat(build(inRange.copy(lastLoopRun = now - 14 * min)).line3).isNull()
-        val late = build(inRange.copy(lastLoopRun = now - 18 * min)).line3!!
-        assertThat(late.str()).isEqualTo("Loop seit 18′")
+    fun `loop cue thresholds F12 - 6 and 15 minutes like Calm home and the watch`() {
+        assertThat(LockWidgetLogic.LOOP_LATE_MIN).isEqualTo(6L)
+        assertThat(LockWidgetLogic.LOOP_STALLED_MIN).isEqualTo(15L)
+        assertThat(build(inRange.copy(lastLoopRun = now - 5 * min)).line3).isNull()
+        val late = build(inRange.copy(lastLoopRun = now - 9 * min)).line3!!
+        assertThat(late.str()).isEqualTo("Loop seit 9′")
         assertThat(late[0].color).isEqualTo(p.high)
+        val red = build(inRange.copy(lastLoopRun = now - 20 * min)).line3!!
+        assertThat(red.str()).isEqualTo("Loop steht seit 20′")
+        assertThat(red[0].color).isEqualTo(p.low)
         val stalled = build(inRange.copy(lastLoopRun = now - 41 * min)).line3!!
         assertThat(stalled.str()).isEqualTo("Loop steht seit 41′")
         assertThat(stalled[0].color).isEqualTo(p.low)
@@ -228,8 +240,9 @@ class LockWidgetLogicTest {
 
     @Test
     fun `line 3 priority loop, temp target, basal, carbs`() {
-        val all = high.copy(lastLoopRun = now - 20 * min, ttMgdl = mmol(7.0), ttMinutesLeft = 35, cob = 24.0)
-        assertThat(build(all).line3.str()).isEqualTo("Loop seit 20′")
+        val all = high.copy(lastLoopRun = now - 10 * min, ttMgdl = mmol(7.0), ttMinutesLeft = 35, cob = 24.0)
+        assertThat(build(all).line3.str()).isEqualTo("Loop seit 10′")
+        assertThat(build(all.copy(lastLoopRun = now - 20 * min)).line3.str()).isEqualTo("Loop steht seit 20′")
         val tt = build(all.copy(lastLoopRun = now - min)).line3!!
         assertThat(tt.str()).isEqualTo("Temp-Ziel 7,0 · noch 35′")
         assertThat(tt[0].color).isEqualTo(p.tt)
@@ -241,10 +254,36 @@ class LockWidgetLogicTest {
 
     @Test
     fun `stale shows the loop only when off or stalled`() {
-        assertThat(build(stale.copy(lastLoopRun = now - 20 * min)).line3.str()).isEqualTo("IOB 2,85 U")
+        // late (6..14′): not named, the reading is older still
+        assertThat(build(stale.copy(lastLoopRun = now - 14 * min)).line3.str()).isEqualTo("IOB 2,85 U")
+        // stalled from 15′ (LW03; up to then from 30′: 20′ showed only the IOB)
+        val stalled15 = build(stale.copy(lastLoopRun = now - 15 * min))
+        assertThat(stalled15.line3.str()).isEqualTo("Loop steht seit 15′")
+        assertThat(stalled15.line3!![0].color).isEqualTo(p.low)
+        assertThat(stalled15.line4.str()).isEqualTo("IOB 2,85 U")
         val stalled = build(stale.copy(lastLoopRun = now - 35 * min))
         assertThat(stalled.line3.str()).isEqualTo("Loop steht seit 35′")
         assertThat(stalled.line4.str()).isEqualTo("IOB 2,85 U")
+        // M: two lines as in L; fit joins them where they are too tall (short, wide slot), keeps them where one line is
+        // too wide (narrow, tall slot): M either way, with the loop and the IOB (LW03 review F1)
+        val m = build(stale.copy(lastLoopRun = now - 15 * min), Tier.M)
+        assertThat(m.line3.str()).isEqualTo("Loop steht seit 15′")
+        assertThat(m.line4.str()).isEqualTo("IOB 2,85 U")
+        assertThat(build(stale.copy(loopOff = true), Tier.M).line3.str()).isEqualTo("Loop aus")
+        assertThat(build(stale.copy(lastLoopRun = now - 14 * min), Tier.M).line3.str()).isEqualTo("IOB 2,85 U")
+        assertThat(build(stale.copy(lastLoopRun = now - 14 * min), Tier.M).line4).isNull()
+        val (tier, fitted) = LockWidgetLogic.fit(stale.copy(lastLoopRun = now - 23 * min), 280f, 120f, 1f, p)
+        assertThat(tier).isEqualTo(Tier.M)
+        assertThat(fitted.line3.str()).isEqualTo("Loop steht seit 23′  ·  IOB 2,85 U")
+        assertThat(fitted.line4).isNull()
+        for ((w, h) in listOf(210f to 180f, 240f to 150f, 219f to 240f)) {
+            val (narrowTier, narrow) = LockWidgetLogic.fit(stale.copy(lastLoopRun = now - 23 * min), w, h, 1f, p)
+            assertWithMessage("$w x $h").that(narrowTier).isEqualTo(Tier.M)
+            assertWithMessage("$w x $h").that(narrow.line3.str()).isEqualTo("Loop steht seit 23′")
+            assertWithMessage("$w x $h").that(narrow.line4.str()).isEqualTo("IOB 2,85 U")
+        }
+        // S has room for its one line only: the reading's age
+        assertThat(build(stale.copy(lastLoopRun = now - 35 * min), Tier.S).meta.str()).isEqualTo("vor 23′  ·  zuletzt hoch")
         val off = build(stale.copy(loopOff = true))
         assertThat(off.line3.str()).isEqualTo("Loop aus")
         assertThat(off.line4.str()).isEqualTo("IOB 2,85 U")
@@ -256,7 +295,8 @@ class LockWidgetLogicTest {
         assertThat(s1.meta.str()).isEqualTo("jetzt  ·  IOB 1,20 U")
         assertThat(s1.line3).isNull()
         assertThat(s1.line4).isNull()
-        assertThat(build(inRange.copy(lastLoopRun = now - 20 * min), Tier.S).meta.str()).isEqualTo("Loop seit 20′")
+        assertThat(build(inRange.copy(lastLoopRun = now - 10 * min), Tier.S).meta.str()).isEqualTo("Loop seit 10′")
+        assertThat(build(inRange.copy(lastLoopRun = now - 20 * min), Tier.S).meta.str()).isEqualTo("Loop steht seit 20′")
         assertThat(build(stale, Tier.S).meta.str()).isEqualTo("vor 23′  ·  zuletzt hoch")
         assertThat(build(noData, Tier.S).meta.str()).isEqualTo("seit 17:16  ·  zuletzt tief 3,6")
         assertThat(build(stale, Tier.S).pill).isEqualTo(Pill.ALT)
@@ -272,8 +312,10 @@ class LockWidgetLogicTest {
 
     private val allStates = listOf(inRange, high, low, low.copy(bgMgdl = mmol(2.8)), stale, stale.copy(bgMgdl = mmol(3.2)), noData,
                                    noData.copy(bgMgdl = mmol(8.0)), inRange.copy(bgMgdl = null, bgTimestamp = null))
+    /** As is, late (amber), stalled (red, LW03: was amber), stalled long, off */
     private val loopVariants = listOf<(Input) -> Input>(
-        { it }, { it.copy(lastLoopRun = now - 20 * min) }, { it.copy(lastLoopRun = now - 45 * min) }, { it.copy(loopOff = true) }
+        { it }, { it.copy(lastLoopRun = now - 10 * min) }, { it.copy(lastLoopRun = now - 20 * min) }, { it.copy(lastLoopRun = now - 45 * min) },
+        { it.copy(loopOff = true) }
     )
 
     private fun everyModel(): List<Pair<String, Model>> =
@@ -374,13 +416,20 @@ class LockWidgetLogicTest {
 
     @Test
     fun `loop cue exact boundaries`() {
-        assertThat(build(inRange.copy(lastLoopRun = now - 15 * min)).line3.str()).isEqualTo("Loop seit 15′")
-        assertThat(build(inRange.copy(lastLoopRun = now - 15 * min)).line3!![0].color).isEqualTo(p.high)
-        assertThat(build(inRange.copy(lastLoopRun = now - 15 * min + 1)).line3).isNull()
-        assertThat(build(inRange.copy(lastLoopRun = now - 29 * min - 59_000L)).line3!![0].color).isEqualTo(p.high)
-        val stalled = build(inRange.copy(lastLoopRun = now - 30 * min)).line3!!
-        assertThat(stalled.str()).isEqualTo("Loop steht seit 30′")
+        // 5′59″: nothing; 6′: amber, medium
+        assertThat(build(inRange.copy(lastLoopRun = now - 6 * min + 1)).line3).isNull()
+        val late = build(inRange.copy(lastLoopRun = now - 6 * min)).line3!!
+        assertThat(late.str()).isEqualTo("Loop seit 6′")
+        assertThat(late[0].color).isEqualTo(p.high)
+        assertThat(late[0].weight).isEqualTo(Weight.MEDIUM)
+        // 14′59″: still amber; 15′: red
+        val lastAmber = build(inRange.copy(lastLoopRun = now - 15 * min + 1)).line3!!
+        assertThat(lastAmber.str()).isEqualTo("Loop seit 14′")
+        assertThat(lastAmber[0].color).isEqualTo(p.high)
+        val stalled = build(inRange.copy(lastLoopRun = now - 15 * min)).line3!!
+        assertThat(stalled.str()).isEqualTo("Loop steht seit 15′")
         assertThat(stalled[0].color).isEqualTo(p.low)
+        assertThat(stalled[0].weight).isEqualTo(Weight.MEDIUM)
     }
 
     @Test
@@ -492,6 +541,65 @@ class LockWidgetLogicTest {
         // L with TIR at 170 dp and font scale 1.3: line 4 would be cut, so M
         assertThat(LockWidgetLogic.fit(inRange.copy(cob = 24.0), 359f, 170f, 1.3f, p).first).isEqualTo(Tier.M)
         assertThat(LockWidgetLogic.fit(inRange.copy(cob = 24.0), 359f, 274f, 1.3f, p).first).isEqualTo(Tier.L)
+    }
+
+    /**
+     * LW03 review F1: an old reading with the loop named, and no data with its last range, have two items below the meta
+     * line (the loop or the last range, and the IOB). Wherever M fits them on one line or on two, fit gives M with both,
+     * never S (which shows neither); it keeps what [LockWidgetLogic.build] gives where that fits (old reading two
+     * lines, no data one line) and otherwise the other arrangement. German and English, every M size in 3 dp steps
+     * from 150 to 400 dp wide and 90 to 300 dp high, four font scales.
+     */
+    @Test
+    fun `M keeps the loop and the IOB in one line or two, whichever fits`() {
+        val en = LockWidgetLogic.Texts(
+            pillStale = "OLD", pillNoData = "NO DATA", now = "now", ago = "%1\$s ago", lastLow = "last low", lastHigh = "last high",
+            lastIn = "last in range", since = "since %1\$s", loopStalledShort = "Loop stalled", loopLate = "Loop %1\$s ago",
+            loopStalled = "Loop stalled for %1\$s", loopOff = "Loop off"
+        )
+        val old = stale.copy(bgMgdl = mmol(9.9), bgTimestamp = now - 17 * min, iob = 2.95)
+        val states = listOf(
+            "old, loop 17′" to old.copy(lastLoopRun = now - 17 * min),
+            "old, loop 35′" to old.copy(lastLoopRun = now - 35 * min),
+            "old, loop 1 h 05" to old.copy(lastLoopRun = now - 65 * min),
+            "old, loop off" to old.copy(loopOff = true),
+            "no data, loop 20′" to noData.copy(bgMgdl = mmol(9.9), bgTimestamp = now - 45 * min, lastLoopRun = now - 20 * min, iob = 2.95),
+            "no data low, loop 41′" to noData
+        )
+        var mCases = 0
+        var otherArrangement = 0
+        for ((lang, t) in listOf("de" to LockWidgetLogic.Texts(), "en" to en)) for ((name, s) in states)
+            for (fs in listOf(0.85f, 1f, 1.15f, 1.3f)) for (w in 150..400 step 3) for (h in 90..300 step 3) {
+                val wf = w.toFloat()
+                val hf = h.toFloat()
+                if (LockWidgetLogic.tier(wf, hf) != Tier.M) continue
+                val built = LockWidgetLogic.build(s, Tier.M, p, t)
+                val other = LockWidgetLogic.otherLinesInM(built, p)!!
+                val builtFits = LockWidgetLogic.fits(built, Tier.M, wf, hf, fs, t)
+                val otherFits = LockWidgetLogic.fits(other, Tier.M, wf, hf, fs, t)
+                val (tier, m) = LockWidgetLogic.fit(s, wf, hf, fs, p, t)
+                val msg = "$lang $name ${w}x$h @ $fs"
+                if (!builtFits && !otherFits) {
+                    assertWithMessage(msg).that(tier).isEqualTo(Tier.S)
+                    continue
+                }
+                mCases++
+                assertWithMessage(msg).that(tier).isEqualTo(Tier.M)
+                assertWithMessage(msg).that(m).isEqualTo(if (builtFits) built else other)
+                if (!builtFits) otherArrangement++
+                // both items drawn, nothing left out: the two lines below the meta line hold the item and the IOB
+                val below = listOfNotNull(m.line3, m.line4).flatten().filter { it.text != LockWidgetLogic.SEP }
+                assertWithMessage(msg).that(below.text()).isEqualTo(listOfNotNull(built.line3, built.line4).flatten().filter { it.text != LockWidgetLogic.SEP }.text())
+                assertWithMessage(msg).that(below.text().sp()).contains("IOB ")
+                assertWithMessage(msg).that(LockWidgetLogic.fits(m, Tier.M, wf, hf, fs, t)).isTrue()
+            }
+        // the sweep reaches both arrangements, and the other one is needed in many sizes
+        assertThat(mCases).isGreaterThan(10_000)
+        assertThat(otherArrangement).isGreaterThan(1_000)
+        // a fresh reading in M has no other arrangement
+        assertThat(LockWidgetLogic.otherLinesInM(build(inRange.copy(lastLoopRun = now - 20 * min), Tier.M), p)).isNull()
+        assertThat(LockWidgetLogic.otherLinesInM(build(all3(), Tier.M), p)).isNull()
+        assertThat(LockWidgetLogic.otherLinesInM(build(stale, Tier.M), p)).isNull()
     }
 
     @Test

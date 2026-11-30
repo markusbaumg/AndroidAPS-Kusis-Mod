@@ -227,16 +227,18 @@ class KusiWidgetLayoutTest {
         val statsCache: WidgetStatsCache = mock()
         whenever(statsCache.stats).thenReturn(s.stats)
         val paused = s.pumpSuspended || s.mode in setOf(RM.Mode.DISCONNECTED_PUMP, RM.Mode.SUSPENDED_BY_USER, RM.Mode.SUSPENDED_BY_PUMP, RM.Mode.SUPER_BOLUS)
-        val block = s.block ?: WidgetLogic.bolusBlock(
-            WidgetLogic.BolusInput(
-                aps = true, appInitialized = true, pumpInitialized = true, suspended = paused, bolusInQueue = false,
-                bgMgdl = s.bgMgdl, bgTimestamp = bgTime, now = now
-            )
+        val input = WidgetLogic.BolusInput(
+            aps = true, appInitialized = true, pumpInitialized = true, suspended = paused, bolusInQueue = false,
+            bgMgdl = s.bgMgdl, bgTimestamp = bgTime, now = now
         )
+        val block = s.block ?: WidgetLogic.bolusBlock(input)
+        // KUSI HW07: the calculator pill's lock, every quick-bolus lock except LOW (a given lock: that lock, LOW none)
+        val calculatorBlock = if (s.block != null) s.block.takeUnless { it == Block.LOW } else WidgetLowWarning.calculatorBlock(input)
         val wizardBlock = if (s.pumpSuspended || s.mode == RM.Mode.DISCONNECTED_PUMP) WidgetLogic.WizardBlock.PUMP_SUSPENDED else null
         val wizard: WidgetWizard = mock()
         wizard.stub {
             onBlocking { quickBolusBlock(anyOrNull(), anyOrNull(), any()) } doReturn block
+            onBlocking { calculatorBlock(anyOrNull(), anyOrNull(), any()) } doReturn calculatorBlock
             onBlocking { block() } doReturn wizardBlock
         }
         val prefs = KusiWidgetPrefs(ctx)
