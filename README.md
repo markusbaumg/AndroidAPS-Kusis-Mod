@@ -513,7 +513,9 @@ All changes, grouped by area, with their status: **[KUSI_CHANGES.md](KUSI_CHANGE
   watches may not.
 - The lock-screen widget is made for Samsung Good Lock LockStar. Other lock screens are untested.
 - Calm home is fitted and checked for one phone (384 dp wide, 776 or 745 dp tall) and at 360 dp width.
-  Other screen sizes are untested.
+  Other screen sizes are untested. The fit is checked in renders that use the Roboto font; with a wider
+  system font, such as Samsung's, the "Full AAPS" label can be cut at its end. The next build measures
+  it with the phone's own font.
 - The home-widget quick bolus has not been tested on a device and is off.
 - The texts this mod adds exist in English and German only. Other languages fall back to English.
 - The NSClient wake-lock change can delay the 1 s SMB-fallback temp basal to the next wake-up. While
