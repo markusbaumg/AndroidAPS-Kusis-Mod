@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Text
+import app.aaps.kusi.confirmcore.KusiConfirmDetails
+import app.aaps.kusi.confirmcore.KusiConfirmWarning
 import app.aaps.wear.R
 
 /**

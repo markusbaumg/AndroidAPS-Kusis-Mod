@@ -1,0 +1,295 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: insulin flow, German. "erfassen" is the one record verb (as in Calm home). Insulin amounts come in as AAPS's
+     own format_insulin_units text ("4,00 IE"). -->
+<resources>
+
+    <!-- S1 entry: the calculator first -->
+    <string name="kusi_ins_title">Insulin</string>
+    <string name="kusi_ins_carbs_q">KH, die du isst</string>
+    <string name="kusi_ins_carbs_q_numbered">2 · KH, die du isst</string>
+    <string name="kusi_ins_carbs_max">bis %1$d\u00A0g</string>
+    <string name="kusi_ins_suggests">AAPS schlägt vor</string>
+    <string name="kusi_ins_for">für %1$d\u00A0g</string>
+    <string name="kusi_ins_without_carbs">Ohne KH</string>
+    <string name="kusi_ins_no_insulin_now">jetzt kein Insulin</string>
+    <string name="kusi_ins_correction">Korrektur</string>
+    <string name="kusi_ins_limit_chip">GRENZE %1$s</string>
+    <string name="kusi_ins_zero_line">Aktives Insulin %1$s ist mehr, als Glukose %2$s verlangt (%3$s). Es deckt sogar etwa %4$d\u00A0g KH.</string>
+    <string name="kusi_ins_carbs_covered">Dein aktives Insulin %2$s deckt die %1$d\u00A0g schon: jetzt kein Insulin.</string>
+    <string name="kusi_ins_nothing_counted">Noch nichts zu zählen</string>
+    <string name="kusi_ins_part">%1$s %2$s</string>
+    <string name="kusi_ins_part_carbs">KH</string>
+    <string name="kusi_ins_part_glucose">Glukose</string>
+    <string name="kusi_ins_part_trend">Trend</string>
+    <string name="kusi_ins_part_cob">aktive KH</string>
+    <string name="kusi_ins_part_active">aktiv</string>
+    <string name="kusi_ins_part_correction">Korrektur</string>
+    <string name="kusi_ins_more">+%1$d weitere</string>
+    <string name="kusi_ins_source">IC %1$s · ISF %2$s (24-h-Mittel)</string>
+    <string name="kusi_ins_percent">%1$d %%</string>
+    <string name="kusi_ins_not_counted">nicht gezählt: %1$s</string>
+    <string name="kusi_ins_nc_trend">Trend</string>
+    <string name="kusi_ins_nc_cob">aktive KH %1$d\u00A0g</string>
+    <string name="kusi_ins_nc_tt">temporäres Ziel</string>
+    <string name="kusi_ins_why">Warum</string>
+    <string name="kusi_ins_review">%1$s prüfen</string>
+    <string name="kusi_ins_review_correction">Korrektur %1$s prüfen</string>
+    <string name="kusi_ins_review_carbs_only">%1$d\u00A0g ohne Insulin prüfen</string>
+    <string name="kusi_ins_review_empty">Menge eingeben</string>
+    <string name="kusi_ins_review_a11y">%1$s. Öffnet die Bestätigung; noch wird nichts abgegeben.</string>
+    <string name="kusi_ins_none_needed">Jetzt kein Insulin nötig · ohne KH</string>
+    <string name="kusi_ins_own">Eigene Menge</string>
+    <string name="kusi_ins_pen">Pen-Dosis</string>
+    <string name="kusi_ins_carbs_only">Nur KH</string>
+    <string name="kusi_ins_above_max_carbs">%1$d\u00A0g ist mehr, als AAPS auf einmal nimmt (%2$d\u00A0g)</string>
+    <string name="kusi_ins_above_max_bolus">%1$s ist über deinem Max-Bolus (%2$s)</string>
+    <string name="kusi_ins_checking">AAPS prüft …</string>
+    <string name="kusi_ins_waiting_smb">Wartet, bis ein SMB fertig ist …</string>
+    <string name="kusi_ins_busy">Eine Anfrage läuft bereits</string>
+    <string name="kusi_ins_getting_ready">Wird vorbereitet …</string>
+    <string name="kusi_ins_back">Zurück</string>
+    <string name="kusi_ins_close">Schließen</string>
+    <string name="kusi_ins_on">Ein</string>
+    <string name="kusi_ins_off">Aus</string>
+    <string name="kusi_ins_minus">Weniger: %1$s</string>
+    <string name="kusi_ins_plus">Mehr: %1$s</string>
+    <string name="kusi_ins_unit_mmol">mmol/L</string>
+    <string name="kusi_ins_unit_mgdl">mg/dL</string>
+
+    <!-- the keypad -->
+    <string name="kusi_ins_key_clear">Löschen</string>
+    <string name="kusi_ins_key_back">Entfernen</string>
+    <string name="kusi_ins_key_separator">Dezimalkomma</string>
+
+    <!-- S1-F fingerstick first -->
+    <string name="kusi_ins_fs_first">Glukose zu alt: erst Fingerstich</string>
+    <string name="kusi_ins_fs_field">1 · Fingerstich</string>
+    <string name="kusi_ins_fs_unit">%1$s · Messgerät</string>
+    <string name="kusi_ins_fs_button">Erst Fingerstich</string>
+    <string name="kusi_ins_needs_glucose">Der Rechner braucht einen Glukosewert aus den letzten 9 Minuten.</string>
+    <string name="kusi_ins_no_meter">Kein Messgerät? Ohne Glukose rechnen</string>
+    <string name="kusi_ins_no_meter_sub">Der Rechner zählt dann keine Glukose-Korrektur.</string>
+    <string name="kusi_ins_fs_far">%1$s ist weit weg vom letzten Sensorwert %2$s (%3$s). Stimmt das Komma?</string>
+    <string name="kusi_ins_fs_yes">Ja, %1$s stimmt</string>
+    <string name="kusi_ins_fs_out_of_range">%1$s liegt außerhalb dessen, was ein Messgerät zeigt (bis %2$s). Zahl prüfen.</string>
+    <string name="kusi_ins_glucose_old_now">Glukose ist jetzt %1$d min alt: bitte neu prüfen.</string>
+
+    <!-- S2 Why -->
+    <string name="kusi_ins_why_title">Wie AAPS auf %1$s kommt</string>
+    <string name="kusi_ins_why_carbs">%1$d\u00A0g KH bei IC %2$s</string>
+    <string name="kusi_ins_why_glucose">Glukose zum Ziel bei ISF %1$s</string>
+    <string name="kusi_ins_why_trend">Trend (15 min)</string>
+    <string name="kusi_ins_why_cob">Aktive KH %1$d\u00A0g</string>
+    <string name="kusi_ins_why_active">Aktives Insulin (Bolus %1$s, Basal %2$s)</string>
+    <string name="kusi_ins_why_correction">Deine Korrektur</string>
+    <string name="kusi_ins_why_percent">Prozent %1$d %%</string>
+    <string name="kusi_ins_why_total">Total %1$s · nach deinen Grenzen %2$s</string>
+    <string name="kusi_ins_why_isf">Das sind die eigenen Teile des AAPS-Rechners. Mit AutoISF nutzt der Loop für seine SMBs evtl. einen anderen ISF; der Rechner nimmt den des Profils.</string>
+    <string name="kusi_ins_adjust">Anpassen</string>
+    <string name="kusi_ins_full_calculator">Ganzer AAPS-Rechner ›</string>
+    <string name="kusi_ins_back_to_keypad">Zurück zur Tastatur</string>
+
+    <!-- S3 Adjust -->
+    <string name="kusi_ins_adjust_title">Anpassen (selten)</string>
+    <string name="kusi_ins_adjust_trend">Trend mitzählen</string>
+    <string name="kusi_ins_adjust_cob">Aktive KH mitzählen (%1$d\u00A0g)</string>
+    <string name="kusi_ins_adjust_tt">Temporäres Ziel nutzen</string>
+    <string name="kusi_ins_adjust_percent">Prozent %1$d %%</string>
+    <string name="kusi_ins_adjust_correction">Korrektur %1$s</string>
+    <string name="kusi_ins_adjust_eat_now">Jetzt essen</string>
+    <string name="kusi_ins_adjust_eat_in">Essen in %1$d min</string>
+    <string name="kusi_ins_adjust_alarm">Ans Essen erinnern</string>
+    <string name="kusi_ins_carb_type_normal">Normal</string>
+    <string name="kusi_ins_carb_type_slow">Langsam</string>
+    <string name="kusi_ins_carb_type_very_slow">Sehr langsam</string>
+    <string name="kusi_ins_carb_type_note">Langsame KH ändern, wie AAPS sie verteilt, nicht die Dosis jetzt.</string>
+    <string name="kusi_ins_adjust_done">Fertig</string>
+
+    <!-- chips: every input that changes the dose -->
+    <string name="kusi_ins_chip_percent">%1$d %%</string>
+    <string name="kusi_ins_chip_tt">TEMP. ZIEL</string>
+    <string name="kusi_ins_chip_fingerstick">FINGERSTICH</string>
+    <string name="kusi_ins_chip_no_bg">OHNE GLUKOSE</string>
+    <string name="kusi_ins_chip_cob">AKTIVE KH</string>
+    <string name="kusi_ins_chip_trend">TREND</string>
+    <string name="kusi_ins_chip_no_iob">AKTIVES INSULIN NICHT GEZÄHLT</string>
+    <string name="kusi_ins_chip_correction">KORREKTUR %1$s</string>
+    <string name="kusi_ins_chip_carb_time">ESSEN IN %1$d MIN</string>
+    <string name="kusi_ins_chip_profile">ANDERES PROFIL</string>
+
+    <!-- quick amounts (owner decision Q2) -->
+    <string name="kusi_ins_quick_off">Schnellmengen aus: %1$s</string>
+    <string name="kusi_ins_quick_off_falling">Glukose fällt schnell</string>
+    <string name="kusi_ins_quick_off_no_bg">keine frische Glukose</string>
+    <string name="kusi_ins_quick_off_trend">Glukosetrend unbekannt</string>
+    <string name="kusi_ins_quick_off_pod">der Pod kann jetzt kein Insulin abgeben</string>
+    <string name="kusi_ins_quick_carbs">KH sind getippt, «Prüfen» zählt sie</string>
+    <string name="kusi_ins_quick_off_cell">Schnellmengen aus</string>
+    <string name="kusi_ins_quick_short_falling">Glukose fällt schnell</string>
+    <string name="kusi_ins_quick_short_trend">Trend unbekannt</string>
+    <string name="kusi_ins_quick_short_pod">Pod gibt nichts ab</string>
+    <string name="kusi_ins_quick_short_carbs">KH getippt</string>
+    <string name="kusi_ins_quick_short_ready">wird vorbereitet</string>
+    <string name="kusi_ins_quick_short_smb">SMB läuft</string>
+    <string name="kusi_ins_quick_short_busy">Anfrage läuft</string>
+    <string name="kusi_ins_quick_short_client">Haupttelefon prüft</string>
+    <string name="kusi_ins_quick_short_paused">Loop pausiert</string>
+    <string name="kusi_ins_quick_short_loop_late">Loop verspätet</string>
+    <string name="kusi_ins_quick_short_pod_not_reached">Pod nicht erreicht</string>
+    <string name="kusi_ins_quick_short_pump_not_reached">Pumpe nicht erreicht</string>
+    <string name="kusi_ins_quick_short_bg_quality">Sensor markiert</string>
+    <string name="kusi_ins_quick_short_bg_frozen">Werte eingefroren</string>
+    <string name="kusi_ins_quick_a11y">%1$s vom Pod abgeben, feste Menge ohne Rechner. Öffnet die Bestätigung.</string>
+
+    <!-- S4 own amount -->
+    <string name="kusi_ins_own_field">Menge</string>
+    <string name="kusi_ins_own_cap">bis %1$s (dein Max-Bolus)</string>
+    <string name="kusi_ins_own_floored">Der Pod gibt %1$s (seine Schrittweite)</string>
+    <string name="kusi_ins_own_note">Deine eigene Menge, ohne Rechner. AAPS prüft sie gegen deine Grenzen, dann bestätigst du mit Halten.</string>
+    <string name="kusi_ins_own_tt">Bald essen: Ziel %1$s&#160;%2$s für %3$d&#160;min</string>
+
+    <!-- S5 pen dose -->
+    <string name="kusi_ins_pen_title">Pen-Dosis erfassen</string>
+    <string name="kusi_ins_nothing_recorded">Noch nichts erfasst</string>
+    <string name="kusi_ins_pen_band_strong">Der Pod gibt nichts ab.</string>
+    <string name="kusi_ins_pen_band">AAPS erfasst nur, was du gespritzt hast; der Loop zählt es als aktives Insulin und gibt weniger.</string>
+    <string name="kusi_ins_pen_how_much">Wie viel hast du gespritzt?</string>
+    <string name="kusi_ins_pen_which">Welches Insulin? %1$s</string>
+    <string name="kusi_ins_pen_when">Wann?</string>
+    <string name="kusi_ins_pen_now">Jetzt</string>
+    <string name="kusi_ins_pen_15">vor 15\u00A0Min.</string>
+    <string name="kusi_ins_pen_30">vor 30\u00A0Min.</string>
+    <string name="kusi_ins_pen_other">Andere</string>
+    <string name="kusi_ins_pen_ago">vor %1$d\u00A0Min.</string>
+    <string name="kusi_ins_pen_cap">Max-Bolus %1$s · AAPS-Grenze %2$s</string>
+    <string name="kusi_ins_pen_facts">Aktives Insulin %1$s · letzter Bolus %2$s %3$s</string>
+    <string name="kusi_ins_pen_facts_none">Aktives Insulin %1$s · noch kein Bolus</string>
+    <string name="kusi_ins_pen_review">Pen-Dosis %1$s prüfen</string>
+    <string name="kusi_ins_pen_refused_short">Über der AAPS-Grenze</string>
+    <string name="kusi_ins_pen_above_max">Mehr als dein Max-Bolus (%1$s). Prüfe die Menge: AAPS zählt alles als aktives Insulin.</string>
+    <string name="kusi_ins_pen_delete_digit">Letzte Ziffer löschen</string>
+    <string name="kusi_ins_pen_above_hard">%1$s ist über der AAPS-Grenze für einen Bolus (%2$s). AAPS kann das nicht erfassen.</string>
+    <string name="kusi_ins_record_pen_link">Pen-Dosis erfassen ›</string>
+
+    <!-- S6 / S7 confirm -->
+    <string name="kusi_ins_confirm_title">Das vom Pod abgeben?</string>
+    <string name="kusi_ins_pen_confirm_title">Diese Pen-Dosis erfassen?</string>
+    <string name="kusi_ins_carbs_confirm_title">KH erfassen?</string>
+    <string name="kusi_ins_unit_by_pen">%1$s per Pen</string>
+    <string name="kusi_ins_pen_injected_now">jetzt gespritzt, %1$s</string>
+    <string name="kusi_ins_pen_injected_ago">vor %1$d min gespritzt, %2$s</string>
+    <string name="kusi_ins_purpose_meal">für eine Mahlzeit mit %1$d\u00A0g</string>
+    <string name="kusi_ins_purpose_ecarbs">%1$d\u00A0g, davon %2$d\u00A0g über %3$d\u00A0h verteilt</string>
+    <string name="kusi_ins_purpose_corr">Korrektur, ohne KH</string>
+    <string name="kusi_ins_purpose_carbs_only">nur KH, kein Insulin</string>
+    <string name="kusi_ins_purpose_own">deine eigene Menge</string>
+    <string name="kusi_ins_purpose_quick">feste Menge, ohne Rechner</string>
+    <string name="kusi_ins_quick_calc_zero">Der Rechner sagt: jetzt kein Insulin.</string>
+    <string name="kusi_ins_purpose_pen">nur erfasst: der Pod gibt nichts ab</string>
+    <string name="kusi_ins_purpose_advisor">jetzt; die %1$d\u00A0g sind noch nicht erfasst, AAPS erinnert dich ans Essen</string>
+    <string name="kusi_ins_advisor_question">Die Glukose ist %1$s. Der Bolus-Berater von AAPS fragt: jetzt essen, oder mit dem Essen warten, bis die Glukose tiefer ist?</string>
+    <string name="kusi_ins_advisor_now">Jetzt essen</string>
+    <string name="kusi_ins_advisor_now_sub">%1$s jetzt, und die %2$d\u00A0g werden jetzt erfasst</string>
+    <string name="kusi_ins_advisor_later">Jetzt abgeben, später essen</string>
+    <string name="kusi_ins_advisor_later_sub">%1$s jetzt, die KH werden nicht erfasst. AAPS erinnert dich ans Essen; dann den Rechner neu nutzen.</string>
+    <string name="kusi_ins_pick_first">Erst eines wählen</string>
+    <string name="kusi_ins_read_lines">Erst bis zur letzten AAPS-Zeile scrollen</string>
+    <string name="kusi_ins_also_counted">Auch gezählt: %1$s</string>
+    <string name="kusi_ins_recalc">AAPS hat mit den neuesten Daten neu gerechnet: %1$s (war %2$s)</string>
+    <string name="kusi_ins_limit">Grenze · AAPS hat %1$s auf %2$s gekürzt: dein Max-Bolus. Die Glukose bleibt evtl. höher, als der Rechner anpeilt.</string>
+    <string name="kusi_ins_fs_source">Berechnet mit deinem Fingerstich %1$s</string>
+    <string name="kusi_ins_no_bg_source">Ohne Glukose berechnet</string>
+    <string name="kusi_ins_lines_title">Was AAPS sendet · eigene Zeilen</string>
+    <string name="kusi_ins_lines_title_pen">Was AAPS erfasst · eigene Zeilen</string>
+    <string name="kusi_ins_expiry">AAPS hält diese Prüfung bereit %1$s · SMBs warten, bis du entscheidest</string>
+    <string name="kusi_ins_hold_hint">Etwa 1 Sekunde halten. Antippen bewirkt nichts.</string>
+    <string name="kusi_ins_hold_wait">Gleich bereit</string>
+    <string name="kusi_ins_hold_give">Halten: %1$s abgeben</string>
+    <string name="kusi_ins_hold_keep">Weiter halten … loslassen = nichts wird abgegeben</string>
+    <string name="kusi_ins_hold_keep_pen">Weiter halten … loslassen = nichts wird erfasst</string>
+    <string name="kusi_ins_hold_short">Zu früh losgelassen · nichts abgegeben. Halten, bis die Taste gefüllt ist.</string>
+    <string name="kusi_ins_hold_record_carbs">Halten: %1$d\u00A0g erfassen</string>
+    <string name="kusi_ins_pen_hold">Halten: %1$s erfassen</string>
+    <string name="kusi_ins_pen_hold_again">Nochmals halten: %1$s erfassen</string>
+    <string name="kusi_ins_pen_hold_again_hint">Über deinem Max-Bolus: ein zweites Mal halten.</string>
+    <string name="kusi_ins_cancel_give">Abbrechen · nichts wird abgegeben</string>
+    <string name="kusi_ins_pen_cancel">Abbrechen · nichts wird erfasst</string>
+    <string name="kusi_ins_sending">Wird gesendet …</string>
+    <string name="kusi_ins_a11y_give">%1$s Einheiten vom Pod abgeben</string>
+    <string name="kusi_ins_a11y_pen">%1$s Einheiten Pen-Dosis erfassen, der Pod gibt nichts ab</string>
+    <string name="kusi_ins_a11y_pen_again">Nochmals bestätigen: %1$s Einheiten per Pen erfassen, über deinem Max-Bolus</string>
+    <string name="kusi_ins_a11y_carbs">%1$d Gramm KH erfassen, kein Insulin</string>
+
+    <!-- warning chips (the watch codes) -->
+    <string name="kusi_ins_w_low">TIEF</string>
+    <string name="kusi_ins_w_falling">FÄLLT</string>
+    <string name="kusi_ins_w_falling_fast">FÄLLT SCHNELL</string>
+    <string name="kusi_ins_w_stale">DATEN ALT</string>
+    <string name="kusi_ins_w_stale_detail">letzte Glukose vor %1$d min</string>
+    <string name="kusi_ins_w_no_bg">KEINE GLUKOSE</string>
+    <string name="kusi_ins_w_recent_bolus">NACH BOLUS</string>
+    <string name="kusi_ins_w_recent_bolus_detail">%1$s vor %2$d min</string>
+    <string name="kusi_ins_w_near_max">NAHE MAX</string>
+    <string name="kusi_ins_w_near_max_detail">Max-Bolus %1$s</string>
+    <string name="kusi_ins_w_limited">BEGRENZT</string>
+    <string name="kusi_ins_w_limited_detail">verlangt %1$s</string>
+    <string name="kusi_ins_w_other">HINWEIS</string>
+
+    <!-- what the flow took back: nothing was given -->
+    <string name="kusi_ins_refused">AAPS meldet: %1$s. Nichts wurde gesendet.</string>
+    <string name="kusi_ins_refused_unknown">es konnte das nicht vorbereiten</string>
+    <string name="kusi_ins_cannot_deliver">Nicht abgegeben: der Pod kann jetzt kein Insulin abgeben. Nichts wurde gesendet.</string>
+    <string name="kusi_ins_mismatch">Etwas passt nicht zusammen. Nichts wurde gesendet. Pen-Dosis neu öffnen.</string>
+    <string name="kusi_ins_lines_differ">AAPS-Zeilen weichen ab · ganzes AAPS nutzen</string>
+    <string name="kusi_ins_expired">Die Bestätigung hat sich nach 2 Minuten geschlossen. Nichts wurde abgegeben.</string>
+    <string name="kusi_ins_expired_pen">Die Bestätigung hat sich nach 2 Minuten geschlossen. Nichts wurde erfasst.</string>
+    <string name="kusi_ins_not_given">Nicht abgegeben: %1$s</string>
+    <string name="kusi_ins_changed_bolus">inzwischen wurde ein Bolus abgegeben oder erfasst. Prüfen und neu beginnen.</string>
+    <string name="kusi_ins_changed_reason">Geändert: %1$s. Bitte neu prüfen.</string>
+    <string name="kusi_ins_bolus_started">ein Bolus hat begonnen</string>
+    <string name="kusi_ins_blocked_other">AAPS kann gerade kein Insulin abgeben</string>
+    <string name="kusi_ins_loop_changed">Loop oder Pod haben sich geändert, während die Bestätigung offen war. Nichts wurde abgegeben. Bitte neu prüfen.</string>
+
+    <!-- S8 outcomes -->
+    <string name="kusi_ins_sent_title">Gesendet %1$s</string>
+    <string name="kusi_ins_sent">AAPS gibt %1$s aus dem Pod.</string>
+    <string name="kusi_ins_sent_carbs">%1$d\u00A0g KH sind eingetragen. Calm home zeigt die Abgabe, bis der Pod sie bestätigt.</string>
+    <string name="kusi_ins_sent_carbs_only">%1$d\u00A0g KH sind erfasst. Es wurde kein Insulin abgegeben.</string>
+    <string name="kusi_ins_recorded_title">Erfasst</string>
+    <string name="kusi_ins_recorded">%1$s %2$s per Pen um %3$s. Der Pod hat nichts abgegeben.</string>
+    <string name="kusi_ins_sent_close">Schließt von selbst in 3 s. Mehr ist nicht nötig.</string>
+    <string name="kusi_ins_not_given_title">Nicht abgegeben</string>
+    <string name="kusi_ins_rejected">AAPS hat abgelehnt: %1$s. Nichts wurde abgegeben.</string>
+    <string name="kusi_ins_unconfirmed_title">Nicht bestätigt</string>
+    <string name="kusi_ins_unconfirmed">Nicht bestätigt: erst Calm home prüfen, dann neu versuchen.</string>
+    <string name="kusi_ins_replaced">Eine andere Anfrage hat diese ersetzt. Nichts wurde abgegeben.</string>
+
+    <!-- S9 the lock view -->
+    <string name="kusi_ins_carbs_eaten">KH gegessen</string>
+    <string name="kusi_ins_carbs_eaten_note">Öffnet den AAPS-KH-Bildschirm: nur KH, kein Insulin.</string>
+
+    <!-- the setting -->
+    <string name="kusi_calm_home_pref_insulin_opens_sheet">Insulin-Blatt (Rechner zuerst)</string>
+    <!-- the flow's context strip: the last bolus cell (its value and "… ago" below say the rest) -->
+    <string name="kusi_ins_strip_last_bolus">Bolus</string>
+    <!-- review fixes, 30 Nov 2026: a low warns and never locks (owner), the fingerstick is handed over, live lock view -->
+    <string name="kusi_ins_fs_use">%1$s verwenden</string>
+    <string name="kusi_ins_fs_use_a11y">Fingerstich %1$s für den Rechner verwenden</string>
+    <string name="kusi_ins_fs_old">%1$d\u00A0Min. alt</string>
+    <string name="kusi_ins_low_fs_title">Fingerstich tief: %1$s.</string>
+    <string name="kusi_ins_low_sheet_body">Behandle zuerst das Tief. Der Rechner berücksichtigt es, feste Mengen nicht.</string>
+    <string name="kusi_ins_low_fixed_body">Behandle zuerst das Tief. Diese Menge berücksichtigt es nicht.</string>
+    <string name="kusi_ins_low_counted_body">Behandle zuerst das Tief. Der Rechner hat es berücksichtigt.</string>
+    <!-- build panel M2/M3 and dosing re-check N1, 30 Nov 2026: the low lines say only what is true -->
+    <string name="kusi_ins_low_sheet_no_bg_body">Behandle zuerst das Tief. Der Rechner rechnet ohne Glukose: keine Menge hier berücksichtigt es.</string>
+    <string name="kusi_ins_low_before_body">Behandle zuerst das Tief. Gerechnet mit %1$s von vor diesem Tief: abbrechen und neu prüfen, damit es zählt.</string>
+    <string name="kusi_ins_zero_low_line">Glukose %1$s liegt unter deinem Ziel: jetzt kein Insulin. Etwa %2$d\u00A0g KH bringen dich zurück ins Ziel.</string>
+    <string name="kusi_ins_limit_other">Grenze · AAPS hat %1$s auf %2$s gekürzt: deine Grenzen. Die Glukose bleibt evtl. höher, als der Rechner anpeilt.</string>
+    <string name="kusi_ins_sent_advisor">Die KH sind noch nicht eingetragen: trage sie ein, wenn du isst.</string>
+    <string name="kusi_ins_pen_no_insulin">In AAPS ist kein Insulin eingerichtet, um das zu erfassen. Nichts wurde erfasst.</string>
+    <string name="kusi_ins_lock_cleared">Das ist vorbei. Nichts wurde abgegeben.</string>
+    <string name="kusi_ins_back_to_calc">Zurück zum Rechner</string>
+    <string name="kusi_ins_pen_which_next">Nächstes Insulin</string>
+    <string name="kusi_ins_pen_band_short">AAPS erfasst nur, was du gespritzt hast.</string>
+    <string name="kusi_ins_strip_age">%1$d\u00A0Min.</string>
+</resources>

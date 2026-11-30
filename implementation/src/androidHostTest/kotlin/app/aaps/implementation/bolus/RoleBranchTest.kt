@@ -39,6 +39,28 @@ class RoleBranchTest : TestBase() {
         assertThat((result as ActionProgress.Prepared).id).isEqualTo(42L)
     }
 
+    // KUSI: insulin flow. The display-only fields are copied as they are; a Preview without them gives nulls.
+    @Test fun prepare_masterPreview_copiesKusiDisplayFields() = runTest {
+        val lines = listOf(app.aaps.core.data.ui.ConfirmationLine(app.aaps.core.data.ui.ConfirmationRole.BOLUS, "Bolus: 6.00 U"))
+        val result = roleBranch(client = false).prepare("l", command) {
+            MasterActionExecutor.PrepareResult.Preview(
+                insulin = 6.25, carbs = 60, bolusId = 43L, lines = lines,
+                offeredInsulin = 6.0, requestedInsulin = 6.25, offeredCarbs = 60, recordOnly = false
+            )
+        }
+        assertThat(result).isEqualTo(
+            ActionProgress.Prepared(43L, lines, offeredInsulin = 6.0, requestedInsulin = 6.25, offeredCarbs = 60, recordOnly = false)
+        )
+    }
+
+    @Test fun prepare_masterPreviewWithoutKusiFields_givesNulls() = runTest {
+        val result = roleBranch(client = false).prepare("l", command) {
+            MasterActionExecutor.PrepareResult.Preview(insulin = 1.0, carbs = 0, bolusId = 44L)
+        } as ActionProgress.Prepared
+        assertThat(result).isEqualTo(ActionProgress.Prepared(44L))
+        assertThat(listOf(result.offeredInsulin, result.requestedInsulin, result.offeredCarbs, result.recordOnly)).containsExactly(null, null, null, null)
+    }
+
     @Test fun prepare_masterError_returnsRejectedExecutionFailed() = runTest {
         val result = roleBranch(client = false).prepare("l", command) {
             MasterActionExecutor.PrepareResult.Error("boom")

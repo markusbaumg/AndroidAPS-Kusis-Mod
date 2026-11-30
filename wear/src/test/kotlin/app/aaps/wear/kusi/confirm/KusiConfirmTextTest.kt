@@ -2,6 +2,8 @@ package app.aaps.wear.kusi.confirm
 
 import android.app.Application
 import app.aaps.core.interfaces.rx.weardata.KusiConfirmInputs
+import app.aaps.kusi.confirmcore.KusiConfirmDetails
+import app.aaps.kusi.confirmcore.KusiConfirmWarning
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith

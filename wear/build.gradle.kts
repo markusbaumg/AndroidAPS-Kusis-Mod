@@ -228,6 +228,7 @@ dependencies {
     implementation(project(":core:interfaces"))
     implementation(project(":core:keys"))
     implementation(project(":core:data"))
+    implementation(project(":kusi:confirmcore")) // KUSI: insulin flow (confirm warnings shared with the phone)
 
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core)

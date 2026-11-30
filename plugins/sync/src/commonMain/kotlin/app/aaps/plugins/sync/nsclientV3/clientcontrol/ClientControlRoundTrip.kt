@@ -455,6 +455,8 @@ class ClientControlRoundTrip(
             advisorApplies = preview.advisorApplies,
             advisorLines = preview.advisorLines.map { ConfirmationLine(roleOf(it.role), it.text) },
             wizardDetail = preview.wizardDetail?.toDomain(),
+            // KUSI: insulin flow. A copy of the display-only fields (null from an older master).
+            offeredInsulin = preview.offeredInsulin, requestedInsulin = preview.requestedInsulin, offeredCarbs = preview.offeredCarbs, recordOnly = preview.recordOnly,
         )
     }
 

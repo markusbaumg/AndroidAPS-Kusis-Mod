@@ -30,6 +30,8 @@ dependencies {
     implementation(project(":ui"))
     // WidgetLogic / LockWidgetLogic: the thresholds Calm home shares with the kusi widgets and the watch
     implementation(project(":kusi:widgets"))
+    // KUSI: insulin flow. KusiConfirmWarning / KusiConfirmBuilder: the confirm chips use the watch's warnings and thresholds
+    implementation(project(":kusi:confirmcore"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

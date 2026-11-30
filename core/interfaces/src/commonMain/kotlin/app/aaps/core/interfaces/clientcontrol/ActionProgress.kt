@@ -38,6 +38,13 @@ sealed interface ActionProgress {
         val advisorApplies: Boolean = false,
         val advisorLines: List<ConfirmationLine> = emptyList(),
         val wizardDetail: EventData.WizardDetail? = null,
+        // KUSI: insulin flow. What the master parked, for Calm home's confirm frame. Display only: commit and discard
+        // take the id, and nothing that delivers reads these. null = not stated (a scene, a quick wizard, an older master).
+        // See MasterActionExecutor.PrepareResult.Preview for their meaning.
+        val offeredInsulin: Double? = null,
+        val requestedInsulin: Double? = null,
+        val offeredCarbs: Int? = null,
+        val recordOnly: Boolean? = null,
     ) : ActionProgress
 
     /** Terminal: definitely not applied — master refused / failed, or it never reached NS. */

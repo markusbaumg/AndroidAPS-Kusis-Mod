@@ -42,7 +42,11 @@ class RoleBranch(
         }
         // Master: prepare locally — NO app-level modal (the caller renders the returned lines as the confirmation).
         return when (val r = masterPrepare()) {
-            is MasterActionExecutor.PrepareResult.Preview -> ActionProgress.Prepared(r.bolusId, r.lines, r.advisorApplies, r.advisorLines, r.wizardDetail)
+            is MasterActionExecutor.PrepareResult.Preview -> ActionProgress.Prepared(
+                r.bolusId, r.lines, r.advisorApplies, r.advisorLines, r.wizardDetail,
+                // KUSI: insulin flow. A copy of the display-only fields (see PrepareResult.Preview).
+                offeredInsulin = r.offeredInsulin, requestedInsulin = r.requestedInsulin, offeredCarbs = r.offeredCarbs, recordOnly = r.recordOnly
+            )
             is MasterActionExecutor.PrepareResult.Error   -> ActionProgress.Rejected(FailureReason.ExecutionFailed, r.message)
             MasterActionExecutor.PrepareResult.NoAction   -> ActionProgress.Rejected(FailureReason.NoAction)
         }

@@ -592,44 +592,21 @@ class WizardDialogViewModel(
      * appScope, not viewModelScope: the screen pops right after this call.
      */
     fun deliverManualWizard() {
-        val state = uiState.value
-        val effectiveCarbs = state.carbsType.carbsNow(state.carbs)
-        // null → recompute on the master's active profile (index 0 = "Active"); else the selected stored profile by name.
-        val profileName = if (state.selectedProfileIndex == 0) null else state.profileNames.getOrNull(state.selectedProfileIndex)
-        val inputs = MasterActionExecutor.WizardInputs(
-            bg = state.bg, carbs = effectiveCarbs, percentage = state.percentage, directCorrection = state.directCorrection,
-            carbTime = state.carbTime, useBg = state.useBg, useCob = state.useCOB, useIob = state.useIOB,
-            useTt = state.useTT, useTrend = state.useTrend, alarm = state.alarmChecked, notes = state.notes,
-            eCarbsGrams = state.eCarbs, eCarbsDelayMinutes = state.eCarbsDelayMinutes + state.carbTime, eCarbsDurationHours = state.eCarbsDurationHours,
-            profileName = profileName
-        )
+        val inputs = wizardInputs() // KUSI: insulin flow (the mapping moved into wizardInputs(), unchanged)
         val label = rh.gs(CoreUiStrings.clientcontrol_action_deliver_bolus)
         // Counted from before the prepare, so on a client the confirmation closes before the master's pause ends.
         val closeAt = TimeSource.Monotonic.markNow() + SmbPause.MAX_DURATION
         appScope.launch {
-            when (val prepared = wizardExecutor.prepare(WizardExecutor.WizardSource.Manual(inputs), label)) {
+            when (val prepared = prepareManualWizard(inputs, label)) { // KUSI: insulin flow (was wizardExecutor.prepare, unchanged)
                 is ActionProgress.Prepared ->
                     showWizardBolusConfirmation(
                         rxBus, rh, rh.gs(CoreUiStrings.boluswizard), IcCalculator, prepared.advisorApplies, prepared.lines, prepared.advisorLines,
                         closeAt = closeAt,
-                        onCancel = { wizardExecutor.discard(prepared.id) }
+                        onCancel = { discardManualWizard(prepared.id) } // KUSI: insulin flow (was wizardExecutor.discard, unchanged)
                     ) { asAdvisor ->
                         // Confirmed → close the wizard (Cancel leaves it open with inputs intact, like the insulin dialog).
                         _sideEffect.tryEmit(SideEffect.NavigateBack)
-                        appScope.launch {
-                            val result = wizardExecutor.commit(prepared.id, asAdvisor, Sources.WizardDialog, label)
-                            // Device-local reminder cleanup on the ACTING device, mirroring the Carbs/Insulin dialogs:
-                            // these one-shot Automation "remind me to bolus/eat" events live on the phone the user acted
-                            // on, so the client must clear its own — confirm() runs on the master and can't reach them.
-                            // (The "time to eat" alarm itself is still scheduled by confirm() on the master.) Only on a
-                            // confirmed delivery; gated on the master's authoritative computed insulin/carbs.
-                            if (result is ActionProgress.Applied) {
-                                val detail = prepared.wizardDetail
-                                if ((detail?.totalInsulin ?: 0.0) > 0.0) automation.removeAutomationEventBolusReminder()
-                                // Advisor = "correct now, eat later" re-schedules an eat reminder, so don't clear it here.
-                                if (!asAdvisor && (detail?.carbs ?: 0) > 0) automation.removeAutomationEventEatReminder()
-                            }
-                        }
+                        appScope.launch { commitManualWizard(prepared, asAdvisor, label) } // KUSI: insulin flow (the commit moved, unchanged)
                     }
                 // Master-local compute failure (no modal) or client offline; a client round-trip failure already showed on the app modal.
                 is ActionProgress.Rejected ->
@@ -640,6 +617,54 @@ class WizardDialogViewModel(
             }
         }
     }
+
+    // KUSI: insulin flow. deliverManualWizard split into its steps, without a change in behaviour, so Calm home's insulin
+    // sheet sends exactly what the stock dialog sends: the same WizardInputs mapping, the same prepare, commit (with
+    // the same device-local reminder cleanup) and discard. deliverManualWizard above runs through these functions.
+
+    /** The [MasterActionExecutor.WizardInputs] the master recomputes the dose from, for [state] (default: the dialog's). */
+    fun wizardInputs(state: WizardDialogUiState = uiState.value): MasterActionExecutor.WizardInputs {
+        val effectiveCarbs = state.carbsType.carbsNow(state.carbs)
+        // null → recompute on the master's active profile (index 0 = "Active"); else the selected stored profile by name.
+        val profileName = if (state.selectedProfileIndex == 0) null else state.profileNames.getOrNull(state.selectedProfileIndex)
+        return MasterActionExecutor.WizardInputs(
+            bg = state.bg, carbs = effectiveCarbs, percentage = state.percentage, directCorrection = state.directCorrection,
+            carbTime = state.carbTime, useBg = state.useBg, useCob = state.useCOB, useIob = state.useIOB,
+            useTt = state.useTT, useTrend = state.useTrend, alarm = state.alarmChecked, notes = state.notes,
+            eCarbsGrams = state.eCarbs, eCarbsDelayMinutes = state.eCarbsDelayMinutes + state.carbTime, eCarbsDurationHours = state.eCarbsDurationHours,
+            profileName = profileName
+        )
+    }
+
+    /** Ask the master to compute, cap and park the dose; [ActionProgress.Prepared] carries the id and its lines. */
+    suspend fun prepareManualWizard(
+        inputs: MasterActionExecutor.WizardInputs = wizardInputs(),
+        label: String = rh.gs(CoreUiStrings.clientcontrol_action_deliver_bolus)
+    ): ActionProgress = wizardExecutor.prepare(WizardExecutor.WizardSource.Manual(inputs), label)
+
+    /** Deliver [prepared] exactly once ([asAdvisor]: the correction-only advisor dose), then clean this phone's reminders. */
+    suspend fun commitManualWizard(
+        prepared: ActionProgress.Prepared,
+        asAdvisor: Boolean,
+        label: String = rh.gs(CoreUiStrings.clientcontrol_action_deliver_bolus)
+    ): ActionProgress {
+        val result = wizardExecutor.commit(prepared.id, asAdvisor, Sources.WizardDialog, label)
+        // Device-local reminder cleanup on the ACTING device, mirroring the Carbs/Insulin dialogs:
+        // these one-shot Automation "remind me to bolus/eat" events live on the phone the user acted
+        // on, so the client must clear its own — confirm() runs on the master and can't reach them.
+        // (The "time to eat" alarm itself is still scheduled by confirm() on the master.) Only on a
+        // confirmed delivery; gated on the master's authoritative computed insulin/carbs.
+        if (result is ActionProgress.Applied) {
+            val detail = prepared.wizardDetail
+            if ((detail?.totalInsulin ?: 0.0) > 0.0) automation.removeAutomationEventBolusReminder()
+            // Advisor = "correct now, eat later" re-schedules an eat reminder, so don't clear it here.
+            if (!asAdvisor && (detail?.carbs ?: 0) > 0) automation.removeAutomationEventEatReminder()
+        }
+        return result
+    }
+
+    /** The user did not confirm: a master drops the parked dose [id] and ends its SMB pause; a client sends nothing (both run out). */
+    fun discardManualWizard(id: Long) = wizardExecutor.discard(id)
 
     /**
      * The same split assisted injection expresses everywhere: [SavedStateHandle] comes from the

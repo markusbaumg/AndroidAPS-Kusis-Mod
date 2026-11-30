@@ -441,6 +441,12 @@ class MasterActionExecutorImpl(
                 maxBolus = constraintChecker.getMaxBolusAllowed().value(),
                 bolusStep = pump.bolusStepSize(wizard.insulinAfterConstraints),
             ),
+            // KUSI: insulin flow. Display only, from the values above. The BOLUS line shows insulinAfterConstraints, and
+            // confirm gives applyBolusConstraints(max(0, baseInsulin)): the same value, both on the same step.
+            offeredInsulin = insulinAfterConstraints,
+            requestedInsulin = wizard.calculatedTotalInsulin,
+            offeredCarbs = wizard.carbs,
+            recordOnly = false,
         )
     }
 
@@ -631,7 +637,15 @@ class MasterActionExecutorImpl(
             teEdits.flatMap { buildTherapyEventEditLine(it) } +
             (removalPlan?.lines ?: emptyList()) +
             listOfNotNull(rse?.let { masterRecordWriter.removeStartEventsLine() }, cal?.let { masterRecordWriter.calibrationLine(it) })
-        return MasterActionExecutor.PrepareResult.Preview(insulin, carbs, bolusId, lines = lines, advisorApplies = false, advisorLines = emptyList())
+        return MasterActionExecutor.PrepareResult.Preview(
+            insulin, carbs, bolusId, lines = lines, advisorApplies = false, advisorLines = emptyList(),
+            // KUSI: insulin flow. Display only, from the values above: the parked dose (capFixed, or as typed for a
+            // record-only) and what was asked for. null without a bolus action (temp target, profile switch, ...).
+            offeredInsulin = insulin.takeIf { bolus != null },
+            requestedInsulin = bolus?.insulin,
+            offeredCarbs = carbs.takeIf { bolus != null },
+            recordOnly = recordOnly.takeIf { bolus != null },
+        )
     }
 
     override suspend fun confirm(

@@ -2,6 +2,7 @@ package app.aaps.wear.kusi.confirm
 
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.rx.weardata.KusiConfirmInputs
+import app.aaps.kusi.confirmcore.KusiConfirmWarning
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 import java.io.File

@@ -1039,6 +1039,106 @@ internal class ClientControlReceiverTest {
         assertThat(preview.lines.single().text).isEqualTo("1.5 U")
     }
 
+    // ---- KUSI: insulin flow. The display-only fields ride the wizard and batch previews; nothing else changes ----
+
+    private val kusiKeys = listOf("offeredInsulin", "requestedInsulin", "offeredCarbs", "recordOnly")
+
+    private fun wizardPrepareMessage() = ClientControlMessage.WizardPrepare(
+        bg = 120.0, carbs = 60, percentage = 100, directCorrection = 0.0, carbTime = 0,
+        useBg = true, useCob = true, useIob = true, useTt = true, useTrend = false, alarm = false, notes = ""
+    )
+
+    @Test
+    fun wizardPrepareCarriesKusiDisplayFields() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        whenever(masterActionExecutor.prepareWizard(any(), anyOrNull())).thenReturn(
+            MasterActionExecutor.PrepareResult.Preview(
+                insulin = 6.25, carbs = 60, bolusId = 78L, lines = listOf(ConfirmationLine(ConfirmationRole.BOLUS, "Bolus: 6.00 U")),
+                offeredInsulin = 6.0, requestedInsulin = 6.25, offeredCarbs = 60, recordOnly = false
+            )
+        )
+        val acks = captureAcks(clientId)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}wizard_prepare_$clientId"
+
+        sut.onSettingsDocChanged(identifier, wrap(envelope(clientId, secret, message = wizardPrepareMessage(), counter = 5L, wantsAck = true)))
+
+        val preview = Json.decodeFromString<BolusPreview>(acks.last().payload!!)
+        assertThat(preview.bolusId).isEqualTo(78L)
+        assertThat(listOf(preview.offeredInsulin, preview.requestedInsulin, preview.offeredCarbs, preview.recordOnly)).containsExactly(6.0, 6.25, 60, false).inOrder()
+    }
+
+    @Test
+    fun batchPrepareCarriesKusiDisplayFields() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        whenever(masterActionExecutor.prepareBatch(any(), anyOrNull())).thenReturn(
+            MasterActionExecutor.PrepareResult.Preview(
+                insulin = 25.0, carbs = 0, bolusId = 100L, lines = listOf(ConfirmationLine(ConfirmationRole.BOLUS, "Bolus: 25.00 U")),
+                offeredInsulin = 25.0, requestedInsulin = 25.0, offeredCarbs = 0, recordOnly = true
+            )
+        )
+        val acks = captureAcks(clientId)
+        val identifier = "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}batch_prepare_$clientId"
+
+        sut.onSettingsDocChanged(
+            identifier,
+            wrap(envelope(clientId, secret, message = ClientControlMessage.BatchPrepare(listOf(BatchActionDto(type = BatchActionDto.TYPE_BOLUS, insulin = 25.0))), counter = 5L, wantsAck = true))
+        )
+
+        val preview = Json.decodeFromString<BolusPreview>(acks.last().payload!!)
+        assertThat(preview.bolusId).isEqualTo(100L)
+        assertThat(listOf(preview.offeredInsulin, preview.requestedInsulin, preview.offeredCarbs, preview.recordOnly)).containsExactly(25.0, 25.0, 0, true).inOrder()
+    }
+
+    /** A Preview without the fields (a TT-only batch, an older code path) sends the payload it sent before: no new keys. */
+    @Test
+    fun wizardAndBatchPrepareWithoutKusiFieldsSendTheOldPayload() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        val plain = MasterActionExecutor.PrepareResult.Preview(insulin = 0.0, carbs = 0, bolusId = 101L, lines = listOf(ConfirmationLine(ConfirmationRole.TEMP_TARGET, "Target")))
+        whenever(masterActionExecutor.prepareWizard(any(), anyOrNull())).thenReturn(plain)
+        whenever(masterActionExecutor.prepareBatch(any(), anyOrNull())).thenReturn(plain)
+        val acks = captureAcks(clientId)
+
+        sut.onSettingsDocChanged(
+            "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}wizard_prepare_$clientId",
+            wrap(envelope(clientId, secret, message = wizardPrepareMessage(), counter = 5L, wantsAck = true))
+        )
+        val wizardPayload = acks.last().payload!!
+        sut.onSettingsDocChanged(
+            "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}batch_prepare_$clientId",
+            wrap(envelope(clientId, secret, message = ClientControlMessage.BatchPrepare(listOf(BatchActionDto(type = BatchActionDto.TYPE_BOLUS, insulin = 1.0))), counter = 6L, wantsAck = true))
+        )
+        val batchPayload = acks.last().payload!!
+
+        val golden = """{"bolusId":101,"lines":[{"role":"TEMP_TARGET","text":"Target"}]}"""
+        assertThat(wizardPayload).isEqualTo(golden)
+        assertThat(batchPayload).isEqualTo(golden)
+    }
+
+    /** The quick wizard site is not touched: its payload never carries the fields, even if a Preview had them. */
+    @Test
+    fun quickWizardPrepareDoesNotCarryKusiDisplayFields() = runTest {
+        val (clientId, secret) = pair()
+        authorizedRepository.markActive(clientId, counterReceived = 1L, now = now - 5_000L)
+        whenever(masterActionExecutor.prepareQuickWizard(any(), anyOrNull())).thenReturn(
+            MasterActionExecutor.PrepareResult.Preview(
+                insulin = 2.0, carbs = 20, bolusId = 43L, lines = listOf(ConfirmationLine(ConfirmationRole.BOLUS, "2 U")),
+                offeredInsulin = 2.0, requestedInsulin = 2.0, offeredCarbs = 20, recordOnly = false
+            )
+        )
+        val acks = captureAcks(clientId)
+
+        sut.onSettingsDocChanged(
+            "${ClientControlPublisher.IDENTIFIER_CMD_PREFIX}bolus_prepare_$clientId",
+            wrap(envelope(clientId, secret, message = ClientControlMessage.BolusPrepare("guid-1"), counter = 5L, wantsAck = true))
+        )
+
+        val payload = acks.last().payload!!
+        kusiKeys.forEach { assertThat(payload).doesNotContain(it) }
+    }
+
     @Test
     fun wsPushSkipsOfferDocs() = runTest {
         val identifier = "${ClientControlPublisher.IDENTIFIER_OFFER_PREFIX}any-client-id"

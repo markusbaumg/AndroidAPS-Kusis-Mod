@@ -59,13 +59,17 @@ jobs:
           # and pump sync (implementation), storage (database, shared:impl), Nightscout SDK. The
           # jvmTest tasks also compile commonMain for the jvm target, which fails on a java.* or
           # Android import there (the Android build alone compiles it quietly). The test app
-          # interlocks (kusi/testapp) run in a step of their own below.
+          # interlocks (kusi/testapp) run in a step of their own below. kusi:confirmcore holds the
+          # watch confirm warnings shared with Calm home (moved from :wear with their test);
+          # kusi:calmhome holds Calm home and its insulin flow (rules, state machine, Robolectric UI).
           - shard: kusi-loop
             name: kusi modules, aps, loop core
             tasks: >-
               :kusi:safety:testDebugUnitTest
               :kusi:widgets:testDebugUnitTest
               :kusi:replay:testAndroidHostTest
+              :kusi:confirmcore:jvmTest
+              :kusi:calmhome:testDebugUnitTest
               :kusi:whatif:test
               :kusi:whatif:privacyCheck
               :plugins:aps:testAndroidHostTest

@@ -54,6 +54,7 @@ always show a decimal comma. The watch shows numbers as the phone formats them: 
 | [`tools/b_watch.py`](tools/b_watch.py) | Watch faces, always-on, language, bolus flow, guards, confirm screen, concept to final |
 | [`tools/calm_home_images.py`](tools/calm_home_images.py) | Calm home, from the renders of its real screens: the four designs (`calm-home-designs.webp`), the light rule and the "Carbs needed" OK (`calm-home-lit.webp`), the states that are never hidden (`calm-home-safety.webp`), and night, light and German at font size 1.3 (`calm-home-variants.webp`) |
 | [`tools/c_process.py`](tools/c_process.py) | The design-process figures: process, personas, judge scores |
+| [`tools/d_insulin.py`](tools/d_insulin.py) | The phone's Insulin flow (`phone-insulin-*.webp`) from the Calm home renders; with `--renders` also the review set in `docs/kusi/insulin-flow/renders` |
 | [`tools/z_hero.py`](tools/z_hero.py) | The hero at the top of the README (`hero.webp`): Calm home (Halo), the home widget on a home screen and the three watch faces, all at S1, 14:27 |
 | [`tools/ux_page_images.py`](tools/ux_page_images.py) | The four Calm home pictures of the [UI/UX page](../UX_IMPROVEMENTS.md), from `CalmShipRenderTest` renders in the default design, Family: the sheets behind the buttons (`ux-calm-home-sheets.webp`), states in words (`ux-calm-home-words.webp`), the views one level away (`ux-calm-home-views.webp`) and the safety guards (`ux-safety-guards.webp`) |
 
@@ -75,6 +76,10 @@ The render code is test-only and is skipped unless its output variable is set, s
 - [`CalmShipRenderTest`](../../../kusi/calmhome/src/test/kotlin/app/aaps/kusi/calmhome/ui/CalmShipRenderTest.kt):
   Calm home's states and sheets (Insulin, Target, More, Glance, loop status, legend) in the default design, with the
   same clip check, written only with `-Pkusi.calmhome.renderDir`. The UI/UX page's Calm home pictures come from it.
+- [`InsulinFlowRenderTest`](../../../kusi/calmhome/src/test/kotlin/app/aaps/kusi/calmhome/ui/insulin/InsulinFlowRenderTest.kt):
+  every screen of the phone's Insulin flow inside Calm home, in four sets (English 776 dp, German 745 dp at font 1,3,
+  light, night). Its story is its own: profile "Generic ABC", glucose 7,4 ↗ at 14:32, 1,25 U active, max bolus 6,00 U
+  (see [its index](../insulin-flow/renders/INDEX.md)).
 
 ## Re-running them
 
@@ -94,6 +99,9 @@ python3 -I docs/kusi/showcase/tools/a_widgets.py $RAW/A docs/kusi/img
 python3 -I docs/kusi/showcase/tools/b_watch.py $RAW/B docs/kusi/img
 python3 -I docs/kusi/showcase/tools/c_process.py $RAW/C docs/kusi/img
 python3 -I docs/kusi/showcase/tools/z_hero.py $RAW docs/kusi/img
+
+./gradlew :kusi:calmhome:testDebugUnitTest --tests '*InsulinFlowRenderTest' -Pkusi.calmhome.renderDir=$RAW/D
+python3 -I docs/kusi/showcase/tools/d_insulin.py $RAW/D docs/kusi/img --renders docs/kusi/insulin-flow/renders
 ```
 
 The hero needs `$RAW/H/calm_halo_s1_en.png`, `$RAW/A/home_en_S1_406x207_dusk.png` and

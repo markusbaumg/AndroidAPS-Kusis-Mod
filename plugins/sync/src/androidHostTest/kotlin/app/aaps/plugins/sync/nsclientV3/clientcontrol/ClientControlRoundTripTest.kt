@@ -1,5 +1,7 @@
 package app.aaps.plugins.sync.nsclientV3.clientcontrol
 
+import app.aaps.core.data.ui.ConfirmationLine
+import app.aaps.core.data.ui.ConfirmationRole
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
 import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
 import app.aaps.core.interfaces.clientcontrol.FailureReason
@@ -22,7 +24,9 @@ import app.aaps.core.nssdk.interfaces.NSAndroidClient
 import app.aaps.core.nssdk.localmodel.clientcontrol.AckEnvelope
 import app.aaps.core.nssdk.localmodel.clientcontrol.AckPhase
 import app.aaps.core.nssdk.localmodel.clientcontrol.AckStatus
+import app.aaps.core.nssdk.localmodel.clientcontrol.BolusPreview
 import app.aaps.core.nssdk.localmodel.clientcontrol.ClientControlMessage
+import app.aaps.core.nssdk.localmodel.clientcontrol.ConfirmationLineDto
 import app.aaps.core.nssdk.localmodel.clientcontrol.MasterPairing
 import app.aaps.core.nssdk.localmodel.clientcontrol.PongPayload
 import app.aaps.core.nssdk.localmodel.clientcontrol.ProgressEnvelope
@@ -243,6 +247,43 @@ internal class ClientControlRoundTripTest {
         runCurrent()
         job.join()
         assertThat(out).containsExactly(ActionProgress.Sending, ActionProgress.MasterExecuting, ActionProgress.Applied).inOrder()
+    }
+
+    // ---- KUSI: insulin flow. The display-only preview fields reach ActionProgress.Prepared ----
+
+    private suspend fun kotlinx.coroutines.test.TestScope.preparedFrom(payload: String): ActionProgress {
+        stubPublish(ClientControlSendResult.Success)
+        val out = mutableListOf<ActionProgress>()
+        val job = launch { sut.dispatch(cmd).collect { out += it } }
+        runCurrent()
+        sut.onAckDoc(ackDoc(AckPhase.Done, AckStatus.Ok, payload = payload))
+        runCurrent()
+        job.join()
+        return out.last()
+    }
+
+    @Test
+    fun previewWithKusiFieldsGivesThemToPrepared() = runTest {
+        val preview = BolusPreview(
+            bolusId = 77L, lines = listOf(ConfirmationLineDto("BOLUS", "Bolus: 6.00 U")),
+            offeredInsulin = 6.0, requestedInsulin = 6.25, offeredCarbs = 60, recordOnly = false
+        )
+        val prepared = preparedFrom(json.encodeToString(BolusPreview.serializer(), preview))
+        assertThat(prepared).isEqualTo(
+            ActionProgress.Prepared(
+                77L, listOf(ConfirmationLine(ConfirmationRole.BOLUS, "Bolus: 6.00 U")),
+                offeredInsulin = 6.0, requestedInsulin = 6.25, offeredCarbs = 60, recordOnly = false
+            )
+        )
+    }
+
+    /** An older master sends no such fields: the Prepared is what it was before, the new fields null. */
+    @Test
+    fun previewFromAnOlderMasterGivesNulls() = runTest {
+        val prepared = preparedFrom("""{"bolusId":78,"lines":[{"role":"BOLUS","text":"Bolus: 1.00 U"}],"advisorApplies":true}""")
+        assertThat(prepared).isEqualTo(
+            ActionProgress.Prepared(78L, listOf(ConfirmationLine(ConfirmationRole.BOLUS, "Bolus: 1.00 U")), advisorApplies = true)
+        )
     }
 
     @Test

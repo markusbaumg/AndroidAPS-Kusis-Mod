@@ -794,6 +794,8 @@ class ClientControlReceiver(
                     advisorApplies = result.advisorApplies,
                     advisorLines = result.advisorLines.map { ConfirmationLineDto(it.role.name, it.text) },
                     wizardDetail = result.wizardDetail?.toDto(),
+                    // KUSI: insulin flow. A copy of the display-only fields (see PrepareResult.Preview).
+                    offeredInsulin = result.offeredInsulin, requestedInsulin = result.requestedInsulin, offeredCarbs = result.offeredCarbs, recordOnly = result.recordOnly,
                 )
                 nsClientRepository.addLog("◄ CLIENTCTL", "wizard.prepare from ${entry.name}: ${result.insulin}U ${result.carbs}g" + if (result.advisorApplies) " advisor" else "")
                 AckOutcome(AckStatus.Ok, null, json.encodeToString(BolusPreview.serializer(), preview))
@@ -825,7 +827,9 @@ class ClientControlReceiver(
                     bolusId = result.bolusId,
                     lines = result.lines.map { ConfirmationLineDto(it.role.name, it.text) },
                     advisorApplies = false,
-                    advisorLines = emptyList()
+                    advisorLines = emptyList(),
+                    // KUSI: insulin flow. A copy of the display-only fields (see PrepareResult.Preview).
+                    offeredInsulin = result.offeredInsulin, requestedInsulin = result.requestedInsulin, offeredCarbs = result.offeredCarbs, recordOnly = result.recordOnly
                 )
                 nsClientRepository.addLog("◄ CLIENTCTL", "batch.prepare from ${entry.name}: ${actions.size} action(s)")
                 AckOutcome(AckStatus.Ok, null, json.encodeToString(BolusPreview.serializer(), preview))

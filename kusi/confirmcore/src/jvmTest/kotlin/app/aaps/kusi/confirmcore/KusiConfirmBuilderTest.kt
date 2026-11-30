@@ -1,4 +1,4 @@
-package app.aaps.wear.kusi.confirm
+package app.aaps.kusi.confirmcore
 
 import app.aaps.core.interfaces.rx.weardata.KusiConfirmInputs
 import com.google.common.truth.Truth.assertThat

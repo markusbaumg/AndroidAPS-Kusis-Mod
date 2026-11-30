@@ -207,6 +207,15 @@ interface MasterActionExecutor {
             val advisorApplies: Boolean = false,
             val advisorLines: List<ConfirmationLine> = emptyList(),
             val wizardDetail: EventData.WizardDetail? = null,
+            // KUSI: insulin flow. Display only, set by prepareWizard / prepareBatch from values they already computed
+            // (null = not stated: a scene, a quick wizard, a batch without a bolus). [offeredInsulin] is the dose of the
+            // BOLUS line, the one confirm gives (wizard: after the constraints; batch: the capped dose, or as typed for a
+            // record-only); [requestedInsulin] the dose before a cap; [offeredCarbs] the carbs parked; [recordOnly] true
+            // when nothing goes to the pump. [insulin] keeps its own meaning (wizard: before the cap; batch: capped).
+            val offeredInsulin: Double? = null,
+            val requestedInsulin: Double? = null,
+            val offeredCarbs: Int? = null,
+            val recordOnly: Boolean? = null,
         ) : PrepareResult
 
         data class Error(val message: String) : PrepareResult

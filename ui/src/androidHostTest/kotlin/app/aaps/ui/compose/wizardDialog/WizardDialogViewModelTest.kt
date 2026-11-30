@@ -2,12 +2,17 @@ package app.aaps.ui.compose.wizardDialog
 
 import androidx.lifecycle.SavedStateHandle
 import app.aaps.core.data.model.BolusWizardData
+import app.aaps.core.data.model.CarbsType
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.automation.Automation
+import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.bolus.WizardExecutor
+import app.aaps.core.interfaces.clientcontrol.ActionProgress
+import app.aaps.core.interfaces.clientcontrol.FailureReason
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -24,12 +29,14 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventAutosensCalculationFinished
+import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.runningMode.RunningModeGuard
 import app.aaps.core.objects.wizard.BolusWizard
 import com.google.common.truth.Truth.assertThat
@@ -55,8 +62,12 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -364,5 +375,100 @@ internal class WizardDialogViewModelTest {
         /** Positions of `useAlarm` and `notes` in the parameters of `BolusWizard.doCalc`. */
         const val USE_ALARM = 15
         const val NOTES = 16
+    }
+    // ---- KUSI: insulin flow (H8). deliverManualWizard split into wizardInputs / prepare / commit / discard ----
+
+    /** The WizardInputs mapping exactly as deliverManualWizard had it inline before the split (copied verbatim). */
+    private fun legacyInputs(state: WizardDialogUiState): MasterActionExecutor.WizardInputs {
+        val effectiveCarbs = state.carbsType.carbsNow(state.carbs)
+        // null → recompute on the master's active profile (index 0 = "Active"); else the selected stored profile by name.
+        val profileName = if (state.selectedProfileIndex == 0) null else state.profileNames.getOrNull(state.selectedProfileIndex)
+        return MasterActionExecutor.WizardInputs(
+            bg = state.bg, carbs = effectiveCarbs, percentage = state.percentage, directCorrection = state.directCorrection,
+            carbTime = state.carbTime, useBg = state.useBg, useCob = state.useCOB, useIob = state.useIOB,
+            useTt = state.useTT, useTrend = state.useTrend, alarm = state.alarmChecked, notes = state.notes,
+            eCarbsGrams = state.eCarbs, eCarbsDelayMinutes = state.eCarbsDelayMinutes + state.carbTime, eCarbsDurationHours = state.eCarbsDurationHours,
+            profileName = profileName
+        )
+    }
+
+    @Test
+    fun `wizardInputs maps every state as deliverManualWizard did before`() {
+        var n = 0
+        for (type in CarbsType.entries) for (profileIndex in 0..2) for (flags in 0 until 64) {
+            val state = WizardDialogUiState(
+                bg = 5.4 + flags / 10.0, carbs = 55 + flags, carbsType = type, percentage = 70 + flags, directCorrection = (flags % 5) * 0.1 - 0.2,
+                carbTime = (flags % 7) * 5 - 15, notes = "note $flags", selectedProfileIndex = profileIndex, profileNames = listOf("Active", "Generic ABC"),
+                useBg = flags and 1 != 0, useTT = flags and 2 != 0, useTrend = flags and 4 != 0, useIOB = flags and 8 != 0, useCOB = flags and 16 != 0,
+                alarmChecked = flags and 32 != 0,
+                eCarbs = type.eCarbs(55 + flags), eCarbsDelayMinutes = type.eCarbsDelayMinutes, eCarbsDurationHours = type.eCarbsDurationHours
+            )
+            assertThat(sut.wizardInputs(state)).isEqualTo(legacyInputs(state))
+            n++
+        }
+        assertThat(n).isEqualTo(3 * 3 * 64)
+        // The default is the dialog's own state.
+        assertThat(sut.wizardInputs()).isEqualTo(legacyInputs(sut.uiState.value))
+    }
+
+    @Test
+    fun `deliverManualWizard prepares the inputs of the dialog state, as before`() = runTest(mainDispatcher.scheduler) {
+        advanceUntilIdle()
+        whenever(rh.gs(any<TextRef>())).thenReturn("Deliver bolus")
+        wizardExecutor.stub { onBlocking { prepare(any(), any()) } doReturn ActionProgress.Applied }
+        sut.updateCarbs(42)
+        sut.updateCarbsType(CarbsType.PIZZA)
+        sut.updateNotes("lunch")
+        sut.toggleAlarm(true)
+        val expected = legacyInputs(sut.uiState.value)
+
+        sut.deliverManualWizard()
+        advanceUntilIdle()
+
+        verify(wizardExecutor).prepare(WizardExecutor.WizardSource.Manual(expected), "Deliver bolus")
+    }
+
+    private val detail = EventData.WizardDetail(
+        totalInsulin = 2.0, carbs = 20, insulinFromBG = 0.0, insulinFromTrend = 0.0, insulinFromCOB = 0.0, insulinFromCarbs = 2.0,
+        insulinFromBolusIOB = 0.0, insulinFromBasalIOB = 0.0, includeBolusIOB = true, includeBasalIOB = true, percentageCorrection = 100, cob = 0.0,
+        tempTargetLabel = null, ic = 10.0, sens = 45.0
+    )
+
+    @Test
+    fun `commitManualWizard commits once and clears this phone's reminders after a delivery`() = runTest(mainDispatcher.scheduler) {
+        wizardExecutor.stub { onBlocking { commit(eq(5L), eq(false), eq(Sources.WizardDialog), eq("l"), any()) } doReturn ActionProgress.Applied }
+
+        assertThat(sut.commitManualWizard(ActionProgress.Prepared(5L, wizardDetail = detail), asAdvisor = false, label = "l")).isEqualTo(ActionProgress.Applied)
+
+        verify(wizardExecutor, times(1)).commit(eq(5L), eq(false), eq(Sources.WizardDialog), eq("l"), any())
+        verify(automation).removeAutomationEventBolusReminder()
+        verify(automation).removeAutomationEventEatReminder()
+    }
+
+    @Test
+    fun `commitManualWizard as advisor keeps the eat reminder`() = runTest(mainDispatcher.scheduler) {
+        wizardExecutor.stub { onBlocking { commit(eq(6L), eq(true), eq(Sources.WizardDialog), eq("l"), any()) } doReturn ActionProgress.Applied }
+
+        sut.commitManualWizard(ActionProgress.Prepared(6L, wizardDetail = detail), asAdvisor = true, label = "l")
+
+        verify(automation).removeAutomationEventBolusReminder()
+        verify(automation, never()).removeAutomationEventEatReminder()
+    }
+
+    @Test
+    fun `commitManualWizard leaves the reminders when nothing was delivered`() = runTest(mainDispatcher.scheduler) {
+        val rejected = ActionProgress.Rejected(FailureReason.ExecutionFailed, "pump")
+        wizardExecutor.stub { onBlocking { commit(any(), any(), any(), any(), any()) } doReturn rejected }
+
+        assertThat(sut.commitManualWizard(ActionProgress.Prepared(7L, wizardDetail = detail), asAdvisor = false, label = "l")).isEqualTo(rejected)
+
+        verify(automation, never()).removeAutomationEventBolusReminder()
+        verify(automation, never()).removeAutomationEventEatReminder()
+    }
+
+    @Test
+    fun `discardManualWizard drops the parked dose`() {
+        sut.discardManualWizard(9L)
+        verify(wizardExecutor).discard(9L)
     }
 }

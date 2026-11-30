@@ -22,6 +22,13 @@ data class BolusPreview(
     val advisorApplies: Boolean = false,
     val advisorLines: List<ConfirmationLineDto> = emptyList(),
     val wizardDetail: WizardDetailDto? = null,
+    // KUSI: insulin flow. Display only, the master's PrepareResult.Preview fields of the same name, at the end and
+    // null by default: a null field is not encoded, so a preview without them is the same JSON as before; an older
+    // client ignores them (ignoreUnknownKeys), and a newer client reads null from an older master.
+    val offeredInsulin: Double? = null,
+    val requestedInsulin: Double? = null,
+    val offeredCarbs: Int? = null,
+    val recordOnly: Boolean? = null,
 )
 
 /** Wire mirror of [app.aaps.core.interfaces.rx.weardata.EventData.WizardDetail] (same module-boundary pattern as [ConfirmationLineDto]). */
