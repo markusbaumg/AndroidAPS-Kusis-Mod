@@ -3,6 +3,7 @@ package app.aaps.kusi.whatif.cli
 import app.aaps.kusi.whatif.BuildInfo
 import app.aaps.kusi.whatif.control.Column
 import app.aaps.kusi.whatif.control.Compare
+import app.aaps.kusi.whatif.control.Neighbours
 import app.aaps.kusi.whatif.control.TtBoundaries
 import app.aaps.kusi.whatif.control.Verdict
 import app.aaps.kusi.whatif.engine.WhatIfEngine
@@ -311,15 +312,23 @@ class Commands(private val args: Args, private val out: PrintStream, private val
             out.println(WireInput.encode(input))
             return ExitCode.OK
         }
-        showLoop(input, vf, source.tempTargetBoundaries(window))
+        // the loops around it, for the race confirmation (RaceClassifier.confirm)
+        var next: LoopInput? = null
+        var profileTarget: Double? = null
+        source.forEach(TimeRange(input.timestamp - Pipeline.LOOKBACK_MS, input.timestamp + Pipeline.LOOKAHEAD_MS)) {
+            val l = (it as? SourceItem.Loop)?.input ?: return@forEach
+            if (l.timestamp < input.timestamp && l.tempTarget == null) profileTarget = l.profile.target_bg
+            if (l.timestamp > input.timestamp && next == null) next = l
+        }
+        showLoop(input, Neighbours(next, profileTarget), vf, source.tempTargetBoundaries(window))
         return ExitCode.OK
     }
 
     private fun local(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
-    private fun showLoop(input: LoopInput, vf: VariantFile?, tt: TtBoundaries) {
+    private fun showLoop(input: LoopInput, around: Neighbours, vf: VariantFile?, tt: TtBoundaries) {
         val pipeline = Pipeline(zone, vf, 1, tt)
-        val d = pipeline.detail(input, WhatIfEngine())
+        val d = pipeline.detail(input, WhatIfEngine(), around)
         val r = d.record
         out.println("loop ${local(input.timestamp)} ($zone), export ${input.key.sourceId} row ${input.rowId}, ${input.build.kind} ${input.build.label}")
         out.println("status ${r.status}" + (r.firstDiff?.let { ", first difference $it" } ?: "") + (r.evidence?.let { ", evidence: $it" } ?: "") +
@@ -359,6 +368,7 @@ class Commands(private val args: Args, private val out: PrintStream, private val
         line("loop power level", ph?.loop, rp?.loop, cols[Column.LOOP_LEVEL])
         line("SMB ratio", ph?.smbRatio, rp?.smbRatio?.let { Compare.r2(it) }, cols[Column.SMB_RATIO])
         line("carbsReq", input.phone?.carbsReq, d.replay?.rt?.carbsReq, cols[Column.CARBS_REQ])
+        line("carbsReqWithin", input.phone?.carbsReqWithin, d.replay?.rt?.carbsReqWithin, cols[Column.CARBS_REQ_WITHIN])
         val phoneRt = input.phone
         val replayRt = d.replay?.rt
         if (phoneRt != null && replayRt != null) {

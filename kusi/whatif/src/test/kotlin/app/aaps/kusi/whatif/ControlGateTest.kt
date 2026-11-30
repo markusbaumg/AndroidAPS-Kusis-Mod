@@ -1,16 +1,23 @@
 package app.aaps.kusi.whatif
 
 import app.aaps.kusi.whatif.control.Column
+import app.aaps.kusi.whatif.control.Compare
 import app.aaps.kusi.whatif.control.EraGate
 import app.aaps.kusi.whatif.control.GateSummary
+import app.aaps.kusi.whatif.control.Neighbours
 import app.aaps.kusi.whatif.control.RaceClassifier
 import app.aaps.kusi.whatif.control.RowStatus
 import app.aaps.kusi.whatif.control.TtBoundaries
 import app.aaps.kusi.whatif.control.Verdict
+import app.aaps.kusi.whatif.engine.PrestepView
+import app.aaps.kusi.whatif.engine.Settings
 import app.aaps.kusi.whatif.engine.WhatIfEngine
 import app.aaps.kusi.whatif.input.BuildEra
 import app.aaps.kusi.whatif.input.EraKind
+import app.aaps.kusi.whatif.input.ListSource
 import app.aaps.kusi.whatif.input.LoopInput
+import app.aaps.kusi.whatif.input.SourceItem
+import app.aaps.kusi.whatif.input.TimeRange
 import app.aaps.kusi.whatif.pipeline.Pipeline
 import app.aaps.kusi.whatif.report.LoopRecord
 import java.time.ZoneId
@@ -69,6 +76,11 @@ class ControlGateTest {
         assertEquals(setOf(Column.VARIABLE_SENS, Column.LOOP_LEVEL), g.gated().keys)
         assertEquals(100L, g.gatedOk)
         assertTrue(g.headline().contains("pre-step gate: PASS"), g.headline())
+        // a printed factor alone is info: the row stays pre-step OK, and the count shows
+        repeat(3) { g.add(rec(RowStatus.NOT_COMPARABLE, EraKind.CROSS_VERSION, mapOf(Column.VARIABLE_SENS to true, Column.LOOP_LEVEL to true, Column.PRINTED_FACTORS to false))) }
+        assertEquals(Verdict.PASS, g.verdict)
+        assertEquals(3L, g.printedFactorsOnly)
+        assertTrue(g.format().contains("printed factors (3.4): 3 pre-step OK rows differ only there (info, not gated)"), g.format())
     }
 
     @Test
@@ -120,8 +132,9 @@ class ControlGateTest {
         val changed = preStepChanged(input)
         val inside = TtBoundaries(listOf(input.timestamp + RaceClassifier.AFTER_LOOP_MS), emptyList())
         val r = Pipeline(zone, tt = inside).detail(changed, WhatIfEngine()).record
+        // the last loop of the data: no next loop to confirm it, so it keeps the evidence class, marked
         assertEquals(RowStatus.RACE_TT, r.status)
-        assertTrue(r.evidence!!.startsWith("temp target starts +10 s"), r.evidence)
+        assertEquals("temp target start +10 s from the loop; ${RaceClassifier.NOT_CONFIRMED}", r.evidence)
         // just outside the window: no evidence
         val outside = TtBoundaries(emptyList(), listOf(input.glucoseStatus.date - RaceClassifier.BEFORE_GS_MS - 1))
         assertEquals(RowStatus.ENGINE, Pipeline(zone, tt = outside).detail(changed, WhatIfEngine()).record.status)
@@ -136,6 +149,120 @@ class ControlGateTest {
         assertEquals(RowStatus.ENGINE, r.status)
         assertEquals("units", r.firstDiff)
         assertEquals(RaceClassifier.PRE_STEP_EQUAL, r.evidence)
+    }
+
+    // ---- race confirmation: a replay with the next loop's state must reproduce the phone ----
+
+    private val ttLoop: LoopInput by lazy { Fixtures.replayInputs.first { it.tempTarget != null && it.profile.high_temptarget_raises_sensitivity && it.profile.target_bg > 100.0 } }
+
+    /** The loop as the phone stored it when autoISF() read [view] instead of the stored state. */
+    private fun raced(i: LoopInput, view: PrestepView): LoopInput {
+        val r = WhatIfEngine().run(i, Settings.baseline(i), view)
+        return i.copy(phone = r.rt, profile = i.profile.copy(variable_sens = r.variableSens))
+    }
+
+    private fun later(i: LoopInput) = i.copy(key = i.key.copy(timestamp = i.timestamp + 300_000L), timestamp = i.timestamp + 300_000L, currentTime = i.currentTime + 300_000L)
+
+    /**
+     * The temp target ended between invoke() and autoISF(): the stored loop still has it, the phone's pre-step did not
+     * see it, and the next loop (decided on its own stored state) has none, at the profile target.
+     */
+    private fun ttEnded(): Triple<LoopInput, LoopInput, TtBoundaries> {
+        val profileTarget = 100.0
+        val stored = ttLoop
+        val after = later(stored).copy(tempTarget = null, profile = stored.profile.copy(temptargetSet = false, target_bg = profileTarget, min_bg = profileTarget, max_bg = profileTarget))
+        val next = raced(after, PrestepView(after.glucoseStatus, null, profileTarget))
+        return Triple(raced(stored, PrestepView(stored.glucoseStatus, null, profileTarget)), next, TtBoundaries(emptyList(), listOf(stored.timestamp - 10_000L)))
+    }
+
+    @Test
+    fun aRaceIsConfirmedByTheNextLoopsTempTarget() {
+        val (row, next, tt) = ttEnded()
+        assertTrue(RaceClassifier.preStepDiffers(Compare.row(row, WhatIfEngine().run(row))), "the race must change the pre-step")
+        val r = Pipeline(zone, tt = tt).detail(row, WhatIfEngine(), Neighbours(next, null)).record
+        assertEquals(RowStatus.RACE_TT, r.status)
+        assertEquals("temp target ended: replay with that state reproduces the phone (evidence: temp target end -10 s from the loop)", r.evidence)
+        // the same through run(): the next loop comes from the source, with one thread and with four
+        for (threads in listOf(1, 4)) {
+            val records = Pipeline(zone, threads = threads, tt = tt).run(ListSource(listOf(SourceItem.Loop(row), SourceItem.Loop(next))), TimeRange()).records
+            assertEquals(listOf(RowStatus.RACE_TT, RowStatus.OK), records.map { it.status }, "threads $threads")
+        }
+        // --to before the next loop: the lookahead still reads it
+        val to = Pipeline(zone, tt = tt).run(ListSource(listOf(SourceItem.Loop(row), SourceItem.Loop(next))), TimeRange(to = row.timestamp)).records
+        assertEquals(listOf(RowStatus.RACE_TT), to.map { it.status })
+        assertTrue(to.single().evidence!!.startsWith("temp target ended"), to.single().evidence)
+    }
+
+    @Test
+    fun aRaceIsConfirmedByTheNextLoopsGlucoseStatus() {
+        val other = Fixtures.replayInputs.first { it !== input && it.tempTarget == null && it.glucoseStatus.bgAcceleration != input.glucoseStatus.bgAcceleration }
+        val gs = other.glucoseStatus.copy(date = input.glucoseStatus.date + 60_000L)
+        val row = raced(input, PrestepView(gs, null, input.profile.target_bg))
+        val next = later(input).copy(glucoseStatus = gs)
+        val r = Pipeline(zone).detail(row, WhatIfEngine(), Neighbours(next, null)).record
+        assertEquals(RowStatus.RACE_GS, r.status, r.evidence)
+        assertTrue(r.evidence!!.startsWith("new glucose reading: replay with that state reproduces the phone (evidence: printed '"), r.evidence)
+    }
+
+    /**
+     * An automation chains temp targets: the stored one ends at the loop and the next one is written a second later, so
+     * autoISF() saw none, though the loops before and after both have one. The profile target comes from the last
+     * earlier loop without a temp target.
+     */
+    @Test
+    fun aTempTargetGapIsConfirmedWithTheLastProfileTarget() {
+        val (row, after, tt) = ttEnded()
+        val next = later(ttLoop)
+        val before = after.copy(key = after.key.copy(timestamp = row.timestamp - 3_600_000L), timestamp = row.timestamp - 3_600_000L, currentTime = row.currentTime - 3_600_000L)
+        val r = Pipeline(zone, tt = tt).detail(row, WhatIfEngine(), Neighbours(next, after.profile.target_bg)).record
+        assertEquals(RowStatus.RACE_TT, r.status)
+        assertTrue(r.evidence!!.startsWith("temp target ended: replay"), r.evidence)
+        // through run(): the earlier loop is read before --from as context only
+        val items = listOf(before, row, next).map { SourceItem.Loop(it) }
+        val records = Pipeline(zone, tt = tt).run(ListSource(items), TimeRange(from = row.timestamp)).records
+        assertEquals(listOf(RowStatus.RACE_TT, RowStatus.OK), records.map { it.status })
+    }
+
+    /** Evidence alone is not enough: when no other state reproduces the phone, the row is ENGINE. */
+    @Test
+    fun raceEvidenceThatNoOtherStateReproducesIsEngine() {
+        val (row, next, tt) = ttEnded()
+        val wrong = row.copy(profile = row.profile.copy(variable_sens = row.profile.variable_sens + 5.0))
+        val r = Pipeline(zone, tt = tt).detail(wrong, WhatIfEngine(), Neighbours(next, null)).record
+        assertEquals(RowStatus.ENGINE, r.status)
+        assertEquals("temp target end -10 s from the loop, but ${RaceClassifier.NOT_REPRODUCED}", r.evidence)
+        // a loop without a temp target or printed target, whose next loop is in the same state, has no alternative at all
+        assertTrue(RaceClassifier.alternatives(input, WhatIfEngine().run(input), Neighbours(later(input), null)).isEmpty())
+        val changed = preStepChanged(input)
+        val inside = TtBoundaries(listOf(input.timestamp), emptyList())
+        assertEquals(RowStatus.ENGINE, Pipeline(zone, tt = inside).detail(changed, WhatIfEngine(), Neighbours(later(input), null)).record.status)
+    }
+
+    @Test
+    fun alternativesAreTheOtherTempTargetStatesTheNextGlucoseStatusAndBoth() {
+        val (row, next, _) = ttEnded()
+        val base = WhatIfEngine().run(row)
+        val gs = next.glucoseStatus.copy(date = next.glucoseStatus.date + 300_000L)
+        val alts = RaceClassifier.alternatives(row, base, Neighbours(next.copy(glucoseStatus = gs), 100.0))
+        assertEquals(listOf("temp target ended", "new glucose reading", "temp target ended and new glucose reading"), alts.map { it.text })
+        assertEquals(listOf(RowStatus.RACE_TT, RowStatus.RACE_GS, RowStatus.RACE_TT), alts.map { it.status })
+        // ended: autoISF() reads no temp target and the next loop's profile target
+        assertEquals(null, alts[0].view.tempTargetMgdl)
+        assertEquals(100.0, alts[0].view.profileTargetMgdl, 0.0)
+        // the glucose status alone keeps the stored temp target
+        assertEquals(row.profile.target_bg, alts[1].view.tempTargetMgdl!!, 0.0)
+        // started: the other way round
+        val started = RaceClassifier.alternatives(next, WhatIfEngine().run(next), Neighbours(later(row), null)).single()
+        assertEquals("temp target started", started.text)
+        assertEquals(row.profile.target_bg, started.view.tempTargetMgdl!!, 0.0)
+    }
+
+    @Test
+    fun allBoundariesInTheWindowAreNamed() {
+        val tt = TtBoundaries(listOf(2_000L), listOf(2_000L, 1_000L))
+        assertEquals(listOf(1_000L to false, 2_000L to true, 2_000L to false), tt.allIn(0L, 5_000L))
+        assertEquals(listOf(2_000L to true, 2_000L to false), tt.allIn(2_000L, 2_000L))
+        assertTrue(tt.allIn(2_001L, 9_000L).isEmpty())
     }
 
     @Test

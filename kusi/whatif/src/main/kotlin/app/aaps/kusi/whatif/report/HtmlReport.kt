@@ -123,7 +123,7 @@ object HtmlReport {
                     else               -> " No variant result is shown (use --force to show them anyway)."
                 }
             ).append("</div>")
-        if (v == Verdict.WARN) sb.append("<div class=\"banner warn\">Control gate WARN: a few rows differ without race evidence (ENGINE) or the race rate is high. ENGINE rows are listed first.</div>")
+        if (v == Verdict.WARN) sb.append("<div class=\"banner warn\">Control gate WARN: a few rows differ without a confirmed race (ENGINE) or the race rate is high. ENGINE rows are listed first.</div>")
         for (g in c.gate.eras.values) eraBlock(sb, g)
         val engineRows = c.records.filter { it.status == RowStatus.ENGINE }
         if (engineRows.isNotEmpty()) {
@@ -166,6 +166,8 @@ object HtmlReport {
         }
         sb.append("</tbody></table></div></div>")
         if (g.race > 0) sb.append("<p class=\"muted\">Agreement counts every row; the verdict leaves the ").append(n(g.race)).append(" RACE rows out (they have their own limit of 0.5 %).</p>")
+        if (g.printedFactorsOnly > 0) sb.append("<p class=\"muted\">").append(n(g.printedFactorsOnly))
+            .append(" pre-step OK rows differ only in a printed factor (info, not gated: 3.4 code may print a factor differently while variable_sens agrees).</p>")
         if (g.legacyPatched > 0) sb.append("<p class=\"muted\">").append(n(g.legacyPatched)).append(" rows needed the 3.4 legacy patch (runningDynamicIsf injected); half_basal_exercise_target converted in ").append(n(g.halfBasalPatched)).append(".</p>")
         sb.append("</div>")
     }

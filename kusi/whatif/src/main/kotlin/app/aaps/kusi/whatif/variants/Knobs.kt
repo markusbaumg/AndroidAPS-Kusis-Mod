@@ -10,7 +10,7 @@ import kotlin.reflect.KMutableProperty1
 
 /**
  * The knobs of v1 (DESIGN 5.3) and the settings v1 refuses (5.4, error E02). Classes A, B, C and D are all
- * listed here; dropping a class later is one filter in [all] (owner decision D4 is still open).
+ * listed here; dropping a class later is one filter in [all] (whether class D stays is still open).
  */
 object Knobs {
 

@@ -5,6 +5,13 @@
 *.db-wal
 *.db-shm
 *.tar
+*.tar.gz
+*.tgz
+*.zip
+*.gz
+# private variant files (phone values) put next to the module; the sample lives under src/
+/*.yaml
+/*.yml
 report*.html
 /reports/
 *.csv

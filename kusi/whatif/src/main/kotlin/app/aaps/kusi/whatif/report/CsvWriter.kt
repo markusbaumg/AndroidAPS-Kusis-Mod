@@ -32,7 +32,8 @@ class CsvWriter(private val sep: Char = ',', private val zone: ZoneId) {
                 d(p?.units, 4), d(q?.units, 4), d(p?.rate, 4), d(q?.rate, 4), i(p?.duration), i(q?.duration), d(p?.insulinReq, 4), d(q?.insulinReq, 4),
                 d(p?.eventualBG, 2), d(q?.eventualBG, 2), d(p?.variableSens, 3), d(q?.variableSens, 3), d(p?.sensitivityRatio, 4), d(q?.sensitivityRatio, 4),
                 d(p?.acce, 6), d(q?.acce, 6), d(p?.bgf, 6), d(q?.bgf, 6), d(p?.pp, 6), d(q?.pp, 6), d(p?.dura, 6), d(q?.dura, 6), d(p?.final, 6), d(q?.final, 6),
-                b(p?.smbOn), b(q?.smbOn), p?.loop ?: "", q?.loop ?: "", d(p?.smbRatio, 4), d(q?.smbRatio, 4), b(r.reasonEqual), b(r.consoleEqual)
+                b(p?.smbOn), b(q?.smbOn), p?.loop ?: "", q?.loop ?: "", d(p?.smbRatio, 4), d(q?.smbRatio, 4), b(r.reasonEqual), b(r.consoleEqual),
+                r.evidence ?: ""
             )
         }
     }
@@ -131,7 +132,8 @@ class CsvWriter(private val sep: Char = ',', private val zone: ZoneId) {
             "phone_smb", "replay_smb", "phone_rate", "replay_rate", "phone_dur", "replay_dur", "phone_insreq", "replay_insreq",
             "phone_evbg", "replay_evbg", "phone_vsens", "replay_vsens", "phone_sensratio", "replay_sensratio",
             "phone_acce", "replay_acce", "phone_bgf", "replay_bgf", "phone_pp", "replay_pp", "phone_dura", "replay_dura", "phone_final", "replay_final",
-            "phone_smbon", "replay_smbon", "phone_loop", "replay_loop", "phone_smbratio", "replay_smbratio", "reason_equal", "console_equal"
+            "phone_smbon", "replay_smbon", "phone_loop", "replay_loop", "phone_smbratio", "replay_smbratio", "reason_equal", "console_equal",
+            "evidence"
         )
 
         /** DESIGN 7.2, runs.csv: one line per loop x variant (baseline columns repeated). */

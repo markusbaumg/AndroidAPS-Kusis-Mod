@@ -11,7 +11,7 @@ the apps depends on it.
   against the real `invoke()` on every field.
 - **Inputs from the phone database.** Every loop is one `apsResults` row: glucose status, temp basal, IOB array,
   profile, autosens, meal data and the phone's result. Schema 32 (the AAPS 3.4 fork) and 36 (AAPS 4.0) are read;
-  3.4 rows get two small patches (DESIGN 3.2).
+  3.4 rows get two small patches (`runningDynamicIsf` added, `half_basal_exercise_target` converted from mmol/L).
 - **Control first.** Every loop is replayed unchanged and compared with what the phone decided. Only loops that
   pass enter the variant statistics, and a run whose control gate fails writes no variant results.
 - **Not in the apps.** A guard in `build.gradle.kts` fails every build in which another module depends on this
@@ -61,7 +61,7 @@ JDK 21 builds it; the launcher also runs on 25.
    20 s on a laptop.
 6. **One loop.** `whatif show <yyyy-MM-ddTHH:mm> --variants my.yaml` prints the loop nearest that local time
    (within 5 minutes): the inputs with their provenance, phone against replay per column, the reason and
-   consoleError differences, the race evidence and every variant. `--json` prints the loop's inputs as JSON.
+   consoleError differences, the race evidence with its confirmation and every variant. `--json` prints the loop's inputs as JSON.
 
 ## Commands
 
@@ -102,7 +102,7 @@ version: 1
 phone:                          # only for max_iob, max_basal and the two basal safety multipliers
   patient_type: adult           # child, teenage, adult, resistantadult, pregnant
   max_basal_setting: 2.5        # AAPS "Max U/h a temp basal can be set to" (openapsma_max_basal)
-  max_iob_setting: 5            # AAPS "Maximum total IOB OpenAPS can't go over" (openapsmb_max_iob)
+  max_iob_setting: 3            # AAPS "Maximum total IOB OpenAPS can't go over" (openapsmb_max_iob)
   temp_basal_step: 0.05         # the pump's temp basal step (Omnipod DASH 0.05 U/h); optional
 variants:
   night-max-x0.8:
@@ -192,24 +192,51 @@ Each loop gets one status:
 
 | Status | Meaning |
 |---|---|
-| OK | every gated column equal (4.0 rows: units, rate, duration, insulinReq, eventualBG, variable_sens, sensitivityRatio, carbsReq, the autoISF factors, iobTH, smbOn, loop power level, SMB ratio) |
+| OK | every gated column equal (4.0 rows: units, rate, duration, insulinReq, eventualBG, variable_sens, sensitivityRatio, carbsReq, carbsReqWithin, the autoISF factors, iobTH, smbOn, loop power level, SMB ratio) |
 | NOT_COMPARABLE | a 3.4 row (`CROSS_VERSION`) whose pre-step agrees (variable_sens, loop power level, SMB ratio); its decisions came from 3.4 code and are not compared. Counts as gated OK. |
-| RACE_TT | the pre-step differs, and a temp target started or ended between the glucose reading − 60 s and the loop + 10 s, or autoISF() printed another target than the stored one |
-| RACE_GS | the pre-step differs, and the lines autoISF() printed about the glucose status (parabola fit, extrapolation kind, low correlation, dura inputs; on 3.4 rows, which did not print the parabola fit, the printed acce_ISF) differ from the replay's for the stored status. A printed bg/pp/dura factor that differs on a 3.4 row is no race evidence (3.4 code can compute it differently): ENGINE |
-| ENGINE | differs with no race evidence, or only the decision differs while the pre-step agrees: a real failure, listed first in the report |
+| RACE_TT | the pre-step differs, there is race evidence, and a replay in which autoISF() sees another temp target state reproduces the phone (alone, or together with the next glucose status) |
+| RACE_GS | the pre-step differs, there is race evidence, and a replay in which autoISF() sees the next loop's glucose status reproduces the phone |
+| ENGINE | differs with no race evidence, with evidence that no other state reproduces, or only the decision differs while the pre-step agrees: a real failure, listed first in the report |
 | SKIPPED | not compared: decode error, non-finite input, time zone mismatch, conflicting exports |
 
 The two RACE classes exist because autoISF() on the phone re-reads the glucose status and the temp target a
 moment after `invoke()` stored its inputs. Such a race can only change what autoISF() computed (variable_sens
-and the AutoISF factors), so a row is RACE only when one of those differs. The verdict is per build era; the
-run takes the worst:
+and the AutoISF factors), so a row can be RACE only when one of those differs. It then needs two things:
+
+1. **Evidence** in the phone's own record: a temp target starts or ends between the glucose reading − 60 s
+   and the loop + 10 s; autoISF() printed a target other than the stored one; or the lines autoISF() printed
+   about the glucose status (parabola fit, extrapolation kind, low correlation, dura inputs; on 3.4 rows, which
+   did not print the parabola fit, the printed acce_ISF) differ from the replay's for the stored status. A
+   printed bg/pp/dura factor that differs on a 3.4 row is no evidence (3.4 code can compute it differently).
+2. **Confirmation** by replay: the loop runs again with the states autoISF() may have read instead: the next
+   loop's temp target state; no temp target at all (one ended, and an automation's next one was written only
+   after autoISF() read; the profile target comes from the next or the last earlier loop without a temp
+   target); the target autoISF() printed; the next loop's glucose status; then each temp target state together
+   with that glucose status. The first replay that passes every gated column names the class and the change
+   (`temp target ended`, `temp target started`, `temp target changed`, `new glucose reading`). If none does,
+   the row is ENGINE. The last loop of the data has no next loop; if no other state confirms it, it keeps its
+   evidence class with "not confirmed: no later loop". The pipeline reads one hour past `--to` and six hours
+   before `--from` for these neighbours.
+
+`control.csv` (`evidence`), the report and `show` give the evidence and the confirming state of every RACE row.
+The verdict is per build era; the run takes the worst:
 
 - **PASS**: ENGINE 0, every gated column ≥ 99.5 %, RACE ≤ 0.5 % of the rows, SKIPPED ≤ 0.1 %.
 - **WARN**: 0 < ENGINE ≤ 0.1 %, or RACE ≤ 1 %. Report with a yellow banner, exit 0.
 - **FAIL**: anything worse. `run` writes no variant results unless `--force`; exit 3.
 
 The tables show each column's agreement over every row; the verdict leaves the RACE rows out of that check,
-because they have their own limit.
+because they have their own limit. Info columns (reason, consoleError, consoleLog, predBGs, and on 3.4 rows the
+printed factors) are shown but never decide a status. On 3.4 rows, a printed factor can differ while
+variable_sens agrees (3.4 code printed some factors differently); such a row stays pre-step OK, and the console
+and report count these rows separately.
+
+**What the gate proves, and what it does not.** A few inputs are not stored as numbers and are read back from
+the phone's own result: the loop time (`currentTime`), `microBolusAllowed`, the flat-BG flag, the activity
+monitor line and the parabola-smoothing line (provenance `FROM_ECHO`, `show` lists them). In those fields
+(`timestamp`, `deliverAt`, the first consoleError line) phone and replay agree by construction; the gate shows
+that reading them back works, not that the tool would derive them on its own. Everything else is computed by the
+real code from the stored inputs.
 
 ## Reading the report
 
@@ -236,7 +263,8 @@ over the same loops give identical bytes, in any input order and with any `--thr
 
 - `control.csv`, one line per loop: `ts_utc, ts_local, export_id, row_id, era, build, status, first_diff,
   input_flags, bg, tt`, then phone/replay pairs of `smb, rate, dur, insreq, evbg, vsens, sensratio, acce, bgf,
-  pp, dura, final, smbon, loop, smbratio`, then `reason_equal, console_equal`.
+  pp, dura, final, smbon, loop, smbratio`, then `reason_equal, console_equal, evidence` (the race evidence and
+  its confirming state, or why a row is ENGINE).
 - `runs.csv`, one line per variant × loop (variant order of the file, then time): `variant, ts_utc, ts_local,
   control_status, in_window, rules, approx, clamps, bg, delta, iob, cob, tt`, then base/variant pairs with
   the differences `d_smb`, `d_tbr_net30`, `d_insreq`, `d_vsens`, then `var_smboff_reason` and `changed`
@@ -270,13 +298,13 @@ over the same loops give identical bytes, in any input order and with any `--thr
 | `ReflectionPointsTest` | the private fields and the internal function `AapsInternals` reaches still exist |
 | `KnobRegistryTest`, `SettingsTest` | knob keys, ranges and profile fields; how a variant's settings are applied |
 | `VariantFileTest`, `WindowTest` | every error E00-E14 with its place, the loop warnings, time windows over midnight, days, dates |
-| `ControlGateTest` | row statuses, the race classifier, the verdict thresholds |
+| `ControlGateTest` | row statuses, the race evidence and its confirmation by replay (temp target ended, started or in a gap, new glucose reading, not reproduced, lookahead past `--to` and before `--from`), the verdict thresholds |
 | `ReportOutputTest` | exact CSV columns, byte-identical CSV files (shuffled input, 1 and 4 threads), self-contained report without path, user or host name, files 600 / folders 700, check, run and show on the CLI |
 | `EchoParserTest` | each console text the tool reads, also against what the real code prints |
 | `RowDecoderTest`, `ImportControlE2ETest` | 4.0 and 3.4 rows, tar and folder import, merge of overlapping exports |
 | `BuildErasTest` | build eras: 7-character phone hashes against the listed prefixes, 3.4 and legacy rows, every installed 4.0 build listed |
 | `DeterminismTest` | the order of the loops never changes a result |
-| `:kusi:whatif:checkDosingEquivalence` | every build in `dosing-equivalent-builds.txt` has HEAD's dosing code (whole comment lines may differ) |
+| `:kusi:whatif:checkDosingEquivalence` | every build in `dosing-equivalent-builds.txt` has HEAD's dosing code (whole comment lines may differ); most listed builds are the maintainer's phone builds from local branches, which a public clone skips as "not in this clone" |
 | `:kusi:whatif:privacyCheck` | no database, tar, file over 1 MB, home-folder path, user name or denied string is tracked here |
 | `whatif selfcheck --oracle` | run after every AAPS upgrade, on real imported rows |
 
@@ -296,13 +324,20 @@ would get past it, and neither is used in this repository.
 ## Privacy
 
 Exports are personal health data. They, the imported copies, the CSV files and the reports stay in the
-private home folder (folders 700, files 600); `.gitignore` here also blocks databases, tars, CSV files and
-reports in case `--out` points into the tree. Reports and manifests hold no file path, user or host name.
-The console prints aggregates only (counts, percentages, totals), except `show`, which the owner calls for one
-loop. Tests use fabricated loops only. `privacyCheck` fails on a tracked database, tar or file over 1 MB, on
-a home-folder path (macOS or Linux) or this machine's user name, and on any string of the deny list, which it
-reads from `$WHATIF_DENY` (comma separated) or the untracked `~/.config/whatif-autoisf/deny.txt`, so the check
-itself holds no personal string. It also fails when `git ls-files` fails or lists nothing. The shared files
-this module adds a line to (`README.md`, `KUSI_CHANGES.md`, the CI workflow) get the file and path checks too.
+private home folder (folders 700, files 600); `.gitignore` here also blocks databases, tars and other
+archives, CSV files and reports in case `--out` points into the tree, and YAML files next to the module (keep
+variant files with your `phone:` values in the home folder). Reports and manifests hold no file path, user or
+host name. The console prints aggregates only (counts, percentages, totals), except `show`, which the owner
+calls for one loop, and the first mismatching loop that an E12 names. Tests use fabricated loops only.
+`privacyCheck` fails on a tracked database, tar, gzip or zip file or a file over 1 MB, on a YAML file outside
+`src/`, on a home-folder path (macOS or Linux) or this machine's user name, and on any string of the deny list,
+which it reads from `$WHATIF_DENY` (comma separated) or the untracked `~/.config/whatif-autoisf/deny.txt`, so
+the check itself holds no personal string. Put the strings that identify you there (export ids, pump serial,
+profile and device names, free-text notes, host names); without the file the deny part checks nothing. It also
+fails when `git ls-files` fails or lists nothing. The shared files this module adds a line to (`README.md`,
+`KUSI_CHANGES.md`, the CI workflow) get the file and path checks too.
+
+Code comments cite sections of the maintainer's design notes (`DESIGN x.y`) and review rounds. Those notes are
+not published; what they define for users is in this README.
 
 Licence: AGPL-3.0, as AAPS.

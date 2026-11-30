@@ -6,7 +6,7 @@ import org.mockito.ArgumentMatchers.anyBoolean
 import org.mockito.Mockito
 
 /**
- * The only mock (owner decision D3): GlucoseStatusCalculatorAutoIsf is a final class, so it cannot be faked
+ * The only mock (a maintainer decision): GlucoseStatusCalculatorAutoIsf is a final class, so it cannot be faked
  * with a proxy. A stub-only Mockito mock (inline mock maker, no call recording) answers
  * getGlucoseStatusData(any) with the stored glucose status of the loop being replayed.
  */

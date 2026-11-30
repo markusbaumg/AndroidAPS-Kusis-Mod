@@ -14,9 +14,9 @@ import java.util.Locale
 enum class RowStatus(val text: String) {
     OK("all gated columns equal"),
     NOT_COMPARABLE("3.4 row: pre-step equal, decision columns not comparable"),
-    RACE_GS("differs; the phone's printed evidence shows autoISF() saw another glucose status"),
-    RACE_TT("differs; a temp target changed at the loop, or autoISF() printed another target"),
-    ENGINE("differs with no race evidence: a real failure"),
+    RACE_GS("pre-step differs; race evidence, and a replay with the next glucose status reproduces the phone"),
+    RACE_TT("pre-step differs; race evidence, and a replay with another temp target state reproduces the phone"),
+    ENGINE("differs with no confirmed race: a real failure"),
     SKIPPED("not compared: decode error, non-finite input, time zone mismatch or conflicting exports");
 
     /** Enters the variant statistics (DESIGN 6.3). */
@@ -51,6 +51,8 @@ class EraGate(val era: EraKind) {
     val verdictColumns: MutableMap<Column, Tally> = EnumMap(Column::class.java)
     var legacyPatched = 0L
     var halfBasalPatched = 0L
+    /** 3.4 rows whose pre-step passed although a printed factor differs (info column, not gated: 3.4 code may print it differently). */
+    var printedFactorsOnly = 0L
     /** Rows where the engine threw (status ENGINE). */
     var engineErrors = 0L
     val skipReasons = LinkedHashMap<String, Long>()
@@ -67,6 +69,7 @@ class EraGate(val era: EraKind) {
         statuses[r.status] = count(r.status) + 1
         if ("LEGACY_PATCHED" in r.flags) legacyPatched++
         if ("HALF_BASAL_PATCHED" in r.flags) halfBasalPatched++
+        if (r.status.gatedOk && r.columns[Column.PRINTED_FACTORS] == false) printedFactorsOnly++
         if (r.status == RowStatus.ENGINE && r.firstDiff == ENGINE_EXCEPTION) engineErrors++
         if (r.status == RowStatus.SKIPPED) r.flags.firstOrNull { it in SKIP_FLAGS }?.let { skipReasons[it] = (skipReasons[it] ?: 0L) + 1 }
         for ((c, ok) in r.columns) {
@@ -119,6 +122,7 @@ class EraGate(val era: EraKind) {
         }
         if (race > 0) append(String.format(Locale.ROOT, "  agreement counts every row; the verdict leaves the %,d RACE rows out (own limit 0.5 %%)\n", race))
         if (legacyPatched > 0) append(String.format(Locale.ROOT, "  3.4 legacy patch: %,d rows (runningDynamicIsf injected), half_basal_exercise_target converted in %,d\n", legacyPatched, halfBasalPatched))
+        if (printedFactorsOnly > 0) append(String.format(Locale.ROOT, "  %s: %,d pre-step OK rows differ only there (info, not gated)\n", Column.PRINTED_FACTORS.label, printedFactorsOnly))
         if (engineErrors > 0) append(String.format(Locale.ROOT, "  engine exceptions: %,d (status ENGINE)\n", engineErrors))
         if (skipReasons.isNotEmpty()) append("  skipped: ").append(skipReasons.entries.joinToString { "${it.key} ${it.value}" }).append('\n')
     }

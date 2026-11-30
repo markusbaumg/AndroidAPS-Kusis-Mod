@@ -2,6 +2,7 @@ package app.aaps.kusi.whatif.engine
 
 import app.aaps.core.data.model.TT
 import app.aaps.core.interfaces.aps.AutoIsfFactors
+import app.aaps.core.interfaces.aps.GlucoseStatusAutoIsf
 import app.aaps.core.interfaces.aps.RT
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.IntKey
@@ -26,6 +27,19 @@ class EngineResult(
 )
 
 /**
+ * What autoISF() read when it was not what invoke() stored: the race confirmation (RaceClassifier.confirm) replays a
+ * loop with the next loop's glucose status or temp target. Only autoISF() sees it; invoke()'s glue and determine_basal
+ * keep the stored inputs, as on the phone.
+ */
+data class PrestepView(
+    val glucoseStatus: GlucoseStatusAutoIsf,
+    /** The active temp target's target, mg/dL (already hard-limited), or null for none. */
+    val tempTargetMgdl: Double?,
+    /** The profile target autoISF() reads without a temp target, mg/dL. */
+    val profileTargetMgdl: Double
+)
+
+/**
  * Route A (DESIGN 4.1): the phone's own pre-step and determine_basal on one stored loop. Real AAPS code runs
  * at every step except the ~25 copied lines of invoke() glue ([InvokeGlue]), which GlueParityTest guards.
  *
@@ -39,15 +53,17 @@ open class WhatIfEngine(val host: PluginHost = PluginHost()) {
     private val plugin get() = host.plugin
     private val determineBasal get() = host.determineBasal
 
-    open fun run(input: LoopInput, settings: LoopSettings = Settings.baseline(input)): EngineResult {
+    /** [view] null (every caller but the race confirmation): autoISF() reads the stored glucose status and temp target. */
+    open fun run(input: LoopInput, settings: LoopSettings = Settings.baseline(input), view: PrestepView? = null): EngineResult {
         val p = settings.profile
         // PluginHost: clock, glucose status of the calculator, temp target, units of the texts, preferences
         host.clock.nowMillis = input.currentTime
-        host.glucoseStatus.value = input.glucoseStatus
+        host.glucoseStatus.value = view?.glucoseStatus ?: input.glucoseStatus
         // invoke() put the hard-limited TT target into profile.target_bg; autoISF() reads TT.target() = (low + high) / 2,
         // so low = high = target_bg gives it exactly that value (DESIGN 4.1 step 2)
-        host.tempTarget.tt = input.tempTarget?.let {
-            TT(timestamp = input.currentTime - 60_000L, utcOffset = input.utcOffsetMs, reason = TT.Reason.CUSTOM, highTarget = p.target_bg, lowTarget = p.target_bg, duration = 3_600_000L)
+        val ttTarget = if (view != null) view.tempTargetMgdl else input.tempTarget?.let { p.target_bg }
+        host.tempTarget.tt = ttTarget?.let {
+            TT(timestamp = input.currentTime - 60_000L, utcOffset = input.utcOffsetMs, reason = TT.Reason.CUSTOM, highTarget = it, lowTarget = it, duration = 3_600_000L)
         }
         host.profileUtil.setUnits(p.out_units)
         host.preferences.clear()
@@ -61,7 +77,7 @@ open class WhatIfEngine(val host: PluginHost = PluginHost()) {
 
         // 1. AutoISF pre-step: OpenAPSAutoISFPlugin.kt:652
         val activity = settings.activity
-        val variableSens = runBlocking { plugin.autoISF(RunProfile(settings.isfMgdl, settings.targetMgdl), input.autosens.ratio, activity.state) }
+        val variableSens = runBlocking { plugin.autoISF(RunProfile(settings.isfMgdl, view?.profileTargetMgdl ?: settings.targetMgdl), input.autosens.ratio, activity.state) }
         val oapsProfile = p.copy(variable_sens = variableSens)
         // 2. invoke() glue, copied from OpenAPSAutoISFPlugin.kt:379-406
         val g = InvokeGlue.compute(plugin, host.preferences, oapsProfile, isTempTarget = input.tempTarget != null, autosensRatio = input.autosens.ratio, activity = activity.state)

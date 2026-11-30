@@ -7,6 +7,7 @@ import app.aaps.kusi.whatif.engine.KnobChange
 import app.aaps.kusi.whatif.engine.LoopSettings
 import app.aaps.kusi.whatif.engine.Op
 import app.aaps.kusi.whatif.engine.PatientType
+import app.aaps.kusi.whatif.engine.PrestepView
 import app.aaps.kusi.whatif.engine.WhatIfEngine
 import app.aaps.kusi.whatif.input.LoopInput
 import app.aaps.kusi.whatif.input.ListSource
@@ -123,8 +124,8 @@ class VariantFileTest {
     @Test
     fun e06ScaleOnMaxIobOrMaxBasalNeedsThePhoneSetting() {
         assertCode("E06", "version: 1\nphone: { patient_type: adult }\nvariants:\n  a:\n    scale: { max_iob: 0.8 }")
-        assertCode("E06", "version: 1\nphone: { patient_type: adult, max_iob_setting: 5 }\nvariants:\n  a:\n    scale: { max_basal: 0.8 }")
-        assertTrue(errors("version: 1\nphone: { patient_type: adult, max_iob_setting: 5, max_basal_setting: 3 }\nvariants:\n  a:\n    scale: { max_iob: 0.8, max_basal: 0.8 }").isEmpty())
+        assertCode("E06", "version: 1\nphone: { patient_type: adult, max_iob_setting: 3 }\nvariants:\n  a:\n    scale: { max_basal: 0.8 }")
+        assertTrue(errors("version: 1\nphone: { patient_type: adult, max_iob_setting: 3, max_basal_setting: 3 }\nvariants:\n  a:\n    scale: { max_iob: 0.8, max_basal: 0.8 }").isEmpty())
     }
 
     @Test
@@ -338,8 +339,8 @@ class VariantFileTest {
     fun w07AnEngineFailureIsNoResult() {
         val failing = {
             object : WhatIfEngine() {
-                override fun run(input: LoopInput, settings: LoopSettings): EngineResult =
-                    if (settings.profile.autoISF_max == 1.42) throw IllegalStateException("synthetic failure") else super.run(input, settings)
+                override fun run(input: LoopInput, settings: LoopSettings, view: PrestepView?): EngineResult =
+                    if (settings.profile.autoISF_max == 1.42) throw IllegalStateException("synthetic failure") else super.run(input, settings, view)
             }
         }
         val file = VariantFile.parse("version: 1\nvariants:\n  bad:\n    set: { autoISF_max: 1.42 }\n  good:\n    set: { autoISF_max: 1.3 }", "v.yaml")

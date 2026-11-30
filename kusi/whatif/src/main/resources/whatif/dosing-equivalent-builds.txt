@@ -1,5 +1,7 @@
 # Phone builds whose dosing code is identical to the engine's (checked with checkDosingEquivalence).
 # One per line: commit prefix, then optional label and versionCode. Rows from these builds are SAME_CODE.
+# Most of these are the maintainer's phone builds from local integration branches, not in the public history;
+# checkDosingEquivalence skips a commit that is not in the clone ("not in this clone") and checks the others.
 2d30cc1ece r7 1600
 02d8383 r9 1601
 0306a1cbd4 calm-r9 1602

@@ -31,8 +31,10 @@ dependencies {
     implementation(platform(libs.kotlinx.coroutines.bom))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.sqlite.bundled)   // the phone's SQLite engine, natives for macOS and Linux
-    implementation(libs.kaml)                      // variant files (YAML)
-    // Runtime, not test only: stubs the final GlucoseStatusCalculatorAutoIsf (owner decision D3, 30 Nov 2026).
+    // variant files (YAML); a direct coordinate, so the shared version catalog stays untouched. The same
+    // version reaches :app already (ktor-openapi-schema), so this adds no new artifact to the build.
+    implementation("com.charleskorn.kaml:kaml:0.79.0")
+    // Runtime, not test only: stubs the final GlucoseStatusCalculatorAutoIsf (a maintainer decision: the one mock).
     implementation(libs.org.mockito.kotlin)
 
     testImplementation(kotlin("test"))
@@ -203,7 +205,8 @@ tasks.register("checkDosingEquivalence") {
 
 // privacyCheck (DESIGN 7.4): no export, database, tar or personal string may be tracked under kusi/whatif.
 // The check holds no personal string itself. It fails on
-// - a SQLite or tar file, a file over 1 MB;
+// - a SQLite, tar, gzip or zip file, a file over 1 MB;
+// - a YAML file outside src/ (private variant files with phone values belong in the home folder);
 // - a home-folder path (macOS and Linux), this machine's home folder or user name (built in, no personal data);
 // - any string of the deny list: WHATIF_DENY (comma separated), the untracked ~/.config/whatif-autoisf/deny.txt,
 //   and the host of WHATIF_NS_URL when that is set.
@@ -243,6 +246,9 @@ tasks.register("privacyCheck") {
             if (bytes.size > 1_000_000) problems += "$path: larger than 1 MB"
             if (bytes.size >= 15 && String(bytes, 0, 15, Charsets.ISO_8859_1) == "SQLite format 3") problems += "$path: SQLite database"
             if (bytes.size >= 262 && String(bytes, 257, 5, Charsets.ISO_8859_1) == "ustar") problems += "$path: tar archive"
+            if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) problems += "$path: gzip archive"
+            if (bytes.size >= 4 && String(bytes, 0, 4, Charsets.ISO_8859_1) == "PK\u0003\u0004") problems += "$path: zip archive"
+            if (path in module && (path.endsWith(".yaml") || path.endsWith(".yml")) && !path.startsWith("kusi/whatif/src/")) problems += "$path: YAML outside src/ (keep variant files in the home folder)"
             val text = String(bytes, Charsets.UTF_8)
             paths.forEachIndexed { i, p -> if (text.contains(p)) problems += "$path: contains a home-folder path (pattern ${i + 1})" }
             if (userWord != null && userWord.containsMatchIn(text)) problems += "$path: contains this machine's user name"

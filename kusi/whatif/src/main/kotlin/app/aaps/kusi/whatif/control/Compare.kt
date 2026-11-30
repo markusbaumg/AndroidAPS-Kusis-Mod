@@ -18,6 +18,7 @@ enum class Column(val label: String, val gated: Boolean, val preStep: Boolean) {
     VARIABLE_SENS("variable_sens", true, true),
     SENSITIVITY_RATIO("sensitivityRatio", true, false),
     CARBS_REQ("carbsReq", true, false),
+    CARBS_REQ_WITHIN("carbsReqWithin", true, false),
     AUTOISF_FACTORS("autoIsf factors", true, false),
     IOB_TH_EFFECTIVE("iobThEffective", true, false),
     SMB_ON("smbOn/smbOffReason", true, false),
@@ -26,6 +27,7 @@ enum class Column(val label: String, val gated: Boolean, val preStep: Boolean) {
     PRINTED_FACTORS("printed factors (3.4)", false, true),
     REASON("reason", false, false),
     CONSOLE_ERROR("consoleError", false, false),
+    CONSOLE_LOG("consoleLog", false, false),
     PRED_BGS("predBGs", false, false);
 }
 
@@ -69,6 +71,7 @@ object Compare {
         out[Column.EVENTUAL_BG] = close(phone.eventualBG, r.eventualBG, Tolerances.EVENTUAL_BG)
         out[Column.SENSITIVITY_RATIO] = close(phone.sensitivityRatio, r.sensitivityRatio, Tolerances.SENSITIVITY_RATIO)
         out[Column.CARBS_REQ] = phone.carbsReq == r.carbsReq
+        out[Column.CARBS_REQ_WITHIN] = phone.carbsReqWithin == r.carbsReqWithin
         phone.autoIsf?.let { p ->
             val q = replay.factors
             out[Column.AUTOISF_FACTORS] = listOf(p.acceIsf to q.acceIsf, p.bgIsf to q.bgIsf, p.ppIsf to q.ppIsf, p.duraIsf to q.duraIsf, p.finalIsf to q.finalIsf)
@@ -80,6 +83,7 @@ object Compare {
         // info only
         out[Column.REASON] = phone.reason.toString() == r.reason.toString()
         out[Column.CONSOLE_ERROR] = phone.consoleError == r.consoleError
+        out[Column.CONSOLE_LOG] = phone.consoleLog == r.consoleLog
         out[Column.PRED_BGS] = phone.predBGs == r.predBGs
         return ControlRow(input, out)
     }
@@ -96,6 +100,6 @@ object Compare {
     /** Every decision field identical (oracle parity, golden): no tolerance. */
     fun sameDecision(a: RT, b: RT): Boolean =
         a.units == b.units && a.rate == b.rate && a.duration == b.duration && a.insulinReq == b.insulinReq && a.eventualBG == b.eventualBG &&
-            a.variable_sens == b.variable_sens && a.sensitivityRatio == b.sensitivityRatio && a.carbsReq == b.carbsReq && a.autoIsf == b.autoIsf &&
+            a.variable_sens == b.variable_sens && a.sensitivityRatio == b.sensitivityRatio && a.carbsReq == b.carbsReq && a.carbsReqWithin == b.carbsReqWithin && a.autoIsf == b.autoIsf &&
             a.reason.toString() == b.reason.toString() && a.consoleError == b.consoleError && a.predBGs == b.predBGs
 }

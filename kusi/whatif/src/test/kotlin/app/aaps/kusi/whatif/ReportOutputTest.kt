@@ -84,7 +84,7 @@ class ReportOutputTest {
                 "phone_smb,replay_smb,phone_rate,replay_rate,phone_dur,replay_dur,phone_insreq,replay_insreq," +
                 "phone_evbg,replay_evbg,phone_vsens,replay_vsens,phone_sensratio,replay_sensratio," +
                 "phone_acce,replay_acce,phone_bgf,replay_bgf,phone_pp,replay_pp,phone_dura,replay_dura,phone_final,replay_final," +
-                "phone_smbon,replay_smbon,phone_loop,replay_loop,phone_smbratio,replay_smbratio,reason_equal,console_equal",
+                "phone_smbon,replay_smbon,phone_loop,replay_loop,phone_smbratio,replay_smbratio,reason_equal,console_equal,evidence",
             header(CsvWriter.CONTROL)
         )
         assertEquals(
@@ -249,7 +249,7 @@ class ReportOutputTest {
 
     @Test
     fun aFailedGateComputesNoVariantUnlessForced() {
-        // the phone's insulinReq changed in every row: the replay differs without race evidence (ENGINE)
+        // the phone's insulinReq changed in every row: the replay differs without a confirmed race (ENGINE)
         val rows = SyntheticExport.rows(SyntheticLoops.generate(24, seed = 36L)).map { r ->
             RawRow(r.id, r.timestamp, r.utcOffset, r.algorithm, r.glucoseStatusJson, r.currentTempJson, r.iobDataJson, r.profileJson, r.autosensDataJson, r.mealDataJson,
                 r.resultJson.replace("\"insulinReq\":", "\"insulinReq\":123,\"x_insulinReq\":"))
