@@ -145,8 +145,9 @@ is adjustable.
 - **In range is calm.** A green number, quiet glass, nothing extra.
 - **A low takes over.** The number turns red, the meters step back, and the chip says that the pump
   is at 0 U/h and for how long.
-- **An old reading never looks current.** It turns grey and smaller, loses its arrow and the ISF, and
-  its age turns amber.
+- **An old reading never looks current.** It turns grey and smaller, loses its arrow, and its age
+  turns amber. The ISF turns grey and loses its AutoISF factor; it goes once the loop result is older
+  than 15 minutes.
 - **States are said in words.** "Paused, 1 h 30 left" instead of an icon you have to learn.
 - **Read-only.** The ISF comes from the last loop result; the widget never runs AutoISF for display.
 - ⚠️ **A quick-bolus pill is compiled in, but switched off** in this build until it has been tested on
