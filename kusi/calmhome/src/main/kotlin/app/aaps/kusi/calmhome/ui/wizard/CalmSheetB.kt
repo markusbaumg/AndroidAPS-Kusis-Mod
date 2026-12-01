@@ -206,11 +206,9 @@ internal object SheetBHost {
     fun handOff(a: WizardAction): WizardHandOff = (a as? WizardAction.Review)?.handOff ?: WizardHandOff.Nothing
 }
 
-/** §23.4 */
+/** §23.4; the number element's sizes are [SheetBType] (§23.30) */
 private object SheetBMetrics {
 
-    val NUMBER_LINE = 64.dp
-    val NUMBER_LINE_LARGE = 70.dp
     val HEADER = 48.dp
     val HEADER_LARGE = 56.dp
     val BAR = 64.dp
@@ -220,8 +218,6 @@ private object SheetBMetrics {
     val PRIMARY = 56.dp
     val ROW = 56.dp
     val ROW_LARGE = 60.dp
-    const val QUIET_SP = 14f
-    const val QUIET_LINE_SP = 19f
 }
 
 // ---------------------------------------------------------------- the frame: where the sheet sits (§23.5)
@@ -351,6 +347,7 @@ private fun CalmSheetB(
     }
     val large = LocalDensity.current.fontScale >= 1.15f
     val d = LocalDensity.current
+    val type = LocalSheetBType.current
     var headerH by remember { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
@@ -380,7 +377,7 @@ private fun CalmSheetB(
                 // measured at its natural height, also while the sheet is still too small for it
                 Column(Modifier.fillMaxWidth().wrapContentHeight(align = Alignment.Bottom, unbounded = true).onSizeChanged { lowerH = it.height }) {
                     number()
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(type.barGap))
                     if (view.page == SheetBPage.EXACT) {
                         CalmKeypad(separator = mode == WizardMode.INSULIN, onKey = { onAction(WizardAction.Key(it)) }, modifier = Modifier.wizShape("keypad").testTag(WizardTags.EL_CONTROL))
                     } else {
@@ -416,7 +413,7 @@ private fun CalmSheetB(
                     if (view.page == SheetBPage.MEHR) {
                         Spacer(Modifier.height(4.dp))
                         number()
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(type.mehrGap))
                         mehrRows.forEach { MehrRow(it, if (mode == WizardMode.CARBS) index else 0, onAction, large) }
                     } else {
                         SumFirstDetails(state, wiz, line, mode, index, large, current = hasResult, onAction = onAction)
@@ -637,6 +634,7 @@ private fun NumberElement(
     low: Boolean
 ) {
     val pending = slot == IeSlot.Pending
+    val type = LocalSheetBType.current
     Column(
         Modifier
             .fillMaxWidth()
@@ -646,7 +644,8 @@ private fun NumberElement(
     ) {
         if (mode == WizardMode.CARBS) CarbsNumberLine(index, slot ?: IeSlot.Pending, exact, exactText, low)
         else InsulinNumberLine(scale.value(index), exact, exactText)
-        Spacer(Modifier.height(4.dp))
+        // §23.30: air between the number and its reasons (the number line and the gap to the bar give the dp back: the band keeps its height)
+        Spacer(Modifier.height(type.gap))
         QuietTextView(quiet, state)
     }
 }
@@ -659,27 +658,28 @@ private fun NumberElement(
 @Composable
 private fun CarbsNumberLine(grams: Int, slot: IeSlot, exact: Boolean, exactText: String?, low: Boolean) {
     val c = LocalCalmColors.current
+    val type = LocalSheetBType.current
     val large = LocalDensity.current.fontScale >= 1.15f
     val gramsInk = if (grams > 0 || exact) c.text else c.text3
     Layout(
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (large) SheetBMetrics.NUMBER_LINE_LARGE else SheetBMetrics.NUMBER_LINE).testTag(WizardTags.NUMBER_LINE),
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (large) type.numberLineLarge else type.numberLine).testTag(WizardTags.NUMBER_LINE),
         content = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Restaurant, contentDescription = null, tint = c.text2, modifier = Modifier.size(22.dp).alignBottomToBaseline())
+                Icon(Icons.Filled.Restaurant, contentDescription = null, tint = c.text2, modifier = Modifier.size(type.forkDp).alignBottomToBaseline())
                 Spacer(Modifier.width(4.dp))
-                val size = cappedSp(30f)
+                val size = cappedSp(type.gramsSp)
                 Text(
-                    if (exact) (exactText ?: "").ifEmpty { "0" } else "$grams", color = gramsInk, fontSize = size, lineHeight = size, fontWeight = FontWeight.SemiBold,
+                    if (exact) (exactText ?: "").ifEmpty { "0" } else "$grams", color = gramsInk, fontSize = size, lineHeight = size, fontWeight = type.gramsWeight,
                     style = TextStyle(fontFeatureSettings = "tnum"), maxLines = 1,
                     modifier = Modifier.alignByBaseline().then(if (exact) Modifier.fieldMarks(c.text) else Modifier).testTag(WizardTags.GRAMS)
                 )
                 // Genau: the caret stands 3 dp after the digits, so the unit keeps 8 dp (§23.29 F11)
                 Spacer(Modifier.width(if (exact) 8.dp else 2.dp))
                 val gram = stringResource(R.string.kusi_wizb_gram_spoken)
-                Text(stringResource(R.string.kusi_calm_unit_g), color = c.text2, fontSize = 18.sp, modifier = Modifier.alignByBaseline().semantics { contentDescription = gram })
+                Text(stringResource(R.string.kusi_calm_unit_g), color = c.text2, fontSize = type.gramsUnitSp.sp, modifier = Modifier.alignByBaseline().semantics { contentDescription = gram })
             }
             // the arrow is a pause for TalkBack, not a word
-            Text("→", color = c.text3, fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "," })
+            Text("→", color = c.text3, fontSize = type.arrowSp.sp, modifier = Modifier.semantics { contentDescription = "," })
             IeSlotView(slot, low)
         }
     ) { measurables, constraints ->
@@ -721,7 +721,7 @@ private fun IeSlotView(slot: IeSlot, low: Boolean) {
     when (slot) {
         is IeSlot.Number      -> if (low) SlotWords(stringResource(R.string.kusi_wizb_low_calc, units(slot.insulin)), Icons.Filled.InvertColors)
         else Row(Modifier.testTag(WizardTags.IE_SLOT)) { IeNumber(slot.insulin, c.blue) }
-        IeSlot.Pending        -> Text("…", color = c.text3, fontSize = cappedSp(40f), modifier = Modifier.testTag(WizardTags.IE_SLOT).semantics { contentDescription = pending })
+        IeSlot.Pending        -> Text("…", color = c.text3, fontSize = cappedSp(LocalSheetBType.current.pendingSp), modifier = Modifier.testTag(WizardTags.IE_SLOT).semantics { contentDescription = pending })
         IeSlot.NoneNeeded     -> SlotWords(stringResource(R.string.kusi_wiz_none_needed), null)
         IeSlot.NeedGlucose    -> SlotWords(stringResource(R.string.kusi_wizb_need_glucose), null)
         is IeSlot.Correction  -> SlotWords(stringResource(R.string.kusi_wizb_correction_words, units(slot.insulin)), Icons.Filled.InvertColors)
@@ -740,30 +740,35 @@ private fun SlotWords(text: String, icon: ImageVector?) {
     }
 }
 
-/** drop · number 56 sp (FitText to 44 sp) · "IE", in [ink]; 2 decimals always */
+/** drop · number · "IE", in [ink], sized by [SheetBType] (§23.30: 50 sp Medium, "IE" 20 sp Medium 6 dp after it); 2 decimals always */
 @Composable
 private fun RowScope.IeNumber(insulin: Double, ink: Color, exactText: String? = null) {
-    Icon(Icons.Filled.InvertColors, contentDescription = null, tint = LocalCalmColors.current.blue, modifier = Modifier.size(30.dp).align(Alignment.CenterVertically))
+    val type = LocalSheetBType.current
+    Icon(Icons.Filled.InvertColors, contentDescription = null, tint = LocalCalmColors.current.blue, modifier = Modifier.size(type.dropDp).align(Alignment.CenterVertically))
     Spacer(Modifier.width(4.dp))
-    val size = cappedSp(WizardMetrics.HERO_SP)
+    val size = cappedSp(type.heroSp)
     val text = exactText ?: unitsNumber(insulin)
     Text(
-        text, color = ink, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        text, color = ink, fontWeight = type.heroWeight, maxLines = 1,
         style = TextStyle(fontSize = size, lineHeight = size, fontFeatureSettings = "tnum"),
         modifier = Modifier.alignByBaseline().then(if (exactText != null) Modifier.fieldMarks(ink) else Modifier).testTag(WizardTags.HERO_NUMBER)
     )
-    Spacer(Modifier.width(if (exactText != null) 8.dp else 4.dp))
+    Spacer(Modifier.width(if (exactText != null) 8.dp else type.unitGap))
     val spoken = stringResource(R.string.kusi_wizb_unit_spoken)
-    Text(unitWord(), color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline().semantics { contentDescription = spoken })
+    Text(
+        unitWord(), color = ink.copy(alpha = ink.alpha * type.unitAlpha), fontSize = type.unitSp.sp, fontWeight = type.unitWeight,
+        modifier = Modifier.alignByBaseline().semantics { contentDescription = spoken }
+    )
 }
 
 /** The insulin tab: one big number, centred, blue (text3 at 0,00) */
 @Composable
 private fun InsulinNumberLine(amount: Double, exact: Boolean, exactText: String?) {
     val c = LocalCalmColors.current
+    val type = LocalSheetBType.current
     val large = LocalDensity.current.fontScale >= 1.15f
     Row(
-        Modifier.heightIn(min = if (large) SheetBMetrics.NUMBER_LINE_LARGE else SheetBMetrics.NUMBER_LINE).testTag(WizardTags.NUMBER_LINE),
+        Modifier.heightIn(min = if (large) type.numberLineLarge else type.numberLine).testTag(WizardTags.NUMBER_LINE),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
     ) {
         Row { IeNumber(amount, if (amount > 0.0 || exact) c.blue else c.text3, exactText = if (exact) (exactText ?: "").ifEmpty { "0" } else null) }
@@ -827,6 +832,9 @@ private fun trendGlyph(a: TrendArrow?): String = when (a) {
 private fun QuietTextView(model: QuietText.Model, state: CalmHomeState) {
     val c = LocalCalmColors.current
     val f = LocalCalmFormat.current
+    val type = LocalSheetBType.current
+    // §23.30: the amounts of the sum in one quiet colour, marked by their weight (before: text ink)
+    val amountStyle = SpanStyle(color = if (type.amountsQuiet) c.text2 else c.text, fontWeight = type.amountWeight)
     val words = reasonWords()
     val iob = units(state.facts.iob)
     val last = state.facts.lastBolus
@@ -843,7 +851,7 @@ private fun QuietTextView(model: QuietText.Model, state: CalmHomeState) {
                         if (a == null || at < 0) withStyle(SpanStyle(color = c.text2)) { append(p.text) }
                         else {
                             withStyle(SpanStyle(color = c.text2)) { append(p.text.substring(0, at)) }
-                            withStyle(SpanStyle(color = c.text)) { append(a) }
+                            withStyle(amountStyle) { append(a) }
                             withStyle(SpanStyle(color = c.text2)) { append(p.text.substring(at + a.length)) }
                         }
                     }
@@ -879,7 +887,7 @@ private fun QuietTextView(model: QuietText.Model, state: CalmHomeState) {
         }
         AnnotatedString(glued(t), SpanStyle(color = ink))
     }
-    val style = TextStyle(fontSize = SheetBMetrics.QUIET_SP.sp, lineHeight = SheetBMetrics.QUIET_LINE_SP.sp, textAlign = TextAlign.Center, color = c.text2)
+    val style = TextStyle(fontSize = type.quietSp.sp, lineHeight = type.quietLineSp.sp, textAlign = TextAlign.Center, color = c.text2)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val maxW = constraints.maxWidth

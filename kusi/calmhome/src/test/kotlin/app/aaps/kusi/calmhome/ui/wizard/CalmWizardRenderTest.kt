@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import app.aaps.kusi.calmhome.model.CalmStateMapper
 import app.aaps.kusi.calmhome.model.wizard.WizardMode
@@ -112,6 +114,9 @@ class CalmWizardRenderTest {
     private var set by mutableStateOf(Set("", Theme.DARK, 1f))
     private var frameState by mutableStateOf<Frame?>(null)
 
+    /** B calm's number type: the sheet's own, or one option of the typography compare (§23.30) */
+    private var type by mutableStateOf(SheetBType.CALM)
+
     private fun format() = CalmFormat(Locale.GERMANY) { t -> SimpleDateFormat("HH:mm", Locale.GERMANY).apply { timeZone = CalmFixtures.ZONE }.format(Date(t)) }
 
     private fun setUp() {
@@ -126,7 +131,7 @@ class CalmWizardRenderTest {
                     Box(Modifier.fillMaxSize()) {
                         // the real Calm home behind the sheet (dimmed by the sheet's scrim)
                         CalmHome(state = state, curve = CalmWizardFixtures.curve(f.story, now), colors = set.colors, format = format(), callbacks = CalmFixtures.allCallbacks(mutableListOf()))
-                        CompositionLocalProvider(LocalCalmColors provides set.colors, LocalCalmFormat provides format()) {
+                        CompositionLocalProvider(LocalCalmColors provides set.colors, LocalCalmFormat provides format(), LocalSheetBType provides type) {
                             val wiz = if (f.b) CalmWizardFixtures.wizardB(compose.activity, f.resultStory ?: f.story, f.carbsForCalculator, now)
                             else CalmWizardFixtures.wizard(compose.activity, f.story, f.carbsForCalculator, now)
                             CalmWizardSheet(state = state, wiz = wiz, view = f.view, quick = CalmWizardFixtures.quick(f.story))
@@ -209,8 +214,10 @@ class CalmWizardRenderTest {
             r.findings.forEach { bad += "$file: $it" }
             r.measure?.let { m ->
                 measures.append(
-                    "$file\ttop ${m.sheetTop} (${m.kind}, calm ${m.calmTop})\telements ${m.elements}\tboxes ${m.boxes}\thero $heroTop..$heroBottom capsule $capsuleBottom below $belowHeroTop${if (e.calm) "\tcalm" else ""}\n"
+                    "$file\ttop ${m.sheetTop} (${m.kind}, calm ${m.calmTop})\telements ${m.elements}\tboxes ${m.boxes}\thero $heroTop..$heroBottom capsule $capsuleBottom below $belowHeroTop" +
+                        "\tnumber ${spanDp(WizardTags.EL_NUMBER)}${if (e.calm) "\tcalm" else ""}\n"
                 )
+                typeMeasures?.append(typeLine(file))
                 if (view.page == app.aaps.kusi.calmhome.model.wizard.SheetBPage.MAIN && m.kind == app.aaps.kusi.calmhome.model.wizard.SheetBGeometry.Kind.CALM)
                     mainTops.getOrPut(Triple(heroBottom, capsuleBottom, belowHeroTop)) { mutableListOf() } += m.sheetTop
             }
@@ -355,6 +362,26 @@ class CalmWizardRenderTest {
         it.positionInWindow.y / compose.density.density
     }
 
+    /** "top..bottom" of [tag] in dp, or "-" */
+    private fun spanDp(tag: String): String = topDp(tag)?.let { t -> "%.1f..%.1f".format(Locale.ROOT, t, bottomDp(tag)) } ?: "-"
+
+    /** the first line's baseline of the text tagged [tag], in dp from the window's top */
+    private fun baselineDp(tag: String): String {
+        val n = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().firstOrNull() ?: return "-"
+        val out = mutableListOf<TextLayoutResult>()
+        if (n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out) != true || out.isEmpty()) return "-"
+        return "%.1f".format(Locale.ROOT, (n.positionInWindow.y + out.first().firstBaseline) / compose.density.density)
+    }
+
+    /** §23.30: where the number element's parts sit (dp), for the compare sheets' crops and their measured air */
+    private var typeMeasures: StringBuilder? = null
+
+    private fun typeLine(file: String): String =
+        "$file\tsheet ${topDp(FlowTags.SHEET)?.let { "%.1f".format(Locale.ROOT, it) } ?: "-"}\tline ${spanDp(WizardTags.NUMBER_LINE)}" +
+            "\thero ${spanDp(WizardTags.HERO_NUMBER)} base ${baselineDp(WizardTags.HERO_NUMBER)}\tgrams ${spanDp(WizardTags.GRAMS)} base ${baselineDp(WizardTags.GRAMS)}" +
+            "\tquiet ${spanDp(WizardTags.QUIET)} base ${baselineDp(WizardTags.QUIET)}\tnumber ${spanDp(WizardTags.EL_NUMBER)}" +
+            "\tcontrol ${spanDp(WizardTags.EL_CONTROL)}\tprimary ${spanDp(WizardTags.EL_PRIMARY)}\tcue ${spanDp(WizardTags.CUE)}\n"
+
     private fun bView(mode: app.aaps.kusi.calmhome.model.wizard.WizardMode, index: Int, editing: Boolean = false, settled: Boolean = true,
                       page: app.aaps.kusi.calmhome.model.wizard.SheetBPage = app.aaps.kusi.calmhome.model.wizard.SheetBPage.MAIN, exact: String? = null,
                       resultAt: Long? = null) = CalmWizardView(
@@ -410,10 +437,46 @@ class CalmWizardRenderTest {
 
     private fun runB(s: Set, only: List<String>? = null) {
         begin(s)
+        typeMeasures = StringBuilder()
         bFrames(s.now).filter { only == null || it.no in only }.forEach { f ->
             showB(f.story, f.carbs, f.view, f.expect, f.resultStory)
             frame(f.name, f.what, number = f.no)
         }
+        renderDir?.let { File(it, "type_${s.name}.txt").writeText(typeMeasures.toString()) }
+        finish()
+    }
+
+    /**
+     * §23.30, the typography compare (renders/compare_B2_typography.webp): frames 02, 12, 17 and 09 in the options of
+     * [SheetBTypeOptions] ("heute" first), as `B2T_<option>_<set>_<nn>_<screen>.png`. Without a render folder only
+     * "heute" and the chosen type run (the check, no pictures). Every frame gets the full B audit, and with the chosen
+     * type the sheet's top, the number element's top and the bar's top are exactly those of "heute": the type never moves
+     * the sheet, its air or the bar (for the other options a move is written to the measures as a finding).
+     */
+    private fun runTypeCompare(s: Set) {
+        begin(s)
+        typeMeasures = StringBuilder()
+        val frames = bFrames(s.now).filter { it.no in listOf("02", "12", "17", "09") }
+        val options = if (renderDir != null) SheetBTypeOptions.ALL else SheetBTypeOptions.ALL.filter { it.first == "heute" || it.first == SheetBTypeOptions.CHOSEN }
+        val bands = mutableMapOf<String, Triple<Float, Float, Float>>()
+        options.forEach { (name, t) ->
+            type = t
+            set = s.copy(name = "B2T_${name}_${s.name.removePrefix("B2_")}")
+            frames.forEach { f ->
+                showB(f.story, f.carbs, f.view, f.expect, f.resultStory)
+                frame(f.name, "${name}: ${f.what}", number = f.no)
+                val now = Triple(topDp(FlowTags.SHEET) ?: -1f, topDp(WizardTags.EL_NUMBER) ?: -1f, topDp(WizardTags.EL_CONTROL) ?: -1f)
+                val heute = bands.getOrPut(f.no) { now }
+                if (kotlin.math.abs(now.first - heute.first) > 0.5f || kotlin.math.abs(now.second - heute.second) > 0.5f || kotlin.math.abs(now.third - heute.third) > 0.5f) {
+                    val moved = "${set.name}_${f.no}: the type moved the sheet (sheet, number, bar tops $now, heute $heute)"
+                    // the chosen type must hold it; for the other options it is a finding of the compare (T2's taller lines)
+                    if (name == SheetBTypeOptions.CHOSEN) bad += moved else typeMeasures?.append("# $moved\n")
+                }
+            }
+        }
+        type = SheetBType.CALM
+        set = s.copy(name = "B2T_${s.name.removePrefix("B2_")}")
+        renderDir?.let { File(it, "type_${set.name}.txt").writeText(typeMeasures.toString()) }
         finish()
     }
 
@@ -468,6 +531,12 @@ class CalmWizardRenderTest {
 
     @Test
     fun `B calm 776 dp German night font 1,0`() = runB(Set("B2_776_de_night_f100", Theme.NIGHT, 1f), listOf("01", "02", "12", "15", "17", "21"))
+
+    @Test
+    fun `B calm typography compare 776 dp German dark font 1,0`() = runTypeCompare(Set("B2_776_de_dark_f100", Theme.DARK, 1f))
+
+    @Test
+    fun `B calm typography compare 776 dp German dark font 1,3`() = runTypeCompare(Set("B2_776_de_dark_f130", Theme.DARK, 1.3f))
 
     @Test
     fun `C 776 dp German dark font 1,0`() = runC(Set("C_776_de_dark_f100", Theme.DARK, 1f))

@@ -753,7 +753,7 @@ C2  45 g by one tap on the word "45 g", settled
 │                                                            │
 │                           (air)                            │
 │                                                            │
-│                  (G) 45 g  →  (T) 4,00 IE                  │  grams 30 sp text · IE 56 sp blue
+│                  (G) 45 g  →  (T) 4,00 IE                  │  grams 26 sp text · IE 50 sp blue (§23.30)
 │ 4,50 IE Essen + 0,76 IE Glukose − 1,25 IE aktiv, gerundet  │  4,50 + 0,76 − 1,25 = 4,01, shown 4,00
 │             Letzter Bolus 1,00 IE vor 42 Min.              │
 │                                                            │
@@ -791,7 +791,7 @@ I2  Insulin (long press), 1,00 IE by one tap on the word "1,00 IE"
 │                                                            │
 │                           (air)                            │
 │                                                            │
-│                        (T) 1,00 IE                         │  one big number, 56 sp blue
+│                        (T) 1,00 IE                         │  one big number, 50 sp blue (§23.30)
 │              Deine Menge · fest, ohne Rechner              │  quiet text: label (V5)
 │                Rechner jetzt: kein Insulin                 │             calculator now (V5)
 │         1,25 IE aktiv · Bolus 1,00 IE vor 42 Min.          │             anti-stacking fact
@@ -853,10 +853,10 @@ All content is bottom-anchored. The free space ("air") sits between the header a
 | Header | 48 | 56 |
 | **Top stack** | **68** | **76** |
 | Air (cue zone inside it) | 20 … 136 | 20 … 136 |
-| Number line | 64 | 70 |
-| Gap | 4 | 4 |
+| Number line (§23.30: before 64 / 70) | 57 | 63 |
+| Gap (§23.30: before 4) | 14 | 14 |
 | Quiet text, 3 lines reserved | 57 | 74 |
-| Gap | 20 | 20 |
+| Gap (§23.30: before 20) | 17 | 17 |
 | Wertleiste | 64 | 64 |
 | Helper slot | 20 | 24 |
 | Gap | 16 | 16 |
@@ -871,12 +871,12 @@ All content is bottom-anchored. The free space ("air") sits between the header a
 | Tab underline | 3 dp, radius 1,5. Width = icon + label + 8. Its bottom is the header's bottom. |
 | ✕ | 24 dp glyph in text2, target 48 × 48, at the header's right edge. |
 | Air | `AIR_MAX` 136, `AIR_MIN` 20. The cue stack sits 8 dp below the header and 12 dp above the number line. |
-| Number line, carbs | The arrow "→" (22 sp, text3) is centred at 34 % of W (x 120 at 352). Grams group right-aligned to 12 dp before the arrow: fork 22 dp text2 · 4 · grams 30 sp SemiBold tabular · 2 · "g" 18 sp text2. IE group left-aligned from 12 dp after the arrow: drop 30 dp blue · 4 · number 56 sp SemiBold tabular blue (FitText down to 44 sp) · 4 · "IE" 22 sp blue. First baselines aligned. |
-| Number line, insulin | Centred: drop 30 dp · 4 · number 56 sp · 4 · "IE" 22 sp, all blue. The number is text3 at 0,00. |
+| Number line, carbs | The arrow "→" (20 sp, text3) is centred at 34 % of W (x 120 at 352). Grams group right-aligned to 12 dp before the arrow: fork 20 dp text2 · 4 · grams 26 sp Medium tabular · 2 · "g" 16 sp text2. IE group left-aligned from 12 dp after the arrow: drop 26 dp blue · 4 · number 50 sp Medium tabular blue · 6 · "IE" 20 sp Medium blue. First baselines aligned. Before the polish (§23.30): arrow 22 sp, fork 22 dp, grams 30 sp SemiBold, "g" 18 sp, drop 30 dp, number 56 sp SemiBold, 4 dp, "IE" 22 sp SemiBold. |
+| Number line, insulin | Centred: drop 26 dp · 4 · number 50 sp Medium · 6 · "IE" 20 sp Medium, all blue (before: 30 dp, 56 sp SemiBold, 4 dp, 22 sp SemiBold). The number is text3 at 0,00. |
 | Numerals at large font | `cappedSp`: the numbers grow only up to font 1,15. |
 | IE slot words | 20 sp text2: "kein Insulin nötig", "💧 Korrektur 1,25 IE", "erst Glukose". |
-| IE slot pending | "…" at 40 sp, text3. |
-| Quiet text | 14 sp, 19 sp line height, centred. Words in text2, amounts in text (regular weight). 3 lines reserved, top-aligned under the number. Breaks only at " + ", " − ", " = ", " · ", ", " before "gerundet"/"gekappt", with NBSP inside each term. 12 sp only if a single term is wider than the line. More than 3 lines grow the block upwards by whole lines. |
+| IE slot pending | "…" at 36 sp, text3 (before 40 sp). |
+| Quiet text | 14 sp, 19 sp line height, centred. Words in text2, amounts in text2 Medium (one quiet colour, the weight marks the numbers; before: text, regular weight, §23.30). 3 lines reserved, top-aligned under the number. Breaks only at " + ", " − ", " = ", " · ", ", " before "gerundet"/"gekappt", with NBSP inside each term. 12 sp only if a single term is wider than the line. More than 3 lines grow the block upwards by whole lines. |
 | Wertleiste | 64 dp tall. End zones 56 × 64 with "−"/"+" at 28 sp Medium text2 (text3 when off). Track zone W − 112 (240 at 384, 268 at 412). |
 | Gauge | 6 dp (8 dp while touched), radius 3, y 46–52 inside the Wertleiste, inset 8 dp in the track (224 dp at 384). Base hair2, fill in the mode ink. Insulin: one segment per IE with 4 dp gaps. Amber end cap 3 × 14 dp at a wall. |
 | Grip | 3 strokes of 2 × 16 dp, 6 dp apart, at the track centre, y 16–32. |
@@ -1222,7 +1222,7 @@ The stories are from `CalmWizardFixtures`. "Calm" = 7,4 ↗, IOB 0,90 + 0,35, CO
 - **Primary:** `kusi_ins_review_a11y`, unchanged. Disabled states are read as "nicht verfügbar".
 - **Live regions:** the cue cards and the helper are polite live regions.
 - **Font 1,3:**
-  - numerals use `cappedSp` (1,15);
+  - numerals use `cappedSp` (1,15); with Compose's non-linear font scaling they end up smaller at 1,3 than at 1,0 (measured, §23.30);
   - labels use FitText with floors: tabs 13 sp, primary 11 sp, maxLines 2;
   - the quiet text is never truncated;
   - the tab margin stays ≥ 12 dp, measured;
@@ -1641,3 +1641,88 @@ Two read-only reviews looked at B2: a safety and code review (verdict "fix first
 - `BolusWizardPinTest` (new): the BolusWizard.kt and view-model lines the display mirror copies.
 - `CalmWizardGestureTest`: in a low at 776/1,3, a tab switch, a start word, + and Mehr → back keep the sheet's top; the insulin tab's red card switches to the carbs tab and gives nothing; "a tap elsewhere" now taps the gauge line and the gap between words.
 - `SheetBAudit` in every B frame, also: a content top only in the band above the hero; Mehr and Details full height; no two-decimal number without "IE"; no line that ends or starts with "·"; the primary on one line, not cut; the active insulin and the last bolus on Details and Genau; in a low no big IE number on the carbs tab; on the insulin tab the red card is a ≥ 48 dp target that leads to carbs; near the max bolus the amber words show.
+
+### 23.30 Typography polish (1 Dec, after the owner looked at the B calm renders)
+
+**Owner, 1 Dec, on `B2_776_de_dark_f100_02_carbs_45g_word.png`:** "Looks very good. The only thing is, the text is a bit close to the bolus unit, and it looks a bit bulky, blocky, like a bit too big. Maybe you can improve that a bit."
+
+This is a typography and spacing polish of B calm's number element, nothing else. The calm card stays as it was. B stays render-only and not wired. The dosing math, what the number says, and every safety cue are untouched: two decimals and "IE", the blue drop, the six segments, the amber words near the max, the walls with words, the red low card with the strong "Nur … g KH eintragen", the sum with units, the active insulin and the last bolus.
+
+**The compare** ([`renders/compare_B2_typography.webp`](renders/compare_B2_typography.webp)) shows "heute" and three options, rendered by the real code. It covers frames 02 (45 g), 12 (insulin 1,00 IE), 17 (low, 15 g) and 09 (near max), at 776 dp, dark, German, font 1,0 and 1,3.
+
+| | heute | T1 "leichter" | T2 "luftig" | **T3 "ruhig" (chosen)** |
+|---|---|---|---|---|
+| IE number | 56 sp SemiBold | 48 sp Medium | 44 sp Normal | **50 sp Medium** |
+| "IE" | 22 sp SemiBold, 4 dp after | 20 sp Normal, 6 dp | 18 sp Normal, blue at 75 %, 6 dp | **20 sp Medium, 6 dp** |
+| Drop · fork | 30 · 22 dp | 26 · 20 dp | 24 · 20 dp | **26 · 20 dp** |
+| Grams · "g" · arrow | 30 sp SemiBold · 18 · 22 sp | 26 sp Medium · 16 · 20 sp | 24 sp Normal · 16 · 20 sp | **26 sp Medium · 16 · 20 sp** |
+| "…" (pending) | 40 sp | 36 sp | 34 sp | **36 sp** |
+| Number line → quiet text | 4 dp | 12 dp | 16 dp | **14 dp** |
+| Quiet text | 14 / 19 sp, amounts in text | 14 / 19 sp, amounts text2 Medium | 14 / 20 sp, all text2 | **14 / 19 sp, amounts text2 Medium** |
+| Number line (min, 1,0 / 1,3) · to the bar · Mehr's first row | 64 / 70 · 20 · 12 dp | 54,75 / 60,75 · 21,25 · 13,25 dp | 50 / 56 · 20 · 12 dp | **57 / 63 · 17 · 9 dp** |
+
+**Measured** in the pixels (2 px per dp), in dp.
+- **Air:** from the number line's lowest ink (the comma's tail) to the first ink of the quiet text.
+- **Baseline:** from the number's baseline to that ink.
+- **Digits:** the digits' height.
+
+The values are the same in frames 02, 12 and 09.
+
+| | 1,0: air · baseline · digits | 1,3: air · baseline · digits | Frame 17 (low): air at 1,0 · 1,3 |
+|---|---|---|---|
+| heute | 11,0 · 20,0 · 40,5 | 17,0 · 25,0 · 36,0 | 24,5 · 28,5 |
+| T1 | 18,0 · 26,0 · 34,5 | 24,0 · 31,0 · 31,0 | 30,0 · 32,0 |
+| T2 | 22,5 · 29,0 · 32,0 | 28,5 · 34,0 · 28,5 (B12: 28,0 · 33,5) | 32,0 · 33,5 |
+| **T3** | **20,5 · 28,5 · 36,0** | **26,5 · 33,5 · 32,0** | **33,0 · 35,0** |
+
+**Why T3:**
+1. **"A bit close to the bolus unit."** The air under the number almost doubles: 11 → 20,5 dp at 1,0, and 17 → 26,5 dp at 1,3. From the baseline it is 20 → 28,5 dp.
+2. **"Bulky, blocky, a bit too big."**
+   - The number is 11 % smaller (digits 40,5 → 36 dp) and one weight lighter (SemiBold → Medium).
+   - "IE", the grams and the drop follow: 22 sp SemiBold → 20 sp Medium, 30 sp SemiBold → 26 sp Medium, and 30 → 26 dp.
+   - The sum's amounts are no longer bright white: they are text2 Medium, one quiet colour, and the weight still marks them.
+   - The line now reads as a number with its unit, not as a block.
+3. **Still the hero at 1,3, with low vision and with a tremor.**
+   - At 1,3 its digits are 32 dp, against 31 dp for T1 and 28,5 dp for T2 (T2 also has thinner Normal strokes).
+   - It is still by far the biggest text on the sheet. The audit checks in every frame that the grams never outrank it, and `SheetBTypeTest` checks that it is ≥ 1,5 × the grams and ≥ 1,5 × the 28 sp "−"/"+".
+4. **Against T1.** T3 is 2 sp bigger, which helps at 1,3. Its "IE" is Medium: T1's Normal "IE" looks thin and detached next to Medium digits, and the unit is a safety cue. T3 also has 2,5 dp more air.
+5. **Against T2.** T2 is the airiest and the lightest, but it has three problems:
+   - its "IE" in blue at 75 % has only 3,4 : 1 contrast on the light sheet, under the 4,5 : 1 an 18 sp Normal text needs (5,5 : 1 in dark);
+   - the sum's amounts lose their mark;
+   - its 20 sp lines move the number element 1 dp up when the quiet text takes 4 lines (B12 at 1,3). The render test writes this as a finding.
+
+**Contrast of the quiet amounts** (text2 on the sheet): 8,1 : 1 dark, 7,9 : 1 light, 7,3 : 1 night. Before, they were text: 16,3 : 1 dark.
+
+**The rhythm (fixed height rule).**
+- Everything below the number element is bottom-anchored. The 10 dp of extra gap are taken out of the band, so the band keeps its height:
+  - from the number line: its minimum goes 64 → 57 dp (1,3: 70 → 63). A one-line number's text box is 1,17 × its size, so the 50 sp number's own box is 58,5 dp, just as the 56 sp box was 65,5 dp over the 64 dp line;
+  - from the gap to the bar: 20 → 17 dp;
+  - on Mehr, from the gap to the first row: 12 → 9 dp.
+- In every frame, the number element's top, the bar, the dock and the Mehr rows stay where they were.
+- **Measured** over all 109 B calm frames (`measures_*.txt` from before and after):
+  - the sheet's top, its kind, the calm top and the element and box counts are identical;
+  - every changed pixel lies inside the number element;
+  - 3 frames (So rechnet AAPS) are identical.
+- The A and C renders and contact sheets are identical byte for byte.
+- `CalmWizardRenderTest` checks this in both typography compare tests. With the chosen type, the sheet's top, the number element's top and the bar's top equal those of "heute" in frames 02, 12, 17 and 09, at 1,0 and 1,3, with the full B audit on every frame.
+
+**Before and after:** [`renders/compare_B2_before_after.webp`](renders/compare_B2_before_after.webp) shows frames 02, 12, 17 and 23 at 776 dp, font 1,0. "Before" is the frame of commit 7a03ec492c from git. Under each pair is the number element at twice the size. The whole B2 set was re-rendered in place under the same file names, with its contact sheets and `INDEX.md`. The old frames stay in the history of `renders/`.
+
+**A finding, not changed here: `cappedSp` under Compose's non-linear font scaling.**
+- `cappedSp(base)` divides by the font scale as if sp grew linearly. Compose's font scaling at 1,3 is not linear: large sizes grow less.
+- So at 1,3 the numerals render smaller than at 1,0. Before this polish the digits were 40,5 dp at 1,0 and 36 dp at 1,3. The grams were 30 sp and became a 28 dp font at 1,3, where a linear 1,15 cap would give 34,5 dp.
+- This was already so before this polish, in A, B and C alike. It is the wizard's shared numeral rule, so this polish keeps it: fixing it would make the number bigger at 1,3, against this request.
+- **Open point** for the owner and the wiring step: should the cap target dp (base × min(font, 1,15)) through the density's own sp ↔ dp converter?
+
+**Code** (render-only, `kusi/calmhome/src/`):
+- `main/…/ui/wizard/SheetBType.kt` (new): the number element's sizes as one value, `SheetBType.CALM`, and `LocalSheetBType`. Only the render test swaps it, for the compare.
+- `main/…/ui/wizard/CalmSheetB.kt`: the number line, the IE number, the pending "…", the gap, the quiet text's amounts and the gaps to the bar and to Mehr's rows read the type. `SheetBMetrics` loses its number-line and quiet-text constants.
+- Tests:
+  - `test/…/SheetBTypeOptions.kt`: heute, T1, T2 and T3;
+  - `test/…/SheetBTypeTest.kt` (3 tests): the chosen option; every option fills the band of before, on the main page and on Mehr; lighter and a bit smaller, never a footnote ("IE" ≥ 20 sp Medium in full blue, the quiet text ≥ 14 sp, ≥ 8 dp more gap);
+  - `CalmWizardRenderTest`: two typography compare tests. With a render folder they render all four options as `B2T_<option>_…`; without one they check heute against the chosen type. Every B frame also writes `type_<set>.txt` (where the number, the quiet text, the bar and the primary sit) for the sheets.
+- `docs/…/calm-wizard/tools/typography_sheets.py` (new) makes both compare sheets and prints the measures. `review_set.py` has the new INDEX header.
+
+**Tests** (`:kusi:calmhome:testDebugUnitTest`, whole module, fresh):
+- 944 tests: 0 failures, 1 skipped. The skipped one is the README hero of `CalmRedesignRenderTest`, which needs `KUSI_SHOWCASE_OUT`; that skip is not new.
+- The B audits pass in every B frame and in every compare frame: clip, ≤ 5 elements and exactly 1 box in the calm state, two decimals and "IE", no line that starts or ends with "·", and the primary on one line.
