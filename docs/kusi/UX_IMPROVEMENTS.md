@@ -24,7 +24,7 @@ pictures show.
 | Surface | Item | Default | Image |
 |---|---|---|---|
 | **[Calm home](#calm-home)** | [Calm home, an optional start screen](#calm-home-an-optional-start-screen) | off | yes |
-| | [Four designs: Family, Halo, Glass and Orbit](#four-designs-family-halo-glass-and-orbit), Orbit with satellites like the watch | Family | yes |
+| | [Four designs: Family, Halo, Glass and Orbit](#four-designs-family-halo-glass-and-orbit), Orbit with satellites like the watch, Glass with two glasses | Family | yes |
 | | [Status row: loop age, pod and sensor time left](#status-row-loop-age-pod-and-sensor-time-left) | on with Calm home | yes |
 | | [Full AAPS one tap away](#full-aaps-one-tap-away) | Remember Full AAPS: off | yes |
 | | [Sensor life for the countdown](#sensor-life-for-the-countdown) | 0 (follows AAPS) | – |
@@ -117,7 +117,7 @@ pictures show.
 default. "Always" means it cannot be switched off. "Part of the widget" or "Part of the faces" means: on whenever
 the widget or the face is in use.
 
-What build 1611 added: [New in build 1611](#new-in-build-1611).
+What the last builds added: [New in build 1612](#new-in-build-1612) and [New in build 1611](#new-in-build-1611).
 
 ---
 
@@ -127,7 +127,7 @@ An optional start screen for the phone. It shows what you need in one second, an
 your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AAPS shows exactly the stock overview.
 
 <img src="img/calm-home-designs.webp" width="100%"
-     alt="Calm home on four phones, one per design, all at the same synthetic moment, 14:32: glucose 7,1, steady and in range, the number lit in pale mint. Family, the lit number: a bare number on black. Halo, the watch ring: the number inside a teal-to-blue ring. Glass, a frosted card: the number and the 3-hour curve in one frosted card. Orbit, a ring with satellites, like the watch: one ring like the Orbit watch face, the number with +0,1 · 1 min and the 3-hour curve inside it, and four balls on the ring, COB 0 and BASAL 0,85 at the top, IOB 1,25 lit blue over Insulin and TARGET 5,5 over Target. Every screen has the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, the curve, a small pill 1,25 U active (Orbit: IOB 1,25 U) above Insulin and the quiet Target 5,5 above Target (Orbit: on its ball), the Insulin and Target buttons, and Full AAPS and More at the bottom">
+     alt="Calm home on four phones, one per design, all at the same synthetic moment, 14:32: glucose 7,1, steady and in range, the number lit in pale mint. Family, the lit number: a bare number on black. Halo, the watch ring: the number inside a teal-to-blue ring. Glass, a frosted card: two frosted glasses on a soft aurora, the upper one with the number, its round trend chip and +0,1 mmol/L · 1 min, the lower one with the 3-hour curve and a scale row with 3 h, 13:00 and 14:00. Orbit, a ring with satellites, like the watch: one ring like the Orbit watch face, the number with +0,1 · 1 min and the 3-hour curve inside it, and four balls on the ring, COB 0 and BASAL 0,85 at the top, IOB 1,25 lit blue over Insulin and TARGET 5,5 over Target. Every screen has the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, the curve, a small pill 1,25 U active (Orbit: IOB 1,25 U) above Insulin and the quiet Target 5,5 above Target (Orbit: on its ball), the Insulin and Target buttons, and Full AAPS and More at the bottom">
 
 ### Calm home, an optional start screen
 
@@ -142,9 +142,9 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 
 - **Before:** The stock overview has one look.
 - **Now:** Four looks for the same screen. Family is a lit number on black. Halo borrows the watch face's ring,
-  with the arrow well under the digits. Glass is one frosted card. The alarms, warnings, rows and the paths of the
-  controls are the same in all four (Orbit adds its balls as shortcuts to the same paths and says IOB), and a change
-  shows at once.
+  with the arrow well under the digits. Glass puts the number and the curve in two frosted glasses. The alarms,
+  warnings, rows and the paths of the controls are the same in all four (Orbit adds its balls as shortcuts to the
+  same paths and says IOB), and a change shows at once.
 - **Orbit, like the watch:** one ring, as on the Orbit watch face, with the number, its change and age, and the
   3-hour curve inside it. Four balls sit on the ring: carbs and basal (what the pump delivers now) at the top, active
   insulin over Insulin and the target over Target. While a temp target runs, the target ball turns violet and says
@@ -152,13 +152,22 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   does not know yet shows "–", never "0". A tap on insulin, basal or the target opens the IOB split, the loop status
   or the Target button's action (the Target sheet, or Change or end while a temp target runs). Under an URGENT banner or in an urgent low, the balls move into a row with the curve below.
   The foot line under the ring, "IOB 1,25 U · Last bolus 1,0 U · 42 min", keeps active insulin right above Insulin.
+- **Glass, two glasses** (build 1612; before it, one frosted card held the number and the curve): the upper glass
+  holds the number with its round trend chip and its words, "+0,1 mmol/L · 1 min", and the loop line when it shows
+  there. The lower glass holds the 3-hour curve and, under it, a scale row: the range chip "3 h" (lit for a moment
+  after a double tap) and the full clock hours. The upper glass changes its form with the alarm, never its colour
+  alone: darker with a red edge for LOW, filled deep red for URGENT LOW, a dashed grey edge for an old reading or no
+  data. A taller screen gives its extra room to the upper glass first (up to 32 dp), then to the curve; on a tight
+  screen the scale row goes before the curve does.
 - **Setting:** Settings → Calm home → **Design**. Default: Family. The setting names Orbit "a ring with satellites,
   like the watch" (German "ein Ring mit Satelliten, wie auf der Uhr"; until build 1610 "a lit lens rim", from its
   first look).
 - **More:** [design plan §11.10](calm-home/DESIGN_AND_PLAN.md#1110-designs-selectable-29-nov-family-halo-glass-orbit),
   [Orbit with satellites §11.15](calm-home/DESIGN_AND_PLAN.md#1115-orbit-with-satellites-30-nov-closer-to-the-watch),
   [Orbit renders](calm-home/renders/redesign/C/INDEX.md),
-  [contact sheet of all four](calm-home/renders/redesign/COMPARE.png)
+  [Glass with two glasses §11.25](calm-home/DESIGN_AND_PLAN.md#1125-glass-two-glasses-owner-1-dec-2026),
+  [Glass renders](calm-home/renders/redesign/B/INDEX.md),
+  [contact sheet of all four](calm-home/renders/redesign/COMPARE.png) (it still shows Glass with one card)
 
 ### Status row: loop age, pod and sensor time left
 
@@ -262,7 +271,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 ### Never hidden: trouble stays on the screen
 
 <img src="img/calm-home-safety.webp" width="100%"
-     alt="Four Calm home screens, one per design, where trouble stays on screen: in Halo an urgent low of 2,9 at night as a filled red disc inside the closed ring with the words URGENT LOW, its row Glucose is very low with Carbs eaten and no OK (an urgent low cannot be swiped away), and Insulin not locked (a tap opens it with a red warning); in Orbit no glucose for 20 minutes, the old 7,1 struck through in grey inside a dashed ring with its four balls, NO DATA and last reading 14:12, and the temp basal the pump still runs; in Glass a red pod fault banner saying insulin stopped, with Change the pod, Record pen dose and both buttons locked; and in Family the loop not running for 16 minutes, with the temp basal it left running and Check loop">
+     alt="Four Calm home screens, one per design, where trouble stays on screen: in Halo an urgent low of 2,9 at night as a filled red disc inside the closed ring with the words URGENT LOW, its row Glucose is very low with Carbs eaten and no OK (an urgent low cannot be swiped away), and Insulin not locked (a tap opens it with a red warning); in Orbit no glucose for 20 minutes, the old 7,1 struck through in grey inside a dashed ring with its four balls, NO DATA and last reading 14:12, and the temp basal the pump still runs; in Glass a red pod fault banner saying insulin stopped above the two glasses with 8,4 and its curve, then Change the pod with Record pen dose, and both buttons locked; and in Family the loop not running for 16 minutes, with the temp basal it left running and Check loop">
 
 - **Before:** The stock overview shows trouble, but among much else. A minimal screen could hide it.
 - **Now:** A low and an urgent low stay on the screen in every design, by word and shape. So do old or missing
@@ -431,7 +440,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 ### Night, light and dark
 
 <img src="img/calm-home-variants.webp" width="100%"
-     alt="Four Calm home screens. Glass at night, 03:12: the same 7,1 on a black field, with a dim card and dimmer digits. Glass in the light palette: dark digits on a pale card over a soft pastel aurora. Orbit in German at font size 1.3 with three navigation buttons: 7,1 lit inside the ring with the balls KH 0, BASAL 0,85, IOB 1,25 and ZIEL 5,5, +0,1 · 1 Min. under the number, the pill IOB 1,25 U, the status row 1 Min., 1T 4h übrig and 9T übrig, and the buttons Insulin, Ziel, AAPS and Mehr. Family in German at font size 1.3: a red Pod-Fehler banner saying Insulin gestoppt, the number 8,4, a Pod wechseln row with Pen-Dosis erfassen and Pod öffnen, and both buttons locked">
+     alt="Four Calm home screens. Glass at night, 03:12: the same 7,1 on a black field, with two dim glasses, the number in the upper one and the curve in the lower one, and dimmer digits. Glass in the light palette: dark digits in two pale glasses over a soft pastel aurora. Orbit in German at font size 1.3 with three navigation buttons: 7,1 lit inside the ring with the balls KH 0, BASAL 0,85, IOB 1,25 and ZIEL 5,5, +0,1 · 1 Min. under the number, the pill IOB 1,25 U, the status row 1 Min., 1T 4h übrig and 9T übrig, and the buttons Insulin, Ziel, AAPS and Mehr. Family in German at font size 1.3: a red Pod-Fehler banner saying Insulin gestoppt, the number 8,4, a Pod wechseln row with Pen-Dosis erfassen and Pod öffnen, and both buttons locked">
 
 - **Before:** AAPS follows its light or dark theme at any hour.
 - **Now:** Calm home follows AAPS's light or dark theme. From 22:00 to 07:00 a dark screen turns to a night palette:
@@ -1200,6 +1209,14 @@ default design, Family.
 - **More:** [kusi/testapp/README.md](../../kusi/testapp/README.md)
 
 ---
+
+## New in build 1612
+
+Build 1612 changes one design of Calm home; everything else is as in build 1611:
+
+- [Glass, two glasses](#four-designs-family-halo-glass-and-orbit): one glass for the glucose, one for the curve, a
+  scale row with the range chip and the clock hours, and the glucose glass changing its form for LOW, URGENT LOW and
+  old data. Display only: no dosing path, lock, warning or dismiss rule changed.
 
 ## New in build 1611
 

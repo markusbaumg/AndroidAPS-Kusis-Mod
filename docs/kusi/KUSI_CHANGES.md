@@ -47,7 +47,7 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Objectives | Switched off in this build | ⚠️ | 4.x |
 | Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses; What-If AutoISF, a desktop replay tool | | 4.x |
 
-What each build brought: [Builds](#builds). The latest is build 1611.
+What each build brought: [Builds](#builds). The latest is build 1612.
 
 ---
 
@@ -63,20 +63,21 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   fixes it; active insulin and the last bolus above **Insulin**, the target above **Target**; **Full AAPS** bottom
   left and **More** bottom right, a matching pair. An open sheet covers the pair; Back, Cancel or a tap above the
   sheet closes it. Everything else is one level away, behind More or a tap on the thing it belongs to.
-- **Four designs** (Calm home → Design): Family (a lit number on black, the default), Halo (the Halo watch face's
-  ring open at the bottom, with the in-range band and a value arc; solid pills on pure black), Glass (one frosted
-  card with the number and the curve on a soft aurora; frosted tiles) and Orbit (the Orbit watch face with its
-  satellites: one ring with the number, its change and age, and the 3-hour curve inside; four balls on the ring for
-  carbs, basal (what the pump delivers now), active insulin over Insulin and the target over Target, violet "TT"
-  while a temp target runs; a foot line "IOB 1,25 U · Last bolus …" above Insulin; outline pills). A design owns only
-  the look: the background, the shape around the number, the curve's style and the material of the buttons and chips.
-  The state, the alarms, the banner, the rows, the place and action of every control, the sheets and the safety colours
-  are shared (Orbit's balls are extra taps onto the same paths; its foot line and captions say IOB). A change shows at once, without a restart.
-- **Lows in every design:** an outlined tile for LOW and a filled block for URGENT LOW in Family and Glass; in Halo
-  and Orbit the ring closes for LOW (Orbit's balls turn into quiet wells; no ball ever takes a safety colour). For
-  URGENT LOW Halo's ring fills, and Orbit always shows Family's block with its balls in a row. Where a ring would draw
-  the number smaller than Family's (an URGENT banner on a small screen), Family's tile or block takes its place at
-  Family's size.
+- **Four designs** (Calm home → Design): Family (a lit number on black, the default), Halo (the Halo watch face's ring
+  open at the bottom, with the in-range band and a value arc; solid pills on pure black), Glass (two frosted glasses
+  on a soft aurora, one for the number and one for the curve, from build 1612; frosted tiles) and Orbit (the Orbit
+  watch face with its satellites: one ring with the number, its change and age, and the 3-hour curve inside; four
+  balls on the ring for carbs, basal (what the pump delivers now), active insulin over Insulin and the target over
+  Target, violet "TT" while a temp target runs; a foot line "IOB 1,25 U · Last bolus …" above Insulin; outline pills).
+  A design owns only the look: the background, the shape around the number, the curve's style and the material of the
+  buttons and chips. The state, the alarms, the banner, the rows, the place and action of every control, the sheets
+  and the safety colours are shared (Orbit's balls are extra taps onto the same paths; its foot line and captions say
+  IOB). A change shows at once, without a restart.
+- **Lows in every design:** an outlined tile for LOW and a filled block for URGENT LOW in Family and Glass (in Glass
+  the glucose glass itself takes that form); in Halo and Orbit the ring closes for LOW (Orbit's balls turn into quiet
+  wells; no ball ever takes a safety colour). For URGENT LOW Halo's ring fills, and Orbit always shows Family's block
+  with its balls in a row. Where a ring would draw the number smaller than Family's (an URGENT banner on a small
+  screen), Family's tile or block takes its place at Family's size.
 - **Build 1609** (from the maintainer's phone, display only): Orbit with satellites, like the watch (above); Full
   AAPS, More, the notes chip and the status row measure their labels in the app's own text style, so the phone's font
   no longer cuts "Full AAPS"; Halo's arrow sits further under the digits; the bottom pills are 32 dp, with 12 dp of
@@ -89,6 +90,19 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   the banner, the number, its loop line or the buttons (`FactsRoom`), folds on a second tap, Back, a touch elsewhere,
   after 8 s or when a safety state starts, and is not saved. The freed height goes to the curve. The stock IOB dialog
   stays in Full AAPS. [Design §11.18](calm-home/DESIGN_AND_PLAN.md#1118-facts-compact-30-nov-2026-quiet-pills-that-light-up-on-tap).
+- **Glass with two glasses** (owner, 1 Dec 2026; build 1612, display only): Glass no longer has one read card
+  around the number, the loop line and the curve, but two frosted glasses in one column, gutter to gutter. The
+  **glucose glass** hugs the number with its round trend chip and its words, the delta with its unit and the age
+  ("+0,1 mmol/L · 1 min"), and the loop line when it shows under the number; under an URGENT banner it goes compact.
+  Its form follows the alarm, never its colour alone: darker with a red edge for LOW, filled deep red for URGENT LOW,
+  a dashed grey edge for an old value or no data. The **curve glass** takes the rest of the middle: the curve, and
+  under it a scale row with the range chip ("3 h", lit for a moment after a double tap) and the full clock hours.
+  With too little room the scale row goes first, and only then the curve gives way to the summary line. While a facts
+  card is open the scale row steps back. The extra height of a taller screen goes to the glucose glass first, then to
+  some air above it, then to the curve (`GlassRules`). The glasses use a darker frost (`Frost.pane`), so the text
+  keeps its contrast over the brightest aurora; the tiles keep their frost. Family, Halo and Orbit render
+  byte-identical. [Design §11.25](calm-home/DESIGN_AND_PLAN.md#1125-glass-two-glasses-owner-1-dec-2026),
+  [Glass renders](calm-home/renders/redesign/B/INDEX.md).
 - **The light rule:** the number is lit (pale-mint digits, a small glow) only while the reading is under 6 minutes
   old, in range, and nothing about glucose, the loop or the pump needs attention; reminders such as an amber
   reservoir or sensor-life warning, unread notes or a running temp target leave it lit. One pure function
@@ -126,12 +140,13 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   lines in the overview slot of `ComposeMainActivity` and 2 lines in the settings list (`AllPreferencesScreen`),
   all listed in [KUSI_PATCHES.md](KUSI_PATCHES.md). With the switch off, AAPS composes exactly the stock overview.
 - **Tests:** unit tests for the state mapper, the light rule, the context-row ladder, the loop words, the carbs OK,
-  the design styles (no design can change a safety colour), the Insulin availability (never looser than the
-  widget's bolus locks) and Orbit's basal ball (`BasalNowTest`: the same order as the pump line); Robolectric tests
-  for the host, the carbs OK, the bottom row, the sheets, fit and TalkBack, Orbit's ring and balls (`OrbitRingTest`,
-  `OrbitDiscsTest`) and the labels with a wider font (`CalmWideFontTest`); and renders of every design
-  (`CalmRedesignRenderTest`) in English at 776 dp, on the S24 at 747 dp in the app's text style, and in German at
-  745 dp and font size 1.3, each checked for cut text, fit, the safety texts and the light.
+  the design styles (no design can change a safety colour), the Insulin availability (never looser than the widget's
+  bolus locks) and Orbit's basal ball (`BasalNowTest`: the same order as the pump line); Robolectric tests for the
+  host, the carbs OK, the bottom row, the sheets, fit and TalkBack, Orbit's ring and balls (`OrbitRingTest`,
+  `OrbitDiscsTest`), Glass's two glasses (`GlassTest`; `GlassRules` in `MiddleRulesTest`) and the labels with a wider
+  font (`CalmWideFontTest`); and renders of every design (`CalmRedesignRenderTest`) in English at 776 dp, on the S24
+  at 747 dp in the app's text style, and in German at 745 dp and font size 1.3, each checked for cut text, fit, the
+  safety texts and the light.
 - Texts in English and German. Fitted and checked at 384 dp wide (745 to 776 dp tall) and at 360 dp.
 
 See the [README](../../README.md#calm-home) and the
@@ -778,6 +793,23 @@ shows up. So this mod does not make the port identical to AutoISF 3.2.1.
 The 4.x builds that go onto the maintainer's phone and watch, newest first. Each one is a matched phone and watch pair
 with one versionCode. The sections above describe what this branch has now.
 
+### Build 1612
+
+The pair after 1611. Only Calm home's Glass design changed; the watch app is the same code as in 1611, and phone and
+watch stay a matched pair.
+
+- **Calm home Glass: two glasses** (owner, 1 Dec 2026; display only): one glass for the glucose, one for the curve,
+  with a scale row of the range chip and the clock hours under the curve, and the glucose glass changing its form for
+  LOW, URGENT LOW and old data. See [Calm home](#calm-home-4x) and
+  [Design §11.25](calm-home/DESIGN_AND_PLAN.md#1125-glass-two-glasses-owner-1-dec-2026). Family, Halo and Orbit
+  render byte-identical.
+- The code is inside `:kusi:calmhome` (`GlassHero.kt`, `CalmLayout.kt`, `CalmCurve.kt`, `CalmStyle.kt`,
+  `CalmHomeScreen.kt`, `Hero.kt`, `HeroDevice.kt`, `OrbitRing.kt` and two unit strings) and adds no setting and no core
+  hook. The insulin flow, the low rule, the dismiss rules, the locks and the warnings are unchanged.
+- UI only, so no new dosing review: no dosing math, SMB or AutoISF logic, limit or loop timing changed. The dosing
+  equivalence check passed on 1612: `checkDosingEquivalence` finds the same dosing code as the installed builds it
+  lists, and no file under the dosing paths differs from build 1611 ([dosing reviews](reviews/README.md)).
+
 ### Build 1611 (r16)
 
 The pair after 1609. Calm home 1610 was built and reviewed, but not installed on its own; it ships here, together with
@@ -814,9 +846,9 @@ veto; installed only with the owner's go).
 
 ### Build 1609 and before
 
-Everything above that build 1611 did not add: Calm home from its first build to Orbit with satellites and the fixes
-from the phone (1609), the widgets, the watch faces, the loop timing and the other sections. The Calm home steps are in
-its [design and build plan](calm-home/DESIGN_AND_PLAN.md), §11.
+Everything above that builds 1612 and 1611 did not add: Calm home from its first build to Orbit with satellites and
+the fixes from the phone (1609), the widgets, the watch faces, the loop timing and the other sections. The Calm home
+steps are in its [design and build plan](calm-home/DESIGN_AND_PLAN.md), §11.
 
 ---
 

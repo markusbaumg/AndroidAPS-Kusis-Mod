@@ -19,5 +19,11 @@ area and for users, are in [KUSI_CHANGES.md](../KUSI_CHANGES.md); every core fil
 | 8 | [DOSING_REVIEW_R8_ns_carbs.md](DOSING_REVIEW_R8_ns_carbs.md) | The round 6 Nightscout carbs fix on the 4.x tip | Ship, no veto. In build 1611 |
 | 9 | [DOSING_REVIEW_R9_r16_integration.md](DOSING_REVIEW_R9_r16_integration.md) | Integration of build 1611: every dosing path equals its reviewed branch, the same low rule on every screen, no other lock weaker | Ship 1611 as the matched phone and watch pair, no veto |
 
+Build 1612 (Calm home's Glass design with two glasses) has no review of its own: it is UI only, inside
+`:kusi:calmhome`, and changes no dosing path, insulin flow, low rule, lock, warning or dismiss rule. The dosing
+equivalence check passed on 1612: `checkDosingEquivalence` finds the same dosing code as the installed builds it
+lists, and no file under the dosing paths differs from build 1611
+([KUSI_CHANGES: Build 1612](../KUSI_CHANGES.md#build-1612)).
+
 Each review names its branch and commit. Install a build only at a quiet moment, with the phone and the watch as a
 matched pair, and check the loop runs and IOB afterwards.
