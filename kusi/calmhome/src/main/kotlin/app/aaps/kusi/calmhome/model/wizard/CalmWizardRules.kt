@@ -278,6 +278,12 @@ sealed interface WizardHandOff {
     /** Today's own amount (FlowIntent.Own) → prepare → S6 → hold */
     data class Own(val amount: Double) : WizardHandOff
 
+    /**
+     * B calm (§23.19): "Nur 15 g KH eintragen" in a low, or Mehr "Nur KH eintragen · 45 g": today's carbs route (the
+     * flow's onCarbs), no insulin. Whether the grams are carried into the carbs dialog is open (§23.26-3).
+     */
+    data class CarbsOnly(val grams: Int) : WizardHandOff
+
     /** Nothing chosen yet: "… prüfen" stays off */
     data object Nothing : WizardHandOff
 

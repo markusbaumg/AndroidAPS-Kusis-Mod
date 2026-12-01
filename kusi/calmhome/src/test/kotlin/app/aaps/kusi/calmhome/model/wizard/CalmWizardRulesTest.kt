@@ -250,6 +250,16 @@ class CalmWizardRulesTest {
     }
 
     @Test
+    fun `B calm, Nur KH hands on the grams only, never an amount of insulin`() {
+        val h: WizardHandOff = WizardHandOff.CarbsOnly(15)
+        assertThat(h).isEqualTo(WizardHandOff.CarbsOnly(15))
+        assertThat(h).isNotEqualTo(WizardHandOff.Calculator(15))
+        assertThat(h is WizardHandOff.Own || h is WizardHandOff.Quick).isFalse()
+        // the A paths stay as they were: carbs go to the calculator, never to carbs only
+        assertThat(WizardHandOff.of(WizardMode.CARBS, ValueBar(carbs, 15), null)).isEqualTo(WizardHandOff.Calculator(15))
+    }
+
+    @Test
     fun `I6, a new mode starts from 0`() {
         // each mode has its own bar; switching builds a new one (the value is discarded)
         val first = ValueBar(carbs, 45)

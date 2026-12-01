@@ -27,6 +27,8 @@ import app.aaps.kusi.calmhome.ui.CalmFixtures
 import app.aaps.kusi.calmhome.ui.CalmFormat
 import app.aaps.kusi.calmhome.ui.CalmHome
 import app.aaps.kusi.calmhome.ui.CalmPalette
+import app.aaps.kusi.calmhome.ui.CalmTags
+import app.aaps.kusi.calmhome.ui.CurveTags
 import app.aaps.kusi.calmhome.ui.ClipAudit
 import app.aaps.kusi.calmhome.ui.LocalCalmColors
 import app.aaps.kusi.calmhome.ui.LocalCalmFormat
@@ -98,7 +100,14 @@ class CalmWizardRenderTest {
         val now: Long get() = if (theme == Theme.NIGHT) CalmFixtures.at(3, 12) else CalmFixtures.at(14, 32)
     }
 
-    private data class Frame(val story: CalmWizardFixtures.Story, val carbsForCalculator: Int, val view: CalmWizardView)
+    /** [b] B calm: the calculator in the phone's convention ([CalmWizardFixtures.wizardB]); [resultStory] the story its result is from */
+    private data class Frame(
+        val story: CalmWizardFixtures.Story,
+        val carbsForCalculator: Int,
+        val view: CalmWizardView,
+        val b: Boolean = false,
+        val resultStory: CalmWizardFixtures.Story? = null
+    )
 
     private var set by mutableStateOf(Set("", Theme.DARK, 1f))
     private var frameState by mutableStateOf<Frame?>(null)
@@ -118,7 +127,9 @@ class CalmWizardRenderTest {
                         // the real Calm home behind the sheet (dimmed by the sheet's scrim)
                         CalmHome(state = state, curve = CalmWizardFixtures.curve(f.story, now), colors = set.colors, format = format(), callbacks = CalmFixtures.allCallbacks(mutableListOf()))
                         CompositionLocalProvider(LocalCalmColors provides set.colors, LocalCalmFormat provides format()) {
-                            CalmWizardSheet(state = state, wiz = CalmWizardFixtures.wizard(compose.activity, f.story, f.carbsForCalculator, now), view = f.view, quick = CalmWizardFixtures.quick(f.story))
+                            val wiz = if (f.b) CalmWizardFixtures.wizardB(compose.activity, f.resultStory ?: f.story, f.carbsForCalculator, now)
+                            else CalmWizardFixtures.wizard(compose.activity, f.story, f.carbsForCalculator, now)
+                            CalmWizardSheet(state = state, wiz = wiz, view = f.view, quick = CalmWizardFixtures.quick(f.story))
                         }
                     }
                 }
@@ -157,8 +168,8 @@ class CalmWizardRenderTest {
 
     private var opened = false
 
-    private fun show(story: CalmWizardFixtures.Story, carbsForCalculator: Int, view: CalmWizardView) {
-        frameState = Frame(story, carbsForCalculator, view)
+    private fun show(story: CalmWizardFixtures.Story, carbsForCalculator: Int, view: CalmWizardView, b: Boolean = false, resultStory: CalmWizardFixtures.Story? = null) {
+        frameState = Frame(story, carbsForCalculator, view, b, resultStory)
         compose.waitForIdle()
         if (!opened) {
             compose.mainClock.advanceTimeBy(InWindowSheetDefaults.SETTLE_MS + InWindowSheetDefaults.LOCKOUT_MS + 100L)
@@ -167,12 +178,12 @@ class CalmWizardRenderTest {
         }
     }
 
-    private fun frame(name: String, what: String) {
+    private fun frame(name: String, what: String, number: String? = null) {
         compose.waitForIdle()
-        val file = "${set.name}_%02d_$name".format(++frameNo)
+        val file = if (number != null) "${set.name}_${number}_$name" else "${set.name}_%02d_$name".format(++frameNo)
         ClipAudit.findings(compose.onRoot(useUnmergedTree = true).fetchSemanticsNode()).forEach { bad += "$file: $it" }
         val view = frameState!!.view
-        val stepTwo = view.mode != null || view.variant == CalmWizardVariant.ONE_SHEET
+        val stepTwo = view.mode != null && view.variant != CalmWizardVariant.ONE_SHEET
         // nothing in step 2 is a keypad unless "Genau" opened it
         if (view.exactText == null && exists(FlowTags.KEY_PREFIX + "1")) bad += "$file: a keypad without Genau"
         if (stepTwo && !view.details && view.exactText == null) {
@@ -190,6 +201,20 @@ class CalmWizardRenderTest {
             // the biggest number on the sheet is always insulin: the hero's numeral is taller than the grams
             if (exists(WizardTags.GRAMS) && height(WizardTags.HERO_NUMBER) <= height(WizardTags.GRAMS) * 0.9f) bad += "$file: the grams outrank the insulin hero"
         }
+        bAudit?.let { e ->
+            val r = SheetBAudit.audit(
+                compose.onRoot(useUnmergedTree = true).fetchSemanticsNode(), view, e, heroBottom, capsuleBottom, belowHeroTop, compose.density.density,
+                screenHeightDp(), set.font
+            )
+            r.findings.forEach { bad += "$file: $it" }
+            r.measure?.let { m ->
+                measures.append(
+                    "$file\ttop ${m.sheetTop} (calm ${m.calmTop}, full ${m.full})\telements ${m.elements}\tboxes ${m.boxes}\thero $heroBottom capsule $capsuleBottom below $belowHeroTop${if (e.calm) "\tcalm" else ""}\n"
+                )
+                if (view.page == app.aaps.kusi.calmhome.model.wizard.SheetBPage.MAIN && !m.full) mainTops.getOrPut(Triple(heroBottom, capsuleBottom, belowHeroTop)) { mutableListOf() } += m.sheetTop
+            }
+            bAudit = null
+        }
         renderDir?.let { dir ->
             val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
             FileOutputStream(File(dir, "$file.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -204,6 +229,10 @@ class CalmWizardRenderTest {
 
     private fun finish() {
         renderDir?.let { File(it, "index_${set.name}.txt").writeText(index.toString()) }
+        if (measures.isNotEmpty()) renderDir?.let { File(it, "measures_${set.name}.txt").writeText(measures.toString()) }
+        // §23.5: one calm top for the whole set (the sheet never changes height between states that fit)
+        // (one home, one top: Calm home's hero differs between a calm value, a high, a low and an old value, the sheet's content never moves it)
+        mainTops.forEach { (home, tops) -> if (tops.max() - tops.min() >= 1f) bad += "${set.name}: the calm sheet top changes between frames over the same home $home: ${tops.distinct()}" }
         assertWithMessage("calm wizard renders, ${set.name}").that(bad).isEmpty()
     }
 
@@ -278,29 +307,117 @@ class CalmWizardRenderTest {
         finish()
     }
 
-    // ------------------------------------------------------------------------------------------------ B and C
+    // ------------------------------------------------------------------------------------------------ B calm (§23.15)
 
-    private fun runBC(s: Set) {
+    private val measures = StringBuilder()
+    private val mainTops = linkedMapOf<Triple<Float, Float, Float?>, MutableList<Float>>()
+    private var bAudit: SheetBAudit.Expect? = null
+    private var heroBottom = 0f
+    private var capsuleBottom = 0f
+    private var belowHeroTop: Float? = null
+
+    private fun screenHeightDp(): Float = compose.onRoot(useUnmergedTree = true).fetchSemanticsNode().size.height / compose.density.density
+
+    private fun bottomDp(tag: String): Float? = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.let {
+        (it.positionInWindow.y + it.size.height) / compose.density.density
+    }
+
+    private fun homeBlocksBelow(heroBottom: Float): Float? = listOf(CurveTags.PLOT, CurveTags.SUMMARY, CalmTags.LOOP_LINE).mapNotNull { tag ->
+        compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.positionInWindow?.y?.div(compose.density.density)
+    }.filter { it >= heroBottom - 0.5f }.minOrNull()
+
+    /** One B frame: Calm home behind it is measured (§23.5: the hero's and the capsule's bottoms), then the sheet is placed */
+    private fun showB(story: CalmWizardFixtures.Story, carbsForCalculator: Int, view: CalmWizardView, expect: SheetBAudit.Expect, resultStory: CalmWizardFixtures.Story? = null) {
+        show(story, carbsForCalculator, view, b = true, resultStory = resultStory)
+        val hero = maxOf(bottomDp(CalmTags.HERO) ?: 0f, bottomDp(CalmTags.META) ?: 0f)
+        val capsule = bottomDp(CalmTags.ROW1) ?: 0f
+        // the first of Calm home's blocks under the hero (the curve, its summary, the loop line)
+        val below = homeBlocksBelow(hero)
+        heroBottom = hero
+        capsuleBottom = capsule
+        belowHeroTop = below
+        if (view.heroBottom != hero || view.capsuleBottom != capsule || view.belowHeroTop != below) {
+            frameState = Frame(story, carbsForCalculator, view.copy(heroBottom = hero, capsuleBottom = capsule, belowHeroTop = below), b = true, resultStory = resultStory)
+            compose.waitForIdle()
+        }
+        bAudit = expect
+    }
+
+    private fun bView(mode: app.aaps.kusi.calmhome.model.wizard.WizardMode, index: Int, editing: Boolean = false, settled: Boolean = true,
+                      page: app.aaps.kusi.calmhome.model.wizard.SheetBPage = app.aaps.kusi.calmhome.model.wizard.SheetBPage.MAIN, exact: String? = null,
+                      resultAt: Long? = null) = CalmWizardView(
+        CalmWizardVariant.ONE_SHEET, mode, index, editing = editing, settled = settled, exactText = exact, page = page,
+        entry = if (mode == insulin) app.aaps.kusi.calmhome.model.wizard.SheetBEntry.LONG_PRESS else app.aaps.kusi.calmhome.model.wizard.SheetBEntry.TAP,
+        resultGlucoseAt = resultAt
+    )
+
+    private data class BFrame(
+        val no: String, val name: String, val story: CalmWizardFixtures.Story, val carbs: Int, val view: CalmWizardView, val expect: SheetBAudit.Expect, val what: String,
+        val resultStory: CalmWizardFixtures.Story? = null
+    )
+
+    private fun bFrames(now: Long): List<BFrame> {
+        val main = app.aaps.kusi.calmhome.model.wizard.SheetBPage.MAIN
+        val mehr = app.aaps.kusi.calmhome.model.wizard.SheetBPage.MEHR
+        val details = app.aaps.kusi.calmhome.model.wizard.SheetBPage.DETAILS
+        val exact = app.aaps.kusi.calmhome.model.wizard.SheetBPage.EXACT
+        val calmE = SheetBAudit.Expect(calm = true)
+        val none = SheetBAudit.Expect()
+        return listOf(
+            BFrame("01", "carbs_open_0g", calm, 0, bView(carbs, 0), calmE, "Tap on Insulin: the Kohlenhydrate tab, the calm state: five elements and one box (the primary). The sheet sits under the whole hero of Calm home; \"0 g → kein Insulin nötig\" and one quiet text that sums with units (0,76 IE Glukose − 1,25 IE aktiv = −0,49 IE) and keeps the last bolus; the bare bar with the start words 15 · 30 · 45 g; \"Menge wählen\" off"),
+            BFrame("02", "carbs_45g_word", calm, 45, bView(carbs, 45), calmE, "45 g by the start word: \"45 g → 💧 4,00 IE\", the sum \"4,50 IE Essen + 0,76 IE Glukose − 1,25 IE aktiv, gerundet\", the last bolus; \"4,00 IE prüfen\" (to today's confirm screen and the hold, nothing is given here)"),
+            BFrame("03", "carbs_dragging_42g", calm, 45, bView(carbs, 42, editing = true, settled = false), SheetBAudit.Expect(pending = true), "Dragging 45 → 42 g: the IE slot is \"…\" (never the old 4,00), the quiet text keeps only the facts, the grip and the 8 dp gauge in the mode ink, \"Loslassen, dann prüfen\" off"),
+            BFrame("04", "carbs_settled_42g", calm, 42, bView(carbs, 42), calmE, "42 g settled: AAPS's answer for exactly 42 g, 3,70 IE, with its sum; the grip at rest (the bar moved off the words)"),
+            BFrame("05", "carbs_wall_48g", calm, 48, bView(carbs, 48), SheetBAudit.Expect(wall = true), "At max carbs 48 g: the amber end cap and the words \"Stopp: AAPS nimmt höchstens 48 g auf einmal.\"; + off; 4,30 IE"),
+            BFrame("06", "carbs_capped_48g", limit, 48, bView(carbs, 48), SheetBAudit.Expect(wall = true), "48 g at 9,6: the sum \"… = 6,24 IE, gekappt auf 6,00 IE (Max-Bolus)\" in amber; the number is AAPS's 6,00 IE; the carbs wall words"),
+            BFrame("07", "carbs_0g_correction", correction, 0, bView(carbs, 0), calmE, "0 g at 11,8: \"💧 Korrektur 1,25 IE\" in words (the primary stays \"Menge wählen\"; the correction is one row in Mehr, the calculator with 0 g)"),
+            BFrame("08", "carbs_percent80_30g", CalmWizardFixtures.percent80, 30, bView(carbs, 30), none, "30 g at 80 %: \"(3,00 IE Essen + 0,76 IE Glukose) × 80 % − 1,25 IE aktiv, gerundet\" (the percentage on the scaled part only, as AAPS 4's BolusWizard), the amber hints line \"80 %\""),
+            BFrame("09", "carbs_iob_off_45g", CalmWizardFixtures.iobOff, 45, bView(carbs, 45), calmE, "45 g with the IOB box off: 5,25 IE; the facts say \"1,25 IE aktiv, nicht gezählt\" in amber"),
+            BFrame("10", "carbs_negative_iob_30g", CalmWizardFixtures.negativeIob, 30, bView(carbs, 30), calmE, "30 g with −0,40 IE active: \"+ 0,40 IE (aktiv −0,40 IE)\" in the sum, 4,15 IE"),
+            BFrame("11", "insulin_open_0", calm, 0, bView(insulin, 0), calmE, "Long press on Insulin: the Insulin tab, \"💧 0,00 IE\" in quiet ink; \"Deine Menge · fest, ohne Rechner · Rechner jetzt: kein Insulin\" and the facts in one quiet text; today's quick amounts 0,50 · 1,00 IE as start words, six empty segments"),
+            BFrame("12", "insulin_word_1_00", calm, 0, bView(insulin, 20), calmE, "1,00 IE by the start word: blue, two decimals, one segment of six filled (0,50 and 5,00 never look alike); \"1,00 IE prüfen\" (Quick semantics)"),
+            BFrame("13", "insulin_dragging_1_35", calm, 0, bView(insulin, 27, editing = true, settled = false), none, "Dragging to 1,35 IE: the number follows (it is your number), the grip, 1,35 segments, \"Loslassen, dann prüfen\" off"),
+            BFrame("14", "insulin_near_max_5_00", calm, 0, bView(insulin, 100), none, "5,00 IE: five amber segments and \"Nahe deinem Max-Bolus (6,00 IE).\""),
+            BFrame("15", "insulin_wall_6_00", calm, 0, bView(insulin, 120), SheetBAudit.Expect(wall = true), "At the max bolus: six amber segments, the end cap and \"Stopp: dein Max-Bolus ist 6,00 IE.\"; + off"),
+            BFrame("16", "insulin_quick_off_falling_fast", fallingFast, 0, bView(insulin, 0), none, "6,8 ⇊: no start words, the helper says why (\"Schnellmengen aus: Glukose fällt schnell.\"); the bar still sets an own amount"),
+            BFrame("17", "carbs_low_15g", low, 15, bView(carbs, 15), SheetBAudit.Expect(lowCarbs = true), "15 g at 3,6 ↘: the red card (a warning, never a lock); the strong button is \"Nur 15 g KH eintragen\"; insulin (0,45 IE) is the first row of Mehr, two taps; where the card does not fit the air the sheet goes full height, under the capsule"),
+            BFrame("18", "insulin_low_0_50", low, 0, bView(insulin, 10), none, "0,50 IE at 3,6: the red card \"Diese Menge berücksichtigt es nicht\"; \"0,50 IE prüfen\" stays blue and on (no lock)"),
+            BFrame("19", "carbs_low_while_open_before", CalmWizardFixtures.lowWhileOpenBefore, 45, bView(carbs, 45), calmE, "A low arrives while open, before: 45 g at 4,4: 2,80 IE, \"2,80 IE prüfen\""),
+            BFrame("20p", "carbs_low_while_open_pending", CalmWizardFixtures.lowWhileOpenAfter, 45, bView(carbs, 45, resultAt = now - 6 * CalmWizardFixtures.MIN), SheetBAudit.Expect(pending = true, lowCarbs = true), "The new reading 3,8 is in, AAPS has not answered for it yet: the IE slot is \"…\" (never the 2,80 of 4,4); the red card; the button became \"Nur 45 g KH eintragen\" (800 ms lockout against a tap that meant the old button)", resultStory = CalmWizardFixtures.lowWhileOpenBefore),
+            BFrame("20", "carbs_low_while_open_after", CalmWizardFixtures.lowWhileOpenAfter, 45, bView(carbs, 45), SheetBAudit.Expect(lowCarbs = true), "After: AAPS's answer for 3,8, 2,55 IE; \"Nur 45 g KH eintragen\" stays the strong button, insulin is Mehr's first row"),
+            BFrame("21", "carbs_old_glucose_45g", CalmWizardFixtures.oldGlucose, 45, bView(carbs, 45), none, "Glucose 23 min old: the amber card \"Glukose 23 Min. alt: 7,4 um …\" (the reading's time) and \"Der Rechner braucht einen frischen Wert.\"; \"45 g → erst Glukose\" (no number); \"Fingerstich eingeben\"; Mehr starts with \"Kein Messgerät? Ohne Glukose rechnen\""),
+            BFrame("22", "insulin_old_glucose", CalmWizardFixtures.oldGlucose, 0, bView(insulin, 0), none, "The Insulin tab with an old glucose: the amber title, \"Rechner jetzt: erst Glukose\"; your own amount needs no calculator"),
+            BFrame("23", "mehr_carbs_45g", calm, 45, bView(carbs, 45, page = mehr), none, "⌃ Mehr at 45 g: full height under the capsule, the number element on top, then quiet text rows: So rechnet AAPS, Genau eingeben, Nur KH eintragen · 45 g, Anpassen, Pen-Dosis erfassen, Ganzer AAPS-Rechner; \"⌄ Zurück\""),
+            BFrame("24", "details_carbs_45g", calm, 45, bView(carbs, 45, page = details), none, "So rechnet AAPS: the sum first (\"4,00 IE für 45 g\"), every term apart with its sub-line, the exact rounding, what is counted and not; Anpassen and the full AAPS calculator"),
+            BFrame("25", "genau_carbs_42g", calm, 42, bView(carbs, 42, page = exact, exact = "42"), none, "Genau eingeben: the grams are the field (caret, underline), AAPS's 3,70 IE for 42 g next to it, the Calm keypad in place of the bar, \"0 bis 48 g\""),
+            BFrame("26", "genau_insulin_1_35", calm, 0, bView(insulin, 27, page = exact, exact = "1,35"), none, "Genau on the Insulin tab: \"1,35 IE\" as the field, the keypad with the comma, \"0 bis 6,00 IE (dein Max-Bolus)\""),
+            BFrame("27", "mehr_insulin", calm, 0, bView(insulin, 0, page = mehr), none, "⌃ Mehr on the Insulin tab: So rechnet AAPS, Genau eingeben, Pen-Dosis erfassen, Ganzer AAPS-Rechner"),
+            BFrame("28", "carbs_falling_fast_45g", fallingFast, 45, bView(carbs, 45), none, "45 g at 6,8 ⇊: 3,75 IE; the amber hints line \"Glukose fällt schnell, Trend nicht gezählt\"")
+        )
+    }
+
+    private fun runB(s: Set, only: List<String>? = null) {
         begin(s)
-        val b = CalmWizardVariant.ONE_SHEET
-        show(calm, 0, CalmWizardView(b, carbs, 0))
-        frame("B_carbs_open_0g", "B \"Ein Blatt\": one sheet with two tabs, opens on carbs (setting \"Öffnen mit\"), the AAPS line above the hero while 0 g; no S0")
-        show(calm, 45, CalmWizardView(b, carbs, 45))
-        frame("B_carbs_45g", "B with 45 g: the same hero, bar and chips as A; the tabs stay on top")
-        show(calm, 0, CalmWizardView(b, insulin, 20))
-        frame("B_insulin_1_00", "B on the Insulin tab with the 1,00 chip: a tab switch reset the value (I6)")
-        show(low, 15, CalmWizardView(b, carbs, 15))
-        frame("B_carbs_low_15g", "B in a low with 15 g: the red line, nothing locked")
+        bFrames(s.now).filter { only == null || it.no in only }.forEach { f ->
+            showB(f.story, f.carbs, f.view, f.expect, f.resultStory)
+            frame(f.name, f.what, number = f.no)
+        }
+        finish()
+    }
 
+    // ------------------------------------------------------------------------------------------------ C (the tape)
+
+    private fun runC(s: Set) {
+        begin(s)
         val c = CalmWizardVariant.BAND
         show(calm, 45, CalmWizardView(c, carbs, 45))
-        frame("C_carbs_45g", "C \"Band\": A's two steps with the tape under a fixed needle (12 dp a step, a long tick every 5 g, numbers every 10 g)")
+        frame("carbs_45g", "C \"Band\": A's two steps with the tape under a fixed needle (12 dp a step, a long tick every 5 g, numbers every 10 g)")
         show(calm, 45, CalmWizardView(c, carbs, 42, editing = true, settled = false))
-        frame("C_carbs_editing_42g", "C while dragging: the tape follows the finger (left = more); the hero dims as in A")
+        frame("carbs_editing_42g", "C while dragging: the tape follows the finger (left = more); the hero dims as in A")
         show(calm, 0, CalmWizardView(c, insulin, 10))
-        frame("C_insulin_0_50", "C in insulin with 0,50 IE: the tape in 0,05 steps, a long tick every 0,25, half a slot filled (R3)")
+        frame("insulin_0_50", "C in insulin with 0,50 IE: the tape in 0,05 steps, a long tick every 0,25, half a slot filled (R3)")
         show(calm, 0, CalmWizardView(c, insulin, 120))
-        frame("C_insulin_at_max_6_00", "C at the max bolus: the tape hatched past the wall, the wall words, all slots amber")
+        frame("insulin_at_max_6_00", "C at the max bolus: the tape hatched past the wall, the wall words, all slots amber")
         finish()
     }
 
@@ -321,8 +438,28 @@ class CalmWizardRenderTest {
     fun `A 776 dp German night font 1,0`() = runA(Set("A_776_de_night_f100", Theme.NIGHT, 1f), all = false)
 
     @Test
-    fun `B and C 776 dp German dark font 1,0`() = runBC(Set("BC_776_de_dark_f100", Theme.DARK, 1f))
+    fun `B calm 776 dp German dark font 1,0`() = runB(Set("B2_776_de_dark_f100", Theme.DARK, 1f))
 
     @Test
-    fun `B and C 776 dp German dark font 1,3`() = runBC(Set("BC_776_de_dark_f130", Theme.DARK, 1.3f))
+    fun `B calm 776 dp German dark font 1,3`() = runB(Set("B2_776_de_dark_f130", Theme.DARK, 1.3f))
+
+    @Test
+    @Config(qualifiers = "de-rDE-w384dp-h745dp-xhdpi")
+    fun `B calm 745 dp German dark font 1,3`() = runB(Set("B2_745_de_dark_f130", Theme.DARK, 1.3f))
+
+    @Test
+    @Config(qualifiers = "de-rDE-w412dp-h836dp-xhdpi")
+    fun `B calm 412 dp German dark font 1,0`() = runB(Set("B2_412_de_dark_f100", Theme.DARK, 1f), listOf("01", "02", "03", "11", "12", "14", "17", "20", "21", "23"))
+
+    @Test
+    fun `B calm 776 dp German light font 1,0`() = runB(Set("B2_776_de_light_f100", Theme.LIGHT, 1f), listOf("01", "02", "12", "15", "17", "21"))
+
+    @Test
+    fun `B calm 776 dp German night font 1,0`() = runB(Set("B2_776_de_night_f100", Theme.NIGHT, 1f), listOf("01", "02", "12", "15", "17", "21"))
+
+    @Test
+    fun `C 776 dp German dark font 1,0`() = runC(Set("C_776_de_dark_f100", Theme.DARK, 1f))
+
+    @Test
+    fun `C 776 dp German dark font 1,3`() = runC(Set("C_776_de_dark_f130", Theme.DARK, 1.3f))
 }

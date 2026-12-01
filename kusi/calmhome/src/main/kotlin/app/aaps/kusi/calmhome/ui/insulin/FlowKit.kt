@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -222,9 +223,13 @@ internal val SHEET_TOP_GAP = 24.dp
  * The one sheet of the flow: slides in once, ignores every touch until it has settled plus the existing
  * [InWindowSheetDefaults.LOCKOUT_MS], dims the screen behind it (a tap there = [onBack]), and takes Back. The screens
  * switch inside it, so the slide and the lockout happen once per open.
+ *
+ * KUSI calm wizard B (render-only, CALM_WIZARD_SPEC.md §23.5), additive: [sheetTop] puts the sheet's top at that height
+ * from the top of the frame and makes it reach the bottom (a fixed height that never slices Calm home's number);
+ * [scrim] replaces the dimming colour. Both null = exactly today's sheet (the 1611 renders are unchanged).
  */
 @Composable
-internal fun FlowFrame(onBack: () -> Unit, edge: FlowEdge, content: @Composable ColumnScope.() -> Unit) {
+internal fun FlowFrame(onBack: () -> Unit, edge: FlowEdge, sheetTop: Dp? = null, scrim: Color? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalCalmColors.current
     val slide = remember { Animatable(1f) }
     var accepting by remember { mutableStateOf(false) }
@@ -241,7 +246,7 @@ internal fun FlowFrame(onBack: () -> Unit, edge: FlowEdge, content: @Composable 
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = 1f - slide.value }
-                    .background(FlowColors.scrim(c))
+                    .background(scrim ?: FlowColors.scrim(c))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onBack)
                     .testTag(FlowTags.SCRIM)
                     .clearAndSetSemantics { }
@@ -256,8 +261,7 @@ internal fun FlowFrame(onBack: () -> Unit, edge: FlowEdge, content: @Composable 
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     // FINAL_SPEC §2: the sheet never covers the status bar; a strip of the dimmed home stays to tap (= Back)
-                    .statusBarsPadding()
-                    .padding(top = SHEET_TOP_GAP)
+                    .then(if (sheetTop == null) Modifier.statusBarsPadding().padding(top = SHEET_TOP_GAP) else Modifier.padding(top = sheetTop).fillMaxHeight())
                     .graphicsLayer { translationY = slide.value * size.height }
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .background(c.surface)

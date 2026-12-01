@@ -141,6 +141,30 @@ internal object WizardTags {
     const val TAB_CARBS = "calm_wiz_tab_carbs"
     const val TAB_INSULIN = "calm_wiz_tab_insulin"
     const val KEYPAD_FIELD = "calm_wiz_keypad_field"
+
+    // B calm (§23): the five elements of the calm state (the audit counts them) and the parts of the sheet
+    const val EL_HEADER = "calm_wiz_el_header"
+    const val EL_NUMBER = "calm_wiz_el_number"
+    const val EL_CONTROL = "calm_wiz_el_control"
+    const val EL_MORE = "calm_wiz_el_more"
+    const val EL_PRIMARY = "calm_wiz_el_primary"
+    const val B_SHEET = "calm_wiz_b_sheet"
+    const val CLOSE = "calm_wiz_close"
+    const val PAGE_TITLE = "calm_wiz_page_title"
+    const val TAB_LABEL_CARBS = "calm_wiz_tab_label_carbs"
+    const val TAB_LABEL_INSULIN = "calm_wiz_tab_label_insulin"
+    const val CUE = "calm_wiz_cue"
+    const val OLD_GLUCOSE = "calm_wiz_old_glucose"
+    const val NUMBER_LINE = "calm_wiz_number_line"
+    const val IE_SLOT = "calm_wiz_ie_slot"
+    const val QUIET = "calm_wiz_quiet"
+    const val GAUGE = "calm_wiz_gauge"
+    const val HELPER = "calm_wiz_helper"
+    const val WORD_PREFIX = "calm_wiz_word_"
+    const val MEHR_ROW_PREFIX = "calm_wiz_mehr_"
+
+    /** the semantics key of every drawn box (a fill, a border or a card): the B audit counts them */
+    const val SHAPE_PREFIX = "calm_wiz_shape_"
 }
 
 /** §6: the fixed measures of both steps */
@@ -160,6 +184,11 @@ internal object WizardMetrics {
     /** ≥ 24 dp between the control (chips, bar, links) and the primary (Band graft) */
     val CONTROL_TO_PRIMARY = 24.dp
 }
+
+/** B calm: what kind of drawn box this is (a fill, a border or a card), for the box count of §23.2; no visual effect */
+internal val WizShapeKey = androidx.compose.ui.semantics.SemanticsPropertyKey<String>("CalmWizShape")
+
+internal fun Modifier.wizShape(kind: String): Modifier = semantics { set(WizShapeKey, kind) }
 
 /** A numeral size that grows with the font only up to 1,15 (the flow's own rule), so 1,3 never pushes the bar off screen */
 @Composable
@@ -466,7 +495,7 @@ internal fun ValueBarControl(
 }
 
 /** The bar's gestures (§8.3): sideways only (X9), the drag in dp, ticks and the wall's bump (X12: never the only cue) */
-private fun Modifier.barGestures(bar: ValueBar, haptic: HapticFeedback?, onChange: () -> Unit): Modifier = pointerInput(bar) {
+internal fun Modifier.barGestures(bar: ValueBar, haptic: HapticFeedback?, onChange: () -> Unit): Modifier = pointerInput(bar) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         var decided: Boolean? = null

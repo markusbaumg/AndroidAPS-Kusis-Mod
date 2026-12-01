@@ -53,6 +53,8 @@ import app.aaps.kusi.calmhome.model.CalmHomeState
 import app.aaps.kusi.calmhome.model.insulin.InsulinFlowModel
 import app.aaps.kusi.calmhome.model.insulin.KeypadRules
 import app.aaps.kusi.calmhome.model.insulin.QuickAmountRules
+import app.aaps.kusi.calmhome.model.wizard.SheetBEntry
+import app.aaps.kusi.calmhome.model.wizard.SheetBPage
 import app.aaps.kusi.calmhome.model.wizard.ValueBar
 import app.aaps.kusi.calmhome.model.wizard.WizardChips
 import app.aaps.kusi.calmhome.model.wizard.WizardHandOff
@@ -91,7 +93,7 @@ internal enum class CalmWizardVariant {
     /** A, the winner: "Zwei Schritte, eine Reihe": S0 asks carbs or insulin, step 2 has the chips and the value bar */
     STEPS,
 
-    /** B: one sheet with two tabs (no S0), the same chips and bar; opens on carbs */
+    /** B calm (§23): one sheet with two underline tabs (no S0), one number, the bare value bar, one button; tap opens carbs */
     ONE_SHEET,
 
     /** C: A's two steps with the tape ("Band", the modern ruler) in place of the bar */
@@ -112,7 +114,20 @@ internal data class CalmWizardView(
     /** the Details peek is open in place of the control */
     val details: Boolean = false,
     /** "Genau ✎": the Calm keypad is open in place of the control, with this text */
-    val exactText: String? = null
+    val exactText: String? = null,
+    /** B calm (§23): the page of the sheet (Mehr, So rechnet AAPS and Genau are full-height pages) */
+    val page: SheetBPage = SheetBPage.MAIN,
+    /** B calm: how the sheet was opened (tap = carbs, long press = insulin) */
+    val entry: SheetBEntry = SheetBEntry.TAP,
+    /** B calm: where Calm home's hero ends and the capsule ends, in dp from the top (the render measures them) */
+    val heroBottom: Float? = null,
+    val capsuleBottom: Float? = null,
+    /** B calm: where Calm home's next block under the hero starts (the curve), in dp; the sheet never leaves a sliver of it */
+    val belowHeroTop: Float? = null,
+    /** B calm: "Ohne Glukose rechnen" was chosen for an old or missing glucose */
+    val withoutGlucose: Boolean = false,
+    /** B calm: the time of the glucose the calculator's result used (null = the newest); older than the shown one = pending */
+    val resultGlucoseAt: Long? = null
 )
 
 /** What a tap would do. The prototype only reports it; nothing is wired */
@@ -132,6 +147,18 @@ internal sealed interface WizardAction {
     data class Review(val handOff: WizardHandOff) : WizardAction
     data object Back : WizardAction
     data object Cancel : WizardAction
+
+    // B calm (§23)
+    /** ✕ (or Back on the main page, or the dimmed home): closes, nothing is given */
+    data object Close : WizardAction
+    data object OpenMehr : WizardAction
+    /** "⌄ Zurück" or Back on a page: to the main page */
+    data object BackPage : WizardAction
+    /** a start word: sets the value only (choosing never gives) */
+    data class QuickWord(val index: Int) : WizardAction
+    data object Adjust : WizardAction
+    data object WithoutGlucose : WizardAction
+    data object Fingerstick : WizardAction
 }
 
 /**
@@ -151,10 +178,14 @@ internal fun CalmWizardSheet(
     onAction: (WizardAction) -> Unit = {},
     bar: ValueBar? = null
 ) {
-    val steps = view.variant != CalmWizardVariant.ONE_SHEET
-    FlowFrame(onBack = { onAction(if (steps && view.mode != null) WizardAction.Back else WizardAction.Cancel) }, edge = FlowEdge.NONE) {
-        if (steps && view.mode == null) S0Screen(state, wiz, onAction)
-        else StepTwo(state, wiz, view, view.mode ?: WizardMode.CARBS, quick, onAction, bar)
+    // B calm (§23) has its own frame: the sheet sits under Calm home's hero, not at the flow's fixed top
+    if (view.variant == CalmWizardVariant.ONE_SHEET) {
+        CalmSheetBFrame(state, wiz, view, quick, onAction, bar)
+        return
+    }
+    FlowFrame(onBack = { onAction(if (view.mode != null) WizardAction.Back else WizardAction.Cancel) }, edge = FlowEdge.NONE) {
+        if (view.mode == null) S0Screen(state, wiz, onAction)
+        else StepTwo(state, wiz, view, view.mode, quick, onAction, bar)
     }
 }
 
@@ -294,14 +325,7 @@ private fun ColumnScope.StepTwo(
     val onWhy = { onAction(WizardAction.Details) }
     FlowBody(
         header = {
-            if (view.variant == CalmWizardVariant.ONE_SHEET) {
-                // B: the tabs are the title (they say what the sheet asks); the reassurance stays one quiet line
-                ModeTabs(mode) { onAction(WizardAction.Choose(it)) }
-                Text(
-                    stringResource(R.string.kusi_calm_sheet_nothing_given), color = c.text2, fontSize = 14.sp,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), textAlign = TextAlign.End
-                )
-            } else if (mode == WizardMode.CARBS) {
+            if (mode == WizardMode.CARBS) {
                 FlowHeader(stringResource(R.string.kusi_wiz_title_carbs), stringResource(R.string.kusi_calm_sheet_nothing_given), Icons.Filled.Restaurant, c.text2)
             } else {
                 FlowHeader(stringResource(R.string.kusi_wiz_title_insulin), stringResource(R.string.kusi_calm_sheet_nothing_given), Icons.Filled.InvertColors, c.blue)
@@ -309,10 +333,9 @@ private fun ColumnScope.StepTwo(
         },
         footer = {
             DockRow {
-                val steps = view.variant != CalmWizardVariant.ONE_SHEET
                 FlowButton(
-                    stringResource(if (steps) R.string.kusi_ins_back else R.string.kusi_calm_sheet_cancel), FlowButtonStyle.QUIET,
-                    { onAction(if (steps) WizardAction.Back else WizardAction.Cancel) }, Modifier.widthIn(min = 112.dp), tag = WizardTags.BACK
+                    stringResource(R.string.kusi_ins_back), FlowButtonStyle.QUIET,
+                    { onAction(WizardAction.Back) }, Modifier.widthIn(min = 112.dp), tag = WizardTags.BACK
                 )
                 WizardPrimary(mode, scale, index, editing, settled, wiz, handOff, Modifier.weight(1f)) { onAction(WizardAction.Review(handOff)) }
             }
@@ -320,10 +343,6 @@ private fun ColumnScope.StepTwo(
     ) {
         // owner, 30 Nov 2026: a low warns, it never locks; carbs ask the calculator (it counts the low), an amount does not
         FlowLowWarning(state, null, if (mode == WizardMode.CARBS) FlowLowBody.SHEET else FlowLowBody.FIXED)
-        if (view.variant == CalmWizardVariant.ONE_SHEET && mode == WizardMode.CARBS && index == 0) {
-            NowLine(wiz) { onAction(WizardAction.Correction) }
-            Spacer(Modifier.height(8.dp))
-        }
         // the answer always above the control
         if (mode == WizardMode.CARBS) CarbsHero(wiz, index, scale.maxIndex, settled, onWhy)
         else InsulinHero(scale.value(index), scale.maxValue, wiz, onWhy)
@@ -396,44 +415,4 @@ private fun ExactPanel(mode: WizardMode, text: String, scale: WizardScale, onAct
     CalmKeypad(separator = mode == WizardMode.INSULIN, onKey = { onAction(WizardAction.Key(it)) })
     Spacer(Modifier.height(6.dp))
     Row(Modifier.fillMaxWidth()) { QuietPill(stringResource(R.string.kusi_wiz_exact_done), null, "calm_wiz_exact_done", chevron = false) { onAction(WizardAction.ExactDone) } }
-}
-
-/** Variant B: the two modes as tabs at the top of one sheet; a switch resets the value (I6) */
-@Composable
-private fun ModeTabs(mode: WizardMode, onChoose: (WizardMode) -> Unit) {
-    val c = LocalCalmColors.current
-    val shape = RoundedCornerShape(26.dp)
-    Row(
-        Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp).heightIn(min = 52.dp).clip(shape).background(c.surface2).border(1.dp, c.hair, shape).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        listOf(
-            Triple(WizardMode.CARBS, R.string.kusi_wiz_tab_carbs, Icons.Filled.Restaurant),
-            Triple(WizardMode.INSULIN, R.string.kusi_wiz_tab_insulin, Icons.Filled.InvertColors)
-        ).forEach { (m, label, icon) ->
-            val sel = m == mode
-            val ring = if (m == WizardMode.INSULIN) c.blue else c.text
-            val tabShape = RoundedCornerShape(22.dp)
-            Row(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 44.dp)
-                    .clip(tabShape)
-                    .background(if (sel) c.surface else Color.Transparent)
-                    .then(if (sel) Modifier.border(2.dp, ring, tabShape) else Modifier)
-                    .clickable { onChoose(m) }
-                    .semantics(mergeDescendants = true) {
-                        role = Role.Tab
-                        selected = sel
-                    }
-                    .testTag(if (m == WizardMode.CARBS) WizardTags.TAB_CARBS else WizardTags.TAB_INSULIN),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(icon, contentDescription = null, tint = if (m == WizardMode.INSULIN) c.blue else c.text2, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
-                FitText(stringResource(label), if (sel) c.text else c.text2, 16.sp, minSize = 11.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium)
-            }
-        }
-    }
 }
