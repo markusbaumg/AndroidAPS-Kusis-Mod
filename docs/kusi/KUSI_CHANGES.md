@@ -408,7 +408,7 @@ timing and with reading jitter.
 
 AAPS 3.4 had no such setting. Without this change, an in-place update would silently drop 4 of 5 loop
 runs on a 1-minute CGM. A new install also gets 1. See
-[Defaults that differ](../../README.md#defaults-that-differ).
+[Defaults that differ](HOW_IT_IS_BUILT.md#defaults-that-differ).
 
 ### The loop right after IOB/COB (in flight) ⚠️
 

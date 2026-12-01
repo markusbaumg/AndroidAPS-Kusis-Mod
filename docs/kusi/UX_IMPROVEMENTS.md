@@ -885,7 +885,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   through the Objectives. The Objectives screen stays reachable through Configuration → Constraints, the search and
   the toolbar.
 - **Setting:** Build switch only. Default: on (the item is hidden).
-- **More:** [README: defaults that differ](../../README.md#defaults-that-differ),
+- **More:** [How it is built: defaults that differ](HOW_IT_IS_BUILT.md#defaults-that-differ),
   [KUSI_CHANGES.md](KUSI_CHANGES.md), section 12 "Objectives are switched off"
 
 ### Temp basal chip shows a zero temp's rate

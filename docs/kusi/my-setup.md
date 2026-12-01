@@ -35,7 +35,7 @@ Units are mmol/L. Values in brackets are mg/dL, the unit the code compares in.
 | Temp target effects | High TT raises sensitivity: off, so a high TT never lowers basal. Low TT lowers sensitivity: on, half-basal target 160 mg/dL. It acts only below 99 mg/dL, so only with the eating-soon preset 4.0: basal ×1.2 and ISF ÷1.2 (capped at autosens max 1.2). |
 | Activity monitor | On. Activity scale 1.1, inactivity scale 0 (inactivity never adds insulin), inactivity ignored 22:00 to 06:00. It is off while any TT runs. |
 | Alarms | Loop not running: on, after 15 min. Missed BG and pump unreachable: off. |
-| Mod defaults I rely on | Loop interval 1, Objectives off, SMB-minutes cap 600 (needed for my 240), loop-not-running alarm. See [Defaults that differ](../../README.md#defaults-that-differ). |
+| Mod defaults I rely on | Loop interval 1, Objectives off, SMB-minutes cap 600 (needed for my 240), loop-not-running alarm. See [Defaults that differ](HOW_IT_IS_BUILT.md#defaults-that-differ). |
 
 ### How the target switches SMB
 

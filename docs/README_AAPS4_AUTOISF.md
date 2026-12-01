@@ -5,8 +5,8 @@
 > adjusted after the move to `docs/`. Every feature it describes is part of this mod too, but some
 > defaults differ in this mod: loop interval 1 (not 5), SMB delivery ratio 0.2, activity monitor step
 > source phone, and Objectives off. See
-> [Defaults that differ](../README.md#defaults-that-differ) in the main README. The same applies to
-> the defaults named in the [AutoISF v4 guide](AutoISF-v4-Guide.md).
+> [Defaults that differ](kusi/HOW_IT_IS_BUILT.md#defaults-that-differ) on the mod's How it is built page. The same
+> applies to the defaults named in the [AutoISF v4 guide](AutoISF-v4-Guide.md).
 >
 > The branches, the feedback link and the build steps below are those of the **base**. Please do not
 > report problems with this mod to blaqone or to the AndroidAPS team. The mod itself is described in

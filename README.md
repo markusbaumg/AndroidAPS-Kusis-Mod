@@ -36,9 +36,8 @@ build 1611.
   <a href="#home-widget-aaps-kusi">Home widget</a> ·
   <a href="#lock-screen-widget">Lock screen</a> ·
   <a href="#watch-faces-halo-glass-and-orbit">Watch</a> ·
-  <a href="#under-the-hood">Under the hood</a> ·
   <a href="#safety-notice">Safety</a> ·
-  <a href="#build-it-yourself">Build</a> ·
+  <a href="#how-it-is-built">How it is built</a> ·
   <a href="#more-documents">Docs</a>
 </p>
 
@@ -188,44 +187,6 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
 
 ---
 
-## Under the hood
-
-- **A loop on every 1-minute reading ⚠️.** At loop interval 1, every reading at least 30 s after the last looped one
-  runs the loop, as the AAPS 3.4 build did. At intervals 2 to 4 the trigger counts the SMB interval with the same 6 s
-  tolerance as the SMB gate; 5 to 10 behave exactly as in the port.
-- **Loop-not-running alarm.** An urgent alarm when BG keeps arriving but the loop has made no decision for 15 minutes
-  (settable). It only reads data.
-- **Nightscout keeps the insulin of a recorded dose with carbs ⚠️.** Carbs always go up as "Carb Correction", so they
-  can no longer replace the record of their bolus in Nightscout, so followers and reports see that insulin again. The
-  AAPS database always kept both, so the loop's IOB and COB were never wrong
-  ([details](docs/kusi/KUSI_CHANGES.md#nightscout-carbs), [review](docs/kusi/reviews/DOSING_REVIEW_R8_ns_carbs.md)).
-- **Additive by design.** New code lives in new modules (`:kusi:calmhome`, `:kusi:widgets`, `:kusi:safety`,
-  `:kusi:replay`, `:kusi:testapp`, and the desktop tool `:kusi:whatif`). A core file gets at most a thin hook marked
-  `// KUSI: <topic>`, each listed with its guarding test in [KUSI_PATCHES.md](docs/kusi/KUSI_PATCHES.md).
-- **What can change dosing ⚠️.** The `determine_basal` code is unchanged apart from one display-only hook. Dosing can
-  still change through defaults (including the Objectives switch), one-time migrations of stored settings, guards on
-  two AutoISF inputs, loop timing at loop intervals 1 to 4, and a few pump, queue and history fixes. Each of these is
-  marked ⚠️ in [KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md); the [dosing reviews](docs/kusi/reviews/README.md) cover
-  this mod's own dosing code.
-- **What if?** [What-If AutoISF](kusi/whatif/README.md) is a desktop tool that replays recorded loops through the
-  phone's own AutoISF code with other settings. It is not part of the apps and never doses.
-
-### Defaults that differ
-
-| Setting | AutoISF port (base) | This mod | Why |
-|---|---|---|---|
-| ⚠️ Objectives | on | **off** | A policy decision of the maintainer for experienced users, not a recommendation |
-| ⚠️ Loop interval | 5 min | **1 min** | The same cadence as the 3.4 build on a 1-minute CGM |
-| ⚠️ SMB delivery ratio | 0.5 | **0.2** | The AutoISF 3.2.1 default |
-| ⚠️ Activity monitor step source | Automatic | **Phone** | AutoISF 3.2.1 behaviour. Watch steps are used only when the watch is worn and has been counting for an hour. |
-| ⚠️ Max minutes of basal to limit SMB (and the UAM version): upper limit | 120 | **600** | The default is unchanged; only the allowed range is wider |
-| Loop-not-running alarm | – | **on, 15 min** | New |
-| Calm home | – | **off** | Opt-in; the stock overview stays the start screen |
-| Watch-face bolus ball | – | **off** | Opt-in |
-| Home-widget quick bolus | – | **off** (build option) | I decided against it; doses from the widget go through the calculator |
-
-Every change, grouped by area, with ⚠️ and its status: **[KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md)**.
-
 ## Status
 
 - **Public, not released.** There is no release, no APK and no tag. The version name is still the port's
@@ -238,10 +199,6 @@ Every change, grouped by area, with ⚠️ and its status: **[KUSI_CHANGES.md](d
 - **Build 1611** brings Calm home with its insulin flow, one low rule on every screen, the lock widget's loop age and
   the Nightscout carbs fix, as a matched phone and watch pair
   ([what each build brought](docs/kusi/KUSI_CHANGES.md#builds)).
-- **Developed with AI assistance** (Claude). Changes to this mod's own dosing code, limits and loop timing are
-  separate `DOSING:` commits with a written review and tests, merged only on the maintainer's decision. The Objectives
-  switch, the history retention setting and the insulin-first watch input were decided by the maintainer without a
-  dosing review; they are recorded in [KUSI_PATCHES.md](docs/kusi/KUSI_PATCHES.md).
 
 <details>
 <summary><b>Known limitations</b></summary>
@@ -288,7 +245,7 @@ diabetic ketoacidosis, loss of consciousness or death.**
   you from closing the loop or enabling SMB and automations on day one. You have to do those
   learning steps yourself.
 - **Some defaults differ** from AAPS and from the AutoISF port (see
-  [Defaults that differ](#defaults-that-differ)). They also apply after an in-place update to every
+  [Defaults that differ](docs/kusi/HOW_IT_IS_BUILT.md#defaults-that-differ)). They also apply after an in-place update to every
   setting you never saved. Check every setting after you install it.
 - **Changes marked ⚠️** in [KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md) and in the
   [base changelog](CHANGELOG-autoISF.md) can change how much insulin is given. Read them before you
@@ -305,60 +262,19 @@ diabetic ketoacidosis, loss of consciousness or death.**
 
 ---
 
-> ⚠️ **Do not install this on a live system.** It is an unofficial personal build that can dose insulin; read the [safety notice](#safety-notice) first.
+## How it is built
 
-## Build it yourself
-
-No ready-made APK is provided. You build and sign it yourself.
-
-1. Install Android Studio or a JDK 21, and clone this repository.
-2. Build the phone app and the watch app together, signed with **your own** key. For an in-place
-   update, use the same key as the AAPS you have installed now:
-
-   ```sh
-   ./gradlew :app:assembleFullRelease :wear:assembleFullRelease \
-     -I kusi/version-code.init.gradle -PkusiVersionCode=1600 \
-     -Pandroid.injected.signing.store.file=/path/to/your.keystore \
-     -Pandroid.injected.signing.store.password=… \
-     -Pandroid.injected.signing.key.alias=… \
-     -Pandroid.injected.signing.key.password=…
-   ```
-
-   The init script sets the same versionCode on both APKs, without editing a build file. Use at
-   least 1600 and raise it for every build you install. The `Makefile` in this tree is set up for
-   the maintainer's machine and will be made generic before a release.
-3. **Test app (optional):** `kusi/testapp` builds "AAPS 4 Test", a separate package that runs next
-   to your real AAPS. It allows only the virtual pump and switches off Nightscout, SMS, cloud and
-   watch. See [kusi/testapp/README.md](kusi/testapp/README.md).
-
-> ⚠️ **Do not install this on a live system.** It is an unofficial personal build that can dose insulin; read the [safety notice](#safety-notice) first.
-
-### Install, update and go back
-
-- **Export your settings first.**
-- **Install the phone app and the watch app as a matched pair.** They share the phone–watch data
-  contract.
-- **From AutoISF 3.2.1 on AAPS 3.4** (same package, same key): an in-place update keeps the database
-  and carries over what you had, instead of falling back silently to AAPS 4 defaults: the SMB delivery
-  ratio default 0.2, the exercise target converted once to mg/dL, the Libre slope/offset correction
-  (only if 3.4 really applied it to the sensor in use) and, from the 3.4 build of this mod, an
-  SMB-minutes value above 120, the history retention, the selected watch face, a placed lock-screen
-  widget, the home widget's tint and amounts, the overview graph setup and buttons, and the loop on
-  every reading. Place the home widget again as "AAPS kusi".
-- **From the port (`4.0.0-aisf3.2.1`, signed with your key):** an in-place update is possible. The
-  migrations are meant to do nothing there, but this path is untested. ⚠️ **The changed defaults do
-  apply:** every setting you never saved takes this mod's default after the update. That is loop
-  interval 1 instead of 5 (the loop then runs on every reading of a 1-minute CGM), SMB delivery ratio
-  0.2 instead of 0.5 (in simple mode always), and step source phone instead of automatic. The
-  Objectives are off for everyone. See [Defaults that differ](#defaults-that-differ), and check
-  these settings before you close the loop.
-- **Going back is a one-way door.** Because the versionCode is 1600, going back to an official AAPS
-  or port build (1500) is a downgrade, which Android does not allow in place. You would have to
-  export, deal with the running pod, uninstall (this wipes the database and the pod pairing),
-  reinstall and import.
+- **The modules and core hooks, what can change dosing ⚠️, and how to build, install, update and go back:**
+  [How it is built](docs/kusi/HOW_IT_IS_BUILT.md).
+- ⚠️ **Some defaults differ from stock AAPS** and from the AutoISF port, among them loop interval 1, SMB delivery
+  ratio 0.2 and the Objectives off: [Defaults that differ](docs/kusi/HOW_IT_IS_BUILT.md#defaults-that-differ).
+- Built and designed with AI assistance (Claude); dosing changes are reviewed separately: see
+  [AI-assisted design and development](docs/kusi/HOW_IT_IS_BUILT.md#ai-assisted-design-and-development).
 
 ## More documents
 
+- [docs/kusi/HOW_IT_IS_BUILT.md](docs/kusi/HOW_IT_IS_BUILT.md): how it is built, with the defaults that differ, the
+  AI-assisted design and development, the build steps and how to install, update and go back
 - [docs/kusi/KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md): what this mod changes, by area, with ⚠️ and status
 - [docs/kusi/UX_IMPROVEMENTS.md](docs/kusi/UX_IMPROVEMENTS.md): every UI and UX change on one page, by surface, with
   defaults, switches and pictures
@@ -377,10 +293,6 @@ No ready-made APK is provided. You build and sign it yourself.
   [REPLAY_RESULTS.md](docs/kusi/REPLAY_RESULTS.md) (the port measured against AutoISF 3.2.1)
 - The base port: [docs/README_AAPS4_AUTOISF.md](docs/README_AAPS4_AUTOISF.md) and its changelog
   [CHANGELOG-autoISF.md](CHANGELOG-autoISF.md) (German)
-- **Design history:** how these screens were found, with the first concepts, the judges and the render audits, is in
-  the [design record](docs/kusi/design-record.md); the test panels are in
-  [docs/kusi/personas](docs/kusi/personas/README.md), and their testers are
-  simulated personas (AI), not real people; not a clinical or usability study.
 
 ## Credits
 
