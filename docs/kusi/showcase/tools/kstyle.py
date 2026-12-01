@@ -326,6 +326,49 @@ def home_screen(widget, kind):
     return scr
 
 
+LOCK_Y = 690    # top of the lock widget slot on the lock screen (screen px)
+
+
+def ink_box(img, threshold=120):
+    """Bounding box of what is really drawn (text, pill, arrow), without the soft scrim and shadows."""
+    return img.getchannel("A").point(lambda v: 255 if v > threshold else 0).getbbox()
+
+
+def lock_glyph(screen, cx, cy, c):
+    """The padlock above the lock-screen clock, drawn on its own layer and blended in."""
+    layer = Image.new("RGBA", screen.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    d.arc((cx - 17, cy - 40, cx + 17, cy - 4), 180, 360, fill=c, width=6)
+    d.line((cx - 17, cy - 22, cx - 17, cy - 4), fill=c, width=6)
+    d.line((cx + 17, cy - 22, cx + 17, cy - 4), fill=c, width=6)
+    d.rounded_rectangle((cx - 27, cy - 8, cx + 27, cy + 32), 8, fill=c)
+    screen.alpha_composite(layer)
+
+
+def lock_screen(widget, kind, lang):
+    """A phone lock screen (PHONE_SCREEN) around a lock-widget render: lock glyph, clock 14:27 (Roboto Light), date
+    line, the widget centred under the clock, two shortcuts. Shared by a_widgets.py and z_hero.py."""
+    ink = kind == "paper"
+    sw, sh = PHONE_SCREEN
+    scr = wallpaper(sw, sh, kind)
+    status_bar(scr, ink=ink)
+    c = (27, 34, 48, 235) if ink else (255, 255, 255, 240)
+    lock_glyph(scr, sw // 2, 210, c)
+    text(scr, (sw // 2, 300), SHOW_TIME, font(236, "Light"), c, "ma")
+    text(scr, (sw // 2, 592), SHOW_DATE[lang], font(46), c, "ma")
+    x0, _, x1, _ = ink_box(widget)        # the content sits at the end of its slot: centre what is drawn
+    scr.alpha_composite(widget, (round(sw / 2 - (x0 + x1) / 2), LOCK_Y))
+    layer = Image.new("RGBA", scr.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for cx in (150, sw - 150):
+        cy = sh - 230
+        d.ellipse((cx - 72, cy - 72, cx + 72, cy + 72), fill=(255, 255, 255, 120) if ink else (255, 255, 255, 36))
+        d.ellipse((cx - 14, cy - 14, cx + 14, cy + 14), outline=c, width=5)
+    scr.alpha_composite(layer)
+    gesture_pill(scr, ink=ink)
+    return scr
+
+
 # ------------------------------------------------------------------------------------------------ watch
 
 def watch(face, diameter, straps=True):

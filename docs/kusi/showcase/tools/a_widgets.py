@@ -47,7 +47,7 @@ def tw(s, f):
 # ------------------------------------------------------------------------------------------------ building blocks
 
 HOME_CY = round(SCREEN_H * 0.11 + 543 / 2)    # centre of the home widget on the phone screen (y, screen px)
-LOCK_Y = 690                                  # top of the lock widget slot on the lock screen
+LOCK_Y = K.LOCK_Y                             # top of the lock widget slot on the lock screen
 LOCK_CY = LOCK_Y + 139                        # centre of a 192 x 99 dp slot there
 _WALL = {}
 
@@ -85,9 +85,7 @@ def tile(w, h, kind="dusk", radius=K.TILE_RADIUS, cy=HOME_CY):
     return K.round_corners(t, radius)
 
 
-def ink_box(img, threshold=120):
-    """Bounding box of what is really drawn (text, pill, arrow), without the soft scrim and shadows."""
-    return img.getchannel("A").point(lambda v: 255 if v > threshold else 0).getbbox()
+ink_box = K.ink_box     # what is really drawn, without the soft scrim and shadows
 
 
 def on_tile(widget, w, h, kind="dusk", cy=HOME_CY, centre_ink=False):
@@ -173,37 +171,7 @@ def check_badge(img, cx, cy, r=11):
 # ------------------------------------------------------------------------------------------------ screens
 
 home_screen = K.home_screen     # the home screen around a widget render (shared with z_hero.py)
-
-
-def lock_glyph(screen, cx, cy, c):
-    def draw(d):
-        d.arc((cx - 17, cy - 40, cx + 17, cy - 4), 180, 360, fill=c, width=6)
-        d.line((cx - 17, cy - 22, cx - 17, cy - 4), fill=c, width=6)
-        d.line((cx + 17, cy - 22, cx + 17, cy - 4), fill=c, width=6)
-        d.rounded_rectangle((cx - 27, cy - 8, cx + 27, cy + 32), 8, fill=c)
-    overlay(screen, draw)
-
-
-def lock_screen(widget, kind, lang):
-    """Lock screen: lock glyph, clock 14:27 (Roboto Light), date line, the widget centred under the clock, two shortcuts."""
-    ink = kind == "paper"
-    scr = K.wallpaper(SCREEN_W, SCREEN_H, kind)
-    K.status_bar(scr, ink=ink)
-    c = (27, 34, 48, 235) if ink else (255, 255, 255, 240)
-    lock_glyph(scr, SCREEN_W // 2, 210, c)
-    K.text(scr, (SCREEN_W // 2, 300), K.SHOW_TIME, K.font(236, "Light"), c, "ma")
-    K.text(scr, (SCREEN_W // 2, 592), K.SHOW_DATE[lang], K.font(46), c, "ma")
-    x0, _, x1, _ = ink_box(widget)        # the content sits at the end of its slot: centre what is drawn
-    scr.alpha_composite(widget, (round(SCREEN_W / 2 - (x0 + x1) / 2), LOCK_Y))
-    layer = Image.new("RGBA", scr.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    for cx in (150, SCREEN_W - 150):
-        cy = SCREEN_H - 230
-        d.ellipse((cx - 72, cy - 72, cx + 72, cy + 72), fill=(255, 255, 255, 120) if ink else (255, 255, 255, 36))
-        d.ellipse((cx - 14, cy - 14, cx + 14, cy + 14), outline=c, width=5)
-    scr.alpha_composite(layer)
-    K.gesture_pill(scr, ink=ink)
-    return scr
+lock_screen = K.lock_screen     # the lock screen around a lock-widget render (shared with z_hero.py)
 
 
 def phone_at(canvas, screen, x, y, height):
@@ -641,7 +609,7 @@ def a9():
     for line in ["too low for the layout:", "IOB, KH and TDD cut off at the bottom,", "calculator pill outside the card"]:
         K.text(img, (rx, y), line, K.font(20), K.TXT3, "la")
         y += 28
-    # the two numbers of the full audits (KUSI_PATCHES.md)
+    # the two numbers of the full audits (docs/kusi/KUSI_PATCHES.md)
     y += 30
     full = [("2,107", "home-widget cases · 0 findings", ["43 states × 7 sizes, 7 runs"]),
             ("2,484", "lock-widget cases · 0 findings", ["23 states × 9 sizes × 2 wallpapers", "× 2 languages × 3 font scales"])]

@@ -12,7 +12,7 @@ buttons below; the app's own pixels are not changed.
 profile is called "Default". The render tests reuse no fixture of the other tests. Calm home has its own render test
 and fixtures (below): a 14:32 moment with 7,1 in range, and 03:12 for the night. For the hero at the top of the README
 the same test also renders Calm home (Halo) at the story's moment below, S1 at 14:27 with the watch's 3-hour history,
-so Calm home, the widget and the watch faces in it show the same values. That render adds a few treatments the
+so Calm home, the two widgets and the watch faces in it show the same values. That render adds a few treatments the
 story does not list, set in the same test: the last bolus, 1,0 U 42 min ago, and on the 3-hour curve 50 g carbs at
 −125 min, boluses of 4,2 U at −122 min and 1,0 U at −42 min, and SMBs of 0,3, 0,4 and 0,2 U at −105, −98 and
 −25 min; pod and sensor (1d 4h and 9d left) come from Calm home's own S1 fixture.
@@ -49,13 +49,13 @@ always show a decimal comma. The watch shows numbers as the phone formats them: 
 
 | File | What it does |
 |---|---|
-| [`tools/kstyle.py`](tools/kstyle.py) | The shared look: stage, type (Roboto), meaning colours, phone and watch frames, footnote, WebP output without metadata and under 400 KB |
+| [`tools/kstyle.py`](tools/kstyle.py) | The shared look: stage, type (Roboto), meaning colours, phone and watch frames, the home and lock screens around a widget render, footnote, WebP output without metadata and under 400 KB |
 | [`tools/a_widgets.py`](tools/a_widgets.py) | Home widget and lock-screen widget images |
 | [`tools/b_watch.py`](tools/b_watch.py) | Watch faces, always-on, language, bolus flow, guards, confirm screen, concept to final |
 | [`tools/calm_home_images.py`](tools/calm_home_images.py) | Calm home, from the renders of its real screens: the four designs (`calm-home-designs.webp`), the light rule and the "Carbs needed" OK (`calm-home-lit.webp`), the states that are never hidden (`calm-home-safety.webp`), and night, light and German at font size 1.3 (`calm-home-variants.webp`) |
-| [`tools/c_process.py`](tools/c_process.py) | The design-process figures: process, personas, judge scores |
+| [`tools/c_process.py`](tools/c_process.py) | The design-process figures of the [design record](../design-record.md) and the [personas](../personas/README.md): process, personas, judge scores |
 | [`tools/d_insulin.py`](tools/d_insulin.py) | The phone's Insulin flow (`phone-insulin-*.webp`) from the Calm home renders; with `--renders` also the review set in `docs/kusi/insulin-flow/renders` |
-| [`tools/z_hero.py`](tools/z_hero.py) | The hero at the top of the README (`hero.webp`): Calm home (Halo), the home widget on a home screen and the three watch faces, all at S1, 14:27 |
+| [`tools/z_hero.py`](tools/z_hero.py) | The hero at the top of the README (`hero.webp`): Calm home (Halo), the home widget on a home screen, the lock-screen widget on a lock screen and the three watch faces, all at S1, 14:27 |
 | [`tools/ux_page_images.py`](tools/ux_page_images.py) | The four Calm home pictures of the [UI/UX page](../UX_IMPROVEMENTS.md), from `CalmShipRenderTest` renders in the default design, Family: the sheets behind the buttons (`ux-calm-home-sheets.webp`), states in words (`ux-calm-home-words.webp`), the views one level away (`ux-calm-home-views.webp`) and the safety guards (`ux-safety-guards.webp`) |
 
 The render code is test-only and is skipped unless its output variable is set, so normal test runs do not change:
@@ -104,8 +104,8 @@ python3 -I docs/kusi/showcase/tools/z_hero.py $RAW docs/kusi/img
 python3 -I docs/kusi/showcase/tools/d_insulin.py $RAW/D docs/kusi/img --renders docs/kusi/insulin-flow/renders
 ```
 
-The hero needs `$RAW/H/calm_halo_s1_en.png`, `$RAW/A/home_en_S1_406x207_dusk.png` and
-`$RAW/B/{halo,glass,orbit}/show_hero_s1_en.png` (`WATCHFACE_RENDER_ONLY=show_hero` renders only those three). Add
+The hero needs `$RAW/H/calm_halo_s1_en.png`, `$RAW/A/home_en_S1_406x207_dusk.png`,
+`$RAW/A/lock_en_S1_192x99_dusk.png` and `$RAW/B/{halo,glass,orbit}/show_hero_s1_en.png` (`WATCHFACE_RENDER_ONLY=show_hero` renders only those three). Add
 `--rerun` to a Gradle command whose test task is up to date: the output variables are not task inputs.
 
 Calm home renders into the repository, and one command rebuilds the Calm home section's images from there:

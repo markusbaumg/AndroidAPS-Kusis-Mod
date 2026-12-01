@@ -994,7 +994,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   outline or a filled block for an urgent low, a strike-through for an old reading, ring shapes for loop states. The
   picture shows the lock widget's states in greyscale and with simulated deuteranopia.
 - **Setting:** Cannot be switched off. Every surface.
-- **More:** [README: principles](../../README.md#principles),
+- **More:** [design record: principles](design-record.md#principles),
   [design plan §4.2](calm-home/DESIGN_AND_PLAN.md#42-colours-and-shapes-never-colour-alone)
 
 ### Large text without cut words
@@ -1009,7 +1009,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   German and in all four designs. Both widgets are audited at font sizes 1.0, 1.15 and 1.3, in English and German:
   2107 and 2484 cases, 0 findings. Calm home in German at 1.3 is in the [night and light picture](#night-light-and-dark).
 - **Setting:** Android font size.
-- **More:** [README: the process](../../README.md#the-process),
+- **More:** [design record: the process](design-record.md#the-process),
   [design record: widgets](design-record.md#home-and-lock-screen-widget)
 
 ### TalkBack on Calm home
@@ -1046,7 +1046,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   Exceptions: the "Keep history (kusi)" row and the note after importing a 3.x backup are English only, and the widget
   configuration screen and the bolus explanation follow the AAPS language.
 - **Setting:** Phone and watch language.
-- **More:** [README: principles](../../README.md#principles),
+- **More:** [design record: principles](design-record.md#principles),
   [KUSI_PATCHES: r8-language](KUSI_PATCHES.md#kusi-patches-track-r8-language-28-nov-widget-texts-in-the-phones-language)
 
 ### Widget content descriptions
@@ -1084,7 +1084,7 @@ default design, Family.
   cancel. The widget's calculator opens the stock wizard. The watch sends the stock
   pre-check and gets the stock confirmation.
 - **Setting:** Cannot be switched off.
-- **More:** [README: principles](../../README.md#principles),
+- **More:** [design record: principles](design-record.md#principles),
   [KUSI_CHANGES: bolus entry points](KUSI_CHANGES.md#2-bolus-entry-points)
 
 ### A low warns on every screen, it never locks
@@ -1177,7 +1177,7 @@ default design, Family.
   [home widget](#states-in-words-a-low-takes-over), [lock widget](#a-word-for-every-state-that-matters),
   [faces](#low-old-and-late-in-words-and-shapes).
 - **Setting:** Cannot be switched off.
-- **More:** [README: principles](../../README.md#principles)
+- **More:** [design record: principles](design-record.md#principles)
 
 ### Lock screen without buttons
 
