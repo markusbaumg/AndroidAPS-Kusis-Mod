@@ -5,13 +5,13 @@ community port by bjr ([blaqone/AAPS-autoISF](https://github.com/blaqone/AAPS-au
 `aaps4-autoisf`, commit `592410f984`). It is grouped by area and written for users. The maintainer's
 ledgers have the file-level detail: [KUSI_PATCHES.md](KUSI_PATCHES.md) lists every core touch,
 [KUSI_BACKPORTS.md](KUSI_BACKPORTS.md) every upstream fix that was considered, and the
-`DOSING_REVIEW*.md` files the review of each dosing change.
+[dosing reviews](reviews/README.md) the review of each dosing change.
 
 Everything the port itself added (AutoISF 3.2.1 on AAPS 4, the loop interval setting, UKF on 1-minute
 data, the CGM slope/offset correction, scenes and automations for AutoISF, the AutoISF chip, the SMB
 triangle, the basal chip as a number) is bjr's work. It is described in
-[docs/README_AAPS4_AUTOISF.md](docs/README_AAPS4_AUTOISF.md) and
-[CHANGELOG-autoISF.md](CHANGELOG-autoISF.md).
+[docs/README_AAPS4_AUTOISF.md](../README_AAPS4_AUTOISF.md) and
+[CHANGELOG-autoISF.md](../../CHANGELOG-autoISF.md).
 
 **Legend**
 
@@ -88,7 +88,7 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   carbs and their trace, or the temp target's source, end and the target after it. It never covers the status row,
   the banner, the number, its loop line or the buttons (`FactsRoom`), folds on a second tap, Back, a touch elsewhere,
   after 8 s or when a safety state starts, and is not saved. The freed height goes to the curve. The stock IOB dialog
-  stays in Full AAPS. [Design §11.18](docs/kusi/calm-home/DESIGN_AND_PLAN.md#1118-facts-compact-30-nov-2026-quiet-pills-that-light-up-on-tap).
+  stays in Full AAPS. [Design §11.18](calm-home/DESIGN_AND_PLAN.md#1118-facts-compact-30-nov-2026-quiet-pills-that-light-up-on-tap).
 - **The light rule:** the number is lit (pale-mint digits, a small glow) only while the reading is under 6 minutes
   old, in range, and nothing about glucose, the loop or the pump needs attention; reminders such as an amber
   reservoir or sensor-life warning, unread notes or a running temp target leave it lit. One pure function
@@ -134,8 +134,8 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   745 dp and font size 1.3, each checked for cut text, fit, the safety texts and the light.
 - Texts in English and German. Fitted and checked at 384 dp wide (745 to 776 dp tall) and at 360 dp.
 
-See the [README](README.md#calm-home) and the
-[design and build plan](docs/kusi/calm-home/DESIGN_AND_PLAN.md).
+See the [README](../../README.md#calm-home) and the
+[design and build plan](calm-home/DESIGN_AND_PLAN.md).
 
 ### Home widget "Luft" (4.x)
 
@@ -156,7 +156,7 @@ after the update, so you have to place "AAPS kusi" again.
 - **Read-only:** the ISF shown comes from the last loop result. The widget never asks for a fresh ISF,
   because that would run AutoISF.
 
-See the [README](README.md#home-widget-aaps-kusi) for the widget, its parts and its states.
+See the [README](../../README.md#home-widget-aaps-kusi) for the widget, its parts and its states.
 
 ### Lock-screen widget (4.x)
 
@@ -171,7 +171,7 @@ the lock-screen clock.
 - **German small slots** (build 1611, display only): a long pill word such as "KEINE DATEN" moves the items after
   it to the line below before anything is left out, so "seit gestern 23:39" stays at larger font sizes. LockStar's
   192 x 99 at font size 1.0 looks as before. Before and after:
-  [docs/kusi/lock-widget/renders](docs/kusi/lock-widget/renders/INDEX.md).
+  [docs/kusi/lock-widget/renders](lock-widget/renders/INDEX.md).
 - Pills: LOW (an urgent low gets a doubled outline), OLD and NO DATA at every size; HIGH when the
   widget has room for it (sizes M and L).
 - It picks a light or ink palette from the wallpaper colours and sets the scrim strength from the
@@ -180,11 +180,11 @@ the lock-screen clock.
   thread and skips states that have not changed.
 - It keeps the 3.4 component name, so a lock-screen widget placed on 3.4 survives the update.
 
-See the [README](README.md#lock-screen-widget) for the states on dark and bright wallpapers.
+See the [README](../../README.md#lock-screen-widget) for the states on dark and bright wallpapers.
 
 ### Watch faces AAPS Halo, AAPS Glass, AAPS Orbit (4.x)
 
-<img src="docs/kusi/img/watch-faces.webp" width="100%"
+<img src="img/watch-faces.webp" width="100%"
      alt="The three watch faces Halo, Glass and Orbit, each showing 6.4 steady with IOB 1.25 U, 12 g carbs and the loop 1 minute ago">
 
 Three watch faces drawn natively on the canvas, built on one shared design system: BG age, range,
@@ -205,7 +205,7 @@ loop health, phone link and warnings look the same on all three.
   cannot either. That is why these are native faces.
 
 The faces are in English and German. See the
-[README](README.md#watch-faces-halo-glass-and-orbit) for all states.
+[README](../../README.md#watch-faces-halo-glass-and-orbit) for all states.
 
 ### Real loop run time on the watch (4.x)
 
@@ -235,7 +235,7 @@ faces then fall back to the stock time with wider limits.
   berücksichtigt das nicht" (a fixed amount does not count the low). A low that falls fast stays locked as
   falling fast, its pill "TIEF, fällt schnell – kein Bolus"; old data stays locked. The fixed-amount ball
   had no low lock. Weardata unchanged (the picker decides on the watch).
-  [Dosing review](DOSING_REVIEW_R8_no_low_lock.md).
+  [Dosing review](reviews/DOSING_REVIEW_R8_no_low_lock.md).
 - **The watch only asks.** Both modes send only the stock bolus pre-check
   (`ActionBolusPreCheck(amount, 0)`). The phone checks it against its limits, and the stock
   confirmation follows. On 4.x that confirmation uses a bolus id that can be used only once. Nothing
@@ -243,7 +243,7 @@ faces then fall back to the stock time with wider limits.
 
 ### Watch: confirm screen with effect, timing and warnings (4.x)
 
-<img src="docs/kusi/img/watch-confirm.webp" width="240" align="right"
+<img src="img/watch-confirm.webp" width="240" align="right"
      alt="Watch confirm screen for a 0.50 U bolus: lowers BG by about 1.8 mmol/L, IOB 1.25 to 1.75 U, covers about 5 g of carbs">
 
 - **Warning chips:** low, falling, old data, no BG, recent bolus, near max, limited. The confirm page
@@ -274,7 +274,7 @@ bolus pre-check.
   toast when the wizard opens, "Glucose is low: 3,4. The calculator counts it." An old low stays locked as old
   data. `WidgetLogic.bolusBlock` (the quick-bolus pills) keeps its LOW lock; the pills are off in the real build
   (below; owner, 30 Nov 2026: they stay off), so no insulin control is locked by a low. The lock-screen widget has no
-  buttons, so a low changes nothing there. [Dosing review](DOSING_REVIEW_R8_no_low_lock.md).
+  buttons, so a low changes nothing there. [Dosing review](reviews/DOSING_REVIEW_R8_no_low_lock.md).
 - The **quick-bolus pills** (two per widget, 0.05 to 3.0 U) open a confirm screen that is not exported.
   That screen asks for app and bolus protection, applies constraints and shows a confirmation. At OK it
   checks every lock again on fresh data (low, old data, pump not ready or suspended, bolus running or
@@ -309,12 +309,12 @@ Calm home adds entry points, not dosing code.
 
 Built on `kusi/4.0.0-insulin-flow`: Calm home gets its own insulin flow, with one confirm that shows the amount
 AAPS offers, a hold to confirm, quick amounts and pen doses. Dosing review:
-[DOSING_REVIEW_R8_insulin_flow.md](DOSING_REVIEW_R8_insulin_flow.md) (ship for the pair build, no veto; **needs the
+[DOSING_REVIEW_R8_insulin_flow.md](reviews/DOSING_REVIEW_R8_insulin_flow.md) (ship for the pair build, no veto; **needs the
 owner's go before install**). Every screen, every UI/UX
 change (before, after, why) and the tests are on its own page:
-[docs/kusi/calm-home/insulin-flow](docs/kusi/calm-home/insulin-flow/README.md). The design record (brief, how the
+[docs/kusi/calm-home/insulin-flow](calm-home/insulin-flow/README.md). The design record (brief, how the
 design was chosen, every rule, the owner's decisions, the review against the mocks, open points) and all renders:
-[docs/kusi/insulin-flow](docs/kusi/insulin-flow/DESIGN_AND_PLAN.md).
+[docs/kusi/insulin-flow](insulin-flow/DESIGN_AND_PLAN.md).
 
 Step 2, the sheet (inside `:kusi:calmhome`, no core touch):
 
@@ -408,7 +408,7 @@ timing and with reading jitter.
 
 AAPS 3.4 had no such setting. Without this change, an in-place update would silently drop 4 of 5 loop
 runs on a 1-minute CGM. A new install also gets 1. See
-[Defaults that differ](README.md#defaults-that-differ).
+[Defaults that differ](../../README.md#defaults-that-differ).
 
 ### The loop right after IOB/COB (in flight) ⚠️
 
@@ -679,8 +679,8 @@ Left as it is: two carbs entries in the same millisecond (meal carbs plus eCarbs
 and not in the app. Doses that collided before this change keep a single Nightscout record for their two
 app records; the missing insulin is not uploaded again.
 
-Review: [DOSING_REVIEW_R6.md](DOSING_REVIEW_R6.md) (the change) and
-[DOSING_REVIEW_R8_ns_carbs.md](DOSING_REVIEW_R8_ns_carbs.md) (the port onto 4.x). Tests:
+Review: [DOSING_REVIEW_R6.md](reviews/DOSING_REVIEW_R6.md) (the change) and
+[DOSING_REVIEW_R8_ns_carbs.md](reviews/DOSING_REVIEW_R8_ns_carbs.md) (the port onto 4.x). Tests:
 `KusiBolusCarbsNsCollisionTest` and `KusiRecordOnlyCarbsNsTest` (`:plugins:sync`),
 `KusiCarbsUpdateEventTypeTest` (`:core:nssdk`).
 
@@ -695,7 +695,7 @@ Review: [DOSING_REVIEW_R6.md](DOSING_REVIEW_R6.md) (the change) and
   folder with "test" in its name, has its own log folder, shows a permanent "TEST - virtual pump"
   notification and marks its widgets TEST. With it, a new build can run closed loop on real CGM
   readings next to the real AAPS, with no path to a pump, Nightscout or the cloud. See
-  [kusi/testapp/README.md](kusi/testapp/README.md).
+  [kusi/testapp/README.md](../../kusi/testapp/README.md).
 - **What-If AutoISF** (`:kusi:whatif`, desktop tool): runs the phone's own AutoISF pre-step and
   `determine_basal` (the jvm build of `:plugins:aps`) on loops from a phone database export. A control gate
   first replays every loop unchanged and compares it with what the phone decided; a loop that differs
@@ -705,8 +705,8 @@ Review: [DOSING_REVIEW_R6.md](DOSING_REVIEW_R6.md) (the change) and
   four CSV files and one self-contained HTML report in a private folder. Replay only: no dosing code
   changed, not part of the phone or watch app (a build guard enforces it). The database export still
   needs a short debuggable swap of the installed build; an in-app export is planned. See
-  [kusi/whatif/README.md](kusi/whatif/README.md) and the results on a real export (counts only):
-  [kusi/whatif/docs/M1B_RESULTS.md](kusi/whatif/docs/M1B_RESULTS.md).
+  [kusi/whatif/README.md](../../kusi/whatif/README.md) and the results on a real export (counts only):
+  [kusi/whatif/docs/M1B_RESULTS.md](../../kusi/whatif/docs/M1B_RESULTS.md).
 - **Replay harness** (`:kusi:replay`, test-only): reference copies of the AutoISF 3.2.1 code. Synthetic
   1-minute Libre series are run through 3.2.1 and the port, reading by reading. It compares glucose
   status, AutoISF factors, the activity monitor and exercise mode, loop cadence, and `determine_basal`
@@ -780,7 +780,7 @@ with one versionCode. The sections above describe what this branch has now.
 ### Build 1611 (r16)
 
 The pair after 1609. Calm home 1610 was built and reviewed, but not installed on its own; it ships here, together with
-the work below. Dosing review: [DOSING_REVIEW_R9_r16_integration.md](DOSING_REVIEW_R9_r16_integration.md) (ship, no
+the work below. Dosing review: [DOSING_REVIEW_R9_r16_integration.md](reviews/DOSING_REVIEW_R9_r16_integration.md) (ship, no
 veto; installed only with the owner's go).
 
 - **Calm home 1610, and the Calm home changes made in r16** (display only): the facts are two small pills that light up on tap and grow a card over the screen
@@ -795,16 +795,16 @@ veto; installed only with the owner's go).
   insulin sheet with its quick amounts, the home widget's calculator pill and the watch's quick-bolus picker open
   with a red warning in a LOW or URGENT LOW. A low that falls fast stays locked on the watch and turns the sheet's
   quick amounts off; an old low stays old data; every other lock is unchanged. Reviews:
-  [DOSING_REVIEW_R8_no_low_lock.md](DOSING_REVIEW_R8_no_low_lock.md) and round 9.
+  [DOSING_REVIEW_R8_no_low_lock.md](reviews/DOSING_REVIEW_R8_no_low_lock.md) and round 9.
 - **The phone insulin flow** ⚠️: "Insulin opens" now defaults to Calm home's insulin sheet: carbs first with the stock
   calculator live, quick amounts 0,5 and 1,0 U, Own amount, a pen dose (record only; above max bolus with a second
   hold), one confirm with AAPS's own lines and a hold. See [the insulin flow](#insulin-flow) and
-  [DOSING_REVIEW_R8_insulin_flow.md](DOSING_REVIEW_R8_insulin_flow.md).
+  [DOSING_REVIEW_R8_insulin_flow.md](reviews/DOSING_REVIEW_R8_insulin_flow.md).
 - **Lock widget** (display only): the loop line is amber from 6 and red from 15 minutes (it was 15 / 30); German small
   slots keep the time after "KEINE DATEN". See [Lock-screen widget](#lock-screen-widget-4x).
 - **Nightscout carbs** ⚠️: carbs go up as "Carb Correction", so a dose that is only recorded together with carbs (a
   pen dose with carbs, the treatment dialog without a running pod) keeps its insulin in Nightscout. See
-  [section 13](#nightscout-carbs) and [DOSING_REVIEW_R8_ns_carbs.md](DOSING_REVIEW_R8_ns_carbs.md).
+  [section 13](#nightscout-carbs) and [DOSING_REVIEW_R8_ns_carbs.md](reviews/DOSING_REVIEW_R8_ns_carbs.md).
 - **The public 1609 commits**: the CI fix (preferences snapshot, graph-test isolation), the hero render test, and
   What-If AutoISF with its README. Their app code is the same as the installed 1609.
 - The home widget's quick bolus stays off (owner, 30 Nov 2026).
@@ -815,7 +815,7 @@ veto; installed only with the owner's go).
 
 Everything above that build 1611 did not add: Calm home from its first build to Orbit with satellites and the fixes
 from the phone (1609), the widgets, the watch faces, the loop timing and the other sections. The Calm home steps are in
-its [design and build plan](docs/kusi/calm-home/DESIGN_AND_PLAN.md), §11.
+its [design and build plan](calm-home/DESIGN_AND_PLAN.md), §11.
 
 ---
 

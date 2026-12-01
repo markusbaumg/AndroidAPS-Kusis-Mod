@@ -1,7 +1,7 @@
 # Calm home: the insulin flow
 
 **Status: built on the branch `kusi/4.0.0-insulin-flow`, reviewed, merged in build 1611.** Insulin is dosed from this code. The
-dosing review is done ([DOSING_REVIEW_R8_insulin_flow.md](../../../../DOSING_REVIEW_R8_insulin_flow.md): ship for the
+dosing review is done ([DOSING_REVIEW_R8_insulin_flow.md](../../reviews/DOSING_REVIEW_R8_insulin_flow.md): ship for the
 pair build, no veto) and the build panel (simulated personas (AI), not real people; not a clinical or usability study) passed; it goes onto the phone only after **the owner's go**, with phone and
 watch installed as a matched pair. Every screen below is a render of the real Compose code with synthetic data (profile "Generic ABC"), made
 by `InsulinFlowUiTest`, not a mock-up.
@@ -10,7 +10,7 @@ This page lists every UI/UX change of the flow: what it was before, what it is n
 brief, how the design was chosen, every rule, the owner's decisions, the review against the mocks and the open points)
 is [docs/kusi/insulin-flow/DESIGN_AND_PLAN.md](../../insulin-flow/DESIGN_AND_PLAN.md), with all 190 renders in
 [docs/kusi/insulin-flow/renders](../../insulin-flow/renders/INDEX.md); the core hooks are in
-[KUSI_PATCHES.md](../../../../KUSI_PATCHES.md) (track insulin-flow).
+[KUSI_PATCHES.md](../../KUSI_PATCHES.md) (track insulin-flow).
 
 - [In one paragraph](#in-one-paragraph)
 - [The screens](#the-screens)

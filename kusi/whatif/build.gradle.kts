@@ -210,7 +210,7 @@ tasks.register("checkDosingEquivalence") {
 // - a home-folder path (macOS and Linux), this machine's home folder or user name (built in, no personal data);
 // - any string of the deny list: WHATIF_DENY (comma separated), the untracked ~/.config/whatif-autoisf/deny.txt,
 //   and the host of WHATIF_NS_URL when that is set.
-// The shared files this module adds a line to (README.md, KUSI_CHANGES.md, the CI workflow) get the file and path
+// The shared files this module adds a line to (README.md, docs/kusi/KUSI_CHANGES.md, the CI workflow) get the file and path
 // checks too; the deny list is for the module only, as those files name the public repository and its owner.
 tasks.register("privacyCheck") {
     group = "verification"
@@ -229,7 +229,7 @@ tasks.register("privacyCheck") {
         }
         val module = tracked("kusi/whatif")
         if (module.isEmpty()) throw GradleException("privacyCheck: no tracked file under kusi/whatif, nothing was checked")
-        val shared = tracked("README.md", "KUSI_CHANGES.md", ".github/workflows/kusi-ci.yml")
+        val shared = tracked("README.md", "docs/kusi/KUSI_CHANGES.md", ".github/workflows/kusi-ci.yml")
         val deny = (denyEnv.get().split(',') + File(home, ".config/whatif-autoisf/deny.txt").let { if (it.isFile) it.readLines(Charsets.UTF_8) else emptyList() })
             .map { it.trim() }.filter { it.length >= 3 && !it.startsWith("#") }.toMutableList()
         nsUrl.get().takeIf { it.isNotBlank() }?.let { url -> runCatching { URI(url).host }.getOrNull()?.let { deny += it } }

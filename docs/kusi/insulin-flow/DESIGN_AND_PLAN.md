@@ -6,7 +6,7 @@ record covers only the Insulin button's flow.
 
 Status: **built, reviewed and verified off-device** on branch `kusi/4.0.0-insulin-flow` (30 Nov 2026), merged in
 build 1611 (r16). The dosing review is done
-([`DOSING_REVIEW_R8_insulin_flow.md`](../../../DOSING_REVIEW_R8_insulin_flow.md): ship for the pair build, no veto) and
+([`DOSING_REVIEW_R8_insulin_flow.md`](../reviews/DOSING_REVIEW_R8_insulin_flow.md): ship for the pair build, no veto) and
 the build panel passed its gate (§15). Insulin is dosed from this code, so it goes onto the phone only after **the
 owner's go**, at a quiet moment, with phone and watch installed as a matched pair. Every picture in this
 record is a render of the real Compose code with synthetic data (profile "Generic ABC"); none comes from a phone or an
@@ -65,9 +65,9 @@ The constraints were the ones every kusi change has, plus the ones that come wit
 | All renders (5 sets, 190 frames) with one line per frame, and contact sheets | [`renders/INDEX.md`](renders/INDEX.md) |
 | README showcase section, ready to paste | [`README_SECTION.md`](README_SECTION.md) |
 | Showcase images (phone-framed renders) | `docs/kusi/img/phone-insulin-{flow,guards,entry}.webp`, made by [`../showcase/tools/d_insulin.py`](../showcase/tools/d_insulin.py) |
-| Core hooks, file by file | [`KUSI_PATCHES.md`](../../../KUSI_PATCHES.md), track insulin-flow (steps 1 to 5) |
-| The dosing review (scope, hooks, paths, what was attacked, findings, tests, residual risks, verdict) | [`DOSING_REVIEW_R8_insulin_flow.md`](../../../DOSING_REVIEW_R8_insulin_flow.md) |
-| Short summary of all kusi changes | [`KUSI_CHANGES.md`](../../../KUSI_CHANGES.md), "Phone: Calm home insulin flow" |
+| Core hooks, file by file | [`KUSI_PATCHES.md`](../KUSI_PATCHES.md), track insulin-flow (steps 1 to 5) |
+| The dosing review (scope, hooks, paths, what was attacked, findings, tests, residual risks, verdict) | [`DOSING_REVIEW_R8_insulin_flow.md`](../reviews/DOSING_REVIEW_R8_insulin_flow.md) |
+| Short summary of all kusi changes | [`KUSI_CHANGES.md`](../KUSI_CHANGES.md), "Phone: Calm home insulin flow" |
 | Code | `kusi/calmhome/src/main/kotlin/app/aaps/kusi/calmhome/{model,ui}/insulin/`, `host/InsulinFlowDeps.kt`, `res/values{,-de}/strings_calm_insulin.xml`; the shared warnings in `kusi/confirmcore` |
 
 The design sources (research brief, three design directions with their safety checks, the panel, the final spec with
@@ -350,7 +350,7 @@ like the watch (this record, the renders and the README section).
 
 **Core (step 1), each marked `// KUSI: insulin flow`, display only.** No computed value, cap, parked dose, SMB pause,
 confirmation line or delivery changes; the new fields are set from values AAPS had already computed, and nothing that
-commits reads them. File-level detail and revert notes: [`KUSI_PATCHES.md`](../../../KUSI_PATCHES.md).
+commits reads them. File-level detail and revert notes: [`KUSI_PATCHES.md`](../KUSI_PATCHES.md).
 
 | | Where | What |
 |---|---|---|
@@ -498,7 +498,7 @@ No setting key was added; the prefs snapshot is unchanged (9 `kusi_calm_home*` l
 
 After the review fixes (`a31919950d`) two more checks read the built flow; their must-fix items are fixed in the
 commit "Insulin flow: dosing review and docs". The dosing review that sums up every round is
-[`DOSING_REVIEW_R8_insulin_flow.md`](../../../DOSING_REVIEW_R8_insulin_flow.md).
+[`DOSING_REVIEW_R8_insulin_flow.md`](../reviews/DOSING_REVIEW_R8_insulin_flow.md).
 
 **Dosing re-check (read-only, `a31919950d`): SHIP, no veto.** The owner's low change follows 1610 exactly
 (`InsulinAvailability.kt`, `InWindowSheet.kt`, `InsulinSheets.kt`, `InsulinAvailabilityTest.kt` byte-identical to
@@ -573,7 +573,7 @@ The renders in [`renders/`](renders/INDEX.md) and the three README images (`phon
 
 ### 16.1 Dosing review R9: the quick row keeps its place while the sheet is open
 
-The integration review of build 1611 ([DOSING_REVIEW_R9_r16_integration.md](../../../DOSING_REVIEW_R9_r16_integration.md),
+The integration review of build 1611 ([DOSING_REVIEW_R9_r16_integration.md](../reviews/DOSING_REVIEW_R9_r16_integration.md),
 R9-3) found that the row order followed every reading: with 1-minute readings near 3,9 mmol/L the quick row could
 swap places with the keypad while the entry screen was open, so a key could move by one row under the finger. Now the
 order is fixed when the sheet opens (`InsulinFlow`, `quickRowFirst`, passed to `EntryScreen` as `rowFirst`): opened in

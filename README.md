@@ -196,8 +196,8 @@ in a low they come before the keypad, so they are on screen without scrolling. T
 opens: a new reading never moves a key under your finger. The low itself never turns them off; glucose falling fast,
 old glucose and the other states that leave only the AAPS dialogs do, with the reason in their place.
 
-*In build 1611. Dosing reviews: [round 8](DOSING_REVIEW_R8_insulin_flow.md) for the flow,
-[round 9](DOSING_REVIEW_R9_r16_integration.md) for the build that brings it together with Calm home 1610. Every
+*In build 1611. Dosing reviews: [round 8](docs/kusi/reviews/DOSING_REVIEW_R8_insulin_flow.md) for the flow,
+[round 9](docs/kusi/reviews/DOSING_REVIEW_R9_r16_integration.md) for the build that brings it together with Calm home 1610. Every
 screen and every change is on [its own page](docs/kusi/calm-home/insulin-flow/README.md); the brief, how the design
 was chosen, every rule and the owner's decisions are in the [design record](docs/kusi/insulin-flow/DESIGN_AND_PLAN.md),
 with [every render](docs/kusi/insulin-flow/renders/INDEX.md).*
@@ -385,8 +385,8 @@ pod. Target presets that would lower the target stay locked in a low. Every dose
 the sheet the hold; AAPS's limits, constraints, alarms and sounds are unchanged. The widget's own quick-bolus pills
 would keep their LOW lock, but they are not built.
 
-*In build 1611. Dosing reviews: [no low lock](DOSING_REVIEW_R8_no_low_lock.md) for the widget and the watch,
-[round 9](DOSING_REVIEW_R9_r16_integration.md) for the same rule on every screen.*
+*In build 1611. Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md) for the widget and the watch,
+[round 9](docs/kusi/reviews/DOSING_REVIEW_R9_r16_integration.md) for the same rule on every screen.*
 
 ---
 
@@ -519,7 +519,7 @@ Orbit that was not yet like my watch. The next build answered all five
 > This is AI-assisted design. The testers are simulated personas, not real people, and their panels
 > are not a clinical or usability study. The render audits prove that nothing is cut off or overlapping;
 > they do not prove that a design is safe. Changes that can affect dosing get their own written review
-> and tests (the `DOSING_REVIEW*.md` files), and each one is merged only on my decision. The numbers on
+> and tests (the [dosing reviews](docs/kusi/reviews/README.md)), and each one is merged only on my decision. The numbers on
 > this page are backed by the [design record](docs/kusi/design-record.md).
 
 ---
@@ -562,21 +562,21 @@ its pod command starts, so it was not hit. The AAPS database always kept both, s
 wrong; but everything that reads Nightscout (followers, AAPSClient, reports) was missing that insulin. Now carbs
 always go up as "Carb Correction", and an edit of carbs already in Nightscout no longer states the event type, which
 Nightscout refused. The bolus upload and every stored value are unchanged; doses that collided before are not
-uploaded again. Details in [KUSI_CHANGES.md](KUSI_CHANGES.md#nightscout-carbs), reviews
-[round 6](DOSING_REVIEW_R6.md) and [round 8](DOSING_REVIEW_R8_ns_carbs.md).
+uploaded again. Details in [KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md#nightscout-carbs), reviews
+[round 6](docs/kusi/reviews/DOSING_REVIEW_R6.md) and [round 8](docs/kusi/reviews/DOSING_REVIEW_R8_ns_carbs.md).
 
 **Additive by design.** New code lives in new modules (`:kusi:calmhome`, `:kusi:widgets`,
 `:kusi:safety`, `:kusi:replay`, `:kusi:testapp`, and the desktop tool `:kusi:whatif`) and in `kusi`
 packages. A core file gets at most a thin hook marked `// KUSI: <topic>`, and every hook is listed with
-its guarding test in [KUSI_PATCHES.md](KUSI_PATCHES.md). `git grep "KUSI:"` shows them all. Upstream
-fixes ported unchanged carry no marker; they are listed in [KUSI_BACKPORTS.md](KUSI_BACKPORTS.md). On
+its guarding test in [KUSI_PATCHES.md](docs/kusi/KUSI_PATCHES.md). `git grep "KUSI:"` shows them all. Upstream
+fixes ported unchanged carry no marker; they are listed in [KUSI_BACKPORTS.md](docs/kusi/KUSI_BACKPORTS.md). On
 top of the port, that is about 200 commits and 650 files outside the documentation, of which 550 are
 new.
 
 **Tests and records.** Render harnesses for both widgets and every watch-face state; a replay harness
 that runs AutoISF 3.2.1 and the port side by side, reading by reading
-([REPLAY_RESULTS.md](REPLAY_RESULTS.md)); a written review for every change to this mod's own dosing
-code (the `DOSING_REVIEW*.md` files); and "AAPS 4 Test", a separate virtual-pump app that runs next to
+([REPLAY_RESULTS.md](docs/kusi/REPLAY_RESULTS.md)); a written review for every change to this mod's own dosing
+code (the [dosing reviews](docs/kusi/reviews/README.md)); and "AAPS 4 Test", a separate virtual-pump app that runs next to
 the real AAPS ([kusi/testapp/README.md](kusi/testapp/README.md)).
 
 **What can change dosing ⚠️.** The `determine_basal` code is unchanged apart from one display-only
@@ -645,7 +645,7 @@ Coming from the 3.4 build of this mod, you also keep these:
 
 </details>
 
-All changes, grouped by area, with their status: **[KUSI_CHANGES.md](KUSI_CHANGES.md)**.
+All changes, grouped by area, with their status: **[KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md)**.
 
 ---
 
@@ -732,15 +732,15 @@ COB so that settings like DIA can change, come later.
   maintainer's phone.
 - **Build 1611** brings Calm home 1610 (small facts that light up, swipe a warning away, no Insulin lock in
   a low), the insulin flow, one low rule on every screen, the lock widget's loop age and the Nightscout carbs fix,
-  as a matched phone and watch pair. What each build brought: [KUSI_CHANGES.md](KUSI_CHANGES.md#builds).
+  as a matched phone and watch pair. What each build brought: [KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md#builds).
 - **Still in progress** (on a branch, not merged): one dosing-relevant change ⚠️: running the loop
-  right after the IOB/COB step. [KUSI_CHANGES.md](KUSI_CHANGES.md#in-flight) lists it.
+  right after the IOB/COB step. [KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md#in-flight) lists it.
 - **Developed with AI assistance** (Claude). Changes to this mod's own dosing code, limits and loop
   timing are separate `DOSING:` commits with a written review and tests, merged only on the
   maintainer's decision. The Objectives switch, the history retention setting and the insulin-first
   watch input were decided by the maintainer without a dosing review; they are recorded in
-  [KUSI_PATCHES.md](KUSI_PATCHES.md). The upstream fixes keep their upstream authors
-  ([KUSI_BACKPORTS.md](KUSI_BACKPORTS.md)).
+  [KUSI_PATCHES.md](docs/kusi/KUSI_PATCHES.md). The upstream fixes keep their upstream authors
+  ([KUSI_BACKPORTS.md](docs/kusi/KUSI_BACKPORTS.md)).
 
 <details>
 <summary><b>Known limitations</b></summary>
@@ -759,7 +759,7 @@ COB so that settings like DIA can change, come later.
 - The NSClient wake-lock change can delay the 1 s SMB-fallback temp basal to the next wake-up. While
   CGM readings arrive, that is at most about one reading later.
 - This mod does not make the port identical to AutoISF 3.2.1. The remaining differences are measured
-  and listed in [KUSI_CHANGES.md](KUSI_CHANGES.md#measured-not-changed).
+  and listed in [KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md#measured-not-changed).
 
 </details>
 
@@ -791,7 +791,7 @@ diabetic ketoacidosis, loss of consciousness or death.**
 - **Some defaults differ** from AAPS and from the AutoISF port (see
   [Defaults that differ](#defaults-that-differ)). They also apply after an in-place update to every
   setting you never saved. Check every setting after you install it.
-- **Changes marked ⚠️** in [KUSI_CHANGES.md](KUSI_CHANGES.md) and in the
+- **Changes marked ⚠️** in [KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md) and in the
   [base changelog](CHANGELOG-autoISF.md) can change how much insulin is given. Read them before you
   install or update.
 - **It has been tested on one setup only** (see [Status](#status)). Every other pump, CGM, phone and
@@ -852,7 +852,7 @@ No ready-made APK is provided. You build and sign it yourself.
 
 ## More documents
 
-- [KUSI_CHANGES.md](KUSI_CHANGES.md): what this mod changes, by area, with ⚠️ and status
+- [KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md): what this mod changes, by area, with ⚠️ and status
 - [docs/kusi/UX_IMPROVEMENTS.md](docs/kusi/UX_IMPROVEMENTS.md): every UI and UX change on one page, by surface
   (Calm home, widgets, watch, phone screens, accessibility, safety), with defaults, switches and pictures
 - [docs/kusi/CI.md](docs/kusi/CI.md): what Kusi CI checks on every push, and why it publishes no APK
@@ -878,10 +878,10 @@ No ready-made APK is provided. You build and sign it yourself.
 - [docs/README_AAPS4_AUTOISF.md](docs/README_AAPS4_AUTOISF.md): the README of the base port
   (features, branches, guide)
 - [CHANGELOG-autoISF.md](CHANGELOG-autoISF.md): the base port's changelog (German)
-- Engineering records: [KUSI_PATCHES.md](KUSI_PATCHES.md) (every core touch and its test),
-  [KUSI_BACKPORTS.md](KUSI_BACKPORTS.md) (every upstream fix considered), the `DOSING_REVIEW*.md`
-  files (the latest: [round 9](DOSING_REVIEW_R9_r16_integration.md), build 1611) and
-  [REPLAY_RESULTS.md](REPLAY_RESULTS.md) (the port measured against AutoISF 3.2.1)
+- Engineering records: [KUSI_PATCHES.md](docs/kusi/KUSI_PATCHES.md) (every core touch and its test),
+  [KUSI_BACKPORTS.md](docs/kusi/KUSI_BACKPORTS.md) (every upstream fix considered), the
+  [dosing reviews](docs/kusi/reviews/README.md) (the latest: [round 9](docs/kusi/reviews/DOSING_REVIEW_R9_r16_integration.md), build 1611) and
+  [REPLAY_RESULTS.md](docs/kusi/REPLAY_RESULTS.md) (the port measured against AutoISF 3.2.1)
 
 ## Credits
 
@@ -906,7 +906,7 @@ This mod is a small layer on top of years of other people's work. Thank you:
 Same as AndroidAPS: **GNU Affero General Public License v3.0** ([LICENSE.txt](LICENSE.txt)). This
 mod is a modified version of AndroidAPS and of the AutoISF port, and is licensed as a whole under the
 AGPL-3.0. The modifications are marked `// KUSI:` in core files and listed in
-[KUSI_PATCHES.md](KUSI_PATCHES.md) and [KUSI_BACKPORTS.md](KUSI_BACKPORTS.md).
+[KUSI_PATCHES.md](docs/kusi/KUSI_PATCHES.md) and [KUSI_BACKPORTS.md](docs/kusi/KUSI_BACKPORTS.md).
 
 This program comes with ABSOLUTELY NO WARRANTY, to the extent permitted by applicable law (see
 sections 15 and 16 of the license). AndroidAPS, AAPS and Nightscout are names of their projects. They

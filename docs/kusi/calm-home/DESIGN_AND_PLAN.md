@@ -1481,7 +1481,7 @@ readings included) is locked in a LOW. The lock widget has no bolus control; it 
 r16, gives the home widget's calculator pill and the watch's quick-bolus picker the same rule: in a fresh LOW or URGENT
 LOW they open and warn instead of locking (a low that falls fast stays locked on the watch, as falling fast; an old low
 stays locked as old data). Only the widget's quick-bolus pills (`WidgetLogic.bolusBlock`, compiled off in the real
-build) keep the LOW lock. Review: [DOSING_REVIEW_R8_no_low_lock.md](../../../DOSING_REVIEW_R8_no_low_lock.md).
+build) keep the LOW lock. Review: [DOSING_REVIEW_R8_no_low_lock.md](../reviews/DOSING_REVIEW_R8_no_low_lock.md).
 
 **Renders:** `renders/redesign/S3_low_carbs.png`, `S4_urgent_low_night.png`, `S3i_low_insulin_menu.png` (new: the
 menu with the warning) and the LOW frames of A, B and C.
@@ -1792,7 +1792,7 @@ it is rebuilt from the 1611 renders, and a caption too wide for one line now bre
 
 ### 11.24 Build 1611: an old reading under 3,0 cannot be swiped away either (dosing review R9)
 
-The integration review of build 1611 ([DOSING_REVIEW_R9_r16_integration.md](../../../DOSING_REVIEW_R9_r16_integration.md),
+The integration review of build 1611 ([DOSING_REVIEW_R9_r16_integration.md](../reviews/DOSING_REVIEW_R9_r16_integration.md),
 R9-2) found a gap in §11.22: an old reading (12 min or older) is never classed as URGENT LOW, because its trend is old
 (`CalmStateMapper.lastRange`). So a reading under 54 mg/dL (3,0 mmol/L) that had grown old showed "Last reading was
 low" as a LOW row, with its swipe and its OK, although §11.22, the README and KUSI_CHANGES say an urgent low cannot be

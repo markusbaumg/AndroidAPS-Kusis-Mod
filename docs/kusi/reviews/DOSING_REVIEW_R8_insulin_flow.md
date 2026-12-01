@@ -13,8 +13,8 @@ asks AAPS to prepare; one confirm shows the amount AAPS will really give (equal 
 dose), AAPS's lines verbatim, a limit in words, the watch's warning chips and the 2-minute expiry. Nothing is given
 until the button is held about 1 s after a 0,8 s lockout. The stock menu, calculator and insulin dialog stay one
 setting ("Insulin opens") or a long press away. Design record:
-[docs/kusi/insulin-flow/DESIGN_AND_PLAN.md](docs/kusi/insulin-flow/DESIGN_AND_PLAN.md); every screen with before,
-after and why: [docs/kusi/calm-home/insulin-flow](docs/kusi/calm-home/insulin-flow/README.md).
+[docs/kusi/insulin-flow/DESIGN_AND_PLAN.md](../insulin-flow/DESIGN_AND_PLAN.md); every screen with before,
+after and why: [docs/kusi/calm-home/insulin-flow](../calm-home/insulin-flow/README.md).
 
 **Why.** The owner asked for a phone insulin flow like the watch's: few taps, the amount AAPS really gives on the
 confirm, and nothing given by accident.
@@ -54,7 +54,7 @@ quick pills stay offered in a low (the maintainer's reading of the owner's words
 
 Nothing that commits or delivers reads H1–H7: commit and discard take the id. No hook in `InsulinDialogViewModel`
 (Calm home builds its batch itself, `CalmBatchActions`). File-level detail and revert notes:
-[KUSI_PATCHES.md](KUSI_PATCHES.md), track insulin-flow.
+[KUSI_PATCHES.md](../KUSI_PATCHES.md), track insulin-flow.
 
 ## Paths (every amount goes through an existing AAPS path)
 
@@ -118,7 +118,7 @@ Round 1 (fixed in `a31919950d`, all in `:kusi:calmhome`):
 | A-F8 | The lock view kept its first reason | Live, says when the lock has ended |
 | A-F9 · pre-existing in AAPS | A record-only with no insulin configuration is reported as stored | No pen batch without one (kusi side); the flow says nothing was recorded. `MasterActionExecutorImpl` unchanged |
 | B | No computed value changes; the flow still refused in a low, unlike 1610 | The owner's low change, taken from `3bd8c493b1` |
-| Code, design | see [design record §14](docs/kusi/insulin-flow/DESIGN_AND_PLAN.md#14-review-round-2-30-nov-2026-the-owners-low-change-and-the-review-findings) | fixed there, except code 5 and 6 (below) |
+| Code, design | see [design record §14](../insulin-flow/DESIGN_AND_PLAN.md#14-review-round-2-30-nov-2026-the-owners-low-change-and-the-review-findings) | fixed there, except code 5 and 6 (below) |
 
 Re-check and build panel (fixed in the commit with this review, all display only, all in `:kusi:calmhome`):
 

@@ -335,7 +335,7 @@ which it reads from `$WHATIF_DENY` (comma separated) or the untracked `~/.config
 the check itself holds no personal string. Put the strings that identify you there (export ids, pump serial,
 profile and device names, free-text notes, host names); without the file the deny part checks nothing. It also
 fails when `git ls-files` fails or lists nothing. The shared files this module adds a line to (`README.md`,
-`KUSI_CHANGES.md`, the CI workflow) get the file and path checks too.
+`docs/kusi/KUSI_CHANGES.md`, the CI workflow) get the file and path checks too.
 
 Code comments cite sections of the maintainer's design notes (`DESIGN x.y`) and review rounds. Those notes are
 not published; what they define for users is in this README.

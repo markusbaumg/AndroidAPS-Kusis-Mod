@@ -5,7 +5,7 @@ import java.util.Locale
 
 /**
  * Writes the measured numbers of a test as a Markdown table to `build/replay-results/`. The tables in
- * REPLAY_RESULTS.md at the worktree root are copies of these files.
+ * docs/kusi/REPLAY_RESULTS.md are copies of these files.
  */
 object ReplayReport {
 

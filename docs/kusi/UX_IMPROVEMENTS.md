@@ -6,7 +6,7 @@ you switch it on and what the default is (**Setting**), and where to read more (
 
 **Before** means stock AndroidAPS 4.0.0. A few items fix something the AutoISF port on AAPS 4 added; they say so.
 ⚠️ marks an item that opens a way to give insulin, or that touches a setting or input that can change dosing.
-[KUSI_CHANGES.md](../../KUSI_CHANGES.md) explains each one.
+[KUSI_CHANGES.md](KUSI_CHANGES.md) explains each one.
 
 Every image on this page uses synthetic data. Calm home, the widgets and the watch faces are rendered from their
 real code; the device frames and status bars around them are drawn. No image is a screenshot of a real phone or
@@ -188,7 +188,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Now:** Sets the hours Calm home counts the sensor down to, for example 360 for a 15-day sensor. 0 follows the
   AAPS sensor critical age. The AAPS status lights do not change.
 - **Setting:** Settings → Calm home → **Sensor life (Calm home)**, 0 to 720 hours. Default: 0.
-- **More:** [KUSI_CHANGES: Calm home](../../KUSI_CHANGES.md#calm-home-4x)
+- **More:** [KUSI_CHANGES: Calm home](KUSI_CHANGES.md#calm-home-4x)
 
 ### Lit only when all is well
 
@@ -305,7 +305,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Setting:** Settings → Calm home → **Insulin opens**: Insulin sheet, Insulin menu, AAPS calculator or AAPS insulin
   dialog. Default: Insulin sheet (build 1611).
 - **More:** [design plan §4.6](calm-home/DESIGN_AND_PLAN.md#46-the-insulin-button-locked-only-when-no-stock-path-makes-sense),
-  [KUSI_CHANGES: bolus entry points](../../KUSI_CHANGES.md#2-bolus-entry-points)
+  [KUSI_CHANGES: bolus entry points](KUSI_CHANGES.md#2-bolus-entry-points)
 
 ### Insulin sheet: type what you eat, then hold
 
@@ -335,7 +335,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   AAPS calculator or AAPS insulin dialog. A long press on Insulin opens the stock calculator.
 - **More:** [the insulin flow, screen by screen](calm-home/insulin-flow/README.md),
   [design record](insulin-flow/DESIGN_AND_PLAN.md), [every render](insulin-flow/renders/INDEX.md),
-  [README: insulin](../../README.md#insulin-flow), [dosing review](../../DOSING_REVIEW_R8_insulin_flow.md)
+  [README: insulin](../../README.md#insulin-flow), [dosing review](reviews/DOSING_REVIEW_R8_insulin_flow.md)
 
 ### Target button with your presets
 
@@ -425,7 +425,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Now:** A quiet line "In range 24 h · 87 %" in the empty row above the facts, the same number as the widgets.
   Any real state replaces it.
 - **Setting:** Settings → Calm home → **In range 24 h**. Default: off.
-- **More:** [KUSI_CHANGES: Calm home](../../KUSI_CHANGES.md#calm-home-4x)
+- **More:** [KUSI_CHANGES: Calm home](KUSI_CHANGES.md#calm-home-4x)
 
 ### Night, light and dark
 
@@ -453,7 +453,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Now:** Until the first read returns, Calm home shows "Reading AAPS…" and the Full AAPS button at once. After
   10 seconds it says that AAPS has not answered yet.
 - **Setting:** Part of Calm home. Default: on with Calm home.
-- **More:** [KUSI_PATCHES.md](../../KUSI_PATCHES.md), track `calm-home`
+- **More:** [KUSI_PATCHES.md](KUSI_PATCHES.md), track `calm-home`
 
 ---
 
@@ -470,7 +470,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   its arrow and age. Around it: what the loop works with, how the last days went and what is on board.
 - **Setting:** Add the widget "AAPS kusi" from the launcher's widget list. Default: not placed.
 - **More:** [README: home widget](../../README.md#home-widget-aaps-kusi),
-  [KUSI_CHANGES: home widget](../../KUSI_CHANGES.md#home-widget-luft-4x)
+  [KUSI_CHANGES: home widget](KUSI_CHANGES.md#home-widget-luft-4x)
 
 ### Header: profile, target and the loop's ISF
 
@@ -492,7 +492,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   or paused (with time left), a zero temp with how long it has lasted, or a high temp. A recent SMB or a lowered temp
   shows as quiet text, not as a chip.
 - **Setting:** Part of the widget. Default: on.
-- **More:** [KUSI_CHANGES: home widget](../../KUSI_CHANGES.md#home-widget-luft-4x)
+- **More:** [KUSI_CHANGES: home widget](KUSI_CHANGES.md#home-widget-luft-4x)
 
 ### Time in range for 24 h, 7 d and 30 d
 
@@ -522,7 +522,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   its own confirm. An old low stays locked as old data. The owner's choice: "do not lock the insulin button when
   you're low", for the widget, the lock widget and the watch as on Calm home 1610.
 - **Setting:** Part of the widget. Default: on.
-- **More:** [KUSI_CHANGES: bolus entry points](../../KUSI_CHANGES.md#2-bolus-entry-points)
+- **More:** [KUSI_CHANGES: bolus entry points](KUSI_CHANGES.md#2-bolus-entry-points)
 
 ### States in words; a low takes over
 
@@ -557,7 +557,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   color". A new widget starts once with the tint of a widget that was placed on the 3.4 build.
 - **Setting:** The widget's configuration screen, when you place it or reconfigure it. Default: the stock tint
   default, black off.
-- **More:** [KUSI_PATCHES.md](../../KUSI_PATCHES.md), track `r7-widget-carryover`
+- **More:** [KUSI_PATCHES.md](KUSI_PATCHES.md), track `r7-widget-carryover`
 
 ### Quick-bolus pills, built in and switched off
 
@@ -568,7 +568,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   (30 November 2026). The configuration screen hides the amounts. The widget list's description still names
   "quick bolus"; that text is out of date.
 - **Setting:** Build option `kusi.widget.quickBolus` only, not a setting. Default: off.
-- **More:** [KUSI_CHANGES: bolus entry points](../../KUSI_CHANGES.md#2-bolus-entry-points)
+- **More:** [KUSI_CHANGES: bolus entry points](KUSI_CHANGES.md#2-bolus-entry-points)
 
 ---
 
@@ -585,7 +585,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   tap only opens AAPS. Made for Samsung Good Lock LockStar, in sizes S, M and L. Other lock screens are untested.
 - **Setting:** Add "AAPS lock screen" as a lock-screen widget in Good Lock LockStar. Default: not placed.
 - **More:** [README: lock-screen widget](../../README.md#lock-screen-widget),
-  [KUSI_CHANGES: lock-screen widget](../../KUSI_CHANGES.md#lock-screen-widget-4x)
+  [KUSI_CHANGES: lock-screen widget](KUSI_CHANGES.md#lock-screen-widget-4x)
 
 ### A word for every state that matters
 
@@ -691,7 +691,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Now:** The phone also sends the time of its last loop run, and the faces age the loop at 6 and 15 minutes. A
   phone app without this field still works: the faces then use the stock time with wider limits (13 and 20 minutes).
 - **Setting:** Automatic. Install phone and watch as a matched pair.
-- **More:** [KUSI_CHANGES: real loop run time](../../KUSI_CHANGES.md#real-loop-run-time-on-the-watch-4x)
+- **More:** [KUSI_CHANGES: real loop run time](KUSI_CHANGES.md#real-loop-run-time-on-the-watch-4x)
 
 ### Always-on: black and white, words kept
 
@@ -722,7 +722,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Now:** Each face has its own settings screen. It opens from the system's face editor (long press on the face)
   and from a row in the AAPS watch settings menu.
 - **Setting:** Long press on the face → settings, or AAPS watch menu → Settings → the face's row.
-- **More:** [KUSI_CHANGES: watch faces](../../KUSI_CHANGES.md#watch-faces-aaps-halo-aaps-glass-aaps-orbit-4x)
+- **More:** [KUSI_CHANGES: watch faces](KUSI_CHANGES.md#watch-faces-aaps-halo-aaps-glass-aaps-orbit-4x)
 
 ### The watch finds the phone again
 
@@ -731,7 +731,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Now:** The phone app declares it again, as on 3.4. Watch requests reach the phone, and the faces show the phone
   link correctly.
 - **Setting:** Automatic (phone app).
-- **More:** [KUSI_PATCHES: r9-wear-capability](../../KUSI_PATCHES.md#kusi-patches-track-r9-wear-capability-28-nov-phone-not-connected-on-the-watch)
+- **More:** [KUSI_PATCHES: r9-wear-capability](KUSI_PATCHES.md#kusi-patches-track-r9-wear-capability-28-nov-phone-not-connected-on-the-watch)
 
 ---
 
@@ -752,7 +752,7 @@ bolus ball, except the confirm screen and the Treatment screen, which change sto
   the phone.
 - **Setting:** Face settings → **Double-tap bolus request** (one setting for all three faces), **Bolus ball**
   (Fixed amount or Choice), **Bolus request amount**. Default: off; Fixed amount; 0.5 U.
-- **More:** [KUSI_CHANGES: bolus entry points](../../KUSI_CHANGES.md#2-bolus-entry-points)
+- **More:** [KUSI_CHANGES: bolus entry points](KUSI_CHANGES.md#2-bolus-entry-points)
 
 ### Quick picker
 
@@ -778,7 +778,7 @@ bolus ball, except the confirm screen and the Treatment screen, which change sto
   phone applies its own limits and answers with the stock confirmation, whose bolus id works once. Nothing is
   delivered from the watch alone.
 - **Setting:** Cannot be switched off.
-- **More:** [KUSI_CHANGES: bolus entry points](../../KUSI_CHANGES.md#2-bolus-entry-points)
+- **More:** [KUSI_CHANGES: bolus entry points](KUSI_CHANGES.md#2-bolus-entry-points)
 
 ### Guards before anything is sent
 
@@ -791,7 +791,7 @@ bolus ball, except the confirm screen and the Treatment screen, which change sto
   ignored. The ball is disabled while the phone is out of reach, the data is older than 12 minutes, max bolus has
   never been synced, the amount is above max bolus, or a request is already running.
 - **Setting:** Cannot be switched off (part of the ball).
-- **More:** [KUSI_CHANGES: bolus entry points](../../KUSI_CHANGES.md#2-bolus-entry-points)
+- **More:** [KUSI_CHANGES: bolus entry points](KUSI_CHANGES.md#2-bolus-entry-points)
 
 <img src="img/watch-confirm.webp" width="360" align="right"
      alt="Watch confirm screen for a 0.50 U bolus: Effect, lowers BG by about 1.8 mmol/L, IOB 1.25 to 1.75 U, covers about 5 g of carbs">
@@ -806,7 +806,7 @@ bolus ball, except the confirm screen and the Treatment screen, which change sto
   what it sends. On the wizard's confirm page the most urgent warning replaces the word "Confirm" and tints the
   button. The ISF is the plain profile ISF; AutoISF is never run for display.
 - **Setting:** Automatic (matched pair).
-- **More:** [KUSI_CHANGES: watch confirm screen](../../KUSI_CHANGES.md#watch-confirm-screen-with-effect-timing-and-warnings-4x)
+- **More:** [KUSI_CHANGES: watch confirm screen](KUSI_CHANGES.md#watch-confirm-screen-with-effect-timing-and-warnings-4x)
 
 <br clear="right">
 
@@ -817,7 +817,7 @@ bolus ball, except the confirm screen and the Treatment screen, which change sto
 - **Now:** The first page ends above the page dots, lines start below the curved title, and each calculation row is
   moved in by what the circle cuts at its height. The confirm button and what it sends are unchanged.
 - **Setting:** Automatic.
-- **More:** [KUSI_PATCHES: r8-wear-polish](../../KUSI_PATCHES.md#kusi-patches-track-r8-wear-polish-28-nov-watch-text-and-fit-before-the-4x-switch)
+- **More:** [KUSI_PATCHES: r8-wear-polish](KUSI_PATCHES.md#kusi-patches-track-r8-wear-polish-28-nov-watch-text-and-fit-before-the-4x-switch)
 
 ### Treatment screen: insulin, then confirm
 
@@ -826,7 +826,7 @@ bolus ball, except the confirm screen and the Treatment screen, which change sto
 - **Now:** No carbs page: you enter insulin, then confirm. The confirm still sends the stock bolus pre-check, with
   0 g carbs. This was the maintainer's decision.
 - **Setting:** No setting.
-- **More:** [KUSI_CHANGES: bolus entry points](../../KUSI_CHANGES.md#2-bolus-entry-points)
+- **More:** [KUSI_CHANGES: bolus entry points](KUSI_CHANGES.md#2-bolus-entry-points)
 
 ---
 
@@ -841,7 +841,7 @@ The complications look as in stock. Only those that sit on a face are refreshed,
 - **Now:** The tile starts with an **Insulin** button (the stock watch insulin screen), then at most two user
   actions, without the toast.
 - **Setting:** No setting. Add the user-action tile on the watch.
-- **More:** [KUSI_CHANGES: bolus entry points](../../KUSI_CHANGES.md#2-bolus-entry-points)
+- **More:** [KUSI_CHANGES: bolus entry points](KUSI_CHANGES.md#2-bolus-entry-points)
 
 ### Loop status screen fits the round screen
 
@@ -850,7 +850,7 @@ The complications look as in stock. Only those that sit on a face are refreshed,
 - **Now:** The mode name wraps, or steps down 1 sp, until every line is inside the circle, never breaking a word.
   The label and value rows are moved in by what the circle cuts.
 - **Setting:** Automatic.
-- **More:** [KUSI_PATCHES: r8-wear-polish](../../KUSI_PATCHES.md#kusi-patches-track-r8-wear-polish-28-nov-watch-text-and-fit-before-the-4x-switch)
+- **More:** [KUSI_PATCHES: r8-wear-polish](KUSI_PATCHES.md#kusi-patches-track-r8-wear-polish-28-nov-watch-text-and-fit-before-the-4x-switch)
 
 ### German for stock watch texts
 
@@ -858,7 +858,7 @@ The complications look as in stock. Only those that sit on a face are refreshed,
   mode and notifications.
 - **Now:** Adds German for them, word for word as on the phone (for example "Unterbrechung bei niedrigem BZ (LGS)").
 - **Setting:** Watch language. On with a German watch.
-- **More:** [KUSI_PATCHES: r8-wear-polish](../../KUSI_PATCHES.md#kusi-patches-track-r8-wear-polish-28-nov-watch-text-and-fit-before-the-4x-switch)
+- **More:** [KUSI_PATCHES: r8-wear-polish](KUSI_PATCHES.md#kusi-patches-track-r8-wear-polish-28-nov-watch-text-and-fit-before-the-4x-switch)
 
 ---
 
@@ -872,7 +872,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
 - **Now:** A card for each kusi plugin with its own screen, **Loop watchdog** and **Calm home**, after the sync
   cards. They follow the stock rules (simple mode, enabled state). The search is unchanged.
 - **Setting:** Automatic.
-- **More:** [KUSI_PATCHES: calm-settings-list](../../KUSI_PATCHES.md#kusi-patches-track-calm-settings-list-28-nov-calm-home-missing-from-the-settings-list)
+- **More:** [KUSI_PATCHES: calm-settings-list](KUSI_PATCHES.md#kusi-patches-track-calm-settings-list-28-nov-calm-home-missing-from-the-settings-list)
 
 ### No Objectives item in the bottom bar
 
@@ -885,7 +885,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   the toolbar.
 - **Setting:** Build switch only. Default: on (the item is hidden).
 - **More:** [README: defaults that differ](../../README.md#defaults-that-differ),
-  [KUSI_CHANGES.md](../../KUSI_CHANGES.md), section 12 "Objectives are switched off"
+  [KUSI_CHANGES.md](KUSI_CHANGES.md), section 12 "Objectives are switched off"
 
 ### Temp basal chip shows a zero temp's rate
 
@@ -893,7 +893,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   zero temp (0 U/h).
 - **Now:** A running temp basal always shows its rate, also 0.00 U/h.
 - **Setting:** Automatic.
-- **More:** [KUSI_CHANGES: overview display](../../KUSI_CHANGES.md#11-overview-display-4x)
+- **More:** [KUSI_CHANGES: overview display](KUSI_CHANGES.md#11-overview-display-4x)
 
 ### SMB triangle: unknown is not allowed
 
@@ -903,7 +903,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   AutoISF also clears its SMB state at the start of each run, so an early stop no longer shows the previous run's
   state. This is display only.
 - **Setting:** Automatic.
-- **More:** [KUSI_CHANGES: overview display](../../KUSI_CHANGES.md#11-overview-display-4x)
+- **More:** [KUSI_CHANGES: overview display](KUSI_CHANGES.md#11-overview-display-4x)
 
 ### Loop-not-running alarm
 
@@ -914,7 +914,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   loop did not handle, so a sensor gap gives no false alarm. It only reads data.
 - **Setting:** Settings → Loop watchdog → **Alert if loop is not running**, **Loop not running threshold** (10 to
   180 minutes, never below the loop interval + 5). Default: on, 15 minutes.
-- **More:** [KUSI_CHANGES: loop-not-running alarm](../../KUSI_CHANGES.md#loop-not-running-alarm-4x)
+- **More:** [KUSI_CHANGES: loop-not-running alarm](KUSI_CHANGES.md#loop-not-running-alarm-4x)
 
 ### Keep history (kusi)
 
@@ -925,7 +925,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
 - **Now:** A row in the maintenance settings sets the days of history the daily cleanup keeps: 16 to 186. Records
   still in force are kept, whatever the days. The row's title and summary are English only, also on a German phone.
 - **Setting:** Maintenance settings → **Keep history (kusi)** (the search finds it too). Default: 186 days.
-- **More:** [KUSI_CHANGES: safety guards](../../KUSI_CHANGES.md#4-safety-guards)
+- **More:** [KUSI_CHANGES: safety guards](KUSI_CHANGES.md#4-safety-guards)
 
 ### SMB-minutes row becomes a typed value
 
@@ -935,7 +935,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
 - **Now:** The upper limit of "max minutes of basal to limit SMB" (and the UAM version) is 600. With more than 200
   steps the row becomes a value you type, not a slider. The defaults are unchanged.
 - **Setting:** APS settings → **Max minutes of basal to limit SMB**. Default: unchanged; upper limit 600.
-- **More:** [KUSI_CHANGES.md](../../KUSI_CHANGES.md), section 5 "AutoISF settings and inputs", "SMB-minutes limit
+- **More:** [KUSI_CHANGES.md](KUSI_CHANGES.md), section 5 "AutoISF settings and inputs", "SMB-minutes limit
   600 instead of 120"
 
 ### "Steps from" explains the watch guards
@@ -946,7 +946,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   last 10 minutes, counted in the last 15 and has counted for an hour. A watch without steps for 15 minutes counts as
   not worn.
 - **Setting:** Activity monitor settings → **Steps from**. Default: Phone.
-- **More:** [KUSI_CHANGES.md](../../KUSI_CHANGES.md), section 5 "AutoISF settings and inputs", "Watch steps:
+- **More:** [KUSI_CHANGES.md](KUSI_CHANGES.md), section 5 "AutoISF settings and inputs", "Watch steps:
   not-worn and start-up guards"
 
 ### Overview toolbar keeps the 3.4 buttons
@@ -956,7 +956,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
 - **Now:** Once, on the first start after an update from 3.4, the 3.4 buttons that were on become toolbar actions
   in the 3.4 order, gear last. A toolbar already set up is left alone. A fresh install keeps the stock toolbar.
 - **Setting:** No setting. Once, on an update from 3.4 only.
-- **More:** [KUSI_PATCHES: r8-quicklaunch](../../KUSI_PATCHES.md#kusi-patches-track-r8-quicklaunch-28-nov-34-overview-buttons-on-the-4x-toolbar)
+- **More:** [KUSI_PATCHES: r8-quicklaunch](KUSI_PATCHES.md#kusi-patches-track-r8-quicklaunch-28-nov-34-overview-buttons-on-the-4x-toolbar)
 
 ### Overview graphs carried over from 3.4
 
@@ -965,7 +965,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
 - **Now:** Once, the 3.4 graph setup, including the AutoISF factor graphs, becomes the 4.x graph setup. A setup made
   in 4.x wins.
 - **Setting:** No setting. Once, on an update from 3.4 only.
-- **More:** [KUSI_PATCHES: r7-display-settings](../../KUSI_PATCHES.md#kusi-patches-track-r7-display-settings-27-nov-display-settings-of-34-carried-over)
+- **More:** [KUSI_PATCHES: r7-display-settings](KUSI_PATCHES.md#kusi-patches-track-r7-display-settings-27-nov-display-settings-of-34-carried-over)
 
 ### Early upstream fixes you can see
 
@@ -976,7 +976,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   failure no longer offers "Start fresh", which would delete the only key; importing a 3.x backup adds its insulin
   and says so in a note (that note is English only).
 - **Setting:** Automatic.
-- **More:** [KUSI_BACKPORTS: ported fixes](../../KUSI_BACKPORTS.md#1-ported-one-commit-per-upstream-fix-in-branch-order)
+- **More:** [KUSI_BACKPORTS: ported fixes](KUSI_BACKPORTS.md#1-ported-one-commit-per-upstream-fix-in-branch-order)
 
 ---
 
@@ -1018,7 +1018,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   word, trend and age. Time spans are read as words ("1 day 4 hours"). A locked button says its reason. Hold actions
   have their own labels ("open the calculator").
 - **Setting:** Android TalkBack.
-- **More:** [KUSI_PATCHES.md](../../KUSI_PATCHES.md), track `calm-home`
+- **More:** [KUSI_PATCHES.md](KUSI_PATCHES.md), track `calm-home`
 
 ### Touch targets of at least 48 dp
 
@@ -1034,7 +1034,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
 - **Now:** No endless animation on Calm home. The palette cross-fade and the loop glyph's "working" pulse are
   skipped when Android's "Remove animations" is on.
 - **Setting:** Android → Remove animations.
-- **More:** [KUSI_PATCHES.md](../../KUSI_PATCHES.md), track `calm-home`
+- **More:** [KUSI_PATCHES.md](KUSI_PATCHES.md), track `calm-home`
 
 ### English and German
 
@@ -1046,7 +1046,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   configuration screen and the bolus explanation follow the AAPS language.
 - **Setting:** Phone and watch language.
 - **More:** [README: principles](../../README.md#principles),
-  [KUSI_PATCHES: r8-language](../../KUSI_PATCHES.md#kusi-patches-track-r8-language-28-nov-widget-texts-in-the-phones-language)
+  [KUSI_PATCHES: r8-language](KUSI_PATCHES.md#kusi-patches-track-r8-language-28-nov-widget-texts-in-the-phones-language)
 
 ### Widget content descriptions
 
@@ -1054,7 +1054,7 @@ Small changes to stock AAPS screens. None of them has a picture yet.
 - **Now:** The widgets' parts are spoken as sentences, for example "Time in range 7 d: 92 %" or "Bolus calculator
   locked:" with the reason. The lock widget speaks its whole state in one line.
 - **Setting:** Android TalkBack.
-- **More:** [KUSI_PATCHES: r8-language](../../KUSI_PATCHES.md#kusi-patches-track-r8-language-28-nov-widget-texts-in-the-phones-language)
+- **More:** [KUSI_PATCHES: r8-language](KUSI_PATCHES.md#kusi-patches-track-r8-language-28-nov-widget-texts-in-the-phones-language)
 
 ### Nothing cut by the round watch screen
 
@@ -1084,7 +1084,7 @@ default design, Family.
   pre-check and gets the stock confirmation.
 - **Setting:** Cannot be switched off.
 - **More:** [README: principles](../../README.md#principles),
-  [KUSI_CHANGES: bolus entry points](../../KUSI_CHANGES.md#2-bolus-entry-points)
+  [KUSI_CHANGES: bolus entry points](KUSI_CHANGES.md#2-bolus-entry-points)
 
 ### A low warns on every screen, it never locks
 
@@ -1102,7 +1102,7 @@ default design, Family.
 - **Setting:** Cannot be switched off.
 - **More:** [README: a low warns, it never locks](../../README.md#one-low-rule),
   [Calm home Insulin locks](#calm-home-insulin-locks-with-the-reason), [calculator pill](#calculator-pill),
-  [quick picker](#quick-picker), [dosing review](../../DOSING_REVIEW_R8_no_low_lock.md)
+  [quick picker](#quick-picker), [dosing review](reviews/DOSING_REVIEW_R8_no_low_lock.md)
 
 ### Calm home Insulin locks, with the reason
 
@@ -1146,7 +1146,7 @@ default design, Family.
 - **Now:** In a low, also an old low, Calm home locks the presets that would lower the target (second in the
   picture). A tap explains and sends nothing. This only narrows the stock path.
 - **Setting:** Cannot be switched off (part of Calm home).
-- **More:** [KUSI_PATCHES.md](../../KUSI_PATCHES.md), track `calm-home`
+- **More:** [KUSI_PATCHES.md](KUSI_PATCHES.md), track `calm-home`
 
 ### Pause and disconnect through the stock confirm
 
@@ -1203,7 +1203,7 @@ default design, Family.
 ## New in build 1611
 
 These items waited on work branches and are in build 1611, which brings Calm home 1610 and the insulin flow together
-(dosing review [round 9](../../DOSING_REVIEW_R9_r16_integration.md)):
+(dosing review [round 9](reviews/DOSING_REVIEW_R9_r16_integration.md)):
 
 - [Insulin sheet: type what you eat, then hold](#insulin-sheet-type-what-you-eat-then-hold) ⚠️, now the default of
   "Insulin opens"
@@ -1218,10 +1218,10 @@ These items waited on work branches and are in build 1611, which brings Calm hom
 - Orbit's name in the Design setting ([four designs](#four-designs-family-halo-glass-and-orbit))
 
 Not a screen change, so not on this page: the Nightscout carbs fix
-([KUSI_CHANGES §13](../../KUSI_CHANGES.md#nightscout-carbs)).
+([KUSI_CHANGES §13](KUSI_CHANGES.md#nightscout-carbs)).
 
 ---
 
 <sub>The images are rebuilt by the scripts in [showcase/tools](showcase/tools); the four Calm home pictures made for
 this page come from `ux_page_images.py` ([how](showcase/README.md)). All changes, by area and with their status:
-[KUSI_CHANGES.md](../../KUSI_CHANGES.md).</sub>
+[KUSI_CHANGES.md](KUSI_CHANGES.md).</sub>

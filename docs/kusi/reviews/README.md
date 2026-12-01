@@ -1,0 +1,23 @@
+# Dosing reviews
+
+Every change of this mod that can change how much insulin is given, or when, has a written review: what changed,
+why, its effect on the dose with numbers, the tests that failed before and pass after, and how to revert it. The
+code changes are separate `DOSING:` commits, merged only on the maintainer's decision. The changes themselves, by
+area and for users, are in [KUSI_CHANGES.md](../KUSI_CHANGES.md); every core file they touch is in
+[KUSI_PATCHES.md](../KUSI_PATCHES.md).
+
+| Round | Review | What it covers | Outcome |
+|---|---|---|---|
+| 1 | [DOSING_REVIEW.md](DOSING_REVIEW.md) | Track dosing-guards: SMB delivery ratio default 0.2, the exercise target in mg/dL with a range guard, watch-step guards and the phone as step source, automation states that fail safe, SMB minutes above 120 read unclamped, the AutoISF division-by-zero fallbacks, the Libre correction carried over from 3.4 | In the 4.x builds. Two items only add a test: SMB minutes and the division fallbacks (not needed in the port) |
+| 2 | [DOSING_REVIEW_R2.md](DOSING_REVIEW_R2.md) | Three tracks. Loop-timing: the loop trigger counts the SMB interval with the gate's 6 s tolerance, and the SMB triangle is cleared at the start of a run. Dash-fixes: the DASH 16.15 U bolus fix. Phone-battery: the NSClient wake lock, the UKF save rate, the phone sensors | In the 4.x builds. Not ported, with the reason: DASH daylight-saving handling and an unconfirmed DASH temp basal reported as set |
+| 3 | [DOSING_REVIEW_R3.md](DOSING_REVIEW_R3.md) | Two tracks. Every-reading: at loop interval 1 every reading runs the loop. Limits-history: the SMB-minutes upper limit 600, a history cleanup that keeps records still in force, the "keep history" setting | In the 4.x builds |
+| 3 | [DOSING_REVIEW_R3_loop_default.md](DOSING_REVIEW_R3_loop_default.md) | Loop interval default 1 instead of 5 | In the 4.x builds |
+| 6 | [DOSING_REVIEW_R6.md](DOSING_REVIEW_R6.md) | Track ns-bolus: carbs always go up to Nightscout as "Carb Correction", so they cannot replace the record of their bolus | Reviewed again on the 4.x tip in round 8 |
+| 7 | [DOSING_REVIEW_R7_widget.md](DOSING_REVIEW_R7_widget.md) | The "AAPS kusi" home widget starts with the 3.4 widget's tint and quick-bolus amounts; the quick bolus stays off | In the 4.x builds |
+| 8 | [DOSING_REVIEW_R8_insulin_flow.md](DOSING_REVIEW_R8_insulin_flow.md) | Calm home's insulin flow: hooks, paths, what was attacked, findings, tests, residual risks | Ship for the matched pair build, no veto. In build 1611 |
+| 8 | [DOSING_REVIEW_R8_no_low_lock.md](DOSING_REVIEW_R8_no_low_lock.md) | No insulin lock in a low on the home widget, the lock widget and the watch picker; every other lock stays | Ship, no veto. In build 1611 |
+| 8 | [DOSING_REVIEW_R8_ns_carbs.md](DOSING_REVIEW_R8_ns_carbs.md) | The round 6 Nightscout carbs fix on the 4.x tip | Ship, no veto. In build 1611 |
+| 9 | [DOSING_REVIEW_R9_r16_integration.md](DOSING_REVIEW_R9_r16_integration.md) | Integration of build 1611: every dosing path equals its reviewed branch, the same low rule on every screen, no other lock weaker | Ship 1611 as the matched phone and watch pair, no veto |
+
+Each review names its branch and commit. Install a build only at a quiet moment, with the phone and the watch as a
+matched pair, and check the loop runs and IOB afterwards.

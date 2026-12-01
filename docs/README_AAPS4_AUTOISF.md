@@ -10,7 +10,7 @@
 >
 > The branches, the feedback link and the build steps below are those of the **base**. Please do not
 > report problems with this mod to blaqone or to the AndroidAPS team. The mod itself is described in
-> the [main README](../README.md) and in [KUSI_CHANGES.md](../KUSI_CHANGES.md).
+> the [main README](../README.md) and in [KUSI_CHANGES.md](kusi/KUSI_CHANGES.md).
 
 # AAPS 4.0.0 + AutoISF 3.2.1 (test version)
 

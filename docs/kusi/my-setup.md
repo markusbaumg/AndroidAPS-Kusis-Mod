@@ -17,7 +17,7 @@ Units are mmol/L. Values in brackets are mg/dL, the unit the code compares in.
 | xDrip+ | Runs beside AAPS to show the curve, not in the loop chain. AAPS sends its status line to it. |
 | Nightscout | Upload only, through NSClient v3. AAPS takes nothing back from Nightscout. |
 | Remote meal bolus | Home Assistant, paired through AAPS 4 client control with the "Meals" role |
-| On the wrist | Watch face [AAPS Orbit](../../KUSI_CHANGES.md#watch-faces-aaps-halo-aaps-glass-aaps-orbit-4x) with the bolus ball, Wear control on |
+| On the wrist | Watch face [AAPS Orbit](KUSI_CHANGES.md#watch-faces-aaps-halo-aaps-glass-aaps-orbit-4x) with the bolus ball, Wear control on |
 | On the phone | [Lock-screen widget](../../README.md#lock-screen-widget) in Good Lock LockStar |
 
 ## 2. Loop and algorithm

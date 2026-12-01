@@ -185,7 +185,7 @@ anti-aliased pixel.
 | Lock-screen widget | 23 states × 9 sizes × 2 wallpapers × 2 languages × 3 font scales = **2,484** | **0 findings**; 1,010 cases failed on the old code | [`LockWidgetClipAuditTest`](../../kusi/widgets/src/test/kotlin/app/aaps/kusi/widget/LockWidgetClipAuditTest.kt) |
 | Language | Both widgets in every state, with the phone in de-CH, de-DE, en-US and fr-CH | The words follow the phone, also when AAPS is set to another language | [`KusiWidgetLanguageRenderTest`](../../kusi/widgets/src/test/kotlin/app/aaps/kusi/widget/KusiWidgetLanguageRenderTest.kt) |
 
-Each change behind these numbers is listed with its test in [KUSI_PATCHES.md](../../KUSI_PATCHES.md).
+Each change behind these numbers is listed with its test in [KUSI_PATCHES.md](KUSI_PATCHES.md).
 
 ## Watch faces
 

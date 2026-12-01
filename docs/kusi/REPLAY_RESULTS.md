@@ -15,7 +15,7 @@ The raw tables land in `kusi/replay/build/replay-results/` (per-reading CSVs in 
 "3.2.1" is the AutoISF 3.2.1 code of `upstream/3.4.2.6+aisf3.2.1` (91e9e71a94), copied into the test package
 `kusi.reference321` with only the adapters named in each file header (package, class names, DI, the 3.4
 constants with the mmol factor 18.0, and preference shims). "port" is the production code of this worktree,
-called directly. No production code is changed by this branch (see KUSI_PATCHES.md).
+called directly. No production code is changed by this branch (see [KUSI_PATCHES.md](KUSI_PATCHES.md)).
 
 ## Summary for dosing
 

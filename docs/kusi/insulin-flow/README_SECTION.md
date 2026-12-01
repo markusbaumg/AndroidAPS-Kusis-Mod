@@ -39,6 +39,6 @@ calculator, prepare and commit, limits and protection: the flow changes how thin
 stock calculator stays one long press away, and the old menu stays selectable.
 
 *Built and tested off the phone, dosing review done
-([round 8](../../../DOSING_REVIEW_R8_insulin_flow.md)); it goes onto the phone with the owner's go.*
+([round 8](../reviews/DOSING_REVIEW_R8_insulin_flow.md)); it goes onto the phone with the owner's go.*
 
 ---

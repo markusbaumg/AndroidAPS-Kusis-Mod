@@ -1268,7 +1268,7 @@ sheet, pen dose above max bolus with a second hold, 0,8 s lockout and 1 s hold).
 one additive function in `:kusi:widgets`; no file outside `kusi/` changes except the CI shard. It uses the step-1 hooks
 only: H8 (the stock wizard view model's prepare / commit / discard) and the 4 display fields of `Prepared`. Every
 amount is the stock view model's or the master's; nothing here computes a dose, sets a limit or touches the queue. The
-owner's page with every screen and change: [docs/kusi/calm-home/insulin-flow](docs/kusi/calm-home/insulin-flow/README.md).
+owner's page with every screen and change: [docs/kusi/calm-home/insulin-flow](calm-home/insulin-flow/README.md).
 
 New (kusi only):
 - `kusi/calmhome/.../model/insulin/`: the pure rules (`InsulinFlowModel`, `QuickAmountRules`, `KeypadRules`,
@@ -1318,7 +1318,7 @@ an application scope that keeps its background failures), so `TestRoot.kt` is st
 
 Every screen and state of the flow rendered from the real code (`InsulinFlowRenderTest`, synthetic AAPS
 `RenderInsulinBackend`, 116 frames in four sets, each through `ClipAudit`) and compared with the approved mocks. The
-design record is [docs/kusi/insulin-flow/DESIGN_AND_PLAN.md](docs/kusi/insulin-flow/DESIGN_AND_PLAN.md) (§12 lists
+design record is [docs/kusi/insulin-flow/DESIGN_AND_PLAN.md](insulin-flow/DESIGN_AND_PLAN.md) (§12 lists
 every fix); the renders are in `docs/kusi/insulin-flow/renders/`. Display only, plus one stricter-only fix.
 
 | file | what | guarding test |
@@ -1352,7 +1352,7 @@ over from `3bd8c493b1` (`kusi/4.0.0-calm-polish`). `WidgetLogic.bolusBlock` is u
 widget and the watch keep their LOW lock (r16 merges `kusi/4.0.0-nolowlock`, which takes it off the widget's calculator
 pill and the watch picker; `bolusBlock` itself still blocks the widget's quick-bolus pills, which are off). Every
 other lock stays. Then the findings of the four reviews of `7ed133e192` were fixed (list:
-[design record §14](docs/kusi/insulin-flow/DESIGN_AND_PLAN.md)). Everything is in `:kusi:calmhome`; no dosing math,
+[design record §14](insulin-flow/DESIGN_AND_PLAN.md)). Everything is in `:kusi:calmhome`; no dosing math,
 limit or file outside `kusi/` and `docs/` changes.
 
 | file | what | guarding test |
@@ -1383,8 +1383,8 @@ EN/DE (both add at the end: keep the low titles once and the facts strings).
 ## Track insulin-flow, step 5: the build panel's and the dosing re-check's must-fix items (no core touch)
 
 The dosing re-check of `a31919950d` (ship, no veto, one display finding N1) and the build panel (simulated personas (AI), not real people; not a clinical or usability study; gate passed, three
-must-fix items M1–M3) are summed up in [DOSING_REVIEW_R8_insulin_flow.md](DOSING_REVIEW_R8_insulin_flow.md) and
-[design record §15](docs/kusi/insulin-flow/DESIGN_AND_PLAN.md). Display only: no dose, limit or lock changes;
+must-fix items M1–M3) are summed up in [DOSING_REVIEW_R8_insulin_flow.md](reviews/DOSING_REVIEW_R8_insulin_flow.md) and
+[design record §15](insulin-flow/DESIGN_AND_PLAN.md). Display only: no dose, limit or lock changes;
 everything is in `:kusi:calmhome` and `docs/`.
 
 | file | what | guarding test |
@@ -1459,7 +1459,7 @@ Branch `kusi/4.0.0-nolowlock`. Owner decision 30 Nov 2026: "do not lock the insu
 want this restraint", for the home widget, the lock widget and the watch "Ja, überall gleich" (the rule of Calm home
 1610, calm-polish `3bd8c493b1`). No core file is touched: every change is in `kusi/widgets` and in the kusi watch files
 of `:wear`. No dosing math, limit, constraint, loop input or weardata message changes. Review:
-[DOSING_REVIEW_R8_no_low_lock.md](DOSING_REVIEW_R8_no_low_lock.md).
+[DOSING_REVIEW_R8_no_low_lock.md](reviews/DOSING_REVIEW_R8_no_low_lock.md).
 
 | File | Change | Why | Test |
 |---|---|---|---|
@@ -1531,6 +1531,6 @@ After the merges, inside `:kusi:calmhome` and docs only (no core touch, display 
 | `b4bd1cdb85` | KDoc and docs: no insulin lock in a low on any screen (the no-low-lock merge condition) | — |
 | r16 review fixes (dosing review R9) | R9-2: an old reading under 54 mg/dL ("Last reading was low") cannot be swiped away either (`CalmStateMapper.lastUrgent`, `ContextRow.Low.lastUrgent`); R9-3: the quick row's place is fixed when the sheet opens (`InsulinFlow.quickRowFirst`); unused imports and strings removed; docs | `CalmStateMapperTest`, `RowDismissTest`, `RowDismissSlotTest`, `InsulinFlowUiTest` |
 
-Review: [DOSING_REVIEW_R9_r16_integration.md](DOSING_REVIEW_R9_r16_integration.md). Revert: revert the commits after
+Review: [DOSING_REVIEW_R9_r16_integration.md](reviews/DOSING_REVIEW_R9_r16_integration.md). Revert: revert the commits after
 the merges (newest first), then the four merge commits in reverse order; on the public branch, revert the build
 1611 commits named above, newest first.
