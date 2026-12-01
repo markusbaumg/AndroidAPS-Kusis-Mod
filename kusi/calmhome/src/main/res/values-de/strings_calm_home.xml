@@ -145,6 +145,11 @@
     <string name="kusi_calm_home_pref_insulin_opens_menu">Insulin-Menü (Rechner, Beliebige Menge)</string>
     <string name="kusi_calm_home_pref_insulin_opens_calculator">AAPS-Bolusrechner</string>
     <string name="kusi_calm_home_pref_insulin_opens_dialog">AAPS-Insulindialog</string>
+    <!-- KUSI: calm wizard (build 1614): der erste Bildschirm des Insulin-Blatts -->
+    <string name="kusi_calm_home_pref_insulin_entry">Insulin: erster Bildschirm</string>
+    <string name="kusi_calm_home_pref_insulin_entry_summary">Der erste Bildschirm des Insulin-Blatts. Beide geben jede Menge an dieselbe AAPS-Prüfung, Bestätigung und Halten weiter. Tippen öffnet Kohlenhydrate, Halten öffnet Insulin.</string>
+    <string name="kusi_calm_home_pref_insulin_entry_calm">Ruhiges Blatt (Kohlenhydrate | Insulin)</string>
+    <string name="kusi_calm_home_pref_insulin_entry_keypad">Tastenfeld (Build 1613)</string>
     <!-- redesign: setting "Design" (the owner: all four directions, selectable) -->
     <string name="kusi_calm_home_pref_design">Design</string>
     <string name="kusi_calm_home_pref_design_summary">Wie die Zahl aussieht. Jede Wahl zeigt dieselben Werte, Alarme und Warnungen.</string>
@@ -300,6 +305,7 @@
     <string name="kusi_calm_glance_carbs">%1$d\u00A0g Kohlenhydrate nötig</string>
     <string name="kusi_calm_a11y_glance">Details zum letzten Loop-Lauf</string>
     <string name="kusi_calm_a11y_hold_insulin">Rechner öffnen</string>
+    <string name="kusi_calm_a11y_hold_insulin_direct">Insulin-Menge direkt</string>
     <string name="kusi_calm_a11y_hold_target">Temporäres-Ziel-Bildschirm öffnen</string>
     <string name="kusi_calm_curve_range_hours">%1$d\u00A0h</string>
     <string name="kusi_calm_a11y_curve_range">Kurve, %1$d Stunden</string>

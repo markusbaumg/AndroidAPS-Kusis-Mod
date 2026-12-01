@@ -276,6 +276,7 @@ key_usersuperbolus|BooleanKey|true
 kusi_calm_home_dark_night|CalmHomeBooleanKey|true
 kusi_calm_home_design|CalmHomeStringKey|true
 kusi_calm_home_forecast|CalmHomeBooleanKey|true
+kusi_calm_home_insulin_entry|CalmHomeStringKey|true
 kusi_calm_home_insulin_opens|CalmHomeStringKey|true
 kusi_calm_home_last_full|CalmHomeBooleanNonKey|false
 kusi_calm_home_remember_full|CalmHomeBooleanKey|true

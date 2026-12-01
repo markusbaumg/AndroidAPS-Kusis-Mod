@@ -26,6 +26,7 @@ import app.aaps.kusi.calmhome.model.SheetGuard
 import app.aaps.kusi.calmhome.model.TargetAvailability
 import app.aaps.kusi.calmhome.model.TargetLock
 import app.aaps.kusi.calmhome.nav.CalmActions
+import app.aaps.kusi.calmhome.model.wizard.SheetBEntry
 import app.aaps.kusi.calmhome.nav.RunningModeCommand
 import app.aaps.kusi.calmhome.ui.insulin.InsulinFlow
 import app.aaps.kusi.calmhome.ui.sheets.GlanceSheet
@@ -98,6 +99,8 @@ fun CalmHome(
 ) {
     // remember, not rememberSaveable: after a restart (or a recreate) Calm home always shows the screen, never a sheet
     var sheet by remember { mutableStateOf(initialSheet) }
+    // KUSI: calm wizard: how the insulin sheet was opened (a tap: Kohlenhydrate; the hold: Insulin)
+    var openOn by remember { mutableStateOf(SheetBEntry.TAP) }
     // C34: 3 h again after the app was away, and after 2 min without a touch
     var range by remember { mutableStateOf(initialRange) }
     var touches by remember { mutableIntStateOf(0) }
@@ -199,7 +202,10 @@ fun CalmHome(
     val onInsulin: () -> Unit = {
         when (CalmActions.insulinTap(state.insulin, cb.insulinOpens, cb.onCalculator != null, cb.onAnyAmount != null, cb.insulinFlow != null, low = lowWarningShown(state.hero))) {
             // KUSI: insulin flow. The stock BOLUS_WIZARD protection runs first, as for the stock calculator
-            CalmActions.InsulinTap.SHEET      -> if (sheet != CalmSheet.INSULIN_FLOW) cb.insulinFlow?.gate?.invoke { sheet = CalmSheet.INSULIN_FLOW }
+            CalmActions.InsulinTap.SHEET      -> if (sheet != CalmSheet.INSULIN_FLOW) cb.insulinFlow?.gate?.invoke {
+                openOn = SheetBEntry.TAP
+                sheet = CalmSheet.INSULIN_FLOW
+            }
             CalmActions.InsulinTap.MENU       -> sheet = CalmSheet.INSULIN
             CalmActions.InsulinTap.LOCK_SHEET -> sheet = CalmSheet.INSULIN_LOCK
             CalmActions.InsulinTap.CALCULATOR -> cb.onCalculator?.invoke()
@@ -217,10 +223,22 @@ fun CalmHome(
     }
 
     // Hold Insulin: the shortcut of Insulin → Calculator. Locked explains first, as a tap does.
+    // KUSI: calm wizard (owner, 1 Dec 2026): with the calm sheet as the first screen the hold opens it on its Insulin tab
+    // (your own amount), behind the same BOLUS protection gate as the tap
+    val hold = CalmActions.insulinHold(
+        state.insulin, cb.insulinOpens, cb.onCalculator != null, cb.onAnyAmount != null, cb.insulinFlow != null, cb.insulinEntry, low = lowWarningShown(state.hero)
+    )
     val onInsulinHold: (() -> Unit)? = when {
         state.viewingOnly || state.insulin == InsulinAvailability.ViewingOnly -> null
-        state.insulin is InsulinAvailability.Locked                           -> ({ sheet = CalmSheet.INSULIN_LOCK })
-        else                                                                  -> cb.onCalculator
+        hold == CalmActions.InsulinHold.LOCK_SHEET                            -> ({ sheet = CalmSheet.INSULIN_LOCK })
+        hold == CalmActions.InsulinHold.SHEET_INSULIN                         -> ({
+            if (sheet != CalmSheet.INSULIN_FLOW) cb.insulinFlow?.gate?.invoke {
+                openOn = SheetBEntry.LONG_PRESS
+                sheet = CalmSheet.INSULIN_FLOW
+            }
+        })
+        hold == CalmActions.InsulinHold.CALCULATOR                            -> cb.onCalculator
+        else                                                                  -> null
     }
     // Hold Target: the shortcut of Target → Custom target… (the stock temp-target screen). Locked explains first.
     val onTargetHold: (() -> Unit)? = when (state.target.availability) {
@@ -248,6 +266,7 @@ fun CalmHome(
         onInsulin = onInsulin,
         onTarget = onTarget,
         onInsulinHold = onInsulinHold,
+        insulinHoldDirect = hold == CalmActions.InsulinHold.SHEET_INSULIN,
         onTargetHold = onTargetHold,
         onMore = { sheet = CalmSheet.MORE },
         onGlance = { sheet = CalmSheet.GLANCE },
@@ -277,7 +296,12 @@ fun CalmHome(
             CalmSheet.INSULIN_FLOW -> cb.insulinFlow?.let { hooks ->
                 {
                     // KUSI: insulin flow. Carbs only / Carbs eaten and "Full AAPS calculator" are latched navigations
-                    InsulinFlow(state, hooks, onClose = close, onCarbs = callbacks.onCarbs?.let { go -> { once(go) } }, onCalculator = callbacks.onCalculator?.let { go -> { once(go) } }, anyAmountAllowed = cb.onAnyAmount != null)
+                    InsulinFlow(
+                        state, hooks, onClose = close, onCarbs = callbacks.onCarbs?.let { go -> { once(go) } }, onCalculator = callbacks.onCalculator?.let { go -> { once(go) } },
+                        anyAmountAllowed = cb.onAnyAmount != null,
+                        // KUSI: calm wizard: the first screen (read once by the sheet) and the tab it opens on
+                        front = cb.insulinEntry, openOn = openOn
+                    )
                 }
             }
         }

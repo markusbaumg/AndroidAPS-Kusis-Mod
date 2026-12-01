@@ -197,4 +197,39 @@ class CalmActionsTest {
         org.mockito.kotlin.verify(progress).stopPressed()
         org.mockito.kotlin.verifyNoMoreInteractions(queue)
     }
+
+    // ---- KUSI: calm wizard (build 1614)
+
+    @Test
+    fun `the hold opens the calm sheet's Insulin tab only where a tap opens the sheet and the first screen is the calm sheet`() {
+        val n = InsulinAvailability.Normal
+        val calm = CalmActions.InsulinEntry.CALM
+        val keypad = CalmActions.InsulinEntry.KEYPAD
+        assertThat(CalmActions.insulinHold(n, InsulinOpens.SHEET, true, true, true, calm)).isEqualTo(CalmActions.InsulinHold.SHEET_INSULIN)
+        // in a low too: the sheet warns in red, it never locks (owner, 30 Nov 2026)
+        assertThat(CalmActions.insulinHold(n, InsulinOpens.SHEET, true, true, true, calm, low = true)).isEqualTo(CalmActions.InsulinHold.SHEET_INSULIN)
+        assertThat(CalmActions.insulinHold(InsulinAvailability.DialogsOnly(DialogsOnlyReason.CLIENT), InsulinOpens.SHEET, true, true, true, calm))
+            .isEqualTo(CalmActions.InsulinHold.SHEET_INSULIN)
+        // the switch back to 1613's keypad, another "Insulin opens", no flow, or a missing stock element: today's calculator shortcut
+        assertThat(CalmActions.insulinHold(n, InsulinOpens.SHEET, true, true, true, keypad)).isEqualTo(CalmActions.InsulinHold.CALCULATOR)
+        assertThat(CalmActions.insulinHold(n, InsulinOpens.MENU, true, true, true, calm)).isEqualTo(CalmActions.InsulinHold.CALCULATOR)
+        assertThat(CalmActions.insulinHold(n, InsulinOpens.SHEET, true, true, false, calm)).isEqualTo(CalmActions.InsulinHold.CALCULATOR)
+        assertThat(CalmActions.insulinHold(n, InsulinOpens.SHEET, true, false, true, calm)).isEqualTo(CalmActions.InsulinHold.CALCULATOR)
+        assertThat(CalmActions.insulinHold(n, InsulinOpens.SHEET, false, true, true, calm)).isEqualTo(CalmActions.InsulinHold.NONE)
+        // locked explains first, viewing only does nothing
+        InsulinLock.entries.forEach { lock ->
+            assertThat(CalmActions.insulinHold(InsulinAvailability.Locked(lock), InsulinOpens.SHEET, true, true, true, calm)).isEqualTo(CalmActions.InsulinHold.LOCK_SHEET)
+        }
+        assertThat(CalmActions.insulinHold(InsulinAvailability.ViewingOnly, InsulinOpens.SHEET, true, true, true, calm)).isEqualTo(CalmActions.InsulinHold.NONE)
+    }
+
+    @Test
+    fun `the first screen setting - the calm sheet unless the keypad is stored`() {
+        assertThat(CalmActions.InsulinEntry.of("calm")).isEqualTo(CalmActions.InsulinEntry.CALM)
+        assertThat(CalmActions.InsulinEntry.of("keypad")).isEqualTo(CalmActions.InsulinEntry.KEYPAD)
+        assertThat(CalmActions.InsulinEntry.of(null)).isEqualTo(CalmActions.InsulinEntry.CALM)
+        assertThat(CalmActions.InsulinEntry.of("other")).isEqualTo(CalmActions.InsulinEntry.CALM)
+        assertThat(app.aaps.kusi.calmhome.CalmHomeStringKey.InsulinEntry.defaultValue).isEqualTo("calm")
+        assertThat(app.aaps.kusi.calmhome.CalmHomeStringKey.InsulinEntry.key).isEqualTo("kusi_calm_home_insulin_entry")
+    }
 }

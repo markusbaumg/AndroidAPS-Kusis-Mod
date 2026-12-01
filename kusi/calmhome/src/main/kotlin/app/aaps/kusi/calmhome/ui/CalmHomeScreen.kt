@@ -132,6 +132,11 @@ data class CalmCallbacks(
     /** the setting "Insulin opens" */
     val insulinOpens: CalmActions.InsulinOpens = CalmActions.InsulinOpens.MENU,
     /**
+     * KUSI: calm wizard. The setting "Insulin: first screen" (the calm sheet or 1613's keypad). The host always passes the
+     * stored setting (its default is the calm sheet); this default keeps every caller without it on build 1613's screens.
+     */
+    val insulinEntry: CalmActions.InsulinEntry = CalmActions.InsulinEntry.KEYPAD,
+    /**
      * KUSI: insulin flow. Calm home's insulin sheet: its AAPS paths and the BOLUS protection gate (the host); null = not
      * wired, the Insulin button then opens the menu for the setting "sheet"
      */
@@ -304,6 +309,8 @@ fun CalmHomeScreen(
     overlay: (@Composable () -> Unit)? = null,
     // ---- step 4
     onInsulinHold: (() -> Unit)? = null,
+    /** KUSI: calm wizard: the hold opens the calm sheet's Insulin tab (TalkBack's hold label says so) */
+    insulinHoldDirect: Boolean = false,
     onTargetHold: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
     onGlance: (() -> Unit)? = null,
@@ -428,7 +435,12 @@ fun CalmHomeScreen(
         isBackEnabled = reveal != FactsReveal.NONE,
         onBackCompleted = { onFacts(FactsReveal.Event.BACK) }
     )
-    CompositionLocalProvider(LocalCalmColors provides screenColors, LocalCalmFormat provides format, LocalDensity provides capped, LocalCalmMotion provides motion) {
+    // KUSI: calm wizard (W3): where the hero, the capsule and the blocks under the hero are, for the calm sheet's top
+    val anchorSink = remember { CalmSheetAnchorSink() }
+    CompositionLocalProvider(
+        LocalCalmColors provides screenColors, LocalCalmFormat provides format, LocalDensity provides capped, LocalCalmMotion provides motion,
+        LocalCalmSheetAnchors provides anchorSink
+    ) {
         Box(
             modifier
                 .fillMaxSize()
@@ -472,6 +484,7 @@ fun CalmHomeScreen(
                     onSensor = callbacks.onSensor,
                     modifier = Modifier
                         .testTag(CalmTags.ROW1)
+                        .calmSheetAnchor(CalmSheetAnchorSink.Kind.ROW1) // KUSI: calm wizard (W3)
                         .onGloballyPositioned {
                             row1BottomPx = it.positionInRoot().y + it.size.height
                             factsBounds.set(FactsBounds.ROW1, it.boundsInRoot())
@@ -616,6 +629,7 @@ fun CalmHomeScreen(
                                         if (urgentLow) traversalIndex = TRAVERSAL_URGENT_LOW
                                     }
                                     .testTag(CalmTags.HERO)
+                                    .calmSheetAnchor(CalmSheetAnchorSink.Kind.HERO) // KUSI: calm wizard (W3)
                                     .onGloballyPositioned {
                                         factsBounds.set(FactsBounds.HERO, it.boundsInRoot())
                                         // the hero group is as wide as the screen's text column and the digits sit on its
@@ -636,6 +650,7 @@ fun CalmHomeScreen(
                                     Modifier
                                         .then(covered)
                                         .testTag(CalmTags.LOOP_LINE)
+                                        .calmSheetAnchor(CalmSheetAnchorSink.Kind.LOOP_LINE) // KUSI: calm wizard (W3)
                                         .onGloballyPositioned { factsBounds.set(FactsBounds.LINE, it.boundsInRoot()) }
                                 )
                             }
@@ -724,6 +739,7 @@ fun CalmHomeScreen(
                     target = state.target.availability,
                     onTarget = onTarget,
                     onInsulinHold = onInsulinHold,
+                    insulinHoldDirect = insulinHoldDirect,
                     onTargetHold = onTargetHold,
                     modifier = coveredZone,
                     patchPump = state.capsule.pod?.patchPump ?: true,
@@ -768,6 +784,8 @@ fun CalmHomeScreen(
                     Modifier
                         .fillMaxSize()
                         .padding(top = top + 6.dp)
+                        // KUSI: calm wizard (W3): the calm sheet's anchors are measured from here
+                        .calmSheetAnchor(CalmSheetAnchorSink.Kind.OVERLAY)
                         .semantics { isTraversalGroup = true; traversalIndex = TRAVERSAL_SHEET }
                 ) { overlay() }
             }

@@ -8,6 +8,7 @@ import app.aaps.core.keys.interfaces.IntPreferenceKey
 import app.aaps.core.keys.interfaces.StringPreferenceKey
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.kusi.calmhome.ui.HeroDevice
+import app.aaps.kusi.calmhome.nav.CalmActions.InsulinEntry as CalmActionsInsulinEntry
 import app.aaps.kusi.calmhome.nav.CalmActions.InsulinOpens as CalmActionsInsulinOpens
 
 /**
@@ -137,6 +138,23 @@ enum class CalmHomeStringKey(
             CalmActionsInsulinOpens.MENU.value to TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_opens_menu),
             CalmActionsInsulinOpens.CALCULATOR.value to TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_opens_calculator),
             CalmActionsInsulinOpens.INSULIN_DIALOG.value to TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_opens_dialog)
+        ),
+        dependency = CalmHomeBooleanKey.Enabled
+    ),
+
+    /**
+     * KUSI: calm wizard (build 1614). The insulin sheet's first screen: the calm sheet "Ein Blatt" (Kohlenhydrate |
+     * Insulin, the default) or the keypad of build 1613. Both hand every amount to the same prepare, confirm and hold;
+     * the sheet reads it when it opens, so a change never swaps the screen of an open sheet.
+     */
+    InsulinEntry(
+        key = "kusi_calm_home_insulin_entry",
+        defaultValue = CalmActionsInsulinEntry.CALM.value,
+        title = TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_entry),
+        summary = TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_entry_summary),
+        entries = mapOf(
+            CalmActionsInsulinEntry.CALM.value to TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_entry_calm),
+            CalmActionsInsulinEntry.KEYPAD.value to TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_entry_keypad)
         ),
         dependency = CalmHomeBooleanKey.Enabled
     ),

@@ -329,7 +329,7 @@ fun MetaLine(meta: Meta, modifier: Modifier = Modifier, hero: Hero? = null) {
     else null
     if (word == null && age == null && lastReading == null) return
     FlowRow(
-        modifier.fillMaxWidth().testTag(CalmTags.META),
+        modifier.fillMaxWidth().testTag(CalmTags.META).calmSheetAnchor(CalmSheetAnchorSink.Kind.META), // KUSI: calm wizard (W3)
         horizontalArrangement = Arrangement.Center,
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
@@ -367,7 +367,7 @@ internal fun DeltaAgeWords(meta: Meta, hero: Hero, unit: Boolean = false) {
     val words = listOfNotNull(delta, age).joinToString(" · ")
     if (word == null && words.isEmpty()) return
     FlowRow(
-        Modifier.testTag(CalmTags.META),
+        Modifier.testTag(CalmTags.META).calmSheetAnchor(CalmSheetAnchorSink.Kind.META), // KUSI: calm wizard (W3)
         horizontalArrangement = Arrangement.Center,
         itemVerticalAlignment = Alignment.CenterVertically
     ) {

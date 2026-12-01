@@ -78,6 +78,7 @@ class CalmHomePlugin @Inject constructor(
             CalmHomeStringKey.Design,
             CalmHomeBooleanKey.RememberFull,
             CalmHomeStringKey.InsulinOpens,
+            CalmHomeStringKey.InsulinEntry,
             CalmHomeBooleanKey.DarkAtNight,
             CalmHomeBooleanKey.Forecast,
             CalmHomeBooleanKey.TodayInRange,

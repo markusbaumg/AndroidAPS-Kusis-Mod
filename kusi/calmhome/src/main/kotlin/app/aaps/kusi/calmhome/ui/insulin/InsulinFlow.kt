@@ -1,7 +1,16 @@
 package app.aaps.kusi.calmhome.ui.insulin
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,6 +27,21 @@ import app.aaps.kusi.calmhome.model.insulin.FlowHomeEvents
 import app.aaps.kusi.calmhome.model.insulin.FlowLowWarning
 import app.aaps.kusi.calmhome.model.insulin.FlowScreen
 import app.aaps.kusi.calmhome.model.insulin.PenLocks
+import app.aaps.kusi.calmhome.model.wizard.SheetBEntry
+import app.aaps.kusi.calmhome.model.wizard.SheetBPage
+import app.aaps.kusi.calmhome.model.wizard.WizardMode
+import app.aaps.kusi.calmhome.nav.CalmActions
+import app.aaps.kusi.calmhome.ui.LocalCalmColors
+import app.aaps.kusi.calmhome.ui.LocalCalmSheetAnchors
+import app.aaps.kusi.calmhome.ui.wizard.CalmSheetBBody
+import app.aaps.kusi.calmhome.ui.wizard.CalmWizardHost
+import app.aaps.kusi.calmhome.ui.wizard.CalmWizardSession
+import app.aaps.kusi.calmhome.ui.wizard.SheetBColors
+import app.aaps.kusi.calmhome.ui.wizard.SyncBar
+import app.aaps.kusi.calmhome.ui.wizard.WizardAction
+import app.aaps.kusi.calmhome.ui.wizard.sheetBPlacement
+import app.aaps.kusi.calmhome.ui.wizard.view
+import app.aaps.kusi.calmhome.ui.wizard.wired
 import kotlinx.coroutines.Dispatchers
 
 /**
@@ -29,6 +53,10 @@ import kotlinx.coroutines.Dispatchers
  * @param onClose closes the sheet (CalmHome); the controller discards on dispose
  * @param onCarbs the stock carbs dialog (Carbs only, Carbs eaten): navigates and closes
  * @param onCalculator the stock calculator ("Full AAPS calculator ›")
+ * @param front KUSI: calm wizard (build 1614). The first screen: the calm sheet B "Ein Blatt" or 1613's keypad (the
+ *   setting "Insulin: first screen", read once when the sheet opens). Every other screen (own amount, pen, confirm, hold,
+ *   outcome, lock view) is the same in both
+ * @param openOn KUSI: calm wizard. A tap opens the calm sheet on Kohlenhydrate, the hold on Insulin
  */
 @Composable
 fun InsulinFlow(
@@ -37,9 +65,13 @@ fun InsulinFlow(
     onClose: () -> Unit,
     onCarbs: (() -> Unit)?,
     onCalculator: (() -> Unit)?,
-    anyAmountAllowed: Boolean = true
+    anyAmountAllowed: Boolean = true,
+    front: CalmActions.InsulinEntry = CalmActions.InsulinEntry.KEYPAD,
+    openOn: SheetBEntry = SheetBEntry.TAP
 ) {
     val controller = remember { InsulinFlowController(hooks.backend, hooks.scope, Dispatchers.Main.immediate, hooks.monoMs) }
+    // KUSI: calm wizard: the first screen is fixed for the open sheet (a changed setting never swaps an open screen)
+    val calmFront = remember { front == CalmActions.InsulinEntry.CALM }
     DisposableEffect(controller) { onDispose { controller.close() } }
     // build panel §15: in Calm home's low the quick row comes before the keypad. Its place is fixed when the sheet opens
     // (dosing review R9-3): a reading that crosses the LOW line while the sheet is open moves no key and no pill; the red
@@ -102,14 +134,35 @@ fun InsulinFlow(
         }
     }
 
+    val carbsNav: (() -> Unit)? = onCarbs?.let { go -> { onClose(); go() } }
+    val calcNav: (() -> Unit)? = onCalculator?.let { go -> { onClose(); go() } }
+    // ---- KUSI: calm wizard B, wired: one session per open sheet; its host maps the sheet's actions to this controller
+    val session = remember { CalmWizardSession(openOn, nextCalmSession()) }
+    val host = remember(controller, session) { CalmWizardHost(controller, session, onClose, carbsNav, calcNav, hooks.monoMs) }
+    val fingerstickNow = controller.needsFingerstickNow()
+    LaunchedEffect(fingerstickNow) { if (!fingerstickNow) session.fingerstick = false }
+    // the calm sheet on the calculator screen and while its prepare runs; 1613's S1-F while a fingerstick is typed there
+    val onCalmSheet = calmFront && !(session.fingerstick && fingerstickNow) && when (val s = screen) {
+        is FlowScreen.Entry     -> true
+        is FlowScreen.Preparing -> s.from is FlowScreen.Entry
+        else                    -> false
+    }
+
     val back: () -> Unit = {
-        when (val s = screen) {
-            is FlowScreen.Entry   -> if (s.sub != FlowScreen.Entry.Sub.CALC) controller.showCalc() else onClose()
-            is FlowScreen.Own, is FlowScreen.Pen -> controller.backToEntry()
-            is FlowScreen.Confirm -> controller.cancelConfirm()
-            // back where the request came from; the late result is discarded when it arrives
-            is FlowScreen.Preparing -> controller.cancelPreparing()
-            else                  -> onClose()
+        val s = screen
+        when {
+            // KUSI: calm wizard: Back on a page of the sheet is that page's way back; on the main page it closes
+            s is FlowScreen.Entry && onCalmSheet                        -> host.act(if (session.page != SheetBPage.MAIN) WizardAction.BackPage else WizardAction.Close)
+            // and on 1613's fingerstick field it returns to the sheet
+            s is FlowScreen.Entry && calmFront && session.fingerstick -> session.fingerstick = false
+            else                                                         -> when (s) {
+                is FlowScreen.Entry   -> if (s.sub != FlowScreen.Entry.Sub.CALC) controller.showCalc() else onClose()
+                is FlowScreen.Own, is FlowScreen.Pen -> controller.backToEntry()
+                is FlowScreen.Confirm -> controller.cancelConfirm()
+                // back where the request came from; the late result is discarded when it arrives
+                is FlowScreen.Preparing -> controller.cancelPreparing()
+                else                  -> onClose()
+            }
         }
     }
     val edge = when (val s = screen) {
@@ -118,10 +171,8 @@ fun InsulinFlow(
         is FlowScreen.Committing -> if (s.intent.isPen) FlowEdge.PEN else FlowEdge.PUMP
         else                     -> FlowEdge.NONE
     }
-    val carbsNav: (() -> Unit)? = onCarbs?.let { go -> { onClose(); go() } }
-    val calcNav: (() -> Unit)? = onCalculator?.let { go -> { onClose(); go() } }
     val penFromLock: () -> Unit = { hooks.penGate { controller.penFromLock() } }
-    FlowFrame(onBack = back, edge = edge) {
+    val screens: @Composable ColumnScope.() -> Unit = {
         when (val s = screen) {
             is FlowScreen.Entry      -> EntryScreen(state, controller, s, wiz, carbsText, fsText, onClose, carbsNav, calcNav, anyAmountAllowed, quickRowFirst)
             is FlowScreen.Own        -> OwnScreen(state, controller, s, wiz, ownText, ownTt, hooks.ttAllowed, back)
@@ -146,7 +197,40 @@ fun InsulinFlow(
             }
         }
     }
+    if (!calmFront) {
+        FlowFrame(onBack = back, edge = edge, content = screens)
+        return
+    }
+    // KUSI: calm wizard: the same one frame (one slide, one lockout per open); on the calm sheet its top sits under Calm
+    // home's hero (§23.5), every other screen is today's sheet
+    val c = LocalCalmColors.current
+    val density = LocalDensity.current
+    val anchors = LocalCalmSheetAnchors.current?.anchors(density.density)
+    val view = host.view(anchors, hooks.monoMs(), carbsText)
+    val quick = controller.quickState()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val needs = remember(session.id, anchors != null) { mutableStateMapOf<SheetBPage, Float>() }
+        val placement = sheetBPlacement(maxHeight.value, view, needs)
+        val top by animateDpAsState(placement.top.dp, tween(200), label = "calm_wiz_b_live_top")
+        FlowFrame(onBack = back, edge = edge, sheetTop = if (onCalmSheet) top else null, scrim = if (onCalmSheet) SheetBColors.scrim(c) else null) {
+            if (onCalmSheet) {
+                val wired = host.wired(state, screen, wiz, anyAmountAllowed, hasCarbs = carbsNav != null, hasCalculator = calcNav != null)
+                val scale = if (session.mode == WizardMode.CARBS) host.carbsScale(wiz) else host.insulinScale()
+                val bar = if (wired.open) session.bar(scale) else null
+                SyncBar(session, bar, view.index, hooks.monoMs)
+                CalmSheetBBody(
+                    state, wiz, view, quick, host::act, bar, placement, needs, wired = wired,
+                    adjust = { AdjustPanel(controller, wiz, onDone = { host.act(WizardAction.BackPage) }) }
+                )
+            } else screens()
+        }
+    }
 }
+
+/** KUSI: calm wizard: a new id for every open calm sheet (its placement grows only while it is open) */
+private var calmSessions = 0
+
+private fun nextCalmSession(): Int = ++calmSessions
 
 /** The lock a guard state stands for, when the availability does not name one yet (never a low: it warns, owner 30 Nov 2026) */
 private fun lockFor(s: SafetyState): InsulinLock = when (s) {

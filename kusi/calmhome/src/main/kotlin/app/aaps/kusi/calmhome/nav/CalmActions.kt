@@ -124,6 +124,52 @@ object CalmActions {
         }
     }
 
+    /**
+     * KUSI: calm wizard (build 1614). The insulin sheet's first screen (setting "Insulin: first screen"): the calm sheet
+     * B "Ein Blatt" (the default) or 1613's keypad (the switch back). Read once when the sheet opens
+     */
+    enum class InsulinEntry(val value: String) {
+        CALM("calm"),
+        KEYPAD("keypad");
+
+        companion object {
+
+            /** An unknown stored value is the default, the calm sheet */
+            fun of(value: String?): InsulinEntry = entries.firstOrNull { it.value == value } ?: CALM
+        }
+    }
+
+    /** What a hold on the Insulin button does (KUSI: calm wizard) */
+    enum class InsulinHold {
+        /** the lock sheet: a locked button always explains first */
+        LOCK_SHEET,
+
+        /** the calm sheet on its Insulin tab (your own amount): owner, 1 Dec 2026 */
+        SHEET_INSULIN,
+
+        /** the stock calculator (the hold's job before 1614, and with the keypad first screen) */
+        CALCULATOR,
+        NONE
+    }
+
+    /**
+     * KUSI: calm wizard. The hold opens the calm sheet on its Insulin tab exactly where a tap would open the sheet
+     * ([insulinTap] = SHEET) and the first screen is the calm sheet; else it is today's shortcut to the calculator.
+     * Locked explains first; viewing only does nothing.
+     */
+    fun insulinHold(
+        availability: InsulinAvailability, opens: InsulinOpens, calculatorAllowed: Boolean, anyAmountAllowed: Boolean, flowAvailable: Boolean,
+        entry: InsulinEntry, low: Boolean = false
+    ): InsulinHold = when (availability) {
+        InsulinAvailability.ViewingOnly -> InsulinHold.NONE
+        is InsulinAvailability.Locked   -> InsulinHold.LOCK_SHEET
+        else                            -> when {
+            entry == InsulinEntry.CALM && insulinTap(availability, opens, calculatorAllowed, anyAmountAllowed, flowAvailable, low) == InsulinTap.SHEET -> InsulinHold.SHEET_INSULIN
+            calculatorAllowed -> InsulinHold.CALCULATOR
+            else              -> InsulinHold.NONE
+        }
+    }
+
     /** What a tap on the Insulin button does */
     enum class InsulinTap { MENU, LOCK_SHEET, CALCULATOR, ANY_AMOUNT, NONE,
 

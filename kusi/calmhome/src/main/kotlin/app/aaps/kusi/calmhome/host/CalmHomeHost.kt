@@ -187,6 +187,8 @@ internal fun CalmHomeHost(
     val tirSetting by source.preferences.observe(CalmHomeBooleanKey.TodayInRange).collectAsStateWithLifecycle()
     val darkAtNight by source.preferences.observe(CalmHomeBooleanKey.DarkAtNight).collectAsStateWithLifecycle()
     val insulinOpens by source.preferences.observe(CalmHomeStringKey.InsulinOpens).collectAsStateWithLifecycle()
+    // KUSI: calm wizard: the insulin sheet's first screen (the sheet reads it once when it opens)
+    val insulinEntry by source.preferences.observe(CalmHomeStringKey.InsulinEntry).collectAsStateWithLifecycle()
     val design = calmDesign(source.preferences)
     val ttPresetsJson by source.preferences.observe(StringNonKey.TempTargetPresets).collectAsStateWithLifecycle()
     val ttPresets = remember(ttPresetsJson) { ttPresetsJson.toTTPresetsWithDisplayName(source.rh) }
@@ -451,6 +453,7 @@ internal fun CalmHomeHost(
         onStripEnd = { kind -> plugin.rowDismiss.stripEnded(kind, source.notificationManager) },
         onShowHidden = { kind -> plugin.rowDismiss.undo(kind) },
         insulinOpens = CalmActions.InsulinOpens.of(insulinOpens),
+        insulinEntry = CalmActions.InsulinEntry.of(insulinEntry),
         onTtManagement = router.ttManagement.takeUnless { viewingOnly },
         onTtPreset = router.ttPreset.takeUnless { viewingOnly },
         onModes = router.modes.takeUnless { viewingOnly },

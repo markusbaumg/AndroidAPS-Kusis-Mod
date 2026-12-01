@@ -394,7 +394,7 @@ internal fun CalmCurve(
         if (constraints.maxHeight < CurveMetrics.fullMinPx(density, drawn)) {
             if (maxHeight > 0.dp) Text(
                 shortSummary, color = c.text2, style = SUMMARY_STYLE, maxLines = 2,
-                modifier = Modifier.fillMaxWidth().testTag(CurveTags.SUMMARY).semantics { contentDescription = summary }
+                modifier = Modifier.fillMaxWidth().testTag(CurveTags.SUMMARY).calmSheetAnchor(CalmSheetAnchorSink.Kind.SUMMARY).semantics { contentDescription = summary }
             )
             return@BoxWithConstraints
         }
@@ -417,6 +417,7 @@ internal fun CalmCurve(
                     }
                 )
                 .testTag(CurveTags.PLOT)
+                .calmSheetAnchor(CalmSheetAnchorSink.Kind.PLOT) // KUSI: calm wizard (W3)
                 .then(
                     if (onRangeCycle == null) Modifier
                     else Modifier.pointerInput(onRangeCycle) {

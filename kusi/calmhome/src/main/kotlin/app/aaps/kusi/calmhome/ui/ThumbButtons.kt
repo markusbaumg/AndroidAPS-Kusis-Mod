@@ -119,6 +119,8 @@ internal fun ThumbButtons(
     modifier: Modifier = Modifier,
     /** step 4: hold Insulin → Calculator (a shortcut of Insulin → Calculator); null = no hold */
     onInsulinHold: (() -> Unit)? = null,
+    /** KUSI: calm wizard: the hold opens the calm sheet's Insulin tab ("Insulin-Menge direkt"), not the calculator */
+    insulinHoldDirect: Boolean = false,
     /** step 4: hold Target → the stock temp-target screen (Custom target…); null = no hold */
     onTargetHold: (() -> Unit)? = null,
     /** "Check pod first" or "Check pump first" (re-panel 1603) */
@@ -162,7 +164,7 @@ internal fun ThumbButtons(
                     icon = Icons.Outlined.Lock, iconTint = c.text3, title = insulinTitle, titleColor = c.text3,
                     sub = reason, subColor = c.text3, fill = null, edge = c.hair, glass = Glass.EDGE, style = style, tag = CalmTags.BTN_INSULIN,
                     a11y = stringResource(R.string.kusi_calm_a11y_locked, insulinTitle, reason), onClick = onInsulin,
-                    onHold = onInsulinHold, holdLabel = stringResource(R.string.kusi_calm_a11y_hold_insulin)
+                    onHold = onInsulinHold, holdLabel = stringResource(if (insulinHoldDirect) R.string.kusi_calm_a11y_hold_insulin_direct else R.string.kusi_calm_a11y_hold_insulin)
                 )
             }
 
@@ -178,7 +180,7 @@ internal fun ThumbButtons(
                     icon = Icons.Outlined.WaterDrop, iconTint = c.text2, title = insulinTitle, titleColor = c.text,
                     sub = sub, subColor = if (justBolused != null) c.blue else if (check != null) c.amber else c.text2, fill = c.surface, edge = null, glass = Glass.FULL, style = style,
                     tag = CalmTags.BTN_INSULIN, a11y = listOfNotNull(insulinTitle, sub).joinToString(", "), onClick = onInsulin,
-                    onHold = onInsulinHold, holdLabel = stringResource(R.string.kusi_calm_a11y_hold_insulin)
+                    onHold = onInsulinHold, holdLabel = stringResource(if (insulinHoldDirect) R.string.kusi_calm_a11y_hold_insulin_direct else R.string.kusi_calm_a11y_hold_insulin)
                 )
             }
         }
