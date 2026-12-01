@@ -1,83 +1,110 @@
-# Calm home, design "Glass" (B) renders (29 Nov 2026)
+# Calm home, design "Glass" (B) renders (1 Dec 2026)
 
-The setting Calm home → Design = Glass (`kusi_calm_home_design` = `glass`; Family stays the default). Distinct
-designs, step 2 (private design record): the home widget's look. A soft, low-saturation aurora on
-the field (`#090B12`; teal top left, indigo right, blue low; × 0,2 at night, pale tints in the light palette) and one
-large frosted read card (radius 28) holding the number zone, the loop line and the 3 h curve, in that order. The number
-is 72 dp / 600 with the round trend chip beside it (a 36 dp frosted disc, the arrow in it; no chip without a trend,
-spec check 6). The curve sits inside the card, inset 16 / 20, 200 dp at most, on a tinted band (3,9–10 with a dashed
-10 edge). Facts are a second frosted card with a divider; Insulin and Target are frosted tiles (radius 20), the chips
-and the capsule frost too. The card is top-anchored (air above 24 dp at most, X3: nothing sits low). Only while lit
-(`CalmLight`): the bloom inside the card behind the digits (16 %, clipped to the card's top corners), the pale-mint
-digits and their glow, the band in mint, the chip's mint arrow and the now-dot halo. Unlit, the aurora and both cards
-stay. The banner and the rows stand on the shared opaque base, never on the aurora (spec check 1); red, amber and
-`text2` keep 4,5 : 1 on the capsule's frost over the brightest aurora layer (spec check 2). Robolectric renders of
-`CalmRedesignRenderTest` from the ship fixtures, synthetic data only.
+The setting Calm home → Design = Glass (`kusi_calm_home_design` = `glass`; Family stays the default). The owner,
+1 Dec 2026: "lets make 2 glasses, one for the glucose, one for the curve". A soft, low-saturation aurora on the
+field (`#090B12`; teal top left, indigo right, blue low; × 0,2 at night, pale tints in the light palette) and two
+frosted glasses in one column, both gutter to gutter (344 dp on a 384 dp screen), radius 24, 12 dp apart (8 under an
+URGENT banner), the aurora in the gap:
 
-The number zone changes its form with the state, never its colour alone (DESIGN_AND_PLAN §7): **LOW** = the LOW tile
-inset 8 dp in the card (a darker fill, a 2 dp vermilion edge, red digits, the LOW pill), **URGENT LOW** = the deep-red
-block (the white number with its arrow beside it, the inverted pill), **stale, no data and frozen** = the grey card
-(grey 56 dp digits, struck when old, no bloom, the word and "last reading 14:12" under them). The card stays under an
-URGENT banner and a red row (compact 56 dp under a banner, unlit) and yields to the banner's text first (spec check
-11); the LOW tile and the URGENT LOW block are safety shapes and stay.
+- **G1, the glucose glass**, hugs its content: the 72 dp / 600 number with the round trend chip beside it (a 36 dp
+  disc, the arrow in it; no chip without a trend, spec check 6) and the words under it, the delta with its unit
+  and the age ("+0,1 mmol/L · 1 min", "[NO DATA] · last reading 14:12", "[FROZEN?] · 6 min"); under an URGENT
+  banner the compact 56 dp number and the shared quiet line. When the loop line shows under the number it sits
+  in G1 (L2). Pads 20 / 18 dp (compact 14 / 12, LOW and URGENT LOW 18 / 16): 136 dp at font 1,0.
+- **G2, the curve glass**, takes the rest of the middle and ends at its foot: the plot inset 16 / 8 dp (the band
+  runs 16 dp from both edges), 12 dp above it, 10 under it, and under the lane the scale row: the range chip
+  ("3 h", "12 h", "24 h"; lit for 1,5 s after a double tap, then settled) and the full clock hours (every 1 h at
+  3 h, 3 h at 12 h, 6 h at 24 h; a label is left out within 8 dp of the chip or another label, 16 dp of now).
+  Family's floating range label and its caption are not drawn in Glass. Too little room for the plot: the summary
+  line, centred in G2.
 
-| File | State (brief) | Pane | Light |
+Where the room goes once the value area has its comfort size of 260 dp (`GlassRules`): G1 grows by up to 32 dp
+(its content centred), then up to 12 dp of air above G1 (none under a banner), then the value area to 330 dp,
+the rest inside G2 above the plot. On the S24 (747 dp): G1 80–248 (168 dp), G2 260–595 (value area about 268).
+
+The material (`Frost.pane`): smoke rgb(36,42,60) 66 % → rgb(16,19,30) 72 %, white frost 6 → 2 %, a 3 % sheen, a
+1 dp white 18 % edge and a 40 % top highlight (night: halved, edge 12 %, highlight 22 %; light: white 78 → 60 %,
+an ink 10 % edge). Only while lit (`CalmLight`): the bloom behind the digits (240 × 112 dp, 14 %, 6 % at night,
+8 % in light; clipped to G1's rounded rectangle, never a cut edge), the pale-mint digits and their glow, the band
+in mint (6 %, fading in from the left), the chip's mint arrow and the now-dot halo. Facts are the two quiet pills;
+Insulin and Target are frosted tiles (radius 20, unchanged). The banner and the rows stand on the shared opaque
+base, never on the aurora (spec check 1). Robolectric renders of `CalmRedesignRenderTest` from the ship
+fixtures, synthetic data only.
+
+G1 changes its form with the state, never its colour alone (DESIGN_AND_PLAN §7): **LOW** = G1 darker (black 40 %
+over the frost) with a 2 dp vermilion edge, red digits, the LOW pill; **URGENT LOW** = G1 filled deep red (the
+white number with its arrow beside it, the inverted pill, the words in white); **stale, no data and frozen** = a
+dashed edge (6 / 4), no highlight and no sheen, grey 56 dp digits (struck when old, no bloom). G2 never changes
+its form. Under an URGENT banner G1 goes compact and yields to the banner's text first (spec check 11); the LOW
+and URGENT LOW forms are safety shapes and stay.
+
+| File | State (brief) | G1 | Light |
 |---|---|---|---|
-| `S1_in_range.png` | S1: in range 7,1 steady, 1 min (ship `01_in_range`) | calm card | lit |
-| `S1a_reading_8min.png` | S1 with the reading 8 min old: "8 min ago" under the number inside the pane (P2), glow and bloom out | calm card | unlit (age) |
-| `S1n_in_range_night.png` | S1 at night: the aurora at 20 %, the frost halved, bloom 6 % | calm card | lit |
-| `S2_above_range.png` | S2: 14,0 rising, amber digits, the HIGH pill inside, no glow (ship `02_high_rising`) | calm card | unlit |
-| `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin not locked, its normal label (owner, 30 Nov; ship `03b`) | LOW tile | unlit |
-| `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night palette (ship `03_urgent_low_night`) | URGENT LOW block | unlit |
-| `S5_no_glucose.png` | S5: no glucose for 20 min, struck grey number, NO DATA and "last reading 14:12" inside (ship `04`) | grey card | unlit |
-| `S18_no_data_45min.png` | No glucose for 45 min: "– –", NO DATA and "last reading 13:47" inside, never the old value | grey card | unlit |
-| `S6_pod_fault.png` | S6: pod fault, the URGENT banner owns the top, its text first (ship `05_pod_fault`) | calm card (compact) | unlit |
-| `S7_bolus_running.png` | S7: bolus running with Stop (ship `06c`) | calm card | unlit |
-| `S8_tt_loop_not_running.png` | S8: temp target + loop not running 16 min (ship `07c` without the profile switch); the loop line inside the card | calm card | unlit |
-| `S8b_tt_running_loop_fine.png` | Temp target running, loop fine (ship `07b`) | calm card | lit |
-| `S9_curve_12h.png` | S9: 0,5 s after a double tap on the curve: the 12 h chip over the plot inside the card | calm card | lit |
-| `S9b_curve_12h_caption.png` | S9b: the chip has faded, the settled "12 h" caption under the plot | calm card | lit |
-| `S11_bg_frozen.png` | BG frozen (ship `01q_bg_flat`): grey number, FROZEN? inside | grey card | unlit |
-| `S12_pod_not_reached.png` | Pod not reached in the banner, said once (ship `05e`) | calm card (compact) | unlit |
-| `S13_loop_paused.png` | Loop paused by you (ship `05b`) | calm card | unlit |
-| `S1l_in_range_light.png` | S1 in the light palette: the pale aurora, white frost, no bloom | calm card | lit |
-| `S3l_low_carbs_light.png` | S3 in the light palette | LOW tile | unlit |
-| `S5l_no_glucose_light.png` | S5 in the light palette | grey card | unlit |
-| `S10_de_f130_745.png` | S10: S6 in German at font 1,3 and 745 dp, the tightest frame; the banner keeps "Okklusion um 14:27." | calm card (compact) | unlit |
-| `S1_de_f130_745.png` | S1 in German at font 1,3 and 745 dp | calm card | lit |
-| `S3_de_f130_745.png` | S3 in German at font 1,3 and 745 dp | LOW tile | unlit |
-| `S4_de_f130_745.png` | S4 in German at font 1,3 and 745 dp, night | URGENT LOW block | unlit |
-| `S5_de_f130_745.png` | S5 in German at font 1,3 and 745 dp: "KEINE DATEN · letzter Wert 14:12" in the grey card | grey card | unlit |
-| `S7_de_f130_745.png` | S7 in German at font 1,3 and 745 dp (Stop at 48 dp) | calm card | unlit |
-| `S8_de_f130_745.png` | S8 in German at font 1,3 and 745 dp | calm card | unlit |
-| `S11_de_f130_745.png` | BG frozen in German at font 1,3 and 745 dp ("FRAGLICH") | grey card | unlit |
-| `S14_de_f130_745_banner_low.png` | URGENT banner + LOW: the LOW tile stays under the banner, the LOW row with KH gegessen | LOW tile | unlit |
-| `S17_de_f130_745_banner_no_readings.png` | URGENT banner + no readings: the grey card, compact; the curve is its summary line inside the card, the zone's pads shrink before the number does | grey card (compact) | unlit |
-| `S12_de_f130_745.png` | Pod not reached in German at 1,3 / 745: "Pod nicht erreicht" once with what the pod runs, no "Pod öffnen" row | calm card (compact) | unlit |
-| `S13_de_f130_745.png` | Loop paused in German at 1,3 / 745: "Loop von dir pausiert bis 15:32" with what the pump delivers; the pane stays (a normal event) | calm card | unlit |
-| `S15_de_f130_745_banner_bolus.png` | URGENT banner + running bolus in German at 1,3 / 745: "Keine Glukosewerte" said once (R3: AAPS's "BZ-Werte fehlen" is not repeated under it), Stopp at 48 dp | grey card (compact) | unlit |
-| `S16_de_f130_745_banner_loop_low.png` | "Loop läuft nicht" in the banner during the LOW: the LOW tile stays, the banner keeps its whole AAPS text, without the repeated title (X1: "Seit 16 min keine Loop-Entscheidung, obwohl BZ-Werte ankommen"), the LOW row keeps its slot with what the pump delivers | LOW tile | unlit |
-| `S19_carbs_needed.png` | S19: in range 5,0 falling, AAPS asks for 7 g; the "Carbs needed" row with Carbs eaten and the quiet OK puts the light out, the aurora and both cards stay | calm card | unlit (row) |
-| `S19n_carbs_needed_night.png` | S19 at night | calm card | unlit (row) |
-| `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone and the screen is calm (no row, no loop line); the number stays unlit while AAPS still asks for carbs | calm card | unlit (carbs) |
-| `S19c_carbs_ok_more.png` | The OK was given for 7 g ten minutes ago, AAPS now asks for 15 g (5 g or more above): the row is back, with its OK | calm card | unlit (row) |
-| `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and its own OK (CHANGE 3: it hides the LOW row for 15 min at most), never the carbs OK | LOW tile | unlit (LOW) |
-| `D3_carbs_hidden_undo.png` | CHANGE 3: S19 just after the OK: the 48 dp Undo strip holds the slot ("Carbs needed hidden · back by 15:02", Undo) for 6 s; AAPS's note goes only when it ends without Undo | calm card | unlit (carbs) |
-| `L1_low_hidden_undo.png` | CHANGE 3: S3 (LOW 3,6, 15 g) just after its OK: the strip "Low hidden · back by 14:47" with Undo; the number stays LOW | LOW tile | unlit (LOW) |
-| `L2_low_hidden.png` | CHANGE 3: S3 after the strip: no row, the loop line under the number, the number still LOW; the row is back after 15 min, a fall of 0,5 mmol/L, URGENT LOW, lost data or 5 g more | LOW tile | unlit (LOW) |
-| `D2_swipe_past.png` | CHANGE 3: S19 mid-swipe past 40 % (the finger still down, the last frame): the row slides, behind it eye-off and "Hide" in the row's tone | calm card | unlit (row) |
-| `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen under the text, both whole, the OK at least 48 dp | calm card | unlit (row) |
-| `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the card's caption takes three lines and shrinks before "Nachmittagsspaziergang" would split | calm card | lit |
+| `S1_in_range.png` | S1: in range 7,1 steady, 1 min (ship `01_in_range`) | calm | lit |
+| `S1a_reading_8min.png` | S1 with the reading 8 min old: "+0,1 mmol/L · 8 min" under the number, glow and bloom out | calm | unlit (age) |
+| `S1n_in_range_night.png` | S1 at night: the aurora at 20 %, the frost halved, bloom 6 % | calm | lit |
+| `S2_above_range.png` | S2: 14,0 rising, amber digits, the HIGH pill in G1, no glow (ship `02_high_rising`) | calm | unlit |
+| `S2r_rising_fast.png` | Rising fast in range: 8,4 ⇈, "+0,4 mmol/L · 1 min" (synthetic) | calm | lit |
+| `S2f_falling.png` | Falling in range: 5,6 ↘, "−0,2 mmol/L · 1 min" (synthetic) | calm | lit |
+| `S3_low_carbs.png` | S3: LOW 3,6, 15 g carbs needed, Insulin not locked, its normal label (owner, 30 Nov; ship `03b`) | LOW | unlit |
+| `S4_urgent_low_night.png` | S4: URGENT LOW 2,9 at 03:12, night palette (ship `03_urgent_low_night`) | URGENT LOW | unlit |
+| `S5_no_glucose.png` | S5: no glucose for 20 min, struck grey number, NO DATA and "last reading 14:12" (ship `04`) | old | unlit |
+| `S18_no_data_45min.png` | No glucose for 45 min: "– –", NO DATA and "last reading 13:47", never the old value | old | unlit |
+| `S6_pod_fault.png` | S6: pod fault, the URGENT banner owns the top, its text first; G1 compact, 8 dp to G2 (ship `05_pod_fault`) | calm (compact) | unlit |
+| `S7_bolus_running.png` | S7: bolus running with Stop (ship `06c`) | calm | unlit |
+| `S8_tt_loop_not_running.png` | S8: temp target + loop not running 16 min (ship `07c` without the profile switch) | calm | unlit |
+| `S8b_tt_running_loop_fine.png` | Temp target running, loop fine (ship `07b`) | calm | lit |
+| `S9_curve_12h.png` | S9: 0,5 s after a double tap on the curve: the lit "12 h" chip, the hours every 3 h | calm | lit |
+| `S9b_curve_12h_caption.png` | S9b: the chip settled, "12 h" stays in the scale row | calm | lit |
+| `S11_bg_frozen.png` | BG frozen (ship `01q_bg_flat`): grey number, FROZEN? in G1 | old | unlit |
+| `S12_pod_not_reached.png` | Pod not reached in the banner, said once (ship `05e`) | calm (compact) | unlit |
+| `S13_loop_paused.png` | Loop paused by you (ship `05b`) | calm | unlit |
+| `S1l_in_range_light.png` | S1 in the light palette: the pale aurora, white frost, bloom 8 % | calm | lit |
+| `S3l_low_carbs_light.png` | S3 in the light palette | LOW | unlit |
+| `S5l_no_glucose_light.png` | S5 in the light palette | old | unlit |
+| `S10_de_f130_745.png` | S10: S6 in German at font 1,3 and 745 dp, the tightest frame; the banner keeps "Okklusion um 14:27.", G2 the summary | calm (compact) | unlit |
+| `S1_de_f130_745.png` | S1 in German at font 1,3 and 745 dp | calm | lit |
+| `S3_de_f130_745.png` | S3 in German at font 1,3 and 745 dp | LOW | unlit |
+| `S4_de_f130_745.png` | S4 in German at font 1,3 and 745 dp, night | URGENT LOW | unlit |
+| `S5_de_f130_745.png` | S5 in German at font 1,3 and 745 dp: "KEINE DATEN · letzter Wert 14:12" | old | unlit |
+| `S7_de_f130_745.png` | S7 in German at font 1,3 and 745 dp (Stop at 48 dp) | calm | unlit |
+| `S8_de_f130_745.png` | S8 in German at font 1,3 and 745 dp | calm | unlit |
+| `S11_de_f130_745.png` | BG frozen in German at font 1,3 and 745 dp ("FRAGLICH") | old | unlit |
+| `S14_de_f130_745_banner_low.png` | URGENT banner + LOW: the LOW form stays under the banner, the LOW row with KH gegessen | LOW | unlit |
+| `S17_de_f130_745_banner_no_readings.png` | URGENT banner + no readings: G1 old and compact; G2 the summary line, G1's pads shrink before the number does | old (compact) | unlit |
+| `S12_de_f130_745.png` | Pod not reached in German at 1,3 / 745: "Pod nicht erreicht" once with what the pod runs, no "Pod öffnen" row | calm (compact) | unlit |
+| `S13_de_f130_745.png` | Loop paused in German at 1,3 / 745: "Loop von dir pausiert bis 15:32" with what the pump delivers | calm | unlit |
+| `S15_de_f130_745_banner_bolus.png` | URGENT banner + running bolus in German at 1,3 / 745: "Keine Glukosewerte" said once (R3), Stopp at 48 dp | old (compact) | unlit |
+| `S16_de_f130_745_banner_loop_low.png` | "Loop läuft nicht" in the banner during the LOW: the LOW form stays, the banner keeps its whole AAPS text without the repeated title (X1), the LOW row keeps its slot | LOW | unlit |
+| `S19_carbs_needed.png` | S19: in range 5,0 falling, AAPS asks for 7 g; the "Carbs needed" row with Carbs eaten and the quiet OK puts the light out | calm | unlit (row) |
+| `S19n_carbs_needed_night.png` | S19 at night | calm | unlit (row) |
+| `S19b_carbs_ok.png` | S19 two minutes after the OK: the row is gone, the number stays unlit while AAPS still asks for carbs | calm | unlit (carbs) |
+| `S19c_carbs_ok_more.png` | The OK was given for 7 g ten minutes ago, AAPS now asks for 15 g (5 g or more above): the row is back, with its OK | calm | unlit (row) |
+| `S19d_low_carbs_no_ok.png` | LOW 3,6 asking for 15 g with an OK given before: the LOW row stays with Carbs eaten and its own OK (CHANGE 3), never the carbs OK | LOW | unlit (LOW) |
+| `D3_carbs_hidden_undo.png` | CHANGE 3: S19 just after the OK: the 48 dp Undo strip ("Carbs needed hidden · back by 15:02", Undo) for 6 s | calm | unlit (carbs) |
+| `L1_low_hidden_undo.png` | CHANGE 3: S3 just after its OK: the strip "Low hidden · back by 14:47" with Undo; the number stays LOW | LOW | unlit (LOW) |
+| `L2_low_hidden.png` | CHANGE 3: S3 after the strip: no row, the loop line in G1 under the words, the number still LOW | LOW | unlit (LOW) |
+| `D2_swipe_past.png` | CHANGE 3: S19 mid-swipe past 40 % (the finger still down, the last frame): the row slides, behind it eye-off and "Hide" | calm | unlit (row) |
+| `S19_de_f130_745.png` | S19 in German at font 1,3 and 745 dp: "KH nötig" with OK and KH gegessen, both whole, the OK at least 48 dp | calm | unlit (row) |
+| `S8s_de_f130_745_scene_target.png` | A temp target set by a scene with a long name in German at 1,3 / 745: the TT card's caption shrinks before "Nachmittagsspaziergang" would split | calm | lit |
+| `S1g_s24_747_growth.png` | The S24 stack, measured: 12 dp of air above G1, G1 168 dp (136 + 32), the 12 dp gap, G2 to the middle's foot | calm | lit |
 
-Read card (measured, never a per-state flag): the card is sized to the number zone, the loop line and the curve;
-the plot keeps 10 dp under it. Fit: the curve becomes its summary line inside the card (4 dp under it) before the
-number zone compacts; then the zone's pads and the words' gap shrink, then the number is drawn smaller down to the
-fit floor (the words never shrink). The facts card sits 10 dp from the row above and the buttons below (its own
-padding parts it). Every frame passes the clip audit, the fit check, the light check (mint only while lit), the
-zone check (the form drawn is the state's) and the card check (number, loop line and curve or its summary inside
-the card, in that order; no read card in another design).
+Checked in every frame: the clip audit, the fit check, the light check (mint only while lit), the form check (G1's
+form drawn is the state's; LOW's red edge and URGENT LOW's fill read from the pixels) and the glasses check (the
+number and the loop line inside G1, the plot or the summary inside G2, both as wide as the middle, 12 dp apart or
+8 under a banner, G2 ending at the middle's foot; no glass in another design). S9 and S9b check the range chip
+(announced while lit, hidden from TalkBack once settled) and that Family's label and caption are absent.
 
 ## History
+
+Two glasses (1 Dec 2026, the owner: "lets make 2 glasses, one for the glucose, one for the curve"): the one read
+card (radius 28) became G1 and G2 (radius 24, 12 dp apart). It fixes the review of the card: no milky top (the
+darker `Frost.pane`; text2, red and the grey old digits keep their contrast over the brightest aurora), no hard
+bloom band (240 × 112, clipped to G1's full rounded rectangle), no box in a box for LOW and URGENT LOW (the form is
+G1's own), a band that is no longer the largest tinted area (6 %, fading in from the left, symmetric 16 dp
+insets), a range cue at 3 h (the chip and the hour labels), no void above the 12 h chip and no air between a
+banner and G1 under the summary. New frames: S2r, S2f, S1g. The 120 px contact sheet `../COMPARE.png` still shows
+the one-card Glass (the tests do not write it).
 
 Review fixes (29 Nov 2026, "Calm home designs: review fixes"): the pane stays 112 dp when a word shows (the
 number's line box is trimmed to its size, 4 dp above it; it grew to 130 before); the short range chip sits centred
@@ -157,7 +184,7 @@ The facts row became two quiet pills in a 48 dp zone (12 above, the 28 dp pill, 
 the violet TT pill "TT 7,8 · 1 h 12", "Target 5,5 · modified", or the quiet "Target 5,5" (its tap is Target's).
 A tap lights the pill and grows its card upward over the screen (nothing moves); over a row it floats with a caret.
 The card never covers row 1, the banner, the hero, the loop line, a row or the buttons (the room rule: fewer lines,
-then the 344 dp panel). The freed height goes to the curve (caps: Family 260, Halo 180, Glass 330 and the rest inside its card, Orbit 180).
+then the 344 dp panel). The freed height goes to the curve (caps: Family 260, Halo 180, Glass 330 and the rest inside G2, Orbit 180).
 Review 1610: in Orbit a card never covers its own lit disc (with no room beside it, it floats above the disc, its
 caret on it), the lit disc has a 12 dp glow, and the TT pill reads "TT 7,8" in violet with the time left in grey.
 
@@ -165,7 +192,7 @@ caret on it), the lit disc has a 12 dp glow, and the TT pill reads "TT 7,8" in v
 |---|---|
 | `F1_iob_open.png` | The IOB card (Glass's frosted facts card is gone: the pills sit on the aurora) |
 | `F2_tt_open.png` | The TT card |
-| `F3_low_iob_open.png` | LOW: the IOB card floats above the LOW row over the read card's curve, its number zone stays free |
+| `F3_low_iob_open.png` | LOW: the IOB card floats above the LOW row over the curve glass, the glucose glass stays free |
 | `F4_de_f130_745_tt_open.png` | German, 1,3, 745 dp: the TT card as the wide panel |
 | `F2_s24_747_tt_open.png` | The S24: the TT card grows from its pill |
 | `F3_s24_747_carbs_iob_open.png` | The S24: Carbs needed with OK, the IOB card floats above the row |

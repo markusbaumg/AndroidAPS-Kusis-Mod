@@ -1741,3 +1741,29 @@ It only removes something that could be hidden. Tests: `CalmStateMapperTest` (a 
 swipeable; a stale 54 keeps its swipe), `RowDismissTest` (no kind, no name, no snapshot; a held stale LOW comes back on
 a late reading of 50, not of 55) and `RowDismissSlotTest` (never hidden; through the mapper: a stale LOW hidden, then a
 late 50 shows the row and drops the dismissal). No render shows an old reading under 3,0, so no frame changed.
+
+### 11.25 Glass: two glasses (owner, 1 Dec 2026)
+
+The owner on build 1611: "the glass does not look right yet, let's make 2 glasses, one for the glucose, one for the
+curve". Design B "Glass" no longer has one read card (radius 28) around the number, the loop line and the curve. It has
+two frosted glasses in one column, both gutter to gutter (344 dp), radius 24, 12 dp apart (8 dp under an URGENT
+banner):
+
+- **G1, the glucose glass**, hugs the number (72 dp with the round trend chip), its words ("+0,1 mmol/L · 1 min", the
+  delta with its unit, Orbit's rule, now shared as `DeltaAgeWords`) and, when it shows under the number, the loop line.
+  Under an URGENT banner it goes compact (56 dp, the shared quiet line). Its form follows the alarm: LOW darker with a
+  2 dp red edge, URGENT LOW filled deep red, an old value with a dashed edge. The bloom (240 × 112 dp, 14 %) is clipped
+  to G1's full rounded rectangle, so it never shows a cut edge.
+- **G2, the curve glass**, takes the rest of the middle and ends at its foot. The plot sits 16 / 8 dp inside (the band
+  runs 16 dp from both edges; mint 6 %, fading in from the left), and under it a scale row: the range chip ("3 h",
+  lit for 1,5 s after a double tap) and the full clock hours. With too little room it shows the summary line instead.
+- Where the room goes once the value area has 260 dp (`GlassRules`): G1 grows by up to 32 dp, then up to 12 dp of air
+  above G1 (none under a banner), then the value area up to 330 dp, then the rest inside G2 above the plot.
+- The material is `Frost.pane`: darker at the top than the old card, so text2, red and the grey old digits keep their
+  contrast over the brightest aurora pixel. The tiles keep `Frost.card`.
+
+This is display only, inside `:kusi:calmhome` (`GlassHero.kt`, `CalmLayout.kt`, `CalmCurve.kt`, `CalmStyle.kt`,
+`CalmHomeScreen.kt`, `Hero.kt`, `OrbitRing.kt`, two unit strings). The insulin flow, the low rule, the dismiss rules,
+the locks and the warnings are unchanged. Family, Halo and Orbit render byte-identical. Renders and the file list:
+[renders/redesign/B/INDEX.md](renders/redesign/B/INDEX.md). The contact sheet `renders/redesign/COMPARE.png` still shows
+the one-card Glass.
