@@ -2,6 +2,7 @@ package app.aaps.kusi.calmhome.ui.insulin
 
 import app.aaps.core.data.model.CarbsType
 import app.aaps.core.interfaces.bolus.BatchAction
+import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
 import app.aaps.kusi.calmhome.model.insulin.CalmBatchActions
 import app.aaps.kusi.widget.WidgetLogic
@@ -43,6 +44,12 @@ interface WizardPort {
 
     /** the view model's store is cleared (after the last discard) */
     fun close()
+
+    /**
+     * KUSI: calm wizard. H8's `wizardInputs(state)`: the inputs a prepare of [s] would send. The calm sheet shows a
+     * result only while its tag (H9 `resultInputs`) equals this, so it never shows a number for other inputs
+     */
+    fun inputsOf(s: WizardDialogUiState): MasterActionExecutor.WizardInputs
 }
 
 /** An insulin the pen screen offers (the stock insulin list) */

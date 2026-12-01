@@ -104,6 +104,15 @@
     <string name="kusi_wizb_carbs_enter">Enter %1$d g carbs</string>
     <string name="kusi_wizb_low_insulin_row">Check insulin %1$s</string>
     <string name="kusi_wizb_carbs_only_row">Carbs only · %1$d g</string>
+    <!-- KUSI: calm wizard, wired (build 1614) -->
+    <string name="kusi_wizb_carbs_only_plain">Carbs only</string>
+    <string name="kusi_wizb_gate_pod">Pod cannot give insulin</string>
+    <string name="kusi_wizb_gate_carbs_max">At most %1$d g at once</string>
+    <string name="kusi_wizb_gate_own_off">Own amount not on this phone</string>
+    <string name="kusi_wizb_waits_reading">Calculator waits for the new reading</string>
+    <string name="kusi_wizb_wall_hard">Stop: AAPS\'s hard limit is %1$s.</string>
+    <string name="kusi_wizb_range_hard">0 to %1$s (AAPS\'s hard limit)</string>
+    <string name="kusi_wizb_near_hard">Near AAPS\'s hard limit (%1$s).</string>
     <string name="kusi_wizb_correction_row">Check correction %1$s</string>
     <string name="kusi_wizb_how">How AAPS calculates</string>
     <string name="kusi_wizb_exact">Enter exactly</string>

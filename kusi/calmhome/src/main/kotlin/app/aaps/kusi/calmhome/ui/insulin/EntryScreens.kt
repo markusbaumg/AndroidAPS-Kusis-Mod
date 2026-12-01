@@ -420,7 +420,7 @@ internal fun ColumnScope.EntryScreen(
     }
 }
 
-private fun DialogsOnlyReason.checkFirst(): Boolean =
+internal fun DialogsOnlyReason.checkFirst(): Boolean =
     this == DialogsOnlyReason.LOOP_LATE || this == DialogsOnlyReason.GLUCOSE_OLD || this == DialogsOnlyReason.PUMP_NOT_REACHED ||
         this == DialogsOnlyReason.BG_QUALITY || this == DialogsOnlyReason.BG_FROZEN
 
@@ -895,7 +895,7 @@ private fun WhyPanel(wiz: WizardDialogUiState, onAdjust: () -> Unit, onCalculato
 
 /** S3: the rare inputs, one sheet away; ± only here; the stock defaults stay (nothing new is chosen for the owner) */
 @Composable
-private fun AdjustPanel(controller: InsulinFlowController, wiz: WizardDialogUiState, onDone: () -> Unit) {
+internal fun AdjustPanel(controller: InsulinFlowController, wiz: WizardDialogUiState, onDone: () -> Unit) {
     val c = LocalCalmColors.current
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Text(stringResource(R.string.kusi_ins_adjust_title), color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })

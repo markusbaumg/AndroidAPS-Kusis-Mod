@@ -353,6 +353,7 @@ class CalmWizardGestureTest {
         compose.onNodeWithTag(WizardTags.EL_PRIMARY, useUnmergedTree = true).performClick()
         compose.waitForIdle()
         val reviews = actions.filterIsInstance<WizardAction.Review>()
-        assertThat(reviews).containsExactly(WizardAction.Review(WizardHandOff.Calculator(45)))
+        // the hand-off carries the amount it drew (dosing review R10, R2)
+        assertThat(reviews).containsExactly(WizardAction.Review(WizardHandOff.Calculator(45, 4.0)))
     }
 }

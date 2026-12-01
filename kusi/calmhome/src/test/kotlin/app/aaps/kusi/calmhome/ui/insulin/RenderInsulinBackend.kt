@@ -43,7 +43,7 @@ class RenderInsulinBackend(
     private val bolusIob: Double,
     private val basalIob: Double,
     private val cob: Double,
-    private val lastBgAt: Long?,
+    lastBgAt: Long?,
     private val newestBolus: Pair<Long, Long>?,
     private val advisor: Boolean = false,
     private val client: Boolean = false
@@ -56,15 +56,19 @@ class RenderInsulinBackend(
 
     /** the newest reading (mmol/L): the master's snapshot at the end of the hold reads it */
     private var bgMmol: Double = bgMmol
+
+    /** the newest reading's time: a calculator opened later starts from it (the stock `initialize`, H9 readingAt) */
+    private var lastBgAt: Long? = lastBgAt
     private val wizards = mutableListOf<RenderWizard>()
 
     /**
      * A new sensor reading while the flow is open, as AAPS delivers it to the open calculator: the stock
      * `withNewReading` (the field follows unless the user edited it), then a recalculation (M1)
      */
-    fun newReading(mmol: Double) {
+    fun newReading(mmol: Double, at: Long? = null) {
         bgMmol = mmol
-        wizards.forEach { it.followNewReading(mmol) }
+        if (at != null) lastBgAt = at
+        wizards.forEach { it.followNewReading(mmol, at) }
     }
 
     /** the open calculator's answer (for the render's own checks) */
@@ -94,14 +98,20 @@ class RenderInsulinBackend(
     fun carbsLine(carbs: Int) = line(ConfirmationRole.CARBS, InterfacesStrings.carbs, gs(InterfacesStrings.format_carbs, carbs))
     fun limitLine(requested: Double, offered: Double) = ConfirmationLine(ConfirmationRole.WARNING, gs(InterfacesStrings.bolus_constraint_applied_warn, requested, offered))
 
-    fun newId(): Long = nextId++
+    /** every prepare (calculator or batch) takes one id: the render tests count them */
+    var prepares = 0
+        private set
+
+    fun newId(): Long = nextId++.also { prepares++ }
 
     override fun newWizard(): WizardPort = RenderWizard(
         this,
         WizardDialogUiState(
             initialized = true, bg = bgMmol, maxCarbs = 48, maxBolus = maxBolusValue, bolusStep = step, units = GlucoseUnit.MMOL,
             isf = 2.5, ic = 10.0, useBg = true, useIOB = true, hasBgData = lastBgAt != null, targetBGLow = 5.5, targetBGHigh = 5.5,
-            currentCOB = cob, totalIOB = -(bolusIob + basalIob), useBolusAdvisor = advisor
+            currentCOB = cob, totalIOB = -(bolusIob + basalIob), useBolusAdvisor = advisor,
+            // KUSI: calm wizard (H9): the reading the field follows is the home's
+            readingAt = lastBgAt
         ),
         bolusIob, basalIob, advisor
     ).also { wizards += it }
@@ -164,9 +174,12 @@ class RenderWizard(
     private fun set(f: (WizardDialogUiState) -> WizardDialogUiState) = flow.update { recalc(f(it)) }
 
     /** the stock `followNewReading`: `withNewReading` (a no-op once the glucose was edited), then `recalculate()` */
-    fun followNewReading(mmol: Double) = set { it.withNewReading(mmol, 0) }
+    fun followNewReading(mmol: Double, at: Long? = null) = set { s -> s.withNewReading(mmol, 0).let { if (it.bgEdited) it else it.copy(readingAt = at ?: it.readingAt) } }
 
-    private fun recalc(s: WizardDialogUiState): WizardDialogUiState {
+    /** KUSI: calm wizard: the result with H9's tag */
+    private fun recalc(s: WizardDialogUiState): WizardDialogUiState = H9Emulation.tag(s, calc(s))
+
+    private fun calc(s: WizardDialogUiState): WizardDialogUiState {
         val fromCarbs = s.carbs / s.ic
         val fromBg = when {
             !s.useBg                -> 0.0
@@ -229,4 +242,6 @@ class RenderWizard(
     }
 
     override fun close() = Unit
+
+    override fun inputsOf(s: WizardDialogUiState) = H9Emulation.inputsOf(s)
 }

@@ -104,6 +104,15 @@
     <string name="kusi_wizb_carbs_enter">%1$d g KH eintragen</string>
     <string name="kusi_wizb_low_insulin_row">Insulin %1$s prüfen</string>
     <string name="kusi_wizb_carbs_only_row">Nur KH eintragen · %1$d g</string>
+    <!-- KUSI: calm wizard, verdrahtet (Build 1614) -->
+    <string name="kusi_wizb_carbs_only_plain">Nur KH eintragen</string>
+    <string name="kusi_wizb_gate_pod">Pod gibt kein Insulin ab</string>
+    <string name="kusi_wizb_gate_carbs_max">Höchstens %1$d g auf einmal</string>
+    <string name="kusi_wizb_gate_own_off">Eigene Menge nicht auf diesem Telefon</string>
+    <string name="kusi_wizb_waits_reading">Rechner wartet auf den neuen Wert</string>
+    <string name="kusi_wizb_wall_hard">Stopp: die AAPS-Grenze ist %1$s.</string>
+    <string name="kusi_wizb_range_hard">0 bis %1$s (AAPS-Grenze)</string>
+    <string name="kusi_wizb_near_hard">Nahe der AAPS-Grenze (%1$s).</string>
     <string name="kusi_wizb_correction_row">Korrektur %1$s prüfen</string>
     <string name="kusi_wizb_how">So rechnet AAPS</string>
     <string name="kusi_wizb_exact">Genau eingeben</string>

@@ -269,11 +269,14 @@ object WizardChips {
  */
 sealed interface WizardHandOff {
 
-    /** The stock calculator with these carbs (0 = the S0 correction row) → prepare → S6 confirm → hold */
-    data class Calculator(val carbs: Int) : WizardHandOff
+    /**
+     * The stock calculator with these carbs (0 = the S0 correction row) → prepare → S6 confirm → hold. B's wired build
+     * carries the [insulin] it drew (dosing review R10, R2): the flow refuses the tap when the live result differs
+     */
+    data class Calculator(val carbs: Int, val insulin: Double? = null) : WizardHandOff
 
-    /** Today's quick amount (FlowIntent.Quick with this nominal) → prepare → S6 → hold */
-    data class Quick(val nominal: Double) : WizardHandOff
+    /** Today's quick amount (FlowIntent.Quick with this nominal) → prepare → S6 → hold; B carries the [amount] it drew (R2) */
+    data class Quick(val nominal: Double, val amount: Double? = null) : WizardHandOff
 
     /** Today's own amount (FlowIntent.Own) → prepare → S6 → hold */
     data class Own(val amount: Double) : WizardHandOff

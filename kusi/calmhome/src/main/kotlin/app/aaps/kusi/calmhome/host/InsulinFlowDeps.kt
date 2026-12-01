@@ -10,6 +10,7 @@ import app.aaps.core.data.model.TT
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.automation.Automation
+import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.BatchExecutor
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
@@ -156,6 +157,9 @@ class InsulinFlowDeps(
         override suspend fun prepare(): ActionProgress = vm.prepareManualWizard()
         override suspend fun commit(prepared: ActionProgress.Prepared, asAdvisor: Boolean): ActionProgress = vm.commitManualWizard(prepared, asAdvisor)
         override fun discard(id: Long) = vm.discardManualWizard(id)
+
+        // KUSI: calm wizard. H8's mapping, the object a prepare sends
+        override fun inputsOf(s: WizardDialogUiState): MasterActionExecutor.WizardInputs = vm.wizardInputs(s)
         override fun close() {
             aapsLogger.debug(LTag.UI, "KUSI insulin flow: calculator view model cleared")
             store.clear()

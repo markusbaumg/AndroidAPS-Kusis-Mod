@@ -120,12 +120,23 @@ class FakeWizard(private val backend: FakeInsulinFlowBackend, initial: WizardDia
     var answer: ((WizardDialogUiState) -> ActionProgress)? = null
     var advisor = false
 
-    fun set(f: (WizardDialogUiState) -> WizardDialogUiState) = flow.update { recalc(f(it)) }
+    /**
+     * KUSI: calm wizard. While true, an input change is written at once and its result only on [release], as the stock
+     * view model writes `carbs` before its recalculation ends (§23.29 W4)
+     */
+    var holdResults = false
+
+    fun set(f: (WizardDialogUiState) -> WizardDialogUiState) = flow.update { if (holdResults) f(it) else recalc(f(it)) }
+
+    /** the held calculation ends: its result for the inputs now */
+    fun release() = flow.update { recalc(it) }
 
     /** A new sensor reading, as the stock `followNewReading` applies it: the stock `withNewReading`, then a recalculation */
-    fun newReading(bg: Double) = set { it.withNewReading(bg, 0) }
+    fun newReading(bg: Double, at: Long? = null) = set { s -> s.withNewReading(bg, 0).let { if (it.bgEdited) it else it.copy(readingAt = at ?: it.readingAt) } }
 
-    private fun recalc(s: WizardDialogUiState): WizardDialogUiState {
+    private fun recalc(s: WizardDialogUiState): WizardDialogUiState = H9Emulation.tag(s, calc(s))
+
+    private fun calc(s: WizardDialogUiState): WizardDialogUiState {
         val fromCarbs = s.carbs / 10.0
         val fromBg = if (s.useBg) (s.bg - 5.5) / 2.5 else 0.0
         // as AAPS 4's BolusWizard (#2561): the percentage scales the suggestions, never the correction
@@ -178,4 +189,6 @@ class FakeWizard(private val backend: FakeInsulinFlowBackend, initial: WizardDia
     override fun close() {
         closed = true
     }
+
+    override fun inputsOf(s: WizardDialogUiState) = H9Emulation.inputsOf(s)
 }

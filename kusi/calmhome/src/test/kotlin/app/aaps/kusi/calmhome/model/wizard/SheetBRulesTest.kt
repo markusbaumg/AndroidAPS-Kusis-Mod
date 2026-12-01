@@ -343,15 +343,16 @@ class SheetBRulesTest {
         fun dock(mode: WizardMode, index: Int, slot: IeSlot?, low: Boolean = false, missing: Boolean = false, word: QuickWords.Word? = null, settled: Boolean = true) =
             SheetBDock.of(mode, if (mode == WizardMode.CARBS) carbs else insulin, index, touching = false, settled = settled, slot = slot, low = low, glucoseMissing = missing, word = word)
         assertThat(dock(WizardMode.CARBS, 0, IeSlot.NoneNeeded)).isEqualTo(SheetBDock.Dock(SheetBDock.Label.Choose, SheetBDock.Style.DISABLED, WizardHandOff.Nothing))
-        assertThat(dock(WizardMode.CARBS, 45, IeSlot.Number(4.0))).isEqualTo(SheetBDock.Dock(SheetBDock.Label.Review(4.0), SheetBDock.Style.PRIMARY, WizardHandOff.Calculator(45)))
-        assertThat(dock(WizardMode.CARBS, 10, IeSlot.NoneNeeded)).isEqualTo(SheetBDock.Dock(SheetBDock.Label.CarbsEnter(10), SheetBDock.Style.NEUTRAL, WizardHandOff.Calculator(10)))
+        // the hand-off carries the amount it drew (dosing review R10, R2): the flow refuses it when the live result differs
+        assertThat(dock(WizardMode.CARBS, 45, IeSlot.Number(4.0))).isEqualTo(SheetBDock.Dock(SheetBDock.Label.Review(4.0), SheetBDock.Style.PRIMARY, WizardHandOff.Calculator(45, 4.0)))
+        assertThat(dock(WizardMode.CARBS, 10, IeSlot.NoneNeeded)).isEqualTo(SheetBDock.Dock(SheetBDock.Label.CarbsEnter(10), SheetBDock.Style.NEUTRAL, WizardHandOff.Calculator(10, 0.0)))
         val fs = dock(WizardMode.CARBS, 45, IeSlot.NeedGlucose, missing = true)
         assertThat(fs.label).isEqualTo(SheetBDock.Label.Fingerstick)
         assertThat(fs.fingerstick).isTrue()
         assertThat(fs.handOff).isEqualTo(WizardHandOff.Nothing)
         // insulin: a word keeps Quick semantics, the bar's own value is Own
         val word = QuickWords.insulin(offered, insulin).last()
-        assertThat(dock(WizardMode.INSULIN, 20, null, word = word).handOff).isEqualTo(WizardHandOff.Quick(1.0))
+        assertThat(dock(WizardMode.INSULIN, 20, null, word = word).handOff).isEqualTo(WizardHandOff.Quick(1.0, 1.0))
         assertThat(dock(WizardMode.INSULIN, 27, null).handOff).isEqualTo(WizardHandOff.Own(1.35))
         assertThat(dock(WizardMode.INSULIN, 27, null).style).isEqualTo(SheetBDock.Style.PRIMARY)
     }

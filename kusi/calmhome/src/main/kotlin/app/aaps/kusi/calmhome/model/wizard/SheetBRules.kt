@@ -33,8 +33,11 @@ object SheetBOpening {
     }
 }
 
-/** The sheet's pages: the calm main page, and three pages that grow the sheet on purpose */
-enum class SheetBPage { MAIN, MEHR, DETAILS, EXACT }
+/**
+ * The sheet's pages: the calm main page, and the pages that grow the sheet on purpose. [ADJUST] is today's S3
+ * ("Anpassen", the wired build's Mehr row: trend, COB, TT, %, correction, eating time, carbs type)
+ */
+enum class SheetBPage { MAIN, MEHR, DETAILS, EXACT, ADJUST }
 
 /**
  * §23.5: where the sheet's top sits (dp from the top of the window, a 4 dp grid). Either it leaves Calm home's whole hero
@@ -131,7 +134,7 @@ object SheetBGeometry {
         heroTop: Float? = null
     ): Placement {
         val full = fullTop(capsuleBottom)
-        if (page == SheetBPage.MEHR || page == SheetBPage.DETAILS) return Placement(full, Kind.FULL)
+        if (page == SheetBPage.MEHR || page == SheetBPage.DETAILS || page == SheetBPage.ADJUST) return Placement(full, Kind.FULL)
         val calm = calmTop(screenH, heroBottom, b, belowHeroTop)
         if (needed <= screenH - calm + 0.5f) return Placement(calm, Kind.CALM)
         if (heroTop == null) return Placement(full, Kind.FULL)
@@ -429,6 +432,9 @@ object SheetBDock {
         data class CarbsEnter(val grams: Int) : Label
         data class LowCarbsOnly(val grams: Int) : Label
         data object Fingerstick : Label
+
+        /** KUSI: calm wizard (wired): the flow's own reason keeps the primary off, in its words ([SheetBLive.Gate]) */
+        data class Gated(val gate: SheetBLive.Gate) : Label
     }
 
     data class Dock(val label: Label, val style: Style, val handOff: WizardHandOff, val fingerstick: Boolean = false) {
@@ -442,27 +448,39 @@ object SheetBDock {
      *   (two taps). On the insulin tab the amount stays the primary; the red card warns.
      * @param glucoseMissing the calculator has no fresh glucose and the user has not chosen "Ohne Glukose rechnen"
      * @param word the start word the insulin value came from (not moved): Quick semantics (X1)
+     * @param gate KUSI: calm wizard (wired): the flow's own reason to keep the primary off ([SheetBLive.gate]); the
+     *   prototype's renders keep [SheetBLive.Gate.Open]. Only the two navigations of the carbs tab (the fingerstick, the
+     *   carbs-only route in a low) pass a gate other than "not ready" and "checking": neither gives insulin
+     *
+     * Every hand-off carries the insulin the sheet drew (dosing review R10, R2), so the flow can refuse a tap whose value
+     * changed under the thumb instead of taking the live one.
      */
     fun of(
         mode: WizardMode, scale: WizardScale, index: Int, touching: Boolean, settled: Boolean, slot: IeSlot?, low: Boolean, glucoseMissing: Boolean,
-        word: QuickWords.Word? = null
+        word: QuickWords.Word? = null, gate: SheetBLive.Gate = SheetBLive.Gate.Open
     ): Dock {
         if (index <= 0) return Dock(Label.Choose, Style.DISABLED, WizardHandOff.Nothing)
         if (touching) return Dock(Label.LetGo, Style.DISABLED, WizardHandOff.Nothing)
+        if (gate == SheetBLive.Gate.NotReady || gate == SheetBLive.Gate.Checking) return Dock(Label.Gated(gate), Style.DISABLED, WizardHandOff.Nothing)
         return when (mode) {
             WizardMode.CARBS   -> when {
                 glucoseMissing              -> Dock(Label.Fingerstick, Style.NEUTRAL, WizardHandOff.Nothing, fingerstick = true)
                 // the safe action does not wait for the calculator
                 low                         -> Dock(Label.LowCarbsOnly(index), Style.NEUTRAL, WizardHandOff.CarbsOnly(index))
-                slot is IeSlot.Number       -> Dock(Label.Review(slot.insulin), Style.PRIMARY, WizardHandOff.Calculator(index))
-                slot is IeSlot.NoneNeeded   -> Dock(Label.CarbsEnter(index), Style.NEUTRAL, WizardHandOff.Calculator(index))
+                !gate.open                  -> Dock(Label.Gated(gate), Style.DISABLED, WizardHandOff.Nothing)
+                slot is IeSlot.Number       -> Dock(Label.Review(slot.insulin), Style.PRIMARY, WizardHandOff.Calculator(index, slot.insulin))
+                slot is IeSlot.NoneNeeded   -> Dock(Label.CarbsEnter(index), Style.NEUTRAL, WizardHandOff.Calculator(index, 0.0))
                 else                        -> Dock(Label.Wait, Style.DISABLED, WizardHandOff.Nothing)
             }
 
             WizardMode.INSULIN -> {
                 val value = scale.value(index)
-                val handOff = if (word != null && word.index == index) WizardHandOff.Quick(word.nominal ?: word.amount) else WizardHandOff.Own(value)
-                if (settled) Dock(Label.Review(value), Style.PRIMARY, handOff) else Dock(Label.Review(value), Style.DISABLED, WizardHandOff.Nothing)
+                val handOff = if (word != null && word.index == index) WizardHandOff.Quick(word.nominal ?: word.amount, value) else WizardHandOff.Own(value)
+                when {
+                    !gate.open -> Dock(Label.Gated(gate), Style.DISABLED, WizardHandOff.Nothing)
+                    settled    -> Dock(Label.Review(value), Style.PRIMARY, handOff)
+                    else       -> Dock(Label.Review(value), Style.DISABLED, WizardHandOff.Nothing)
+                }
             }
         }
     }
@@ -475,11 +493,14 @@ object SheetBDock {
      */
     class RoleLock {
 
-        private var role: Pair<Label, Style>? = null
+        private var role: Any? = null
         private var lockedUntil = Long.MIN_VALUE
 
-        fun update(dock: Dock, userCaused: Boolean, now: Long) {
-            val next = dock.label to dock.style
+        /** the dock's role: its words, its style and the kind of its hand-off (R3: Quick never turns into Own unseen) */
+        fun update(dock: Dock, userCaused: Boolean, now: Long) = update(Triple(dock.label, dock.style, dock.handOff::class), userCaused, now)
+
+        /** any role, e.g. the rows of Mehr with their amounts (dosing review R10, R2) */
+        fun update(next: Any, userCaused: Boolean, now: Long) {
             val prev = role
             if (prev != null && prev != next && !userCaused) lockedUntil = now + ROLE_LOCK_MS
             role = next
@@ -538,7 +559,11 @@ object SheetBMehr {
      * @param hasResult the calculator has a result to explain ([hasResult])
      * @param correction0g the 0-g calculator's answer, as on screen ([correction0g])
      */
-    fun rows(mode: WizardMode, grams: Int, slot: IeSlot?, low: Boolean, glucoseMissing: Boolean, hasResult: Boolean, correction0g: Double): List<Row> = buildList {
+    fun rows(
+        mode: WizardMode, grams: Int, slot: IeSlot?, low: Boolean, glucoseMissing: Boolean, hasResult: Boolean, correction0g: Double,
+        /** KUSI: calm wizard (wired): the rows whose route this phone has (the stock carbs dialog, calculator, pen dose) */
+        carbsOnly: Boolean = true, fullCalculator: Boolean = true, pen: Boolean = true
+    ): List<Row> = buildList {
         val number = (slot as? IeSlot.Number)?.insulin
         when (mode) {
             WizardMode.CARBS   -> {
@@ -546,19 +571,19 @@ object SheetBMehr {
                 if (glucoseMissing) add(Row.WithoutGlucose)
                 if (hasResult) add(Row.How)
                 add(Row.Exact)
-                if (grams > 0 && number != null && !low) add(Row.CarbsOnly(grams))
+                if (grams > 0 && number != null && !low && carbsOnly) add(Row.CarbsOnly(grams))
                 if (grams == 0 && correction0g > 0.0005) add(Row.Correction(correction0g))
                 add(Row.Adjust)
-                add(Row.Pen)
-                add(Row.FullCalculator)
+                if (pen) add(Row.Pen)
+                if (fullCalculator) add(Row.FullCalculator)
             }
 
             WizardMode.INSULIN -> {
                 if (hasResult) add(Row.How)
                 add(Row.Exact)
                 if (correction0g > 0.0005) add(Row.Correction(correction0g))
-                add(Row.Pen)
-                add(Row.FullCalculator)
+                if (pen) add(Row.Pen)
+                if (fullCalculator) add(Row.FullCalculator)
             }
         }
     }

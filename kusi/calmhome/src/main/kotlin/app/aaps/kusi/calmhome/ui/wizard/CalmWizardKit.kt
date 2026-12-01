@@ -165,6 +165,9 @@ internal object WizardTags {
     const val PRIMARY_TEXT = "calm_wiz_primary_text"
     const val DETAILS_FACTS = "calm_wiz_details_facts"
 
+    /** KUSI: calm wizard, wired: one of the flow's own lines in the cue zone (a notice, "AAPS dialogs only", the pod) */
+    const val FLOW_LINE = "calm_wiz_flow_line"
+
     /** the semantics key of every drawn box (a fill, a border or a card): the B audit counts them */
     const val SHAPE_PREFIX = "calm_wiz_shape_"
 }

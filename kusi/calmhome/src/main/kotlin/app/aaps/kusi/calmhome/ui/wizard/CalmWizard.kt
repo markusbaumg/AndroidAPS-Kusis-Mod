@@ -173,6 +173,9 @@ internal sealed interface WizardAction {
     data object Adjust : WizardAction
     data object WithoutGlucose : WizardAction
     data object Fingerstick : WizardAction
+
+    /** KUSI: calm wizard (wired): the bar was dragged to [index]; [touching] = the finger is still on it */
+    data class Bar(val index: Int, val touching: Boolean) : WizardAction
 }
 
 /**

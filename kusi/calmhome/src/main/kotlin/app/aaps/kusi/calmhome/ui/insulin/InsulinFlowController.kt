@@ -391,9 +391,77 @@ class InsulinFlowController(
         if (!ownReviewEnabled()) return
         val amount = ownFloored() ?: return
         val tt = if (ownEatingSoon.value) backend.eatingSoon() else null
+        prepareOwn(amount, tt, FlowScreen.Own())
+    }
+
+    /** S4's prepare, also the calm sheet's own amount (KUSI: calm wizard): the same batch and the same [startPrepare] */
+    private fun prepareOwn(amount: Double, tt: CalmBatchActions.EatingSoon?, from: FlowScreen) {
         val actions = CalmBatchActions.pump(amount, backend.bolusStep(amount), tt, backend.now())
         if (actions.isEmpty()) return
-        startPrepare(FlowIntent.Own(amount, tt), FlowScreen.Own()) { backend.prepareBatch(actions) }
+        startPrepare(FlowIntent.Own(amount, tt), from) { backend.prepareBatch(actions) }
+    }
+
+    // ---- KUSI: calm wizard (build 1614). The calm sheet's entry points: each checks that what the sheet drew is what
+    // goes in, then calls today's review / quick / own path unchanged; nothing here computes a dose ----
+
+    /** The calm sheet's bar, words, tabs and keys count (the same rule as the keypad's keys: [keysOpen]) */
+    val sheetOpen: Boolean get() = keysOpen
+
+    /**
+     * The calm sheet's carbs value (bar, start word, tab switch to 0 g): the same field and the same view model call as a
+     * key on S1 ([keyCarbs]). Refused (false, nothing changes) while the keys are closed or above the max carbs: the
+     * bar then goes back to the field's value.
+     */
+    fun setCarbs(g: Int): Boolean {
+        if (!keysOpen || g < 0) return false
+        val max = wizard.state.value.maxCarbs
+        if (max > 0 && g > max) return false
+        carbsText.value = if (g == 0) "" else g.toString()
+        wizard.updateCarbs(g)
+        clearEntryNotice()
+        return true
+    }
+
+    /** The calculator's result belongs to the inputs on screen and to the newest reading ([app.aaps.kusi.calmhome.model.wizard.SheetBLive.resultCurrent]) */
+    fun resultCurrent(s: app.aaps.ui.compose.wizardDialog.WizardDialogUiState = wizard.state.value): Boolean =
+        app.aaps.kusi.calmhome.model.wizard.SheetBLive.resultCurrent(s, wizard.inputsOf(s), home.bgTimestamp)
+
+    /**
+     * "… IE prüfen" on the calm sheet's carbs tab (dosing review R10, R2): only when the field, the view model and the
+     * current result are exactly what the sheet drew ([shownCarbs] g, [shownInsulin] IE). Then today's [review].
+     */
+    fun reviewCalculator(shownInsulin: Double, shownCarbs: Int): Boolean {
+        val s = wizard.state.value
+        if ((typedCarbs() ?: 0) != shownCarbs || s.carbs != shownCarbs || !resultCurrent(s)) return false
+        if (abs(s.insulinAfterConstraints - shownInsulin) >= SHEET_EPS) return false
+        if (!primary().enabled || busy) return false
+        review()
+        return true
+    }
+
+    /** The calm sheet's own amount may be reviewed: on the pump grid, at most the max bolus, the calculator ready (S4's rules) */
+    fun sheetAmountEnabled(x: Double): Boolean {
+        val s = wizard.state.value
+        if (x <= 0.0 || closed || busy || !s.initialized || s.forcedRecordOnly || !home.anyAmountAllowed) return false
+        val f = app.aaps.core.interfaces.utils.Round.floorTo(x, backend.bolusStep(x))
+        return f > 0.0 && abs(f - x) < SHEET_EPS && f <= maxBolusEffective() + SHEET_EPS
+    }
+
+    /** "… IE prüfen" on the insulin tab: today's own-amount prepare, no eating soon, back to the sheet (R2: never floored silently) */
+    fun reviewSheetAmount(x: Double): Boolean {
+        if (!sheetAmountEnabled(x)) return false
+        prepareOwn(app.aaps.core.interfaces.utils.Round.floorTo(x, backend.bolusStep(x)), null, FlowScreen.Entry())
+        return true
+    }
+
+    /** A start word's value: today's [quick] for the pill of that nominal, only while it is offered and gives [drawn] (R2, R3) */
+    fun quickNominal(nominal: Double, drawn: Double): Boolean {
+        if (busy || closed) return false
+        val q = quickState() as? QuickAmountRules.State.Offered ?: return false
+        val p = q.pills.firstOrNull { abs(it.nominal - nominal) < SHEET_EPS && !it.aboveMax } ?: return false
+        if (abs(p.amount - drawn) >= SHEET_EPS) return false
+        quick(p)
+        return true
     }
 
     fun reviewPen() {
@@ -759,5 +827,8 @@ class InsulinFlowController(
 
         /** Pen dose "Other": up to 12 h ago (the stock insulin dialog's time offset range ends there too) */
         const val PEN_MAX_AGO_MIN = 12 * 60
+
+        /** KUSI: calm wizard. Two amounts are the same when they differ by less than this (IE; the pump steps are ≥ 0,01) */
+        const val SHEET_EPS = 0.0005
     }
 }
