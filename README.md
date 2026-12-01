@@ -205,7 +205,8 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
   1612 (Calm home's Glass with two glasses) and 1611: Calm home with its insulin flow, one low rule on every screen,
   the lock widget's loop age and the Nightscout carbs fix. Phone and watch are a matched pair
   ([what each build brought](docs/kusi/KUSI_CHANGES.md#builds)).
-- **Build 1614 is a candidate** (on a work branch; not built, not installed): the insulin sheet's first screen becomes
+- **Build 1614 is a candidate** (on a work branch; built as a signed phone and watch pair at versionCode 1614, not
+  installed): the insulin sheet's first screen becomes
   one calm sheet with two tabs, Kohlenhydrate | Insulin, one number with its reasons, a value bar and one button,
   "… IE prüfen", which goes to the same confirm and hold as before. A tap on Insulin opens Kohlenhydrate, holding it
   opens Insulin, and a setting brings back build 1613's keypad. The number shows only while AAPS's calculator has
@@ -216,7 +217,9 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
   settings page inside the sheet stayed live while AAPS checked a dose. That finding and the smaller ones of the
   dosing, UX and code reviews are fixed: while AAPS checks, the sheet shows its number and nothing changes the
   calculator; the settings page has no "… prüfen"; the rows in "Mehr" say why they are off; a low keeps its red line.
-  It waits for the reviewer's short re-check, a check on the phone and the owner's go
+  The reviewer's re-check of that fix says ship
+  ([re-check](docs/kusi/reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6)). It waits for a
+  check on the phone and the owner's go
   ([Build 1614](docs/kusi/KUSI_CHANGES.md#build-1614-candidate),
   [spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate),
   [renders](docs/kusi/insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1614-candidate)).

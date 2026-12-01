@@ -1,9 +1,10 @@
 # Calm wizard: final spec and build plan
 
-Status: **wired as build 1614 candidate (§24), 1 Dec 2026**: B calm is Calm home's insulin sheet on the branch
-`kusi/4.0.0-r19`, not built and not installed. Dosing review R10 of the wired code gave **fix first, no veto**; its
-findings and those of the UX and code reviews are fixed in the commit "Calm wizard B wiring: review fixes" (§24.9).
-It waits for the reviewer's short re-check of R10-1, the phone check G2 and the owner's go.
+Status: **wired as build 1614 candidate (§24), 2 Dec 2026**: B calm is Calm home's insulin sheet on the branch
+`kusi/4.0.0-r19`, built as a signed phone and watch pair at versionCode 1614 (from `f7d35bc3c6`) and not installed.
+Dosing review R10 of the wired code gave **fix first, no veto**; its findings and those of the UX and code reviews
+are fixed in the commit "Calm wizard B wiring: review fixes" (§24.9). The reviewer's re-check of R10-1 at that commit
+says **ship**. It waits for the phone check G2 and the owner's go.
 
 §0 to §23 are the design spec with the render-only prototype as it was before the wiring. **Their statements that
 nothing in the app opens it and that no core file changes describe that prototype, not build 1614** (wired: §24, with
@@ -22,7 +23,7 @@ It is additive:
 - no dosing math, limit, path, confirm or hold changes;
 - the stock AAPS wizard stays untouched and reachable from Full AAPS, from Details ("Ganzer AAPS-Rechner ›") and through the setting "Insulin opens = Calculator".
 
-Insulin is dosed from this code. Before it goes on the phone it needs dosing review **R10** (§20; done for the wired code: fix first, no veto, fixed in §24.9, a short re-check of R10-1 follows) and **the owner's go**, then an install at a quiet moment, with phone and watch as a matched pair.
+Insulin is dosed from this code. Before it goes on the phone it needs dosing review **R10** (§20; done for the wired code: fix first, no veto, fixed in §24.9, the re-check of R10-1 says ship) and **the owner's go**, then an install at a quiet moment, with phone and watch as a matched pair.
 
 > Every panel result in this document comes from **simulated personas (AI), not real people; not a clinical or usability study**.
 > The scores are a structured design critique, not evidence.
@@ -1759,12 +1760,14 @@ Not applied, and why:
 
 ## 24. Wired: build 1614 candidate
 
-Status (1 Dec 2026): **B calm is Calm home's insulin sheet on the branch `kusi/4.0.0-r19`** (on top of build 1613,
-`kusi/4.0.0-r18`). It is **not built and not installed**. Before it goes onto the phone it needs:
+Status (2 Dec 2026): **B calm is Calm home's insulin sheet on the branch `kusi/4.0.0-r19`** (on top of build 1613,
+`kusi/4.0.0-r18`). It is **built as a signed phone and watch pair at versionCode 1614** (from `f7d35bc3c6`, the
+certificate checked with `make verify`) and **not installed**. Before it goes onto the phone it needs:
 - dosing review R10 of the wired code: [`DOSING_REVIEW_R10_calm_wizard.md`](../../reviews/DOSING_REVIEW_R10_calm_wizard.md),
   **fix first, no veto** (at `a73c334a7f`; the pre-code review of the wiring plan, "go with changes", set R1 to R6
   below). R10-1 to R10-5 are fixed in the commit "Calm wizard B wiring: review fixes" (§24.9), with the UX and code
-  reviews' findings; **a short re-check of R10-1 by the reviewer** follows;
+  reviews' findings. Done: the reviewer's re-check of R10-1 at `f7d35bc3c6` says **ship**
+  ([re-check](../../reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6));
 - the phone check G2 (§24.8) and **the owner's go**, then an install at a quiet moment, phone and watch as a matched pair.
 
 Renders of the wired sheet: the `W_` sets in [`renders/INDEX.md`](renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1614-candidate).
@@ -1956,8 +1959,10 @@ IOB afterwards. Then on the phone, without giving anything unless meant:
 Three reviews of the wired sheet at `a73c334a7f`: dosing review R10
 ([`DOSING_REVIEW_R10_calm_wizard.md`](../../reviews/DOSING_REVIEW_R10_calm_wizard.md), **fix first, no veto**), a UX
 review and a code review. Every fix is inside `kusi/calmhome` (no core file, no hook, no file under the dosing paths);
-no dosing math, SMB/AutoISF logic, limit, loop input or timing changed. A short re-check of R10-1 by the dosing
-reviewer is still open.
+no dosing math, SMB/AutoISF logic, limit, loop input or timing changed. The dosing reviewer re-checked R10-1 at
+`f7d35bc3c6` ([re-check](../../reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6)):
+**ship**. Each part of the fix (Anpassen off while AAPS checks, the main page on a started review, no "… prüfen" on
+Anpassen) stops the case on its own, the tests below fail when it is taken out, and the commit adds no dosing risk.
 
 **Fixed**
 

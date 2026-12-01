@@ -6,6 +6,9 @@ is information only. Every other path from the calm sheet to a bolus or a carbs 
 confirm and hold, and no dosing code changed. This is an independent review, done on 1 Dec 2026. The reviewer changed
 no code. **Nothing is built or installed without the owner's go.**
 
+**Re-check of R10-1 on 2 Dec 2026, at `f7d35bc3c6`: SHIP** (ready for the phone check G2 and the owner's go). See
+[the re-check section](#re-check-of-r10-1-commit-f7d35bc3c6) at the end.
+
 ## Scope
 
 | | |
@@ -248,3 +251,142 @@ moment, check loop runs and IOB.
 **Revert.** Without a new build: "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)" gives back 1613's keypad and
 the long press on the AAPS calculator; "Insulin opens" still reaches the menu and the stock dialogs. In code: revert
 `cc08f1924a` (the wiring) and `da39ea6628`; H9 (`085d0c6b5d`) can stay or go, it is display only.
+
+## Re-check of R10-1 (commit f7d35bc3c6)
+
+**Verdict for build 1614: SHIP**, ready for the phone check G2 (spec §24.8) and the owner's go. The fix closes R10-1.
+Each of its three parts is enough on its own to stop the case the review reproduced, and the tests fail when any part
+is taken out. The repair commit adds no dosing risk. R10-2, R10-3 and R10-5 are fixed as asked, each with a test that
+fails without its fix. R10-4 is fixed in the test doubles and renders. This is the same independent reviewer, on 2 Dec
+2026. The reviewer changed no code and installed nothing.
+
+| | |
+|---|---|
+| Re-checked | `kusi/4.0.0-r19` at `f7d35bc3c6` "Calm wizard B wiring: review fixes"; the fix is `8d01a60334..f7d35bc3c6` |
+| Fix commit, files | `:kusi:calmhome` (10 production Kotlin files, 4 string files, the two test doubles, 3 test classes), its renders, the docs and `README.md`. No core file, no hook, no file under the dosing paths |
+| Candidate pair | `dist/app-full-release.apk` and `dist/wear-full-release.apk`, both built from `f7d35bc` (the build stamp in both is `f7d35bc-2026.12.02`). `make verify VERSION_CODE=1614`: versionCode 1614, versionName `4.0.0-aisf3.2.1`, certificate SHA-256 `6ff302f5…cd4b166b` for both. SHA-256 app `a362c9ee54206b34…`, wear `eb6c492f9a4bdb68…`. **Not installed** |
+
+### Method
+
+1. Read `git diff 8d01a60334..f7d35bc3c6` line by line, every production file and every test change.
+2. Followed every path from the sheet while AAPS checks a dose. That is "AAPS prüft …" (`FlowScreen.Preparing`) and
+   the check at the end of the hold (`FlowScreen.Committing`). The paths are the main page, Mehr, Anpassen, Genau, So
+   rechnet AAPS, the start words, the bar, ±, the tabs, ✕, Back and the scrim. For each one: what it calls, and which
+   gate refuses it.
+3. **Mutation runs.** One part of the fix at a time was undone in the review's checkout. Then the targeted tests ran
+   and the file was restored from git. Nothing was committed, and the tree was clean after each run.
+4. Fresh runs with CI's `-I kusi/ci-known-failures.init.gradle`: `:kusi:whatif:checkDosingEquivalence --rerun` and the
+   whole `:kusi:calmhome:testDebugUnitTest --rerun`.
+5. `git diff origin/feature/kusi/4.0.0 -- <kusi/whatif/dosing-paths.txt>`, and the list of files outside
+   `kusi/calmhome` and `docs/`.
+
+### The fix: three parts, each enough alone
+
+- **(a) Anpassen is inert while AAPS checks.** `InsulinFlow.kt:225` passes `adjustEnabled = wired.open` to
+  `AdjustPanel` (`EntryScreens.kt:916`). `wired.open` is `controller.sheetOpen` = `keysOpen` = initialized, not busy
+  and not closed (`InsulinFlowController.kt:220`, `:414`). Busy means Preparing or Committing (`:113`). With
+  `enabled` false, every switch does nothing
+  (`FlowSwitch(checked, enabled) { if (enabled) onChange(it) }`, `EntryScreens.kt:960`). The steps and the three
+  carbs types get a null handler (`on { … }`, `EntryScreens.kt:919`), so they are drawn off and cannot be clicked. A
+  handler that was drawn while the panel was off stays off, because it kept `enabled = false`, so a late tap does
+  nothing either. 1613's S3 (`EntryScreens.kt:412`) keeps the default `true` and is unchanged. It cannot
+  show during a prepare in 1613: `showAdjust` acts only on `FlowScreen.Entry`.
+- **(b) A started review puts the sheet on its main page** (`CalmWizardHost.kt:193`). A review refused at the tap
+  leaves the page alone. Cancel, and a refusal after the prepare started, come back to the main page.
+- **(c) Anpassen has no "… prüfen"** (`CalmSheetB.kt:535`). So a prepare can no longer start from Anpassen at all.
+  To see Anpassen during a check, the user must open Mehr → Anpassen after the tap. By then the panel is drawn off.
+
+### Every path while AAPS checks
+
+| On the sheet | What runs | Result |
+|---|---|---|
+| Bar | the bar has no drag gesture while the sheet is not open (`InsulinFlow.kt:222`, `CalmSheetB.kt:1088`). A lift only ends the touch; its value counts only while `sheetOpen` (`CalmWizardHost.kt:146`–`151`) | nothing changes |
+| Start words, ± | `QuickWord` and `Nudge` only while `sheetOpen` (`CalmWizardHost.kt:155`, `:156`) | nothing changes |
+| Tabs | `choose` refuses while not `sheetOpen` (`CalmWizardHost.kt:215`) | nothing changes |
+| Genau | `Exact` only while `sheetOpen` (`CalmWizardHost.kt:158`). The carbs keys go through `keyCarbs`, which checks `keysOpen` (`InsulinFlowController.kt:222`) | nothing changes |
+| The dock "… prüfen" | drawn as "AAPS prüft …" and off. A late tap: `reviewCalculator` refuses while busy (`InsulinFlowController.kt:443`), `quickNominal` too (`:465`), `sheetAmountEnabled` too, and `startPrepare` refuses while busy or with an id pending (`:492`) | no second prepare |
+| Mehr: "Insulin x IE prüfen", "Korrektur x IE prüfen" | drawn off with "AAPS prüft …" (`calcRowGate`: busy → `Checking`; no `clickable`, `CalmSheetB.kt:1457`). A late tap is refused as above | no second prepare |
+| Mehr: Anpassen | opens the page, inert (a) | nothing changes |
+| Mehr: Ohne Glukose rechnen | `withoutGlucose` checks `keysOpen` (`InsulinFlowController.kt:284`) | nothing changes |
+| Mehr: Pen-Dosis | `openPen` refuses while busy (`InsulinFlowController.kt:350`) | nothing |
+| Mehr: Nur KH eintragen, Ganzer AAPS-Rechner; ✕, the scrim | the flow closes first (`close()`: the late prepared id is discarded when it arrives and the SMB pause ends). Then the stock carbs dialog (empty, carbs only, its own OK) or the stock calculator (its own confirm) opens, or nothing | no insulin from the sheet |
+| Back | `cancelPreparing`: back to the sheet, the late result discarded | nothing given |
+| So rechnet AAPS (Details), Fingerstich eingeben | text, and the Anpassen and calculator rows above; `Fingerstick` only while `sheetOpen` (`CalmWizardHost.kt:170`) | nothing changes |
+| The confirm S6 and the check at the end of the hold | the calm sheet is not on screen: it is drawn only on the entry and while a prepare from the entry runs (`InsulinFlow.kt:148`–`151`) | today's S6, hold, `HoldEndCheck` and commit, unchanged |
+
+So the case of R10-1 can no longer happen: the inputs the user sets on the sheet are the inputs the master gets. From
+the tap on "… prüfen" until the confirm, a refusal or Cancel, nothing on the sheet changes the grams, the carbs type,
+the percentage, the correction, trend, COB, TT or the eating time.
+
+### The tests fail without the fix (mutation runs)
+
+| Undone in the checkout | Fails | Where |
+|---|---|---|
+| (a), (b) and (c) together (the state R10 reviewed) | `CalmSheetLiveTest` "R10-1 - a review brings the sheet to its main page, and Anpassen does not count while AAPS checks" (page ADJUST instead of MAIN); `CalmWizardWiredRenderTest` "while AAPS checks Anpassen and Mehr's insulin row change nothing" (a "… prüfen" on Anpassen) | `CalmSheetLiveTest.kt:439`, `CalmWizardWiredRenderTest.kt:560` |
+| (a) only | the render test: Anpassen's switch is enabled. With that one assertion also taken out, the next one fails with the calculator's inputs changed while AAPS checks: carbs now 15 → 13 g (Kuchen), eCarbs 0 → 3 g, COB and trend off → on. That is R10-1 itself | `CalmWizardWiredRenderTest.kt:579`; then `:584` |
+| (b) only | `CalmSheetLiveTest` "R10-1 …"; the render test (the sheet stays on Mehr) | `CalmSheetLiveTest.kt:439`; `CalmWizardWiredRenderTest.kt:566` |
+| (c) only | the render test; the seven `W_` stories assert the same at their Anpassen frame | `CalmWizardWiredRenderTest.kt:560`; `:342` |
+| R10-5's check (`SheetBLive.kt:36`) | `CalmSheetLiveTest` "R10-5 - Pizza 45 to 46 g - the same carbs now but other later carbs is not the old result" | `CalmSheetLiveTest.kt:471` |
+| R10-3's gate (`CalmWizardHost.kt:322`) | the render test: no gate words on Mehr's insulin row | `CalmWizardWiredRenderTest.kt:569` |
+| R10-2's `!glucoseMissing` (`CalmWizardHost.kt:304`) | `CalmWizardWiredRenderTest` "776 dp German dark font 1,0" and "… 1,3" (old glucose: "Rechner wartet" shown) | `CalmWizardWiredRenderTest.kt:435` |
+
+`CalmSheetLiveTest`'s R10-1 test covers (b) only. Part (a) is covered by the render test, which drives the real Calm
+home, `InsulinFlow` and `AdjustPanel`. That is enough, because the render test runs in the module's normal unit test
+task.
+
+### The repair commit adds no dosing risk
+
+- **Giving only through today's confirm, hold and command path.** There is no new path. `review()` makes the same
+  calls as before and only sets the page afterwards. The confirm, the 0,8 s lockout, the hold, `HoldEndCheck`, the
+  consume-once commit and `CommandQueue` are unchanged. `ConfirmScreens.kt` changes only the font size of the amount
+  (`cappedSp(56)`), not its value.
+- **No stale value, and no value for other grams, reaches the confirm.** Every change here makes the checks stricter.
+  R10-5: the sheet counts a result as current only when the state's later carbs, delay and duration are what the
+  grams and type on screen give (`SheetBLive.withOwnECarbs`, the stock formula of
+  `WizardDialogViewModel.kt:532`–`537`). A start word now carries its quick nominal, and a word that went away
+  between frame and tap does nothing; before, it became an own amount at that value. The R2 checks at the tap and
+  the role locks are unchanged.
+- **A low is a warning, never a lock.** No new gate depends on a low. `calcRowGate` reads 1613's primary, which has
+  no low state (`InsulinFlowModel.primary`). Mehr's calculator rows are left out only for a fingerstick step or when
+  there is nothing to give. Mehr's red low line is text. The dock is hidden only on Anpassen, where "Fertig" leads
+  back to it. Frame 19 shows the low's insulin row going to today's S6 with its red warning.
+- **Dosing paths.** No file under `kusi/whatif/dosing-paths.txt` differs from `origin/feature/kusi/4.0.0`
+  (`1ca3a3444a`). The fix commit changes nothing outside `kusi/calmhome`, `docs/` and `README.md`.
+- **Dosing math, limits, loop inputs, timing.** None of them changed. `checkDosingEquivalence --rerun` passes: the
+  same dosing code as `2d30cc1ece`, `02d8383`, `0306a1cbd4`, `524aae4c08`, `72d272955f`, `fe82967bf6`, `7cd8115633`,
+  `4e17ce2e27` and `a54cef5e08` (for the first three only comment lines differ, as in R10).
+- **The rest is display.** The strip's last bolus has two decimals. The S1-F, S4 and S5 field digits use `cappedSp`.
+  So rechnet AAPS names the grams counted now and the later ones. The TalkBack label and the sheet's top changed. The
+  test doubles now count `carbsNow` and drop a reading older than 9 minutes, as the stock view model does.
+
+### Tests run by the reviewer (fresh, `--rerun`, CI's init script)
+
+| Task | Result |
+|---|---|
+| `:kusi:whatif:checkDosingEquivalence` | passes (above) |
+| `git diff origin/feature/kusi/4.0.0 -- <dosing paths>` | empty |
+| `:kusi:calmhome:testDebugUnitTest` | 1013 tests, 0 failures, 1 skipped (the README hero, as before). Of these: `CalmSheetLiveTest` 31, `CalmWizardWiredRenderTest` 10, `CappedSpTest` 3, `InsulinFlowControllerTest` 45, `InsulinFlowUiTest` 33, `InsulinFlowRenderTest` 5, `SheetBRulesTest` 23, `CalmWizardGestureTest` 15, `CalmActionsTest` 17, `CalmWizardRenderTest` 15 |
+| The mutation runs | as in the table above; each restored, nothing committed |
+
+Not re-run: `:ui`, `:app`, `:kusi:widgets` and `:wear`. The fix commit touches none of them, and H9 has not changed
+since R10.
+
+### A note (information, optional hardening; not a finding for 1614)
+
+The sheet's actions check `sheetOpen` at the tap. That means "not busy", so the check is open again while the confirm
+shows. The sheet is not on screen then. But a tap that lands in the one frame between the switch to the confirm and
+the sheet leaving the screen could still reach a start word, ± or a tab. It cannot reach Anpassen, whose handlers were
+drawn off, or the bar, which has no drag gesture while AAPS checks. Such a tap could change the calculator's grams
+behind the confirm. It cannot change what is given: the confirm's amount and lines are the master's for the id it
+holds, and the hold commits that id. 1613's keypad has the same one-frame window. This was not tested on a device. An
+optional change later: let `sheetOpen` also require the entry screen.
+
+### For the owner
+
+- **G2 and the go are the owner's.** Install at a quiet moment, phone and watch as one pair from `f7d35bc3c6`. Run
+  `make verify VERSION_CODE=1614` first: it must show code 1614 and certificate `6ff302f5…cd4b166b` for both. Afterwards
+  check the loop runs and IOB. The first real use should be a small dose, watched in the AAPS log. G2 item 6 checks
+  this fix on the phone.
+- **Still open from §23.26:** the defaults are built. Items 2 (in a low, the calculator's insulin behind Mehr) and 3
+  ("Nur KH eintragen" without grams) are the dosing-relevant ones. Both follow the low rule.
+- **The note above:** whether to take the hardening in a later build.

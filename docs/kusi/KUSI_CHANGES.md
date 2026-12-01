@@ -47,8 +47,8 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Objectives | Switched off in this build | ⚠️ | 4.x |
 | Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses; What-If AutoISF, a desktop replay tool | | 4.x |
 
-What each build brought: [Builds](#builds). The latest is build 1613; build 1614 is a candidate (not built, not
-installed).
+What each build brought: [Builds](#builds). The latest is build 1613; build 1614 is a candidate (built as a
+signed pair, not installed).
 
 ---
 
@@ -361,9 +361,9 @@ Step 2, the sheet (inside `:kusi:calmhome`, no core touch):
   dosing review R9-3); while the quick amounts are off one cell in their place says why (the line under the
   "more below" chevron is gone, the row keeps its height); above max bolus the pen screen's amber card carries the ⌫;
   a quick amount's confirm says "The calculator says no insulin now." when the calculator answers 0 U.
-- **The calm sheet** (build 1614 candidate, **in flight**: not built, not installed; dosing review
-  [R10](reviews/DOSING_REVIEW_R10_calm_wizard.md): fix first, no veto, fixed in the review-fix commit, a short
-  re-check of R10-1 open): the sheet's first screen becomes one
+- **The calm sheet** (build 1614 candidate, **in flight**: built as a signed pair, not installed; dosing review
+  [R10](reviews/DOSING_REVIEW_R10_calm_wizard.md): fix first, no veto, fixed in the review-fix commit, the
+  re-check of R10-1 says ship): the sheet's first screen becomes one
   calm sheet with two tabs, **Kohlenhydrate | Insulin**: one number, its reasons, a value bar, "⌃ Mehr" and one button
   "… IE prüfen", which goes to the same confirm and hold. A tap on Insulin opens Kohlenhydrate, holding Insulin opens
   Insulin. Settings → Calm home → **Insulin: first screen** switches back to build 1613's keypad. See
@@ -824,12 +824,15 @@ with one versionCode. The sections above describe what this branch has now.
 
 ### Build 1614 (candidate)
 
-**In flight:** on the branch `kusi/4.0.0-r19`, on top of 1613. Not built, not installed. Dosing review R10 of the wired
+**In flight:** on the branch `kusi/4.0.0-r19`, on top of 1613. Built as a signed phone and watch pair at versionCode
+1614 (from `f7d35bc3c6`), not installed. Dosing review R10 of the wired
 code ([`DOSING_REVIEW_R10_calm_wizard.md`](reviews/DOSING_REVIEW_R10_calm_wizard.md)) gave **fix first, no veto**; its
 findings and those of the UX and code reviews are fixed in the commit "Calm wizard B wiring: review fixes"
 ([spec §24.9](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#249-review-fixes-2-dec-commit-calm-wizard-b-wiring-review-fixes)).
-Before it goes onto the phone it needs the reviewer's short re-check of R10-1, the phone check G2 and the owner's go;
-phone and watch then go on as a matched pair (the watch code is unchanged).
+The reviewer's re-check of R10-1 at that commit says **ship**
+([re-check](reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6)). Before it goes onto the
+phone it needs the phone check G2 and the owner's go; phone and watch then go on as a matched pair (the watch code is
+unchanged).
 
 - **The calm sheet is the insulin sheet's first screen** (owner, 1 Dec 2026: variant B "Ein Blatt", "way calmer"):
   two tabs, Kohlenhydrate | Insulin; on Kohlenhydrate the grams (start words 15/30/45 g, a value bar, ± steps, Genau

@@ -6,7 +6,7 @@ pair build, no veto) and the build panel (simulated personas (AI), not real peop
 watch installed as a matched pair. Every screen below is a render of the real Compose code with synthetic data (profile "Generic ABC"), made
 by `InsulinFlowUiTest`, not a mock-up.
 
-**Next, build 1614 candidate (not built, not installed):** the first screen becomes the calm sheet, Kohlenhydrate |
+**Next, build 1614 candidate (built as a signed pair, not installed):** the first screen becomes the calm sheet, Kohlenhydrate |
 Insulin, with the same confirm and hold; the keypad on this page stays one setting away ("Insulin: first screen" =
 "Keypad (build 1613)"). See [the calm wizard spec §24](../../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate).
 
