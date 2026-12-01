@@ -67,7 +67,7 @@ object WizardReasons {
     }
 
     data class Line(
-        /** the scaled group in the fixed order Essen, Glukose, then Trend / KH aktiv (both non-zero: "weitere") */
+        /** the scaled group in the fixed order Essen, Glukose, then Trend / KH aktiv (both non-zero: one term, "Trend und KH aktiv", §23.29 N5) */
         val scaled: List<Shown>,
         /** the percentage when it is not 100 */
         val percent: Int?,
@@ -268,11 +268,17 @@ object WizardReasons {
         if (abs(line.detailsRounding(s)) >= DROP_BELOW && line.raw >= 0.0) add(DetailRow(Term.ROUNDING, line.detailsRounding(s)))
     }
 
-    /** Details' rounding over its own rows (Trend and KH aktiv apart) */
+    /**
+     * Details' rounding over its own rows (Trend and KH aktiv apart). With a percentage it is taken against the subtotal
+     * as Details shows it (two decimals), so the rows on screen sum to the result by reading (§23.29 N2).
+     */
     fun Line.detailsRounding(s: WizardDialogUiState): Double {
         val rows = listOf(s.insulinFromCarbs, s.insulinFromBG, s.insulinFromTrend, s.insulinFromCOB).filter { abs(it) >= DROP_BELOW }.sumOf { round2(it) }
-        val scaledPart = if (percent != null) rows * percent / 100.0 else rows
+        val scaledPart = if (percent != null) detailsSubtotal(rows, percent) else rows
         val sum = scaledPart + (correction?.shown ?: 0.0) + (activeShown?.shown ?: 0.0)
         return if (raw < 0.0) 0.0 else total - sum
     }
+
+    /** Details' "Zwischensumme × p %": the scaled rows × p / 100, shown and summed with two decimals */
+    fun detailsSubtotal(scaledRows: Double, percent: Int): Double = round2(scaledRows * percent / 100.0)
 }

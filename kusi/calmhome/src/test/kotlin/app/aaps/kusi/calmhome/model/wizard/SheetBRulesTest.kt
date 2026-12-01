@@ -79,11 +79,15 @@ class SheetBRulesTest {
     fun `a state that needs more room goes full height, 8 dp under the capsule`() {
         val b = SheetBGeometry.bands(1f)
         val calm = SheetBGeometry.place(776f, 251f, 51f, b, needed = 0f)
+        assertThat(calm.kind).isEqualTo(SheetBGeometry.Kind.CALM)
+        assertThat(calm.coversHero).isFalse()
         val full = SheetBGeometry.place(776f, 251f, 51f, b, needed = 776f - 264f + 40f)
-        assertThat(full).isEqualTo(SheetBGeometry.Placement(59f, true))
+        assertThat(full).isEqualTo(SheetBGeometry.Placement(59f, SheetBGeometry.Kind.FULL))
+        assertThat(full.coversHero).isTrue()
         assertThat(SheetBGeometry.place(776f, 275f, 75f, SheetBGeometry.bands(1.3f), needed = 9999f).top).isEqualTo(83f)
-        // every user page is full height
-        SheetBPage.entries.filter { it != SheetBPage.MAIN }.forEach { assertThat(SheetBGeometry.place(776f, 251f, 51f, b, 0f, it).full).isTrue() }
+        // Mehr and Details (scrolling lists) are full height; Genau sits like the main page, by its need
+        listOf(SheetBPage.MEHR, SheetBPage.DETAILS).forEach { assertThat(SheetBGeometry.place(776f, 251f, 51f, b, 0f, it).full).isTrue() }
+        assertThat(SheetBGeometry.place(776f, 251f, 51f, b, 0f, SheetBPage.EXACT).kind).isEqualTo(SheetBGeometry.Kind.CALM)
         // grow only: a smaller wish does not shrink it; leaving a page is the one way back
         assertThat(SheetBGeometry.next(full, calm, leavingPage = false)).isEqualTo(full)
         assertThat(SheetBGeometry.next(calm, full, leavingPage = false)).isEqualTo(full)
@@ -92,6 +96,39 @@ class SheetBRulesTest {
         assertThat(SheetBGeometry.cueFits(85f, 119f)).isTrue()
         assertThat(SheetBGeometry.cueFits(85f, 29f)).isFalse()
         assertThat(SheetBGeometry.cueFits(0f, 29f)).isTrue()
+    }
+
+    @Test
+    fun `content height, the top in the home's empty band, never in the hero, never above the capsule`() {
+        val b = SheetBGeometry.bands(1.3f)
+        // the Genau keypad at 776/1,3 needs 600 dp: the top lands at 176, under the capsule, above the hero (top 180)
+        val genau = SheetBGeometry.place(776f, 275f, 75f, b, needed = 600f, page = SheetBPage.EXACT, heroTop = 180f)
+        assertThat(genau).isEqualTo(SheetBGeometry.Placement(176f, SheetBGeometry.Kind.CONTENT))
+        assertThat(genau.coversHero).isTrue()
+        // a need that would put the top inside the hero takes the hero's top (the hero covered whole, never sliced)
+        assertThat(SheetBGeometry.place(776f, 275f, 75f, b, needed = 520f, heroTop = 180.5f).top).isEqualTo(180f)
+        // a need above the band is full height, 8 dp under the capsule
+        assertThat(SheetBGeometry.place(776f, 275f, 75f, b, needed = 700f, heroTop = 180f)).isEqualTo(SheetBGeometry.Placement(83f, SheetBGeometry.Kind.FULL))
+        // no measured hero: full height, as before
+        assertThat(SheetBGeometry.place(776f, 275f, 75f, b, needed = 600f).kind).isEqualTo(SheetBGeometry.Kind.FULL)
+        // a content sheet grows to full height, a calm one to content height, never back while open
+        val content = SheetBGeometry.Placement(176f, SheetBGeometry.Kind.CONTENT)
+        val full = SheetBGeometry.Placement(83f, SheetBGeometry.Kind.FULL)
+        assertThat(SheetBGeometry.next(content, full, leavingPage = false)).isEqualTo(full)
+        assertThat(SheetBGeometry.next(full, content, leavingPage = false)).isEqualTo(full)
+    }
+
+    @Test
+    fun `the need is the chrome, the header, the lower stack and the larger of both tabs' cue stacks`() {
+        // no cue: the air is at least AIR_MIN
+        assertThat(SheetBGeometry.need(56f, 300f, emptyList())).isEqualTo(SheetBGeometry.CHROME + 56f + 300f + SheetBGeometry.AIR_MIN)
+        // the carbs tab's 140 dp red card and the insulin tab's 110 dp one: both tabs need 140, so a tab switch keeps the height
+        val carbsTab = SheetBGeometry.need(56f, 300f, listOf(140f, 110f))
+        val insulinTab = SheetBGeometry.need(56f, 300f, listOf(110f, 140f))
+        assertThat(carbsTab).isEqualTo(insulinTab)
+        assertThat(carbsTab).isEqualTo(SheetBGeometry.CHROME + 56f + 300f + 140f)
+        // the navigation bar is chrome
+        assertThat(SheetBGeometry.need(56f, 300f, emptyList(), chrome = 20f + 24f) - SheetBGeometry.need(56f, 300f, emptyList())).isEqualTo(24f)
     }
 
     /**
@@ -134,12 +171,13 @@ class SheetBRulesTest {
         assertThat(QuickWords.insulin(off, insulin)).isEmpty()
         assertThat(QuickWords.insulinOff(off)).isEqualTo(QuickAmountRules.Off.FallingFast)
         assertThat(SheetBHelper.of(insulin, 0, off, SheetBPage.MAIN)).isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast))
-        // the words show only with the finger up, at 0 or at a word's value
+        // the words show whenever the finger is up (§23.29 F2), the grip only while it is on
         val w = QuickWords.carbs(carbs)
-        assertThat(QuickWords.visible(w, 0, touching = false)).isTrue()
-        assertThat(QuickWords.visible(w, 45, touching = false)).isTrue()
-        assertThat(QuickWords.visible(w, 42, touching = false)).isFalse()
-        assertThat(QuickWords.visible(w, 45, touching = true)).isFalse()
+        assertThat(QuickWords.visible(w, touching = false)).isTrue()
+        assertThat(QuickWords.visible(w, touching = true)).isFalse()
+        assertThat(QuickWords.visible(emptyList(), touching = false)).isFalse()
+        // the carbs words sit at their values: 15 g at 15/48 of the track, where the 15 g fill ends
+        assertThat(w.map { QuickWords.share(it, carbs) }).containsExactly(15f / 48, 30f / 48, 45f / 48).inOrder()
         assertThat(QuickWords.chosen(w, 45)?.index).isEqualTo(45)
         assertThat(QuickWords.chosen(w, 0)).isNull()
     }
@@ -148,7 +186,7 @@ class SheetBRulesTest {
 
     @Test
     fun `the IE slot never shows a number for other grams, a moving value or an older glucose`() {
-        fun slot(grams: Int, touching: Boolean = false, settled: Boolean = true, resultCarbs: Int? = grams, insulin: Double = 4.0, missing: Boolean = false, without: Boolean = false, at: Long? = null, shown: Long? = null) =
+        fun slot(grams: Int, touching: Boolean = false, settled: Boolean = true, resultCarbs: Int? = grams, insulin: Double = 4.0, missing: Boolean = false, without: Boolean = false, at: Long? = 61_000L, shown: Long? = 61_000L) =
             IeSlot.of(grams, touching, settled, resultCarbs, insulin, missing, without, at, shown)
         assertThat(slot(45)).isEqualTo(IeSlot.Number(4.0))
         // the finger is on, or the value has not settled: "…"
@@ -160,6 +198,11 @@ class SheetBRulesTest {
         // a new glucose arrived while open: the result for the old one is pending
         assertThat(slot(45, at = 1_000L, shown = 61_000L)).isEqualTo(IeSlot.Pending)
         assertThat(slot(45, at = 61_000L, shown = 61_000L)).isEqualTo(IeSlot.Number(4.0))
+        // §23.29 W2: a result whose reading is unknown is never shown as current (the host must pass it)
+        assertThat(slot(45, at = null)).isEqualTo(IeSlot.Pending)
+        assertThat(slot(45, at = null, shown = null)).isEqualTo(IeSlot.Pending)
+        // without glucose the reading does not matter
+        assertThat(slot(45, at = null, without = true)).isEqualTo(IeSlot.Number(4.0))
         // old or missing glucose: words, never a number
         assertThat(slot(45, missing = true)).isEqualTo(IeSlot.NeedGlucose)
         assertThat(slot(45, missing = true, without = true)).isEqualTo(IeSlot.Number(4.0))
@@ -206,6 +249,42 @@ class SheetBRulesTest {
         }
     }
 
+    @Test
+    fun `Rechner jetzt is the 0-g answer for the newest reading, else pending, never the carbs tab's amount`() {
+        fun now(initialized: Boolean = true, hasResult: Boolean = true, carbs: Int? = 0, insulin: Double = 1.25, missing: Boolean = false, without: Boolean = false, at: Long? = 61_000L, shown: Long? = 61_000L) =
+            QuietText.calcNow(initialized, hasResult, carbs, insulin, missing, without, at, shown)
+        assertThat(now()).isEqualTo(QuietText.CalcNow.Amount(1.25))
+        assertThat(now(insulin = 0.0)).isEqualTo(QuietText.CalcNow.NoInsulin)
+        // right after the tab switch the result is still for the carbs tab's 45 g: pending, not "4,00 IE"
+        assertThat(now(carbs = 45, insulin = 4.0)).isEqualTo(QuietText.CalcNow.Pending)
+        assertThat(now(hasResult = false)).isEqualTo(QuietText.CalcNow.Pending)
+        assertThat(now(initialized = false)).isEqualTo(QuietText.CalcNow.Pending)
+        // a new reading arrived: pending
+        assertThat(now(at = 1_000L)).isEqualTo(QuietText.CalcNow.Pending)
+        assertThat(now(at = null)).isEqualTo(QuietText.CalcNow.Pending)
+        // old glucose: words
+        assertThat(now(missing = true)).isEqualTo(QuietText.CalcNow.NeedGlucose)
+        assertThat(now(missing = true, without = true, at = null)).isEqualTo(QuietText.CalcNow.Amount(1.25))
+    }
+
+    @Test
+    fun `the facts are packed in whole lines, no line ends or starts with a dot`() {
+        val parts = listOf("3,8 ↘", "1,25 IE aktiv", "Letzter Bolus 1,00 IE vor 42 Min.")
+        fun join(p: List<String>) = p.joinToString(" · ")
+        // everything fits: one line
+        assertThat(QuietText.packLines(parts, ::join) { it.length <= 80 }).containsExactly("3,8 ↘ · 1,25 IE aktiv · Letzter Bolus 1,00 IE vor 42 Min.")
+        // a narrow line: as many whole facts as fit, the dot only between them
+        val narrow = QuietText.packLines(parts, ::join) { it.length <= 24 }
+        assertThat(narrow).containsExactly("3,8 ↘ · 1,25 IE aktiv", "Letzter Bolus 1,00 IE vor 42 Min.").inOrder()
+        narrow.forEach {
+            assertThat(it.trim().endsWith("·")).isFalse()
+            assertThat(it.trim().startsWith("·")).isFalse()
+        }
+        // a fact longer than the line still gets its own line, whole
+        assertThat(QuietText.packLines(parts, ::join) { it.length <= 10 }).hasSize(3)
+        assertThat(QuietText.packLines(emptyList<String>(), ::join) { true }).isEmpty()
+    }
+
     // ---- the helper: walls come with words (§23.11)
 
     @Test
@@ -214,12 +293,34 @@ class SheetBRulesTest {
         assertThat(SheetBHelper.of(carbs, 48, offered, SheetBPage.MAIN)).isEqualTo(SheetBHelper.Wall(WizardMode.CARBS))
         assertThat(SheetBHelper.of(insulin, 120, off, SheetBPage.MAIN)).isEqualTo(SheetBHelper.Wall(WizardMode.INSULIN))
         assertThat(SheetBHelper.of(insulin, 120, offered, SheetBPage.EXACT)).isEqualTo(SheetBHelper.Wall(WizardMode.INSULIN))
-        assertThat(SheetBHelper.of(insulin, 100, off, SheetBPage.MAIN)).isEqualTo(SheetBHelper.NearMax)
+        assertThat(SheetBHelper.of(insulin, 100, off, SheetBPage.MAIN)).isEqualTo(SheetBHelper.NearMax(6.0))
         assertThat(SheetBHelper.of(carbs, 42, offered, SheetBPage.EXACT)).isEqualTo(SheetBHelper.Range(WizardMode.CARBS))
         assertThat(SheetBHelper.of(insulin, 20, off, SheetBPage.MAIN)).isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast))
         // the calm state: nothing
         assertThat(SheetBHelper.of(carbs, 45, offered, SheetBPage.MAIN)).isNull()
         assertThat(SheetBHelper.of(insulin, 20, offered, SheetBPage.MAIN)).isNull()
+        // §23.29 F7: the insulin tab's cue says "Glukose fällt schnell": the helper only says quick is off
+        assertThat(SheetBHelper.of(insulin, 20, off, SheetBPage.MAIN, fallingCue = true)).isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast, short = true))
+    }
+
+    @Test
+    fun `the carbs tab's answer near the max bolus is amber, not only its digits (5,25 vs 0,45 IE)`() {
+        // B09: 5,25 IE of a 6,00 IE max bolus (88 %)
+        assertThat(SheetBHelper.of(carbs, 45, offered, SheetBPage.MAIN, carbsAnswer = 5.25, maxBolus = 6.0)).isEqualTo(SheetBHelper.NearMax(6.0))
+        assertThat(SheetBHelper.of(carbs, 45, offered, SheetBPage.MAIN, carbsAnswer = 4.8, maxBolus = 6.0)).isEqualTo(SheetBHelper.NearMax(6.0))
+        assertThat(SheetBHelper.of(carbs, 45, offered, SheetBPage.MAIN, carbsAnswer = 4.75, maxBolus = 6.0)).isNull()
+        assertThat(SheetBHelper.of(carbs, 15, offered, SheetBPage.MAIN, carbsAnswer = 0.45, maxBolus = 6.0)).isNull()
+        // the grams' wall still wins
+        assertThat(SheetBHelper.of(carbs, 48, offered, SheetBPage.MAIN, carbsAnswer = 5.25, maxBolus = 6.0)).isEqualTo(SheetBHelper.Wall(WizardMode.CARBS))
+    }
+
+    @Test
+    fun `the insulin tab's falling-fast cue, not in a low`() {
+        assertThat(SheetBCues.insulinFallingFast(-20.0, low = false)).isTrue()
+        assertThat(SheetBCues.insulinFallingFast(-5.0, low = false)).isFalse()
+        assertThat(SheetBCues.insulinFallingFast(null, low = false)).isFalse()
+        // in a low the red card speaks
+        assertThat(SheetBCues.insulinFallingFast(-20.0, low = true)).isFalse()
     }
 
     @Test
@@ -281,9 +382,13 @@ class SheetBRulesTest {
         val carbsOnly = SheetBDock.Dock(SheetBDock.Label.LowCarbsOnly(45), SheetBDock.Style.NEUTRAL, WizardHandOff.CarbsOnly(45))
         lock.update(review, userCaused = false, now = 0L)
         assertThat(lock.accepts(0L)).isTrue()
-        // a new amount on the same kind of button is not a new role
+        // §23.29 W2: a new reading changes the amount under the thumb (2,80 → 2,55 IE): locked too
         lock.update(review.copy(label = SheetBDock.Label.Review(2.55)), userCaused = false, now = 100L)
-        assertThat(lock.accepts(100L)).isTrue()
+        assertThat(lock.accepts(100L)).isFalse()
+        assertThat(lock.accepts(100L + SheetBDock.ROLE_LOCK_MS)).isTrue()
+        // the same amount again is no change
+        lock.update(review.copy(label = SheetBDock.Label.Review(2.55)), userCaused = false, now = 950L)
+        assertThat(lock.accepts(950L)).isTrue()
         // the low arrives: the button changes role under the thumb
         lock.update(carbsOnly, userCaused = false, now = 1_000L)
         assertThat(lock.accepts(1_000L)).isFalse()
@@ -320,6 +425,27 @@ class SheetBRulesTest {
         assertThat(states[6]).contains(SheetBMehr.Row.Correction(1.25))
         // the adjust row only on the carbs tab
         assertThat(states[5]).doesNotContain(SheetBMehr.Row.Adjust)
+    }
+
+    @Test
+    fun `Mehr offers a correction only as the 0-g answer on screen, never a stale amount`() {
+        // 45 g → 0 g: the slot is pending while the result is still the 45-g one: no "Korrektur 4,00 IE prüfen"
+        assertThat(SheetBMehr.correction0g(WizardMode.CARBS, IeSlot.Pending, null)).isEqualTo(0.0)
+        assertThat(SheetBMehr.correction0g(WizardMode.CARBS, IeSlot.Number(4.0), null)).isEqualTo(0.0)
+        assertThat(SheetBMehr.correction0g(WizardMode.CARBS, IeSlot.Correction(1.25), null)).isEqualTo(1.25)
+        // the insulin tab: only a current "Rechner jetzt"
+        assertThat(SheetBMehr.correction0g(WizardMode.INSULIN, null, QuietText.CalcNow.Pending)).isEqualTo(0.0)
+        assertThat(SheetBMehr.correction0g(WizardMode.INSULIN, null, QuietText.CalcNow.Amount(1.25))).isEqualTo(1.25)
+        val pendingRows = SheetBMehr.rows(
+            WizardMode.CARBS, 0, IeSlot.Pending, false, false,
+            hasResult = SheetBMehr.hasResult(WizardMode.CARBS, IeSlot.Pending, null), correction0g = SheetBMehr.correction0g(WizardMode.CARBS, IeSlot.Pending, null)
+        )
+        assertThat(pendingRows.filterIsInstance<SheetBMehr.Row.Correction>()).isEmpty()
+        assertThat(pendingRows).doesNotContain(SheetBMehr.Row.How)
+        // "So rechnet AAPS" only for a result on screen
+        assertThat(SheetBMehr.hasResult(WizardMode.INSULIN, null, QuietText.CalcNow.Pending)).isFalse()
+        assertThat(SheetBMehr.hasResult(WizardMode.INSULIN, null, QuietText.CalcNow.NoInsulin)).isTrue()
+        assertThat(SheetBMehr.hasResult(WizardMode.CARBS, IeSlot.NoneNeeded, null)).isTrue()
     }
 
     @Test

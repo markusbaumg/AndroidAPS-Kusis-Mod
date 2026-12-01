@@ -718,7 +718,11 @@ internal enum class FlowLowBody { SHEET, SHEET_NO_GLUCOSE, FIXED, COUNTED, BEFOR
  * fresh or the last reading) or the fingerstick's, then what to do and whether the amount counts the low
  */
 @Composable
-internal fun FlowLowWarning(state: CalmHomeState, fingerstickMgdl: Double?, body: FlowLowBody, beforeMgdl: Double? = null) {
+internal fun FlowLowWarning(
+    state: CalmHomeState, fingerstickMgdl: Double?, body: FlowLowBody, beforeMgdl: Double? = null,
+    // KUSI calm wizard B (render-only, CALM_WIZARD_SPEC.md §23.29 F8), additive: a last line that names what a tap on the card does; null = today's card
+    action: String? = null, onAction: (() -> Unit)? = null
+) {
     val source = app.aaps.kusi.calmhome.model.insulin.FlowLowWarning.source(state.hero.range, fingerstickMgdl) ?: return
     val f = LocalCalmFormat.current
     val title = when (source) {
@@ -749,7 +753,8 @@ internal fun FlowLowWarning(state: CalmHomeState, fingerstickMgdl: Double?, body
             FlowLowBody.FIXED            -> stringResource(R.string.kusi_ins_low_fixed_body)
             FlowLowBody.COUNTED          -> stringResource(R.string.kusi_ins_low_counted_body)
             FlowLowBody.BEFORE           -> f.keepUnits(stringResource(R.string.kusi_ins_low_before_body, beforeMgdl?.let { f.glucose(it, state.flow.mmol) } ?: "–"))
-        }
+        },
+        action = action, onAction = onAction
     )
 }
 

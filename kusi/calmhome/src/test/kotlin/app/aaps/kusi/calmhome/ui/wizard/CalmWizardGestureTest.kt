@@ -6,16 +6,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.aaps.kusi.calmhome.model.CalmStateMapper
 import app.aaps.kusi.calmhome.model.wizard.SheetBEntry
@@ -27,6 +32,7 @@ import app.aaps.kusi.calmhome.ui.AppTextTheme
 import app.aaps.kusi.calmhome.ui.CalmFixtures
 import app.aaps.kusi.calmhome.ui.CalmPalette
 import app.aaps.kusi.calmhome.ui.LocalCalmColors
+import app.aaps.kusi.calmhome.ui.insulin.FlowTags
 import app.aaps.kusi.calmhome.ui.sheets.InWindowSheetDefaults
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -143,14 +149,15 @@ class CalmWizardGestureTest {
     private var bView by mutableStateOf(SheetBHost.open(SheetBEntry.TAP))
 
     /** B on a live bar, with the prototype's host ([SheetBHost]): what the user does changes the view; nothing doses */
-    private fun showB(bar: ValueBar?, view: CalmWizardView) {
+    private fun showB(bar: ValueBar?, view: CalmWizardView, story: CalmWizardFixtures.Story = CalmWizardFixtures.calm, font: Float = 1f) {
         val now = CalmFixtures.at(14, 32)
-        val s = CalmWizardFixtures.calm
+        val s = story
         val state = CalmStateMapper.map(CalmWizardFixtures.input(s, now))
         bView = view
         compose.setContent {
             AppTextTheme {
-                CompositionLocalProvider(LocalCalmColors provides CalmPalette.Dark) {
+                val d = LocalDensity.current
+                CompositionLocalProvider(LocalCalmColors provides CalmPalette.Dark, LocalDensity provides Density(d.density, font)) {
                     val v = bView
                     CalmWizardSheet(
                         state = state, wiz = CalmWizardFixtures.wizardB(compose.activity, s, if (v.mode == WizardMode.CARBS) (bar?.index ?: v.index) else 0, now),
@@ -230,13 +237,69 @@ class CalmWizardGestureTest {
     fun `B, a tap elsewhere does nothing, no tap-to-jump`() {
         val bar = ValueBar(WizardScale.carbs(48), 30)
         showB(bar, bCarbs(30))
+        // the gauge line on top of the track (the words sit under it, at their values, §23.29 F2) and the gap between two words
+        compose.onNodeWithTag(WizardTags.BAR, useUnmergedTree = true).performTouchInput { click(topCenter + Offset(0f, 6.dp.toPx())) }
+        compose.onNodeWithTag(WizardTags.BAR, useUnmergedTree = true).performTouchInput { click(topRight + Offset(-8.dp.toPx(), 6.dp.toPx())) }
         compose.onNodeWithTag(WizardTags.BAR, useUnmergedTree = true).performTouchInput { click(bottomCenter - Offset(0f, 4.dp.toPx())) }
-        compose.onNodeWithTag(WizardTags.BAR, useUnmergedTree = true).performTouchInput { click(bottomRight - Offset(8.dp.toPx(), 4.dp.toPx())) }
         compose.onNodeWithTag(WizardTags.QUIET, useUnmergedTree = true).performTouchInput { click(center) }
         compose.onNodeWithTag(WizardTags.EL_NUMBER, useUnmergedTree = true).performTouchInput { click(center) }
         compose.waitForIdle()
         assertThat(bar.index).isEqualTo(30)
         assertThat(actions).isEmpty()
+    }
+
+    private fun sheetTop(): Float = compose.onNodeWithTag(FlowTags.SHEET, useUnmergedTree = true).fetchSemanticsNode().positionInWindow.y / compose.density.density
+
+    /**
+     * §23.29 F3 (both reviews): the placement belongs to the open sheet. In a low at 776/1,3 the red card does not fit
+     * the calm air: the sheet grows once, and then a tab switch, a start word and the way back keep its top (the old
+     * build put the carbs tab at full height and the insulin tab at the calm top, and reset the height on every view).
+     */
+    @Test
+    fun `B, in a low at font 1,3 the sheet's top never moves on a tab switch or a start word`() {
+        // Calm home's measures at 776/1,3 (the render set B2_776_de_dark_f130)
+        val view = SheetBHost.open(SheetBEntry.TAP).copy(heroBottom = 275f, capsuleBottom = 75f, heroTop = 113f, session = 1)
+        showB(null, view, story = CalmWizardFixtures.low, font = 1.3f)
+        val top = sheetTop()
+        // it did grow: the low card does not fit the calm air at 1,3
+        assertThat(top).isLessThan(288f)
+        // and it never cuts the hero: at or above the hero's top
+        assertThat(top).isAtMost(113f)
+        compose.onNodeWithTag(WizardTags.TAB_INSULIN, useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertThat(bView.mode).isEqualTo(WizardMode.INSULIN)
+        assertThat(sheetTop()).isEqualTo(top)
+        compose.onNodeWithTag(WizardTags.TAB_CARBS, useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertThat(sheetTop()).isEqualTo(top)
+        compose.onNodeWithTag(WizardTags.WORD_PREFIX + "15_g", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertThat(bView.index).isEqualTo(15)
+        assertThat(sheetTop()).isEqualTo(top)
+        compose.onNodeWithTag(WizardTags.PLUS, useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertThat(sheetTop()).isEqualTo(top)
+        // Mehr is full height; back on the main page the sheet is where it was
+        compose.onNodeWithTag(WizardTags.EL_MORE, useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertThat(sheetTop()).isEqualTo(83f)
+        compose.onNodeWithTag(WizardTags.EL_MORE, useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertThat(sheetTop()).isEqualTo(top)
+        // nothing was handed on
+        assertThat(actions.map { SheetBHost.handOff(it) }.distinct()).containsExactly(WizardHandOff.Nothing)
+    }
+
+    @Test
+    fun `B, in a low the insulin tab's red card leads to carbs and gives nothing`() {
+        showB(null, SheetBHost.open(SheetBEntry.LONG_PRESS).copy(heroBottom = 251f, capsuleBottom = 51f, heroTop = 89f, session = 1), story = CalmWizardFixtures.low)
+        assertThat(bView.mode).isEqualTo(WizardMode.INSULIN)
+        // the measured copy of the carbs tab's card is never drawn nor read: the one card on screen is the insulin tab's
+        compose.onAllNodesWithTag(FlowTags.LOW_WARNING, useUnmergedTree = true).filter(hasClickAction()).onFirst().performClick()
+        compose.waitForIdle()
+        assertThat(actions).containsExactly(WizardAction.Choose(WizardMode.CARBS))
+        assertThat(bView.mode).isEqualTo(WizardMode.CARBS)
+        assertThat(SheetBHost.handOff(actions.single())).isEqualTo(WizardHandOff.Nothing)
     }
 
     @Test

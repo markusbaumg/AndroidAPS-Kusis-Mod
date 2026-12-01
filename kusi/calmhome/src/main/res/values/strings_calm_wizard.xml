@@ -84,7 +84,7 @@
     <string name="kusi_wizb_term_glucose">%1$s glucose</string>
     <string name="kusi_wizb_term_trend">%1$s trend</string>
     <string name="kusi_wizb_term_cob">%1$s active carbs</string>
-    <string name="kusi_wizb_term_more">%1$s more</string>
+    <string name="kusi_wizb_term_more">%1$s trend and active carbs</string>
     <string name="kusi_wizb_term_correction">%1$s correction</string>
     <string name="kusi_wizb_term_active">%1$s active</string>
     <string name="kusi_wizb_term_active_negative">%1$s (active %2$s)</string>
@@ -136,4 +136,14 @@
     <string name="kusi_wizb_d_glucose_below">%1$s below target %2$s · ISF %3$s</string>
     <string name="kusi_wizb_d_active_sub">Bolus %1$s + basal %2$s</string>
     <string name="kusi_wizb_d_carbs_eq">The active insulin covers %1$s g more carbs.</string>
+    <!-- B calm review fixes (CALM_WIZARD_SPEC.md §23.29) -->
+    <string name="kusi_wizb_low_to_carbs">Enter carbs ›</string>
+    <string name="kusi_wizb_falling_fast">Glucose falling fast</string>
+    <string name="kusi_wizb_hint_percent">Calculator at %1$d %%</string>
+    <string name="kusi_wizb_low_calc">Calculator: %1$s</string>
+    <string name="kusi_wizb_gram_spoken">grams</string>
+    <string name="kusi_wizb_unit_spoken">units</string>
+    <string name="kusi_wizb_pending_a11y">AAPS is calculating</string>
+    <string name="kusi_wizb_quick_off_short">Quick amounts off.</string>
+    <string name="kusi_wizb_own_label">Fixed amount, no calculator</string>
 </resources>

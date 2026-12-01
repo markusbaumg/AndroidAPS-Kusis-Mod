@@ -124,9 +124,23 @@ internal data class CalmWizardView(
     val capsuleBottom: Float? = null,
     /** B calm: where Calm home's next block under the hero starts (the curve), in dp; the sheet never leaves a sliver of it */
     val belowHeroTop: Float? = null,
+    /**
+     * B calm: where Calm home's first block under the capsule starts (normally the hero), in dp. A sheet at content height
+     * puts its top in the empty band above it and covers the hero whole (§23.29 F6); null = no band, full height
+     */
+    val heroTop: Float? = null,
+    /**
+     * B calm: one open sheet (a host gives every open a new one and keeps it while the user works). The sheet's height is
+     * kept per session (grow only, §23.5), never per view, so a tab switch, a word or a step never resets it (§23.29 F3)
+     */
+    val session: Int = 0,
     /** B calm: "Ohne Glukose rechnen" was chosen for an old or missing glucose */
     val withoutGlucose: Boolean = false,
-    /** B calm: the time of the glucose the calculator's result used (null = the newest); older than the shown one = pending */
+    /**
+     * B calm: the time of the glucose the calculator's result used; older than the shown one = pending. null = the
+     * reading on screen, in the render prototype only: the wired host must pass the view model's followed reading
+     * (§23.29 W2), since the rules treat an unknown reading as pending
+     */
     val resultGlucoseAt: Long? = null
 )
 

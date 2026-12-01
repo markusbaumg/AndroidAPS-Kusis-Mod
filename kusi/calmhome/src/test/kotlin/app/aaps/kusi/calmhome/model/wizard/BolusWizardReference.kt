@@ -105,7 +105,8 @@ object BolusWizardReference {
         val r = compute(i)
         return base.copy(
             bg = i.bg, carbs = i.carbs, useBg = i.useBg, useIOB = i.includeIob, useCOB = i.useCob, percentage = i.percentage, directCorrection = i.correction,
-            targetBGLow = i.targetLow, targetBGHigh = i.targetHigh, isf = i.isf, ic = i.ic, currentCOB = i.cob, bolusStep = i.bolusStep, maxBolus = i.maxBolus,
+            // the view model leaves the targets at 0 (WizardDialogViewModel.kt:526-527); Details derives the target (§23.29 W1)
+            targetBGLow = 0.0, targetBGHigh = 0.0, isf = i.isf, ic = i.ic, currentCOB = i.cob, bolusStep = i.bolusStep, maxBolus = i.maxBolus,
             insulinFromBG = r.insulinFromBG, insulinFromTrend = r.insulinFromTrend, insulinFromCarbs = r.insulinFromCarbs, insulinFromCOB = r.insulinFromCOB,
             insulinFromBolusIOB = r.insulinFromBolusIOB, insulinFromBasalIOB = r.insulinFromBasalIOB, insulinFromCorrection = r.insulinFromCorrection,
             totalBeforePercentage = r.totalBeforePercentage, totalInsulin = r.total, insulinAfterConstraints = r.insulinAfterConstraints,

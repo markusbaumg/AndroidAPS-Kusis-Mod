@@ -162,6 +162,8 @@ internal object WizardTags {
     const val HELPER = "calm_wiz_helper"
     const val WORD_PREFIX = "calm_wiz_word_"
     const val MEHR_ROW_PREFIX = "calm_wiz_mehr_"
+    const val PRIMARY_TEXT = "calm_wiz_primary_text"
+    const val DETAILS_FACTS = "calm_wiz_details_facts"
 
     /** the semantics key of every drawn box (a fill, a border or a card): the B audit counts them */
     const val SHAPE_PREFIX = "calm_wiz_shape_"

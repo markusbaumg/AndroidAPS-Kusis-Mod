@@ -22,7 +22,7 @@ class WizardReasonsTest {
             WizardReasons.Term.GLUCOSE    -> "$amount Glukose"
             WizardReasons.Term.TREND      -> "$amount Trend"
             WizardReasons.Term.COB        -> "$amount KH aktiv"
-            WizardReasons.Term.MORE       -> "$amount weitere"
+            WizardReasons.Term.MORE       -> "$amount Trend und KH aktiv"
             WizardReasons.Term.CORRECTION -> "$amount Korrektur"
             WizardReasons.Term.ACTIVE     -> "$amount aktiv"
             WizardReasons.Term.ROUNDING   -> amount
@@ -139,7 +139,8 @@ class WizardReasonsTest {
                 assertWithMessage("$what rounding size").that(abs(line.rounding)).isAtMost(s.bolusStep / 2 + 0.005 * terms + 1e-9)
             }
             // (c) the number on screen is AAPS's insulinAfterConstraints
-            val slot = IeSlot.of(c.carbs, touching = false, settled = true, resultCarbs = s.carbs, insulin = s.insulinAfterConstraints, sensorMissing = false, withoutGlucose = false)
+            val slot = IeSlot.of(c.carbs, touching = false, settled = true, resultCarbs = s.carbs, insulin = s.insulinAfterConstraints, sensorMissing = false, withoutGlucose = false,
+                resultGlucoseAt = 61_000L, shownGlucoseAt = 61_000L)
             val shown = when (slot) {
                 is IeSlot.Number     -> slot.insulin
                 is IeSlot.Correction -> slot.insulin
@@ -178,7 +179,7 @@ class WizardReasonsTest {
     @Test
     fun `trend and active carbs merge into one term only when both are there`() {
         val both = BolusWizardReference.state(base, input(7.4, 45, 0.90, 0.35, cob = 30.0, useCob = true).copy(insulinFromTrend = 0.24))
-        assertThat(plain(WizardReasons.text(WizardReasons.of(both, 1.25), de))).contains("+ 3,24 IE weitere")
+        assertThat(plain(WizardReasons.text(WizardReasons.of(both, 1.25), de))).contains("+ 3,24 IE Trend und KH aktiv")
         val cobOnly = BolusWizardReference.state(base, input(7.4, 45, 0.90, 0.35, cob = 30.0, useCob = true))
         assertThat(plain(WizardReasons.text(WizardReasons.of(cobOnly, 1.25), de))).contains("+ 3,00 IE KH aktiv")
         // Details keeps them apart and its rows sum to the result
@@ -197,7 +198,11 @@ class WizardReasonsTest {
             val rows = WizardReasons.details(line, s)
             val scaled = rows.filter { it.term in setOf(WizardReasons.Term.CARBS, WizardReasons.Term.GLUCOSE, WizardReasons.Term.TREND, WizardReasons.Term.COB) }.sumOf { it.value }
             val rest = rows.filter { it.term !in setOf(WizardReasons.Term.CARBS, WizardReasons.Term.GLUCOSE, WizardReasons.Term.TREND, WizardReasons.Term.COB) }.sumOf { it.value }
-            assertWithMessage("case $c").that(scaled * c.p / 100.0 + rest).isWithin(1e-9).of(s.totalInsulin)
+            // with a percentage the rows sum against the subtotal as shown, two decimals (§23.29 N2)
+            val subtotal = line.percent?.let { WizardReasons.detailsSubtotal(scaled, it) } ?: scaled
+            assertWithMessage("case $c").that(subtotal + rest).isWithin(1e-9).of(s.totalInsulin)
+            // every number on the page has two decimals, so the sum can be read
+            rows.forEach { r -> assertWithMessage("case $c ${r.term}").that(r.value * 100).isWithin(1e-6).of(Math.round(r.value * 100).toDouble()) }
         }
     }
 

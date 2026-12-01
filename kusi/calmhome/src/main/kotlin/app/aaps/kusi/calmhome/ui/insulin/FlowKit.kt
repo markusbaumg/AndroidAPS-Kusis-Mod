@@ -457,7 +457,12 @@ internal fun Modifier.dashedBorder(color: Color, radius: Dp, width: Dp = 1.5.dp)
  * soft red fill with the ⚠ (never colour alone), one TalkBack node read once (polite live region).
  */
 @Composable
-internal fun LowWarningCard(title: String, body: String) {
+internal fun LowWarningCard(
+    title: String, body: String,
+    // KUSI calm wizard B (render-only, CALM_WIZARD_SPEC.md §23.29 F8), additive: with [onAction] the whole card is the
+    // target (≥ 48 dp) and [action] its last line; both null = exactly today's card
+    action: String? = null, onAction: (() -> Unit)? = null
+) {
     val c = LocalCalmColors.current
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -467,7 +472,11 @@ internal fun LowWarningCard(title: String, body: String) {
             .clip(shape)
             .background(c.soft(Tone.RED))
             .border(1.5.dp, c.red, shape)
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            .then(if (onAction != null) Modifier.clickable(onClick = onAction) else Modifier)
+            .semantics(mergeDescendants = true) {
+                liveRegion = LiveRegionMode.Polite
+                if (onAction != null) role = Role.Button
+            }
             .testTag(FlowTags.LOW_WARNING)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top
@@ -477,6 +486,7 @@ internal fun LowWarningCard(title: String, body: String) {
         Column {
             Text(title, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp)
             Text(body, color = c.text, fontSize = 14.sp, lineHeight = 18.sp)
+            if (action != null) Text(action, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }

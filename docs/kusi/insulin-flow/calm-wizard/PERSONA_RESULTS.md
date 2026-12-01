@@ -16,6 +16,7 @@ walk-through of the prototype renders, with what that walk-through changed. The 
 3. [Verdict](#3-verdict)
 4. [Render walk-through of the prototype](#4-render-walk-through-of-the-prototype)
 5. [Open for gate G2](#5-open-for-gate-g2)
+6. [B calm (B2): render panel and review fixes](#6-b-calm-b2-render-panel-and-review-fixes)
 
 ## 1. Sources and limits
 
@@ -204,3 +205,37 @@ These are for the real render re-panel (spec §19). The walk-through did not set
 6. Panel 1's remark on C ("a measuring tool") is probably still true of the tape.
 7. The held − / + repeat is in the model and its tests, but the prototype's ends do not draw it yet.
 8. Haptics, a wet finger and the real feel of 12 dp per step can only be judged on the phone, after the owner's go.
+
+## 6. B calm (B2): render panel and review fixes
+
+> **simulated personas (AI), not real people; not a clinical or usability study.** The panel below rated renders. It
+> is not evidence about real users, and it does not show that the design is safe or usable.
+
+After the owner's "Still super busy. I want it way calmer.", B was rebuilt as "B calm" (B2, spec §23). A render panel
+of eight simulated personas (AI) then rated the old B and the B2 renders, from 1 to 10. The roles: P1 an AutoISF
+looper, quasi-FCL (like the owner); P2 an endocrinology nurse; P3 the parent of a T1D teen; P4 low vision, TalkBack,
+font 1,3; P5 walking, one-handed, wet finger; P6 a human-factors engineer; P7 newly diagnosed; P8 70 years old, tremor,
+font 1,3.
+
+| Mean of the eight | Calm | Clarity | Confidence |
+|---|---|---|---|
+| Old B | 2,9 | 4,6 | 5,3 |
+| B2 | 7,9 | 7,0 | 6,9 |
+
+| Set | Calm | Clarity | Confidence |
+|---|---|---|---|
+| Old B, 776/1,0 | 3,0 | 4,8 | 5,4 |
+| Old B, 776/1,3 | 2,5 | 4,3 | 5,0 |
+| B2, 776/1,0 dark | 8,1 | 7,1 | 7,0 |
+| B2, 776/1,3 dark | 7,5 | 6,9 | 6,9 |
+| B2, 745/1,3 dark (jumps, empty space, wraps) | 6,9 | 6,7 | 6,8 |
+| B2, 412/1,0 | 8,4 | 7,3 | 7,0 |
+| B2, light | 8,0 | 7,3 | 7,1 |
+| B2, night | 8,2 | 7,1 | 7,0 |
+
+The panel's findings, and a safety and code review of the same build, were then fixed (spec §23.29): the insulin
+number no longer leads in a low, the start words sit at their values, the sheet keeps its height for the whole open
+sheet and takes the content's height instead of an empty full height, the primary keeps one line at 1,3, no "·" hangs
+at a line's end, falling fast looks the same on both tabs, and the insulin tab's red card leads to carbs. **The fixed
+renders have not been rated again.** The scores above are for B2 before these fixes.
+

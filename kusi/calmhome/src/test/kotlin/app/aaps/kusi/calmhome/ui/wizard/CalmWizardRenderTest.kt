@@ -204,14 +204,15 @@ class CalmWizardRenderTest {
         bAudit?.let { e ->
             val r = SheetBAudit.audit(
                 compose.onRoot(useUnmergedTree = true).fetchSemanticsNode(), view, e, heroBottom, capsuleBottom, belowHeroTop, compose.density.density,
-                screenHeightDp(), set.font
+                screenHeightDp(), set.font, heroTop
             )
             r.findings.forEach { bad += "$file: $it" }
             r.measure?.let { m ->
                 measures.append(
-                    "$file\ttop ${m.sheetTop} (calm ${m.calmTop}, full ${m.full})\telements ${m.elements}\tboxes ${m.boxes}\thero $heroBottom capsule $capsuleBottom below $belowHeroTop${if (e.calm) "\tcalm" else ""}\n"
+                    "$file\ttop ${m.sheetTop} (${m.kind}, calm ${m.calmTop})\telements ${m.elements}\tboxes ${m.boxes}\thero $heroTop..$heroBottom capsule $capsuleBottom below $belowHeroTop${if (e.calm) "\tcalm" else ""}\n"
                 )
-                if (view.page == app.aaps.kusi.calmhome.model.wizard.SheetBPage.MAIN && !m.full) mainTops.getOrPut(Triple(heroBottom, capsuleBottom, belowHeroTop)) { mutableListOf() } += m.sheetTop
+                if (view.page == app.aaps.kusi.calmhome.model.wizard.SheetBPage.MAIN && m.kind == app.aaps.kusi.calmhome.model.wizard.SheetBGeometry.Kind.CALM)
+                    mainTops.getOrPut(Triple(heroBottom, capsuleBottom, belowHeroTop)) { mutableListOf() } += m.sheetTop
             }
             bAudit = null
         }
@@ -315,6 +316,8 @@ class CalmWizardRenderTest {
     private var heroBottom = 0f
     private var capsuleBottom = 0f
     private var belowHeroTop: Float? = null
+    private var heroTop: Float? = null
+    private var session = 0
 
     private fun screenHeightDp(): Float = compose.onRoot(useUnmergedTree = true).fetchSemanticsNode().size.height / compose.density.density
 
@@ -328,19 +331,28 @@ class CalmWizardRenderTest {
 
     /** One B frame: Calm home behind it is measured (§23.5: the hero's and the capsule's bottoms), then the sheet is placed */
     private fun showB(story: CalmWizardFixtures.Story, carbsForCalculator: Int, view: CalmWizardView, expect: SheetBAudit.Expect, resultStory: CalmWizardFixtures.Story? = null) {
-        show(story, carbsForCalculator, view, b = true, resultStory = resultStory)
+        // every frame is its own open sheet (its placement grows only while it is open, §23.29 F3)
+        val v = view.copy(session = ++session)
+        show(story, carbsForCalculator, v, b = true, resultStory = resultStory)
         val hero = maxOf(bottomDp(CalmTags.HERO) ?: 0f, bottomDp(CalmTags.META) ?: 0f)
         val capsule = bottomDp(CalmTags.ROW1) ?: 0f
+        // the hero's top: a content-height sheet may start in the empty band above it, never in it (§23.29 F6)
+        val top = topDp(CalmTags.HERO)
         // the first of Calm home's blocks under the hero (the curve, its summary, the loop line)
         val below = homeBlocksBelow(hero)
         heroBottom = hero
         capsuleBottom = capsule
         belowHeroTop = below
-        if (view.heroBottom != hero || view.capsuleBottom != capsule || view.belowHeroTop != below) {
-            frameState = Frame(story, carbsForCalculator, view.copy(heroBottom = hero, capsuleBottom = capsule, belowHeroTop = below), b = true, resultStory = resultStory)
+        heroTop = top
+        if (v.heroBottom != hero || v.capsuleBottom != capsule || v.belowHeroTop != below || v.heroTop != top) {
+            frameState = Frame(story, carbsForCalculator, v.copy(heroBottom = hero, capsuleBottom = capsule, belowHeroTop = below, heroTop = top), b = true, resultStory = resultStory)
             compose.waitForIdle()
         }
         bAudit = expect
+    }
+
+    private fun topDp(tag: String): Float? = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.let {
+        it.positionInWindow.y / compose.density.density
     }
 
     private fun bView(mode: app.aaps.kusi.calmhome.model.wizard.WizardMode, index: Int, editing: Boolean = false, settled: Boolean = true,
@@ -364,34 +376,34 @@ class CalmWizardRenderTest {
         val calmE = SheetBAudit.Expect(calm = true)
         val none = SheetBAudit.Expect()
         return listOf(
-            BFrame("01", "carbs_open_0g", calm, 0, bView(carbs, 0), calmE, "Tap on Insulin: the Kohlenhydrate tab, the calm state: five elements and one box (the primary). The sheet sits under the whole hero of Calm home; \"0 g → kein Insulin nötig\" and one quiet text that sums with units (0,76 IE Glukose − 1,25 IE aktiv = −0,49 IE) and keeps the last bolus; the bare bar with the start words 15 · 30 · 45 g; \"Menge wählen\" off"),
+            BFrame("01", "carbs_open_0g", calm, 0, bView(carbs, 0), calmE, "Tap on Insulin: the Kohlenhydrate tab, the calm state: five elements and one box (the primary). The sheet sits under the whole hero of Calm home; \"0 g → kein Insulin nötig\" and one quiet text that sums with units (0,76 IE Glukose − 1,25 IE aktiv = −0,49 IE) and keeps the last bolus; the bare bar: the gauge line, under it the start words 15 · 30 · 45 g, each at its value; \"Menge wählen\" off"),
             BFrame("02", "carbs_45g_word", calm, 45, bView(carbs, 45), calmE, "45 g by the start word: \"45 g → 💧 4,00 IE\", the sum \"4,50 IE Essen + 0,76 IE Glukose − 1,25 IE aktiv, gerundet\", the last bolus; \"4,00 IE prüfen\" (to today's confirm screen and the hold, nothing is given here)"),
-            BFrame("03", "carbs_dragging_42g", calm, 45, bView(carbs, 42, editing = true, settled = false), SheetBAudit.Expect(pending = true), "Dragging 45 → 42 g: the IE slot is \"…\" (never the old 4,00), the quiet text keeps only the facts, the grip and the 8 dp gauge in the mode ink, \"Loslassen, dann prüfen\" off"),
-            BFrame("04", "carbs_settled_42g", calm, 42, bView(carbs, 42), calmE, "42 g settled: AAPS's answer for exactly 42 g, 3,70 IE, with its sum; the grip at rest (the bar moved off the words)"),
+            BFrame("03", "carbs_dragging_42g", calm, 45, bView(carbs, 42, editing = true, settled = false), SheetBAudit.Expect(pending = true), "Dragging 45 → 42 g: the IE slot is \"…\" (never the old 4,00), the quiet text keeps only the facts (whole, no dot at a line's end), the grip in the words' place and the 8 dp gauge in the mode ink, \"Loslassen, dann prüfen\" off on one line"),
+            BFrame("04", "carbs_settled_42g", calm, 42, bView(carbs, 42), calmE, "42 g settled: AAPS's answer for exactly 42 g, 3,70 IE, with its sum; the start words back under the gauge (none chosen: the bar moved off 45)"),
             BFrame("05", "carbs_wall_48g", calm, 48, bView(carbs, 48), SheetBAudit.Expect(wall = true), "At max carbs 48 g: the amber end cap and the words \"Stopp: AAPS nimmt höchstens 48 g auf einmal.\"; + off; 4,30 IE"),
             BFrame("06", "carbs_capped_48g", limit, 48, bView(carbs, 48), SheetBAudit.Expect(wall = true), "48 g at 9,6: the sum \"… = 6,24 IE, gekappt auf 6,00 IE (Max-Bolus)\" in amber; the number is AAPS's 6,00 IE; the carbs wall words"),
             BFrame("07", "carbs_0g_correction", correction, 0, bView(carbs, 0), calmE, "0 g at 11,8: \"💧 Korrektur 1,25 IE\" in words (the primary stays \"Menge wählen\"; the correction is one row in Mehr, the calculator with 0 g)"),
-            BFrame("08", "carbs_percent80_30g", CalmWizardFixtures.percent80, 30, bView(carbs, 30), none, "30 g at 80 %: \"(3,00 IE Essen + 0,76 IE Glukose) × 80 % − 1,25 IE aktiv, gerundet\" (the percentage on the scaled part only, as AAPS 4's BolusWizard), the amber hints line \"80 %\""),
-            BFrame("09", "carbs_iob_off_45g", CalmWizardFixtures.iobOff, 45, bView(carbs, 45), calmE, "45 g with the IOB box off: 5,25 IE; the facts say \"1,25 IE aktiv, nicht gezählt\" in amber"),
+            BFrame("08", "carbs_percent80_30g", CalmWizardFixtures.percent80, 30, bView(carbs, 30), none, "30 g at 80 %: \"(3,00 IE Essen + 0,76 IE Glukose) × 80 % − 1,25 IE aktiv, gerundet\" (the percentage on the scaled part only, as AAPS 4's BolusWizard), the amber hints line \"Rechner auf 80 %\""),
+            BFrame("09", "carbs_iob_off_45g", CalmWizardFixtures.iobOff, 45, bView(carbs, 45), SheetBAudit.Expect(nearMax = true), "45 g with the IOB box off: 5,25 IE, near the 6,00 IE max bolus, so the amber \"Nahe deinem Max-Bolus (6,00 IE).\" shows on the carbs tab too (0,45 and 5,25 differ by more than their digits); the facts say \"1,25 IE aktiv, nicht gezählt\" in amber"),
             BFrame("10", "carbs_negative_iob_30g", CalmWizardFixtures.negativeIob, 30, bView(carbs, 30), calmE, "30 g with −0,40 IE active: \"+ 0,40 IE (aktiv −0,40 IE)\" in the sum, 4,15 IE"),
-            BFrame("11", "insulin_open_0", calm, 0, bView(insulin, 0), calmE, "Long press on Insulin: the Insulin tab, \"💧 0,00 IE\" in quiet ink; \"Deine Menge · fest, ohne Rechner · Rechner jetzt: kein Insulin\" and the facts in one quiet text; today's quick amounts 0,50 · 1,00 IE as start words, six empty segments"),
-            BFrame("12", "insulin_word_1_00", calm, 0, bView(insulin, 20), calmE, "1,00 IE by the start word: blue, two decimals, one segment of six filled (0,50 and 5,00 never look alike); \"1,00 IE prüfen\" (Quick semantics)"),
+            BFrame("11", "insulin_open_0", calm, 0, bView(insulin, 0), calmE, "Long press on Insulin: the Insulin tab, \"💧 0,00 IE\" in quiet ink; \"Feste Menge, ohne Rechner · Rechner jetzt: kein Insulin\" and the facts (\"Letzter Bolus …\", as on the carbs tab) in one quiet text; six empty segments, under them today's quick amounts as one row \"0,50 IE · 1,00 IE\""),
+            BFrame("12", "insulin_word_1_00", calm, 0, bView(insulin, 20), calmE, "1,00 IE by the start word: blue, two decimals, one segment of six filled (0,50 and 5,00 never look alike), the chosen word underlined in the row under the gauge (never over a segment); \"1,00 IE prüfen\" (Quick semantics)"),
             BFrame("13", "insulin_dragging_1_35", calm, 0, bView(insulin, 27, editing = true, settled = false), none, "Dragging to 1,35 IE: the number follows (it is your number), the grip, 1,35 segments, \"Loslassen, dann prüfen\" off"),
             BFrame("14", "insulin_near_max_5_00", calm, 0, bView(insulin, 100), none, "5,00 IE: five amber segments and \"Nahe deinem Max-Bolus (6,00 IE).\""),
             BFrame("15", "insulin_wall_6_00", calm, 0, bView(insulin, 120), SheetBAudit.Expect(wall = true), "At the max bolus: six amber segments, the end cap and \"Stopp: dein Max-Bolus ist 6,00 IE.\"; + off"),
-            BFrame("16", "insulin_quick_off_falling_fast", fallingFast, 0, bView(insulin, 0), none, "6,8 ⇊: no start words, the helper says why (\"Schnellmengen aus: Glukose fällt schnell.\"); the bar still sets an own amount"),
-            BFrame("17", "carbs_low_15g", low, 15, bView(carbs, 15), SheetBAudit.Expect(lowCarbs = true), "15 g at 3,6 ↘: the red card (a warning, never a lock); the strong button is \"Nur 15 g KH eintragen\"; insulin (0,45 IE) is the first row of Mehr, two taps; where the card does not fit the air the sheet goes full height, under the capsule"),
-            BFrame("18", "insulin_low_0_50", low, 0, bView(insulin, 10), none, "0,50 IE at 3,6: the red card \"Diese Menge berücksichtigt es nicht\"; \"0,50 IE prüfen\" stays blue and on (no lock)"),
+            BFrame("16", "insulin_quick_off_falling_fast", fallingFast, 0, bView(insulin, 0), none, "6,8 ⇊: the amber cue \"Glukose fällt schnell\" as on the carbs tab; no start words and the helper \"Schnellmengen aus.\"; the bar still sets an own amount"),
+            BFrame("17", "carbs_low_15g", low, 15, bView(carbs, 15), SheetBAudit.Expect(lowCarbs = true), "15 g at 3,6 ↘: the red card (a warning, never a lock); the grams and the strong \"Nur 15 g KH eintragen\" lead, the calculator's answer is quiet words \"Rechner: 0,45 IE\" with its sum; insulin is the first row of Mehr, two taps; where the card does not fit the calm air the sheet takes the content's height above the hero, the same on both tabs"),
+            BFrame("18", "insulin_low_0_50", low, 0, bView(insulin, 10), SheetBAudit.Expect(lowInsulin = true), "0,50 IE at 3,6: the red card \"Diese Menge berücksichtigt es nicht\" with \"Kohlenhydrate eintragen ›\" (the whole card switches to the carbs tab, nothing is given); \"0,50 IE prüfen\" stays blue and on (no lock); the sheet's top is the carbs tab's"),
             BFrame("19", "carbs_low_while_open_before", CalmWizardFixtures.lowWhileOpenBefore, 45, bView(carbs, 45), calmE, "A low arrives while open, before: 45 g at 4,4: 2,80 IE, \"2,80 IE prüfen\""),
             BFrame("20p", "carbs_low_while_open_pending", CalmWizardFixtures.lowWhileOpenAfter, 45, bView(carbs, 45, resultAt = now - 6 * CalmWizardFixtures.MIN), SheetBAudit.Expect(pending = true, lowCarbs = true), "The new reading 3,8 is in, AAPS has not answered for it yet: the IE slot is \"…\" (never the 2,80 of 4,4); the red card; the button became \"Nur 45 g KH eintragen\" (800 ms lockout against a tap that meant the old button)", resultStory = CalmWizardFixtures.lowWhileOpenBefore),
             BFrame("20", "carbs_low_while_open_after", CalmWizardFixtures.lowWhileOpenAfter, 45, bView(carbs, 45), SheetBAudit.Expect(lowCarbs = true), "After: AAPS's answer for 3,8, 2,55 IE; \"Nur 45 g KH eintragen\" stays the strong button, insulin is Mehr's first row"),
             BFrame("21", "carbs_old_glucose_45g", CalmWizardFixtures.oldGlucose, 45, bView(carbs, 45), none, "Glucose 23 min old: the amber card \"Glukose 23 Min. alt: 7,4 um …\" (the reading's time) and \"Der Rechner braucht einen frischen Wert.\"; \"45 g → erst Glukose\" (no number); \"Fingerstich eingeben\"; Mehr starts with \"Kein Messgerät? Ohne Glukose rechnen\""),
             BFrame("22", "insulin_old_glucose", CalmWizardFixtures.oldGlucose, 0, bView(insulin, 0), none, "The Insulin tab with an old glucose: the amber title, \"Rechner jetzt: erst Glukose\"; your own amount needs no calculator"),
             BFrame("23", "mehr_carbs_45g", calm, 45, bView(carbs, 45, page = mehr), none, "⌃ Mehr at 45 g: full height under the capsule, the number element on top, then quiet text rows: So rechnet AAPS, Genau eingeben, Nur KH eintragen · 45 g, Anpassen, Pen-Dosis erfassen, Ganzer AAPS-Rechner; \"⌄ Zurück\""),
-            BFrame("24", "details_carbs_45g", calm, 45, bView(carbs, 45, page = details), none, "So rechnet AAPS: the sum first (\"4,00 IE für 45 g\"), every term apart with its sub-line, the exact rounding, what is counted and not; Anpassen and the full AAPS calculator"),
-            BFrame("25", "genau_carbs_42g", calm, 42, bView(carbs, 42, page = exact, exact = "42"), none, "Genau eingeben: the grams are the field (caret, underline), AAPS's 3,70 IE for 42 g next to it, the Calm keypad in place of the bar, \"0 bis 48 g\""),
-            BFrame("26", "genau_insulin_1_35", calm, 0, bView(insulin, 27, page = exact, exact = "1,35"), none, "Genau on the Insulin tab: \"1,35 IE\" as the field, the keypad with the comma, \"0 bis 6,00 IE (dein Max-Bolus)\""),
-            BFrame("27", "mehr_insulin", calm, 0, bView(insulin, 0, page = mehr), none, "⌃ Mehr on the Insulin tab: So rechnet AAPS, Genau eingeben, Pen-Dosis erfassen, Ganzer AAPS-Rechner"),
+            BFrame("24", "details_carbs_45g", calm, 45, bView(carbs, 45, page = details), none, "So rechnet AAPS: the sum first (\"4,00 IE für 45 g\"), every term apart with its sub-line (\"Bolus 0,90 IE + Basal 0,35 IE\", every amount with IE), the exact rounding, the last bolus, what is counted and not; Anpassen and the full AAPS calculator"),
+            BFrame("25", "genau_carbs_42g", calm, 42, bView(carbs, 42, page = exact, exact = "42"), none, "Genau eingeben: the grams are the field (caret, 8 dp before the g, underline), AAPS's 3,70 IE for 42 g next to it, the Calm keypad in place of the bar, \"0 bis 48 g\"; the sheet takes the keypad's height, its top above the hero (no empty band under the tabs)"),
+            BFrame("26", "genau_insulin_1_35", calm, 0, bView(insulin, 27, page = exact, exact = "1,35"), none, "Genau on the Insulin tab: \"1,35 IE\" as the field, the keypad with the comma, \"0 bis 6,00 IE (dein Max-Bolus)\"; content height"),
+            BFrame("27", "mehr_insulin", calm, 0, bView(insulin, 0, page = mehr), none, "⌃ Mehr on the Insulin tab: So rechnet AAPS, Genau eingeben (the keypad icon), Pen-Dosis erfassen (the pen), Ganzer AAPS-Rechner"),
             BFrame("28", "carbs_falling_fast_45g", fallingFast, 45, bView(carbs, 45), none, "45 g at 6,8 ⇊: 3,75 IE; the amber hints line \"Glukose fällt schnell, Trend nicht gezählt\"")
         )
     }

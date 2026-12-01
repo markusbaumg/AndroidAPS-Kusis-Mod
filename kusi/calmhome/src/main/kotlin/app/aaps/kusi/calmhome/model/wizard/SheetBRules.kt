@@ -1,6 +1,7 @@
 package app.aaps.kusi.calmhome.model.wizard
 
 import app.aaps.kusi.calmhome.model.insulin.QuickAmountRules
+import app.aaps.kusi.confirmcore.KusiConfirmBuilder
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -37,9 +38,10 @@ enum class SheetBPage { MAIN, MEHR, DETAILS, EXACT }
 
 /**
  * §23.5: where the sheet's top sits (dp from the top of the window, a 4 dp grid). Either it leaves Calm home's whole hero
- * visible (top ≥ the hero's bottom + 12) or it covers all of it (full height, its top 8 dp under the capsule). It never
- * cuts the home's number, it grows only on purpose, it never shrinks while open (except back to the main page), and a
- * tab switch never changes it.
+ * visible (top ≥ the hero's bottom + 12) or it covers all of it: at content height, its top in Calm home's empty band
+ * between the capsule and the hero (§23.29 F6), or full height, its top 8 dp under the capsule. It never cuts the home's
+ * number, it grows only on purpose, it never shrinks while open (except back to the main page), and a tab switch never
+ * changes it: both tabs size the cue zone for the larger of their cues ([need]).
  */
 object SheetBGeometry {
 
@@ -52,6 +54,9 @@ object SheetBGeometry {
     /** a cue card needs this much air besides its own height: 8 dp under the header, 12 dp above the number */
     const val CUE_MARGIN = 20f
 
+    /** FlowFrame's chrome above the sheet's content: the grabber, 10 + 4 + 6 dp (plus the navigation bar on a phone) */
+    const val CHROME = 20f
+
     /** §23.4: the fixed bands above the air (grabber + header) and below it (number to the bottom padding) */
     data class Bands(val topStack: Float, val bottomStack: Float)
 
@@ -62,7 +67,26 @@ object SheetBGeometry {
 
     fun snap(x: Float): Float = ceil(x / GRID - 1e-4f) * GRID
 
-    data class Placement(val top: Float, val full: Boolean)
+    private fun floor4(x: Float): Float = floor(x / GRID + 1e-4f) * GRID
+
+    enum class Kind {
+        /** under the whole hero: the home's number stays visible */
+        CALM,
+
+        /** content height: the top in the home's empty band between the capsule and the hero, the hero covered whole */
+        CONTENT,
+
+        /** full height, 8 dp under the capsule */
+        FULL
+    }
+
+    data class Placement(val top: Float, val kind: Kind) {
+
+        val full: Boolean get() = kind == Kind.FULL
+
+        /** the sheet covers Calm home's hero: the quiet text then starts with the glucose */
+        val coversHero: Boolean get() = kind != Kind.CALM
+    }
 
     /**
      * The calm top: under the whole hero, and no more air than [AIR_MAX]. [belowHeroTop] is where Calm home's next block
@@ -89,12 +113,30 @@ object SheetBGeometry {
     fun cueFits(cueHeight: Float, air: Float): Boolean = cueHeight <= 0f || cueHeight + CUE_MARGIN <= air + 0.5f
 
     /**
-     * The placement for content that needs [needed] dp (the stacks plus any cue or growth; ≤ 0 = the calm state): the
-     * calm top when it fits, else full height. [page] other than MAIN is always full height.
+     * The height the sheet needs (dp), from the natural heights of its parts: the chrome, the header, everything under
+     * the air (number, bar, helper, dock), and the air: the largest of [cues] (each with its 20 dp margins; both tabs'
+     * cue stacks on the main page, so a tab switch never changes the height), at least [AIR_MIN].
      */
-    fun place(screenH: Float, heroBottom: Float?, capsuleBottom: Float?, b: Bands, needed: Float, page: SheetBPage = SheetBPage.MAIN, belowHeroTop: Float? = null): Placement {
+    fun need(header: Float, lower: Float, cues: List<Float>, chrome: Float = CHROME): Float =
+        chrome + header + lower + max(AIR_MIN, cues.maxOrNull() ?: 0f)
+
+    /**
+     * The placement for content that needs [needed] dp (≤ 0 = the calm state): the calm top when it fits; else the
+     * content top in the home's empty band between the capsule and [heroTop] (the top of the first home block under
+     * the capsule: the sheet then covers the hero whole); else full height. Mehr and Details are always full height
+     * (scrolling lists). Without [heroTop] there is no band: full height.
+     */
+    fun place(
+        screenH: Float, heroBottom: Float?, capsuleBottom: Float?, b: Bands, needed: Float, page: SheetBPage = SheetBPage.MAIN, belowHeroTop: Float? = null,
+        heroTop: Float? = null
+    ): Placement {
+        val full = fullTop(capsuleBottom)
+        if (page == SheetBPage.MEHR || page == SheetBPage.DETAILS) return Placement(full, Kind.FULL)
         val calm = calmTop(screenH, heroBottom, b, belowHeroTop)
-        return if (page == SheetBPage.MAIN && needed <= screenH - calm + 0.5f) Placement(calm, false) else Placement(fullTop(capsuleBottom), true)
+        if (needed <= screenH - calm + 0.5f) return Placement(calm, Kind.CALM)
+        if (heroTop == null) return Placement(full, Kind.FULL)
+        val top = min(floor4(screenH - needed), floor4(heroTop))
+        return if (top <= full + 0.5f) Placement(full, Kind.FULL) else Placement(top, Kind.CONTENT)
     }
 
     /**
@@ -111,7 +153,8 @@ object SheetBGeometry {
 /**
  * §23.10: the start words inside the value bar. Carbs 15 · 30 · 45 g up to the max carbs (no dead word: a word above the
  * max is not offered). Insulin: exactly today's quick amounts (X1), only those not above the max bolus; none when quick is
- * off (the reason goes to the helper) or hidden. They show while the finger is up at 0 or a word's value.
+ * off (the reason goes to the helper) or hidden. They show whenever the finger is up (§23.29 F2: under the gauge, the
+ * carbs words at their values, the insulin words as one centred row); the grip shows only while the finger is on.
  */
 object QuickWords {
 
@@ -136,8 +179,15 @@ object QuickWords {
     /** the reason the insulin words are missing (the helper says it), null when they are offered or hidden */
     fun insulinOff(quick: QuickAmountRules.State): QuickAmountRules.Off? = (quick as? QuickAmountRules.State.Disabled)?.off
 
-    /** the words show while the finger is up and the value is 0 or one of theirs; else the grip shows */
-    fun visible(words: List<Word>, index: Int, touching: Boolean): Boolean = words.isNotEmpty() && !touching && (index == 0 || words.any { it.index == index })
+    /** the words show whenever the finger is up; while it is on, the grip shows in their place */
+    fun visible(words: List<Word>, touching: Boolean): Boolean = words.isNotEmpty() && !touching
+
+    /**
+     * Where a carbs word's label is centred on the track, as a share of its width (0 … 1): at its value (§23.29 F2), so
+     * "15 g" sits where the 15 g fill ends. The insulin words are not placed on the gauge (0,50 and 1,00 are 19 dp
+     * apart on six segments); they are one centred row.
+     */
+    fun share(word: Word, scale: WizardScale): Float = if (scale.maxIndex > 0) (word.index.toFloat() / scale.maxIndex).coerceIn(0f, 1f) else 0f
 
     /** the word the value came from (drawn chosen), null when the bar moved off it */
     fun chosen(words: List<Word>, index: Int): Word? = if (index == 0) null else words.firstOrNull { it.index == index }
@@ -169,22 +219,28 @@ sealed interface IeSlot {
         private const val EPS = 0.0005
 
         /**
-         * @param resultCarbs the grams the calculator's result is for (`wiz.carbs`), null = no result yet
-         * @param resultGlucoseAt the time of the glucose the result was computed with, null = unknown
-         * @param shownGlucoseAt the newest glucose the sheet shows, null = unknown
+         * @param resultCarbs the grams the calculator's result is for, null = no result yet. The wired host must take it
+         *   from the result, not from the typed grams (the view model writes `carbs` before the result: §23.29 W4)
+         * @param resultGlucoseAt the time of the reading the result was computed with (the view model's followed
+         *   reading), null = unknown: then the result is pending unless no glucose is used (§23.29 W2, required)
+         * @param shownGlucoseAt the newest reading the sheet shows, null = none
          */
         fun of(
             grams: Int, touching: Boolean, settled: Boolean, resultCarbs: Int?, insulin: Double, sensorMissing: Boolean, withoutGlucose: Boolean,
-            resultGlucoseAt: Long? = null, shownGlucoseAt: Long? = null
+            resultGlucoseAt: Long?, shownGlucoseAt: Long?
         ): IeSlot = when {
-            touching || !settled                                                                -> Pending
-            sensorMissing && !withoutGlucose                                                    -> NeedGlucose
-            resultCarbs == null || resultCarbs != grams                                         -> Pending
-            resultGlucoseAt != null && shownGlucoseAt != null && resultGlucoseAt < shownGlucoseAt -> Pending
-            grams <= 0 && insulin > EPS                                                         -> Correction(insulin)
-            insulin > EPS                                                                       -> Number(insulin)
-            else                                                                                -> NoneNeeded
+            touching || !settled                                                  -> Pending
+            sensorMissing && !withoutGlucose                                      -> NeedGlucose
+            resultCarbs == null || resultCarbs != grams                           -> Pending
+            !withoutGlucose && staleGlucose(resultGlucoseAt, shownGlucoseAt)      -> Pending
+            grams <= 0 && insulin > EPS                                           -> Correction(insulin)
+            insulin > EPS                                                         -> Number(insulin)
+            else                                                                  -> NoneNeeded
         }
+
+        /** the result's reading is unknown or older than the newest one on screen */
+        fun staleGlucose(resultGlucoseAt: Long?, shownGlucoseAt: Long?): Boolean =
+            resultGlucoseAt == null || (shownGlucoseAt != null && resultGlucoseAt < shownGlucoseAt)
     }
 }
 
@@ -204,7 +260,7 @@ object QuietText {
         /** "1,25 IE aktiv, nicht gezählt" (amber) */
         IOB_NOT_COUNTED,
 
-        /** "Letzter Bolus 1,00 IE vor 42 Min." / insulin tab: "Bolus 1,00 IE vor 42 Min." */
+        /** "Letzter Bolus 1,00 IE vor 42 Min." (both tabs, §23.29 F12) */
         LAST_BOLUS,
 
         /** "Heute noch kein Bolus" */
@@ -217,7 +273,7 @@ object QuietText {
         /** the summing line (carbs tab) */
         data class Sum(val line: WizardReasons.Line) : Reasons
 
-        /** insulin tab: "Deine Menge · fest, ohne Rechner" · "Rechner jetzt: …" */
+        /** insulin tab: "Feste Menge, ohne Rechner" · "Rechner jetzt: …" */
         data class Own(val calcNow: CalcNow) : Reasons
     }
 
@@ -226,6 +282,25 @@ object QuietText {
         data class Amount(val insulin: Double) : CalcNow
         data object NeedGlucose : CalcNow
         data object Pending : CalcNow
+
+        /** the calculator's 0-g answer is on screen (an amount or "kein Insulin") */
+        val current: Boolean get() = this is Amount || this == NoInsulin
+    }
+
+    /**
+     * §23.29 F4: the insulin tab's "Rechner jetzt" is the calculator's answer for 0 g and the newest reading, or "…".
+     * Right after a tab switch (the result is still for the grams of the carbs tab) or a new reading it is pending, so
+     * no amount of another state is shown, and the Korrektur row of Mehr is not offered.
+     */
+    fun calcNow(
+        initialized: Boolean, hasResult: Boolean, resultCarbs: Int?, insulin: Double, sensorMissing: Boolean, withoutGlucose: Boolean,
+        resultGlucoseAt: Long?, shownGlucoseAt: Long?
+    ): CalcNow = when {
+        sensorMissing && !withoutGlucose                                         -> CalcNow.NeedGlucose
+        !initialized || !hasResult || resultCarbs != 0                           -> CalcNow.Pending
+        !withoutGlucose && IeSlot.staleGlucose(resultGlucoseAt, shownGlucoseAt)  -> CalcNow.Pending
+        insulin > 0.0005                                                         -> CalcNow.Amount(insulin)
+        else                                                                     -> CalcNow.NoInsulin
     }
 
     data class Model(val reasons: Reasons, val facts: List<Fact>) {
@@ -252,9 +327,27 @@ object QuietText {
         return Model(Reasons.Sum(line), glucose + facts)
     }
 
-    /** The insulin tab: your amount's label and the calculator now (V5), then the anti-stacking facts */
+    /** The insulin tab: your amount's label and the calculator now (V5), then the anti-stacking facts, worded as on the carbs tab */
     fun insulin(calcNow: CalcNow, hasLastBolus: Boolean, coversHero: Boolean): Model =
         Model(Reasons.Own(calcNow), (if (coversHero) listOf(Fact.GLUCOSE) else emptyList()) + Fact.IOB + bolus(hasLastBolus))
+
+    /**
+     * §23.29 F5: packs the facts into lines: as many as fit on a line, joined by " · ", a new line for the next. No line
+     * ever ends or starts with "·". [fits] measures one line.
+     */
+    fun <T> packLines(parts: List<T>, join: (List<T>) -> T, fits: (T) -> Boolean): List<T> {
+        val lines = mutableListOf<T>()
+        var current = mutableListOf<T>()
+        parts.forEach { p ->
+            if (current.isNotEmpty() && !fits(join(current + p))) {
+                lines += join(current)
+                current = mutableListOf()
+            }
+            current += p
+        }
+        if (current.isNotEmpty()) lines += join(current)
+        return lines
+    }
 }
 
 /** §23.11: the helper line under the value bar, by priority; empty in the calm state */
@@ -263,29 +356,52 @@ sealed interface SheetBHelper {
     /** "Stopp: AAPS nimmt höchstens 48 g auf einmal." / "Stopp: dein Max-Bolus ist 6,00 IE." (amber, spoken once per push) */
     data class Wall(val mode: WizardMode) : SheetBHelper
 
-    /** "Nahe deinem Max-Bolus (6,00 IE)." (amber) */
-    data object NearMax : SheetBHelper
+    /** "Nahe deinem Max-Bolus (6,00 IE)." (amber): the insulin tab's own amount, or the carbs tab's answer (§23.29 F2) */
+    data class NearMax(val maxBolus: Double) : SheetBHelper
 
-    /** "Schnellmengen aus: Glukose fällt schnell." (text2) */
-    data class QuickOff(val off: QuickAmountRules.Off) : SheetBHelper
+    /**
+     * "Schnellmengen aus: Glukose fällt schnell." (text2); "Schnellmengen aus." when the cue zone already says why
+     * ([short], the insulin tab's amber "Glukose fällt schnell", §23.29 F7)
+     */
+    data class QuickOff(val off: QuickAmountRules.Off, val short: Boolean = false) : SheetBHelper
 
     /** Genau only: "0 bis 48 g" / "0 bis 6,00 IE (dein Max-Bolus)" */
     data class Range(val mode: WizardMode) : SheetBHelper
 
     companion object {
 
-        fun of(scale: WizardScale, index: Int, quick: QuickAmountRules.State, page: SheetBPage): SheetBHelper? {
+        /**
+         * @param carbsAnswer the carbs tab's number (`IeSlot.Number`), so 5,25 IE is told from 0,45 IE by more than its
+         *   digits (§23.29 F2); null on the insulin tab and while there is no number
+         * @param maxBolus the max bolus (the insulin scale's max; the carbs scale's max is grams)
+         * @param fallingCue the cue zone says "Glukose fällt schnell" (the helper then only says that quick is off)
+         */
+        fun of(
+            scale: WizardScale, index: Int, quick: QuickAmountRules.State, page: SheetBPage, carbsAnswer: Double? = null,
+            maxBolus: Double = scale.maxValue, fallingCue: Boolean = false
+        ): SheetBHelper? {
             val atMax = scale.maxIndex > 0 && index >= scale.maxIndex
             val off = if (scale.mode == WizardMode.INSULIN) QuickWords.insulinOff(quick) else null
             return when {
-                atMax                                                                         -> Wall(scale.mode)
-                scale.mode == WizardMode.INSULIN && MagnitudePips.nearMax(scale.value(index), scale.maxValue) -> NearMax
-                page == SheetBPage.EXACT                                                      -> Range(scale.mode)
-                off != null                                                                   -> QuickOff(off)
-                else                                                                          -> null
+                atMax                                                                                          -> Wall(scale.mode)
+                scale.mode == WizardMode.INSULIN && MagnitudePips.nearMax(scale.value(index), scale.maxValue)  -> NearMax(scale.maxValue)
+                scale.mode == WizardMode.CARBS && carbsAnswer != null && MagnitudePips.nearMax(carbsAnswer, maxBolus) -> NearMax(maxBolus)
+                page == SheetBPage.EXACT                                                                       -> Range(scale.mode)
+                off != null                                                                                    -> QuickOff(off, short = fallingCue && off == QuickAmountRules.Off.FallingFast)
+                else                                                                                           -> null
             }
         }
     }
+}
+
+/** §23.12: which state cues the cue zone shows besides the low card and the old-glucose card */
+object SheetBCues {
+
+    /**
+     * §23.29 F7: the insulin tab says "Glukose fällt schnell" in amber, as the carbs tab's hints line does (a fixed amount
+     * counts no trend at all); in a low the red card speaks for the glucose instead
+     */
+    fun insulinFallingFast(deltaMgdl: Double?, low: Boolean): Boolean = !low && deltaMgdl != null && deltaMgdl <= KusiConfirmBuilder.FALLING_FAST_MGDL
 }
 
 /** §23.13: the dock's primary: its words, its style and where it goes */
@@ -353,8 +469,9 @@ object SheetBDock {
 
     /**
      * The role-change lockout: [update] with every new dock; a change the user did not cause starts [ROLE_LOCK_MS] in
-     * which [accepts] is false (a low arrives, glucose goes old, a new reading changes the answer). Drag, word and tab
-     * changes are the user's and are not locked out.
+     * which [accepts] is false: a low arrives, glucose goes old, and (§23.29 W2) a new reading or the IOB changes the
+     * amount under the thumb ("2,80 IE prüfen" becomes "2,55 IE prüfen"). Drag, word and tab changes are the user's and
+     * are not locked out.
      */
     class RoleLock {
 
@@ -362,21 +479,13 @@ object SheetBDock {
         private var lockedUntil = Long.MIN_VALUE
 
         fun update(dock: Dock, userCaused: Boolean, now: Long) {
-            val next = roleOf(dock)
+            val next = dock.label to dock.style
             val prev = role
             if (prev != null && prev != next && !userCaused) lockedUntil = now + ROLE_LOCK_MS
             role = next
         }
 
         fun accepts(now: Long): Boolean = now >= lockedUntil
-
-        /** the label's kind and the style: a new amount on the same kind of button is not a new role */
-        private fun roleOf(d: Dock): Pair<Label, Style> = (when (d.label) {
-            is Label.Review       -> Label.Review(0.0)
-            is Label.CarbsEnter   -> Label.CarbsEnter(0)
-            is Label.LowCarbsOnly -> Label.LowCarbsOnly(0)
-            else                  -> d.label
-        }) to d.style
     }
 }
 
@@ -410,9 +519,24 @@ object SheetBMehr {
     }
 
     /**
-     * @param result the carbs tab's slot answer (> 0 = a number), the insulin tab's calculator now
-     * @param hasResult the calculator has a result to explain
-     * @param correction0g the 0-g calculator's answer
+     * The 0-g calculator's answer that Mehr may offer as "Korrektur … prüfen", only when it is on screen as that answer
+     * (§23.29 F4): the carbs tab's IE slot says "Korrektur 1,25 IE" (0 g, current), the insulin tab's "Rechner jetzt"
+     * is a current amount. Never `insulinAfterConstraints` of another state (45 g right after 45 → 0 g, a tab switch).
+     */
+    fun correction0g(mode: WizardMode, slot: IeSlot?, calcNow: QuietText.CalcNow?): Double = when (mode) {
+        WizardMode.CARBS   -> (slot as? IeSlot.Correction)?.insulin ?: 0.0
+        WizardMode.INSULIN -> (calcNow as? QuietText.CalcNow.Amount)?.insulin ?: 0.0
+    }
+
+    /** "So rechnet AAPS" explains a result that is on screen: the carbs tab's answer, the insulin tab's current "Rechner jetzt" */
+    fun hasResult(mode: WizardMode, slot: IeSlot?, calcNow: QuietText.CalcNow?): Boolean = when (mode) {
+        WizardMode.CARBS   -> slot is IeSlot.Number || slot is IeSlot.NoneNeeded || slot is IeSlot.Correction
+        WizardMode.INSULIN -> calcNow?.current == true
+    }
+
+    /**
+     * @param hasResult the calculator has a result to explain ([hasResult])
+     * @param correction0g the 0-g calculator's answer, as on screen ([correction0g])
      */
     fun rows(mode: WizardMode, grams: Int, slot: IeSlot?, low: Boolean, glucoseMissing: Boolean, hasResult: Boolean, correction0g: Double): List<Row> = buildList {
         val number = (slot as? IeSlot.Number)?.insulin

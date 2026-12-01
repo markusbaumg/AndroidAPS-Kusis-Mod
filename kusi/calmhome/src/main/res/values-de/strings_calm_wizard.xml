@@ -84,7 +84,7 @@
     <string name="kusi_wizb_term_glucose">%1$s Glukose</string>
     <string name="kusi_wizb_term_trend">%1$s Trend</string>
     <string name="kusi_wizb_term_cob">%1$s KH aktiv</string>
-    <string name="kusi_wizb_term_more">%1$s weitere</string>
+    <string name="kusi_wizb_term_more">%1$s Trend und KH aktiv</string>
     <string name="kusi_wizb_term_correction">%1$s Korrektur</string>
     <string name="kusi_wizb_term_active">%1$s aktiv</string>
     <string name="kusi_wizb_term_active_negative">%1$s (aktiv %2$s)</string>
@@ -136,4 +136,14 @@
     <string name="kusi_wizb_d_glucose_below">%1$s unter Ziel %2$s · ISF %3$s</string>
     <string name="kusi_wizb_d_active_sub">Bolus %1$s + Basal %2$s</string>
     <string name="kusi_wizb_d_carbs_eq">Das aktive Insulin reicht für %1$s g KH mehr.</string>
+    <!-- B calm review fixes (CALM_WIZARD_SPEC.md §23.29) -->
+    <string name="kusi_wizb_low_to_carbs">Kohlenhydrate eintragen ›</string>
+    <string name="kusi_wizb_falling_fast">Glukose fällt schnell</string>
+    <string name="kusi_wizb_hint_percent">Rechner auf %1$d %%</string>
+    <string name="kusi_wizb_low_calc">Rechner: %1$s</string>
+    <string name="kusi_wizb_gram_spoken">Gramm</string>
+    <string name="kusi_wizb_unit_spoken">Einheiten</string>
+    <string name="kusi_wizb_pending_a11y">AAPS rechnet</string>
+    <string name="kusi_wizb_quick_off_short">Schnellmengen aus.</string>
+    <string name="kusi_wizb_own_label">Feste Menge, ohne Rechner</string>
 </resources>

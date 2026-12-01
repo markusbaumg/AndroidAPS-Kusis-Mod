@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.InvertColors
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -46,15 +49,16 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -76,6 +80,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
@@ -109,6 +114,7 @@ import app.aaps.kusi.calmhome.model.wizard.IeSlot
 import app.aaps.kusi.calmhome.model.wizard.MagnitudePips
 import app.aaps.kusi.calmhome.model.wizard.QuickWords
 import app.aaps.kusi.calmhome.model.wizard.QuietText
+import app.aaps.kusi.calmhome.model.wizard.SheetBCues
 import app.aaps.kusi.calmhome.model.wizard.SheetBDock
 import app.aaps.kusi.calmhome.model.wizard.SheetBEntry
 import app.aaps.kusi.calmhome.model.wizard.SheetBGeometry
@@ -179,7 +185,10 @@ internal object SheetBColors {
  */
 internal object SheetBHost {
 
-    fun open(entry: SheetBEntry): CalmWizardView = CalmWizardView(CalmWizardVariant.ONE_SHEET, SheetBOpening.tab(entry), 0, entry = entry)
+    private var sessions = 0
+
+    /** a new open sheet: a new session (the sheet's height starts calm and grows only while this session lasts) */
+    fun open(entry: SheetBEntry): CalmWizardView = CalmWizardView(CalmWizardVariant.ONE_SHEET, SheetBOpening.tab(entry), 0, entry = entry, session = ++sessions)
 
     fun reduce(v: CalmWizardView, a: WizardAction): CalmWizardView = when (a) {
         // a tab switch clears the value of the tab you leave: what you see is what you set (I6)
@@ -219,7 +228,9 @@ private object SheetBMetrics {
 
 /**
  * Places the sheet (§23.5) and draws its page. The sheet's top is the calm top (the whole hero of Calm home stays
- * visible) until a state needs more room; then it goes full height, 8 dp under the capsule. It grows only on purpose.
+ * visible) until a state needs more room; then it takes the content's height, its top in the home's empty band above
+ * the hero, or full height, 8 dp under the capsule. The placement belongs to the open sheet ([CalmWizardView.session]):
+ * it grows only, a tab switch, a word or a step never resets it, and leaving a page is the one way back (§23.29 F3).
  */
 @Composable
 internal fun CalmSheetBFrame(
@@ -235,18 +246,32 @@ internal fun CalmSheetBFrame(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val h = maxHeight.value
         val bands = SheetBGeometry.bands(density.fontScale)
-        // grow only: a frame (a new view) starts calm; a state that needs room grows it and it stays grown while open
-        var grown by remember(view) { mutableStateOf(false) }
-        val placement = SheetBGeometry.place(
-            h, view.heroBottom, view.capsuleBottom, bands, needed = if (grown) Float.MAX_VALUE else 0f, page = view.page, belowHeroTop = view.belowHeroTop
+        // what each page of this open sheet needs (dp): grow only, for as long as the sheet is open (a pass before Calm
+        // home is measured does not count: its placement is a guess)
+        val needs = remember(view.session, view.heroBottom != null) { mutableStateMapOf<SheetBPage, Float>() }
+        // the home behind it is an input: when its hero moves (a low arrives), the sheet is placed anew with the same needs
+        val home = listOf(h, bands, view.heroBottom, view.capsuleBottom, view.belowHeroTop, view.heroTop)
+        var placed by remember(view.session, home) { mutableStateOf<SheetBGeometry.Placement?>(null) }
+        var lastPage by remember(view.session) { mutableStateOf(view.page) }
+        val wanted = SheetBGeometry.place(
+            h, view.heroBottom, view.capsuleBottom, bands, needed = needs[view.page] ?: 0f, page = view.page, belowHeroTop = view.belowHeroTop, heroTop = view.heroTop
         )
+        val leaving = lastPage != view.page && view.page == SheetBPage.MAIN
+        val placement = placed?.let { SheetBGeometry.next(it, wanted, leavingPage = leaving) } ?: wanted
+        SideEffect {
+            placed = placement
+            lastPage = view.page
+        }
         val top by animateDpAsState(placement.top.dp, tween(200), label = "calm_wiz_b_top")
+        val navBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp().value }
         FlowFrame(
             onBack = { onAction(if (view.page != SheetBPage.MAIN) WizardAction.BackPage else WizardAction.Close) },
             edge = FlowEdge.NONE, sheetTop = top, scrim = SheetBColors.scrim(c)
         ) {
             Box(Modifier.fillMaxWidth().weight(1f).testTag(WizardTags.B_SHEET)) {
-                CalmSheetB(state, wiz, view, quick, onAction, bar, coversHero = placement.full) { grown = true }
+                CalmSheetB(state, wiz, view, quick, onAction, bar, placement = placement.kind, chrome = SheetBGeometry.CHROME + navBottom) { page, need ->
+                    if (need > (needs[page] ?: 0f) + 0.5f) needs[page] = need
+                }
             }
         }
     }
@@ -262,9 +287,11 @@ private fun CalmSheetB(
     quick: QuickAmountRules.State,
     onAction: (WizardAction) -> Unit,
     bar: ValueBar?,
-    coversHero: Boolean,
-    onNeedMore: () -> Unit
+    placement: SheetBGeometry.Kind,
+    chrome: Float,
+    onNeed: (SheetBPage, Float) -> Unit
 ) {
+    val coversHero = placement != SheetBGeometry.Kind.CALM
     val mode = view.mode ?: WizardMode.CARBS
     val scale = if (mode == WizardMode.CARBS) WizardScale.carbs(wiz.maxCarbs) else WizardScale.insulin(wiz.maxBolus, wiz.bolusStep)
     var liveIndex by remember(bar) { mutableIntStateOf(bar?.index ?: 0) }
@@ -277,22 +304,24 @@ private fun CalmSheetB(
     val sensorMissing = InsulinFlowModel.sensorMissing(wiz)
     val glucoseMissing = sensorMissing && !view.withoutGlucose
     val shownGlucoseAt = state.meta.ageMinutes?.let { state.now - it * 60_000L }
+    // the prototype's host: the fixture's result is for the reading on screen unless the frame says otherwise; the wired
+    // host passes the view model's followed reading and the result's own grams (§23.29 W2, W4)
+    val resultGlucoseAt = view.resultGlucoseAt ?: shownGlucoseAt
+    val resultCarbs = wiz.carbs.takeIf { wiz.initialized && wiz.hasResult }
     val slot = if (mode == WizardMode.CARBS) IeSlot.of(
-        grams = index, touching = touching, settled = settled, resultCarbs = wiz.carbs.takeIf { wiz.initialized && wiz.hasResult }, insulin = wiz.insulinAfterConstraints,
-        sensorMissing = sensorMissing, withoutGlucose = view.withoutGlucose, resultGlucoseAt = view.resultGlucoseAt, shownGlucoseAt = shownGlucoseAt
+        grams = index, touching = touching, settled = settled, resultCarbs = resultCarbs, insulin = wiz.insulinAfterConstraints,
+        sensorMissing = sensorMissing, withoutGlucose = view.withoutGlucose, resultGlucoseAt = resultGlucoseAt, shownGlucoseAt = shownGlucoseAt
+    ) else null
+    // §23.29 F4: "Rechner jetzt" only for the 0-g answer of the newest reading, never the carbs tab's 45-g answer
+    val calcNow = if (mode == WizardMode.INSULIN) QuietText.calcNow(
+        wiz.initialized, wiz.hasResult, resultCarbs, wiz.insulinAfterConstraints, sensorMissing, view.withoutGlucose, resultGlucoseAt, shownGlucoseAt
     ) else null
     val words = if (mode == WizardMode.CARBS) QuickWords.carbs(scale) else QuickWords.insulin(quick, scale)
     val word = QuickWords.chosen(words, index)
     val dock = SheetBDock.of(mode, scale, index, touching, settled, slot, low, glucoseMissing, word)
     val line = WizardReasons.of(wiz, state.facts.iob)
-    val calcNow = when {
-        sensorMissing && !view.withoutGlucose -> QuietText.CalcNow.NeedGlucose
-        !wiz.initialized || !wiz.hasResult     -> QuietText.CalcNow.Pending
-        wiz.insulinAfterConstraints > 0.0005   -> QuietText.CalcNow.Amount(wiz.insulinAfterConstraints)
-        else                                   -> QuietText.CalcNow.NoInsulin
-    }
     val quiet = if (mode == WizardMode.CARBS) QuietText.carbs(slot ?: IeSlot.Pending, line, state.facts.lastBolus != null, coversHero)
-    else QuietText.insulin(calcNow, state.facts.lastBolus != null, coversHero)
+    else QuietText.insulin(calcNow ?: QuietText.CalcNow.Pending, state.facts.lastBolus != null, coversHero)
     val haptic = LocalHapticFeedback.current
     val onStep: (Int) -> Unit = { d ->
         onAction(WizardAction.Nudge(d))
@@ -309,62 +338,77 @@ private fun CalmSheetB(
             liveIndex = it.index
         }
     }
+    val hasResult = SheetBMehr.hasResult(mode, slot, calcNow) && !glucoseMissing
     val mehrRows = SheetBMehr.rows(
         mode, if (mode == WizardMode.CARBS) index else 0, slot, low, glucoseMissing && mode == WizardMode.CARBS,
-        hasResult = wiz.initialized && wiz.hasResult && !glucoseMissing && (mode == WizardMode.INSULIN || slot !is IeSlot.Pending),
-        correction0g = if (mode == WizardMode.INSULIN || index == 0) wiz.insulinAfterConstraints.takeIf { !sensorMissing } ?: 0.0 else 0.0
+        hasResult = hasResult, correction0g = SheetBMehr.correction0g(mode, slot, calcNow)
     )
     val number: @Composable () -> Unit = {
-        NumberElement(mode, scale, index, slot, quiet, line, state, wiz, exact = view.page == SheetBPage.EXACT, exactText = view.exactText, touching = touching)
+        NumberElement(mode, scale, index, slot, quiet, state, exact = view.page == SheetBPage.EXACT, exactText = view.exactText, touching = touching, low = low)
     }
     val dockRow: @Composable () -> Unit = {
         SheetDock(view.page, mode, index, dock, mehrRows, onAction)
     }
     val large = LocalDensity.current.fontScale >= 1.15f
+    val d = LocalDensity.current
+    var headerH by remember { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
-        SheetHeader(mode, view.page, onAction)
+        SheetHeader(mode, view.page, onAction, Modifier.onSizeChanged { headerH = it.height })
         when (view.page) {
             SheetBPage.MAIN, SheetBPage.EXACT -> {
                 // the air: the cue zone sits in it, 8 dp under the header and 12 dp above the number (§23.12)
-                val d = LocalDensity.current
-                var airH by remember { mutableIntStateOf(-1) }
                 var cueH by remember { mutableIntStateOf(0) }
-                val cues = cueList(state, wiz, mode, index, slot, low, glucoseMissing, view.page)
-                Box(Modifier.fillMaxWidth().weight(1f).onSizeChanged { airH = it.height }) {
-                    if (cues.isNotEmpty()) Column(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
-                            .onSizeChanged { cueH = it.height }
-                            .padding(top = 8.dp, bottom = 12.dp)
-                            .testTag(WizardTags.CUE),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) { cues.forEach { it() } }
+                var otherH by remember { mutableIntStateOf(0) }
+                var lowerH by remember { mutableIntStateOf(0) }
+                val fallingCue = mode == WizardMode.INSULIN && SheetBCues.insulinFallingFast(state.meta.deltaMgdl, low)
+                val cues = cueList(state, wiz, mode, slot, low, glucoseMissing, view.page, fallingCue) { onAction(WizardAction.Choose(WizardMode.CARBS)) }
+                // §23.29 F3: the other tab's cues, measured only (never drawn, never read): both tabs size the air for
+                // the larger stack, so a tab switch in a low never changes the sheet's height
+                val other = if (mode == WizardMode.CARBS) WizardMode.INSULIN else WizardMode.CARBS
+                val otherCues = if (view.page == SheetBPage.MAIN) cueList(
+                    state, wiz, other, if (other == WizardMode.CARBS) IeSlot.NoneNeeded else null, low, glucoseMissing, SheetBPage.MAIN,
+                    other == WizardMode.INSULIN && SheetBCues.insulinFallingFast(state.meta.deltaMgdl, low), onLowCarbs = null
+                ) else emptyList()
+                // calm: the cues sit on the number; when the sheet covers the hero and has room to spare (its top cannot
+                // go into the hero), they stand in the middle of the air, not under a band of empty sheet (§23.29 F6)
+                val cueAlign = if (coversHero) Alignment.Center else Alignment.BottomCenter
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    if (otherCues.isNotEmpty()) CueStack(otherCues, Modifier.align(cueAlign).alpha(0f).clearAndSetSemantics { }) { otherH = it }
+                    if (cues.isNotEmpty()) CueStack(cues, Modifier.align(cueAlign).testTag(WizardTags.CUE)) { cueH = it }
                 }
-                val hasCue = cues.isNotEmpty()
-                LaunchedEffect(airH, cueH, hasCue) {
-                    if (airH < 0) return@LaunchedEffect
-                    val need = with(d) { if (hasCue) cueH else SheetBGeometry.AIR_MIN.dp.roundToPx() }
-                    if (airH + 1 < need) onNeedMore()
-                }
-                number()
-                Spacer(Modifier.height(20.dp))
-                if (view.page == SheetBPage.EXACT) {
-                    CalmKeypad(separator = mode == WizardMode.INSULIN, onKey = { onAction(WizardAction.Key(it)) }, modifier = Modifier.wizShape("keypad").testTag(WizardTags.EL_CONTROL))
-                } else {
-                    BareValueBar(scale, index, touching, words, word, onStep, onWord, bar, haptic) {
-                        bar?.let {
-                            liveIndex = it.index
-                            liveTouching = it.touching
+                // measured at its natural height, also while the sheet is still too small for it
+                Column(Modifier.fillMaxWidth().wrapContentHeight(align = Alignment.Bottom, unbounded = true).onSizeChanged { lowerH = it.height }) {
+                    number()
+                    Spacer(Modifier.height(20.dp))
+                    if (view.page == SheetBPage.EXACT) {
+                        CalmKeypad(separator = mode == WizardMode.INSULIN, onKey = { onAction(WizardAction.Key(it)) }, modifier = Modifier.wizShape("keypad").testTag(WizardTags.EL_CONTROL))
+                    } else {
+                        BareValueBar(scale, index, touching, words, word, onStep, onWord, bar, haptic) {
+                            bar?.let {
+                                liveIndex = it.index
+                                liveTouching = it.touching
+                            }
                         }
                     }
+                    HelperSlot(
+                        SheetBHelper.of(scale, index, quick, view.page, carbsAnswer = (slot as? IeSlot.Number)?.insulin, maxBolus = wiz.maxBolus, fallingCue = fallingCue),
+                        scale, large
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    dockRow()
+                    Spacer(Modifier.height(12.dp))
                 }
-                HelperSlot(SheetBHelper.of(scale, index, quick, view.page), scale, large)
-                Spacer(Modifier.height(16.dp))
-                dockRow()
-                Spacer(Modifier.height(12.dp))
+                val hasCue = cues.isNotEmpty()
+                val hasOther = otherCues.isNotEmpty()
+                // what this page needs, read in composition (a measured size recomposes), reported after every
+                // composition (also for a new open sheet or a new home); the frame keeps the largest, so it never loops
+                val px = { v: Int -> with(d) { v.toDp().value } }
+                val needNow = if (headerH > 0 && lowerH > 0) {
+                    SheetBGeometry.need(px(headerH), px(lowerH), listOfNotNull(if (hasCue) px(cueH) else null, if (hasOther) px(otherH) else null), chrome)
+                } else null
+                val page = view.page
+                SideEffect { needNow?.let { onNeed(page, it) } }
             }
 
             SheetBPage.MEHR, SheetBPage.DETAILS -> {
@@ -375,7 +419,7 @@ private fun CalmSheetB(
                         Spacer(Modifier.height(12.dp))
                         mehrRows.forEach { MehrRow(it, if (mode == WizardMode.CARBS) index else 0, onAction, large) }
                     } else {
-                        SumFirstDetails(state, wiz, line, mode, index, large, onAction)
+                        SumFirstDetails(state, wiz, line, mode, index, large, current = hasResult, onAction = onAction)
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -384,6 +428,19 @@ private fun CalmSheetB(
             }
         }
     }
+}
+
+/** The cue zone's stack, aligned to the air's bottom, never clipped by it (the sheet grows instead); [onHeight] gets its natural height with the margins */
+@Composable
+private fun CueStack(cues: List<Cue>, modifier: Modifier, onHeight: (Int) -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
+            .onSizeChanged { onHeight(it.height) }
+            .padding(top = 8.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) { cues.forEach { it() } }
 }
 
 /** The grams or the amount the keypad's text means, on the scale (clamped: the wall words say it) */
@@ -407,11 +464,11 @@ private fun feedbackB(events: List<BarEvent>, haptic: HapticFeedback?) {
 // ---------------------------------------------------------------- header (§23.7)
 
 @Composable
-private fun SheetHeader(mode: WizardMode, page: SheetBPage, onAction: (WizardAction) -> Unit) {
+private fun SheetHeader(mode: WizardMode, page: SheetBPage, onAction: (WizardAction) -> Unit, modifier: Modifier = Modifier) {
     val c = LocalCalmColors.current
     val large = LocalDensity.current.fontScale >= 1.15f
     Row(
-        Modifier.fillMaxWidth().height(if (large) SheetBMetrics.HEADER_LARGE else SheetBMetrics.HEADER).testTag(WizardTags.EL_HEADER),
+        modifier.fillMaxWidth().height(if (large) SheetBMetrics.HEADER_LARGE else SheetBMetrics.HEADER).testTag(WizardTags.EL_HEADER),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (page == SheetBPage.MAIN) {
@@ -444,7 +501,7 @@ private fun SheetHeader(mode: WizardMode, page: SheetBPage, onAction: (WizardAct
     }
 }
 
-/** One underline tab: the icon and the label, ≥ 12 dp from the tab's edges; the selected one has the 3 dp line */
+/** One underline tab: the icon and the label, ≥ 12 dp from the tab's edges; the selected one has the 3 dp line under exactly the icon and the label (§23.29 F10) */
 @Composable
 private fun RowScope.UnderlineTab(m: WizardMode, selected: Boolean, weight: Float, onAction: (WizardAction) -> Unit) {
     val c = LocalCalmColors.current
@@ -463,7 +520,7 @@ private fun RowScope.UnderlineTab(m: WizardMode, selected: Boolean, weight: Floa
             .testTag(if (m == WizardMode.CARBS) WizardTags.TAB_CARBS else WizardTags.TAB_INSULIN)
     ) {
         Row(
-            Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp).onSizeChanged { groupW = it.width - with(d) { 24.dp.roundToPx() } },
+            Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp).onSizeChanged { groupW = it.width },
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(if (m == WizardMode.INSULIN) Icons.Filled.InvertColors else Icons.Filled.Restaurant, contentDescription = null, tint = if (m == WizardMode.INSULIN) c.blue else c.text2, modifier = Modifier.size(20.dp))
@@ -477,8 +534,8 @@ private fun RowScope.UnderlineTab(m: WizardMode, selected: Boolean, weight: Floa
         if (selected && groupW > 0) Box(
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 8.dp)
-                .width(with(d) { groupW.toDp() } + 8.dp)
+                .padding(start = 12.dp)
+                .width(with(d) { groupW.toDp() })
                 .height(3.dp)
                 .clip(RoundedCornerShape(1.5.dp))
                 .background(ink)
@@ -491,12 +548,24 @@ private fun RowScope.UnderlineTab(m: WizardMode, selected: Boolean, weight: Floa
 
 private typealias Cue = @Composable () -> Unit
 
+/**
+ * The cue zone's items for [mode] (§23.12). [onLowCarbs]: the insulin tab's red card carries "Kohlenhydrate eintragen ›"
+ * (the whole card is the target, §23.29 F8); null = the card without the action (the measured copy of the other tab).
+ * [fallingCue]: the insulin tab's amber "Glukose fällt schnell" (§23.29 F7).
+ */
 @Composable
-private fun cueList(state: CalmHomeState, wiz: WizardDialogUiState, mode: WizardMode, grams: Int, slot: IeSlot?, low: Boolean, glucoseMissing: Boolean, page: SheetBPage): List<Cue> {
+private fun cueList(
+    state: CalmHomeState, wiz: WizardDialogUiState, mode: WizardMode, slot: IeSlot?, low: Boolean, glucoseMissing: Boolean, page: SheetBPage, fallingCue: Boolean,
+    onLowCarbs: (() -> Unit)?
+): List<Cue> {
     val list = mutableListOf<Cue>()
     if (low) list += {
         Box(Modifier.wizShape("low_card")) {
-            FlowLowWarning(state, null, if (mode == WizardMode.INSULIN) FlowLowBody.FIXED else if (wiz.useBg) FlowLowBody.SHEET else FlowLowBody.SHEET_NO_GLUCOSE)
+            if (mode == WizardMode.INSULIN) {
+                FlowLowWarning(
+                    state, null, FlowLowBody.FIXED, action = stringResource(R.string.kusi_wizb_low_to_carbs), onAction = onLowCarbs
+                )
+            } else FlowLowWarning(state, null, if (wiz.useBg) FlowLowBody.SHEET else FlowLowBody.SHEET_NO_GLUCOSE)
         }
     }
     if (glucoseMissing) list += { OldGlucoseCard(state, body = mode == WizardMode.CARBS) }
@@ -504,6 +573,7 @@ private fun cueList(state: CalmHomeState, wiz: WizardDialogUiState, mode: Wizard
         val hints = hintTexts(state, wiz)
         if (hints.isNotEmpty() && slot !is IeSlot.Pending) list += { HintsLineB(hints) }
     }
+    if (fallingCue) list += { HintsLineB(listOf(stringResource(R.string.kusi_wizb_falling_fast))) }
     return list
 }
 
@@ -511,7 +581,8 @@ private fun cueList(state: CalmHomeState, wiz: WizardDialogUiState, mode: Wizard
 @Composable
 private fun hintTexts(state: CalmHomeState, wiz: WizardDialogUiState): List<String> {
     val chips = InsulinFlowModel.chips(wiz).filter { it !is InsulinFlowModel.Chip.IobNotCounted && (it !is InsulinFlowModel.Chip.CobCounted || wiz.currentCOB >= 1.0) }
-    val texts = chips.map { chipText(it) }.toMutableList()
+    // "80 %" alone says nothing: "Rechner auf 80 %" (§23.29 F9)
+    val texts = chips.map { if (it is InsulinFlowModel.Chip.Percentage) stringResource(R.string.kusi_wizb_hint_percent, it.percent) else chipText(it) }.toMutableList()
     val delta = state.meta.deltaMgdl
     if (!wiz.useTrend && delta != null && delta <= KusiConfirmBuilder.FALLING_FAST_MGDL) texts += stringResource(R.string.kusi_wizb_falling_fast_hint)
     return texts
@@ -562,8 +633,8 @@ private fun OldGlucoseCard(state: CalmHomeState, body: Boolean) {
 
 @Composable
 private fun NumberElement(
-    mode: WizardMode, scale: WizardScale, index: Int, slot: IeSlot?, quiet: QuietText.Model, line: WizardReasons.Line, state: CalmHomeState,
-    wiz: WizardDialogUiState, exact: Boolean, exactText: String?, touching: Boolean
+    mode: WizardMode, scale: WizardScale, index: Int, slot: IeSlot?, quiet: QuietText.Model, state: CalmHomeState, exact: Boolean, exactText: String?, touching: Boolean,
+    low: Boolean
 ) {
     val pending = slot == IeSlot.Pending
     Column(
@@ -573,16 +644,20 @@ private fun NumberElement(
             .testTag(WizardTags.EL_NUMBER),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (mode == WizardMode.CARBS) CarbsNumberLine(index, slot ?: IeSlot.Pending, exact, exactText)
+        if (mode == WizardMode.CARBS) CarbsNumberLine(index, slot ?: IeSlot.Pending, exact, exactText, low)
         else InsulinNumberLine(scale.value(index), exact, exactText)
         Spacer(Modifier.height(4.dp))
         QuietTextView(quiet, state)
     }
 }
 
-/** "🍴 45 g → 💧 4,00 IE": the arrow at 34 % of the width, the grams right-aligned before it, the insulin slot after it */
+/**
+ * "🍴 45 g → 💧 4,00 IE": the arrow at 34 % of the width, the grams right-aligned before it, the insulin slot after it.
+ * In a low (§23.29 F1) the calculator's answer is said in quiet words ("💧 Rechner: 0,45 IE"), so the grams and the
+ * strong "Nur 15 g KH eintragen" outrank it; the sum stays under it and the insulin path is Mehr's first row.
+ */
 @Composable
-private fun CarbsNumberLine(grams: Int, slot: IeSlot, exact: Boolean, exactText: String?) {
+private fun CarbsNumberLine(grams: Int, slot: IeSlot, exact: Boolean, exactText: String?, low: Boolean) {
     val c = LocalCalmColors.current
     val large = LocalDensity.current.fontScale >= 1.15f
     val gramsInk = if (grams > 0 || exact) c.text else c.text3
@@ -598,11 +673,14 @@ private fun CarbsNumberLine(grams: Int, slot: IeSlot, exact: Boolean, exactText:
                     style = TextStyle(fontFeatureSettings = "tnum"), maxLines = 1,
                     modifier = Modifier.alignByBaseline().then(if (exact) Modifier.fieldMarks(c.text) else Modifier).testTag(WizardTags.GRAMS)
                 )
-                Spacer(Modifier.width(2.dp))
-                Text(stringResource(R.string.kusi_calm_unit_g), color = c.text2, fontSize = 18.sp, modifier = Modifier.alignByBaseline().semantics { contentDescription = "Gramm" })
+                // Genau: the caret stands 3 dp after the digits, so the unit keeps 8 dp (§23.29 F11)
+                Spacer(Modifier.width(if (exact) 8.dp else 2.dp))
+                val gram = stringResource(R.string.kusi_wizb_gram_spoken)
+                Text(stringResource(R.string.kusi_calm_unit_g), color = c.text2, fontSize = 18.sp, modifier = Modifier.alignByBaseline().semantics { contentDescription = gram })
             }
+            // the arrow is a pause for TalkBack, not a word
             Text("→", color = c.text3, fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "," })
-            IeSlotView(slot)
+            IeSlotView(slot, low)
         }
     ) { measurables, constraints ->
         val w = constraints.maxWidth
@@ -637,11 +715,13 @@ private fun Modifier.fieldMarks(ink: Color): Modifier = drawBehind {
 }
 
 @Composable
-private fun IeSlotView(slot: IeSlot) {
+private fun IeSlotView(slot: IeSlot, low: Boolean) {
     val c = LocalCalmColors.current
+    val pending = stringResource(R.string.kusi_wizb_pending_a11y)
     when (slot) {
-        is IeSlot.Number      -> Row(Modifier.testTag(WizardTags.IE_SLOT)) { IeNumber(slot.insulin, c.blue) }
-        IeSlot.Pending        -> Text("…", color = c.text3, fontSize = cappedSp(40f), modifier = Modifier.testTag(WizardTags.IE_SLOT).semantics { contentDescription = "…" })
+        is IeSlot.Number      -> if (low) SlotWords(stringResource(R.string.kusi_wizb_low_calc, units(slot.insulin)), Icons.Filled.InvertColors)
+        else Row(Modifier.testTag(WizardTags.IE_SLOT)) { IeNumber(slot.insulin, c.blue) }
+        IeSlot.Pending        -> Text("…", color = c.text3, fontSize = cappedSp(40f), modifier = Modifier.testTag(WizardTags.IE_SLOT).semantics { contentDescription = pending })
         IeSlot.NoneNeeded     -> SlotWords(stringResource(R.string.kusi_wiz_none_needed), null)
         IeSlot.NeedGlucose    -> SlotWords(stringResource(R.string.kusi_wizb_need_glucose), null)
         is IeSlot.Correction  -> SlotWords(stringResource(R.string.kusi_wizb_correction_words, units(slot.insulin)), Icons.Filled.InvertColors)
@@ -673,7 +753,8 @@ private fun RowScope.IeNumber(insulin: Double, ink: Color, exactText: String? = 
         modifier = Modifier.alignByBaseline().then(if (exactText != null) Modifier.fieldMarks(ink) else Modifier).testTag(WizardTags.HERO_NUMBER)
     )
     Spacer(Modifier.width(if (exactText != null) 8.dp else 4.dp))
-    Text(unitWord(), color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline().semantics { contentDescription = "Einheiten" })
+    val spoken = stringResource(R.string.kusi_wizb_unit_spoken)
+    Text(unitWord(), color = ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.alignByBaseline().semantics { contentDescription = spoken })
 }
 
 /** The insulin tab: one big number, centred, blue (text3 at 0,00) */
@@ -720,8 +801,11 @@ private fun reasonWords(): WizardReasons.Words {
     }
 }
 
-/** "Deine Menge" and "fest, ohne Rechner" stay whole: breaks only at " · " and ", " */
-private fun wholeTerms(s: String): String = s.replace(" ", " ").replace(" · ", " · ").replace(", ", ", ")
+/** A fact or a label of the quiet text stays whole: its words are glued (NBSP); lines break only between parts (§23.29 F5) */
+private fun glued(s: String): String = s.replace(" ", WizardReasons.NBSP)
+
+/** A helper or a sub-line: words glued, a break only after ": ", ", " and " · " or before " + " (never inside a term) */
+private fun wholeTerms(s: String): String = glued(s).replace(" · ", " · ").replace(", ", ", ").replace(" + ", " + ")
 
 private fun trendGlyph(a: TrendArrow?): String = when (a) {
     TrendArrow.DOUBLE_UP, TrendArrow.TRIPLE_UP     -> "↑↑"
@@ -735,8 +819,9 @@ private fun trendGlyph(a: TrendArrow?): String = when (a) {
 }
 
 /**
- * One quiet text: the reasons, then the facts. The facts start a new line whenever both do not fit on one; the text
- * wraps by whole terms over 3 reserved lines and is never cut (V4).
+ * One quiet text: the reasons, then the facts (§23.8). When all of it fits on one line it is one line; else the reasons
+ * keep their own lines and the facts follow on new lines, packed: as many whole facts as fit on a line, joined by
+ * " · " (§23.29 F5: no line ends or starts with "·"). It wraps over 3 reserved lines and is never cut (V4).
  */
 @Composable
 private fun QuietTextView(model: QuietText.Model, state: CalmHomeState) {
@@ -745,9 +830,11 @@ private fun QuietTextView(model: QuietText.Model, state: CalmHomeState) {
     val words = reasonWords()
     val iob = units(state.facts.iob)
     val last = state.facts.lastBolus
-    val reasons: AnnotatedString = when (val r = model.reasons) {
-        QuietText.Reasons.None   -> AnnotatedString("")
-        is QuietText.Reasons.Sum -> buildAnnotatedString {
+    val sep = AnnotatedString(" · ", SpanStyle(color = c.text2))
+    // the reasons: the summing line (one paragraph that breaks only before an operator) or the insulin tab's two parts
+    val reasonParts: List<AnnotatedString> = when (val r = model.reasons) {
+        QuietText.Reasons.None   -> emptyList()
+        is QuietText.Reasons.Sum -> listOf(buildAnnotatedString {
             WizardReasons.pieces(r.line, words).forEach { p ->
                 when (p.kind) {
                     WizardReasons.PieceKind.TERM   -> {
@@ -765,7 +852,7 @@ private fun QuietTextView(model: QuietText.Model, state: CalmHomeState) {
                     else                           -> withStyle(SpanStyle(color = c.text2)) { append(p.text) }
                 }
             }
-        }
+        })
 
         is QuietText.Reasons.Own -> {
             val calc = when (val n = r.calcNow) {
@@ -774,57 +861,59 @@ private fun QuietTextView(model: QuietText.Model, state: CalmHomeState) {
                 QuietText.CalcNow.NeedGlucose -> stringResource(R.string.kusi_wizb_calc_now_no_bg)
                 QuietText.CalcNow.Pending     -> stringResource(R.string.kusi_wizb_calc_now_wait)
             }
-            AnnotatedString(wholeTerms(stringResource(R.string.kusi_wiz_own_label)) + "\u0000" + wholeTerms(calc))
+            listOf(AnnotatedString(glued(stringResource(R.string.kusi_wizb_own_label))), AnnotatedString(glued(calc)))
         }
     }
-    val insulinTab = model.reasons is QuietText.Reasons.Own
-    val factParts: List<Pair<String, Color>> = model.facts.map { fact ->
-        when (fact) {
+    val sumLine = model.reasons is QuietText.Reasons.Sum
+    // the facts, worded the same on both tabs (§23.29 F12: "Letzter Bolus")
+    val factParts: List<AnnotatedString> = model.facts.map { fact ->
+        val (t, ink) = when (fact) {
             QuietText.Fact.GLUCOSE         -> (state.hero.glucoseMgdl?.let { g ->
-                (f.glucose(g, state.hero.mmol) + if (state.hero.kind != HeroKind.STALE && !state.hero.arrowGrey) " " + trendGlyph(state.hero.arrow) else "").trim()
+                (f.glucose(g, state.hero.mmol) + if (state.hero.kind != HeroKind.STALE && !state.hero.arrowGrey) " " + trendGlyph(state.hero.arrow) else "").trim()
             } ?: "–") to c.text
 
-            QuietText.Fact.IOB             -> (if (insulinTab) "" else stringResource(R.string.kusi_wizb_iob, iob)) to c.text2
+            QuietText.Fact.IOB             -> stringResource(R.string.kusi_wizb_iob, iob) to c.text2
             QuietText.Fact.IOB_NOT_COUNTED -> stringResource(R.string.kusi_wizb_not_counted, iob) to c.amber
-            QuietText.Fact.LAST_BOLUS      -> (if (insulinTab) stringResource(R.string.kusi_wiz_facts, iob, units(last!!.amount), agoText(last.at, state.now))
-            else stringResource(R.string.kusi_wizb_last_bolus, units(last!!.amount), agoText(last.at, state.now))) to c.text2
-
-            QuietText.Fact.NO_BOLUS        -> (if (insulinTab) stringResource(R.string.kusi_wiz_facts_none, iob) else stringResource(R.string.kusi_wizb_no_bolus)) to c.text2
+            QuietText.Fact.LAST_BOLUS      -> stringResource(R.string.kusi_wizb_last_bolus, units(last!!.amount), agoText(last.at, state.now)) to c.text2
+            QuietText.Fact.NO_BOLUS        -> stringResource(R.string.kusi_wizb_no_bolus) to c.text2
         }
-    }.filter { it.first.isNotEmpty() }
-    val facts = buildAnnotatedString {
-        factParts.forEachIndexed { i, (t, ink) ->
-            if (i > 0) withStyle(SpanStyle(color = c.text2)) { append(" · ") }
-            withStyle(SpanStyle(color = ink)) { append(wholeTerms(t)) }
-        }
+        AnnotatedString(glued(t), SpanStyle(color = ink))
     }
     val style = TextStyle(fontSize = SheetBMetrics.QUIET_SP.sp, lineHeight = SheetBMetrics.QUIET_LINE_SP.sp, textAlign = TextAlign.Center, color = c.text2)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val maxW = constraints.maxWidth
         fun fits(t: AnnotatedString): Boolean = measurer.measure(t, style, softWrap = false, maxLines = 1).size.width <= maxW
-        // the insulin tab's two label parts: one line when they fit, else one each
-        val r = if (insulinTab) {
-            val parts = reasons.text.split("\u0000")
-            val one = AnnotatedString(parts[0] + " · " + parts[1])
-            if (fits(one)) one else AnnotatedString(parts[0] + "\n" + parts[1])
-        } else reasons
-        val joined = when {
-            r.isEmpty()                -> facts
-            facts.isEmpty()            -> r
-            !r.text.contains('\n') && fits(r + AnnotatedString(" · ") + facts) -> r + AnnotatedString(" · ") + facts
-            else                       -> r + AnnotatedString("\n") + facts
+        fun join(parts: List<AnnotatedString>): AnnotatedString = parts.reduce { a, b -> a + sep + b }
+        val all = reasonParts + factParts
+        val lines: List<AnnotatedString> = when {
+            all.isEmpty()                    -> emptyList()
+            fits(join(all))                  -> listOf(join(all))
+            // the summing line wraps by itself (only before an operator); the insulin tab's parts are packed
+            sumLine                          -> reasonParts + QuietText.packLines(factParts, ::join, ::fits)
+            else                             -> QuietText.packLines(reasonParts, ::join, ::fits) + QuietText.packLines(factParts, ::join, ::fits)
         }
-        Text(joined, style = style, minLines = 3, modifier = Modifier.fillMaxWidth().testTag(WizardTags.QUIET))
+        val text = if (lines.isEmpty()) AnnotatedString("") else lines.reduce { a, b -> a + AnnotatedString("\n") + b }
+        Text(text, style = style, minLines = 3, modifier = Modifier.fillMaxWidth().testTag(WizardTags.QUIET))
     }
 }
 
 // ---------------------------------------------------------------- the bare value bar (§23.10)
 
+/** §23.29 F2: the bar's rows: the gauge line on top, the start words (or the grip while touched) under it */
+private object BarRows {
+    val GAUGE_Y = 12.dp
+    val WORDS_TOP = 16.dp
+    val WORDS = 48.dp
+    val INSET = 8.dp
+}
+
 /**
- * No box: the − and + end zones (tap or hold only, never a drag), the start words inside the track at value 0 or a
- * word's value, the gauge (a line, segmented for insulin, amber from 0,8 × max) and the grip while touched or at any
- * other value. The track zone is the only drag surface; the digits never are (V3).
+ * No box: the − and + end zones (tap or hold only, never a drag), the gauge (a line, segmented for insulin, amber from
+ * 0,8 × max) and under it the start words whenever the finger is up (§23.29 F2): the carbs words centred at their values
+ * (they read as the scale they are), the insulin words as one centred row "0,50 IE · 1,00 IE" (0,50 and 1,00 are 19 dp
+ * apart on six segments, so they never pose as ticks). While the finger is on, the grip shows in their place. The track
+ * zone is the only drag surface; the digits never are (V3).
  */
 @Composable
 private fun BareValueBar(
@@ -848,8 +937,8 @@ private fun BareValueBar(
         else                                          -> null
     }
     val near = insulin && MagnitudePips.nearMax(scale.value(index), scale.maxValue)
-    val showWords = QuickWords.visible(words, index, touching)
-    val stepText = if (scale.mode == WizardMode.CARBS) "1 " + stringResource(R.string.kusi_calm_unit_g) else units(scale.step)
+    val showWords = QuickWords.visible(words, touching)
+    val stepText = if (scale.mode == WizardMode.CARBS) "1 " + stringResource(R.string.kusi_calm_unit_g) else units(scale.step)
     Row(Modifier.fillMaxWidth().height(SheetBMetrics.BAR).testTag(WizardTags.EL_CONTROL), verticalAlignment = Alignment.CenterVertically) {
         EndZone("−", wall != Wall.MIN, WizardTags.MINUS, stringResource(R.string.kusi_wiz_minus_a11y, stepText)) { onStep(-1) }
         val a11yName = stringResource(if (insulin) R.string.kusi_wiz_bar_insulin_a11y else R.string.kusi_wiz_bar_carbs_a11y)
@@ -863,12 +952,6 @@ private fun BareValueBar(
                 .then(if (bar != null) Modifier.barGestures(bar, haptic, onChange) else Modifier)
                 .testTag(WizardTags.BAR)
         ) {
-            if (showWords) Row(Modifier.fillMaxWidth().height(48.dp).align(Alignment.TopCenter), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                words.forEach { w ->
-                    val label = if (insulin) units(w.amount) else "${w.amount.roundToInt()} " + stringResource(R.string.kusi_calm_unit_g)
-                    StartWord(label, chosen?.index == w.index, ink, if (insulin) 96.dp else 72.dp) { onWord(w) }
-                }
-            }
             val gripInk = if (touching) ink else c.text3
             val fills = if (insulin) MagnitudePips.fills(scale.value(index), scale.maxValue) else emptyList()
             Canvas(
@@ -887,9 +970,9 @@ private fun BareValueBar(
                     }
                     .testTag(WizardTags.GAUGE)
             ) {
-                val inset = 8.dp.toPx()
+                val inset = BarRows.INSET.toPx()
                 val gh = (if (touching) 8.dp else 6.dp).toPx()
-                val gy = 49.dp.toPx() - gh / 2
+                val gy = BarRows.GAUGE_Y.toPx() - gh / 2
                 val w = size.width - 2 * inset
                 val r = CornerRadius(gh / 2)
                 val amber = c.amber
@@ -909,14 +992,48 @@ private fun BareValueBar(
                 }
                 // the wall: an amber end cap where the value cannot go further
                 if (wall == Wall.MAX) drawRoundRect(amber, topLeft = Offset(size.width - inset - 1.5.dp.toPx(), gy + gh / 2 - 7.dp.toPx()), size = Size(3.dp.toPx(), 14.dp.toPx()), cornerRadius = CornerRadius(1.5.dp.toPx()))
-                // the grip: three strokes in the middle, where the words were
-                if (!showWords) for (k in -1..1) {
+                // the grip: three strokes in the middle, where the words are, only while the finger is on
+                if (!showWords && touching) for (k in -1..1) {
                     val x = size.width / 2f + k * 6.dp.toPx()
-                    drawLine(gripInk, Offset(x, 16.dp.toPx()), Offset(x, 32.dp.toPx()), strokeWidth = 2.dp.toPx())
+                    val y0 = (BarRows.WORDS_TOP + 16.dp).toPx()
+                    drawLine(gripInk, Offset(x, y0), Offset(x, y0 + 16.dp.toPx()), strokeWidth = 2.dp.toPx())
+                }
+            }
+            if (showWords) {
+                val wordsModifier = Modifier.fillMaxWidth().padding(top = BarRows.WORDS_TOP).height(BarRows.WORDS)
+                if (insulin) Row(wordsModifier, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    words.forEachIndexed { i, w ->
+                        if (i > 0) Text("·", color = c.text3, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 4.dp).clearAndSetSemantics { })
+                        StartWord(units(w.amount), chosen?.index == w.index, ink, 72.dp) { onWord(w) }
+                    }
+                } else ValueWords(wordsModifier, words.map { QuickWords.share(it, scale) }) {
+                    words.forEach { w ->
+                        StartWord("${w.amount.roundToInt()}\u00A0" + stringResource(R.string.kusi_calm_unit_g), chosen?.index == w.index, ink, 48.dp) { onWord(w) }
+                    }
                 }
             }
         }
         EndZone("+", wall != Wall.MAX, WizardTags.PLUS, stringResource(R.string.kusi_wiz_plus_a11y, stepText)) { onStep(+1) }
+    }
+}
+
+/**
+ * The carbs words, each centred where its value sits on the gauge (the gauge's inset on both sides), its touch box
+ * kept inside the track
+ */
+@Composable
+private fun ValueWords(modifier: Modifier, shares: List<Float>, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val inset = BarRows.INSET.roundToPx()
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val height = constraints.maxHeight.takeIf { it != androidx.compose.ui.unit.Constraints.Infinity } ?: placeables.maxOfOrNull { it.height } ?: 0
+        layout(width, height) {
+            placeables.forEachIndexed { i, p ->
+                val centre = inset + ((width - 2 * inset) * shares.getOrElse(i) { 0f }).roundToInt()
+                p.place((centre - p.width / 2).coerceIn(0, (width - p.width).coerceAtLeast(0)), (height - p.height) / 2)
+            }
+        }
     }
 }
 
@@ -1003,8 +1120,8 @@ private fun HelperSlot(helper: SheetBHelper?, scale: WizardScale, large: Boolean
     val (text, amber) = when (helper) {
         null                     -> "" to false
         is SheetBHelper.Wall     -> (if (helper.mode == WizardMode.CARBS) stringResource(R.string.kusi_wiz_wall_carbs, scale.maxIndex) else stringResource(R.string.kusi_wiz_wall_insulin, units(scale.maxValue))) to true
-        SheetBHelper.NearMax     -> stringResource(R.string.kusi_wizb_near_max, units(scale.maxValue)) to true
-        is SheetBHelper.QuickOff -> stringResource(R.string.kusi_wiz_chips_off, quickOffText(helper.off)) to false
+        is SheetBHelper.NearMax  -> stringResource(R.string.kusi_wizb_near_max, units(helper.maxBolus)) to true
+        is SheetBHelper.QuickOff -> (if (helper.short) stringResource(R.string.kusi_wizb_quick_off_short) else stringResource(R.string.kusi_wiz_chips_off, quickOffText(helper.off))) to false
         is SheetBHelper.Range    -> (if (helper.mode == WizardMode.CARBS) stringResource(R.string.kusi_wiz_range_carbs, scale.maxIndex) else stringResource(R.string.kusi_wiz_range_insulin, units(scale.maxValue))) to false
     }
     Box(Modifier.fillMaxWidth().heightIn(min = if (large) SheetBMetrics.HELPER_LARGE else SheetBMetrics.HELPER), contentAlignment = Alignment.Center) {
@@ -1035,27 +1152,32 @@ private fun SheetDock(page: SheetBPage, mode: WizardMode, index: Int, dock: Shee
     ) {
         val sub = page != SheetBPage.MAIN
         val mehrA11y = stringResource(R.string.kusi_wizb_mehr_a11y, rows.map { mehrLabel(it) }.joinToString(", "))
-        Row(
-            Modifier
-                .widthIn(min = 96.dp)
-                .heightIn(min = SheetBMetrics.PRIMARY)
-                .clickable { onAction(if (sub) WizardAction.BackPage else WizardAction.OpenMehr) }
-                .semantics(mergeDescendants = true) {
-                    role = Role.Button
-                    if (!sub) contentDescription = mehrA11y
-                }
-                .testTag(WizardTags.EL_MORE),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(if (sub) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
+        // §23.29 F4: at font 1,15 and up the chevron stands over the word, so the primary keeps its words on one line
+        val large = LocalDensity.current.fontScale >= 1.15f
+        val mehrModifier = Modifier
+            .widthIn(min = if (large) 56.dp else 96.dp)
+            .heightIn(min = SheetBMetrics.PRIMARY)
+            .clickable { onAction(if (sub) WizardAction.BackPage else WizardAction.OpenMehr) }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (!sub) contentDescription = mehrA11y
+            }
+            .testTag(WizardTags.EL_MORE)
+        val mehrIcon = if (sub) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp
+        val mehrWord = stringResource(if (sub) R.string.kusi_wizb_back else R.string.kusi_calm_more)
+        if (large) Column(mehrModifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(mehrIcon, contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
+            Text(mehrWord, color = c.text2, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        } else Row(mehrModifier, verticalAlignment = Alignment.CenterVertically) {
+            Icon(mehrIcon, contentDescription = null, tint = c.text2, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
-            Text(stringResource(if (sub) R.string.kusi_wizb_back else R.string.kusi_calm_more), color = c.text2, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(mehrWord, color = c.text2, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
         }
         val text = dockText(dock.label)
         val onClick: (() -> Unit)? = if (dock.enabled) ({
             if (lock.accepts(nowMs())) onAction(if (dock.fingerstick) WizardAction.Fingerstick else WizardAction.Review(dock.handOff))
         }) else null
-        SheetBButton(text, dock.style, onClick, Modifier.weight(1f), data = !userCaused && dock.label is SheetBDock.Label.LowCarbsOnly)
+        SheetBButton(text, dock.style, onClick, Modifier.weight(1f), data = !userCaused && dock.label is SheetBDock.Label.LowCarbsOnly, large = large)
     }
 }
 
@@ -1072,7 +1194,7 @@ private fun dockText(l: SheetBDock.Label): String = when (l) {
 
 /** B's own button (FlowKit's FlowButton stays untouched): PRIMARY blue, NEUTRAL text fill, DISABLED dashed, words always */
 @Composable
-private fun SheetBButton(text: String, style: SheetBDock.Style, onClick: (() -> Unit)?, modifier: Modifier, data: Boolean) {
+private fun SheetBButton(text: String, style: SheetBDock.Style, onClick: (() -> Unit)?, modifier: Modifier, data: Boolean, large: Boolean) {
     val c = LocalCalmColors.current
     val shape = RoundedCornerShape(28.dp)
     val (bg, ink) = when (style) {
@@ -1104,9 +1226,12 @@ private fun SheetBButton(text: String, style: SheetBDock.Style, onClick: (() -> 
             }
             .wizShape("primary_" + style.name.lowercase())
             .testTag(WizardTags.EL_PRIMARY)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = if (large) 14.dp else 20.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
-    ) { FitText(text, ink, 17.sp, minSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center) }
+    ) {
+        // one line, always (§23.29 F4): it shrinks a little before it would wrap; the render audit asserts one line
+        FitText(text, ink, 17.sp, minSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.testTag(WizardTags.PRIMARY_TEXT))
+    }
 }
 
 // ---------------------------------------------------------------- Mehr (§23.14)
@@ -1157,7 +1282,7 @@ private fun MehrRow(r: SheetBMehr.Row, grams: Int, onAction: (WizardAction) -> U
         is SheetBMehr.Row.LowInsulin, is SheetBMehr.Row.Correction -> Icons.Filled.InvertColors
         SheetBMehr.Row.WithoutGlucose -> Icons.Filled.SensorsOff
         SheetBMehr.Row.How            -> Icons.Filled.Calculate
-        SheetBMehr.Row.Exact          -> Icons.Filled.Edit
+        SheetBMehr.Row.Exact          -> Icons.Filled.Dialpad
         is SheetBMehr.Row.CarbsOnly   -> Icons.Filled.Restaurant
         SheetBMehr.Row.Adjust         -> Icons.Filled.Tune
         SheetBMehr.Row.Pen            -> Icons.Filled.Edit
@@ -1201,14 +1326,29 @@ private fun ScrollMiddle(modifier: Modifier, content: @Composable ColumnScope.()
 
 // ---------------------------------------------------------------- So rechnet AAPS: sum first (§23.14)
 
+/**
+ * So rechnet AAPS: the result first, then every term with its sub-line, the sum, the anti-stacking facts (the active
+ * insulin is a row or "nicht gezählt", the last bolus a line: §23.29 F1), and what AAPS counts. [current] false (a new
+ * reading, a new value) shows "AAPS rechnet …" and no stale sum.
+ */
 @Composable
-private fun SumFirstDetails(state: CalmHomeState, wiz: WizardDialogUiState, line: WizardReasons.Line, mode: WizardMode, grams: Int, large: Boolean, onAction: (WizardAction) -> Unit) {
+private fun SumFirstDetails(
+    state: CalmHomeState, wiz: WizardDialogUiState, line: WizardReasons.Line, mode: WizardMode, grams: Int, large: Boolean, current: Boolean, onAction: (WizardAction) -> Unit
+) {
     val c = LocalCalmColors.current
     val unit = unitWord()
     val carbsShown = if (mode == WizardMode.CARBS) grams else 0
     val result = units(wiz.insulinAfterConstraints)
     Column(Modifier.fillMaxWidth().testTag(WizardTags.DETAILS_PANEL)) {
         Spacer(Modifier.height(8.dp))
+        if (!current) {
+            Text(stringResource(R.string.kusi_wiz_wait), color = c.text2, fontSize = 18.sp, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(12.dp))
+            DetailsFacts(state)
+            Spacer(Modifier.height(6.dp))
+            MehrRow(SheetBMehr.Row.FullCalculator, grams, onAction, large)
+            return@Column
+        }
         Text(
             if (carbsShown > 0) stringResource(R.string.kusi_wizb_sum_for, result, carbsShown) else stringResource(R.string.kusi_wizb_sum_now, result),
             color = c.blue, fontSize = cappedSp(28f), fontWeight = FontWeight.SemiBold, lineHeight = cappedSp(32f), modifier = Modifier.semantics { heading() }
@@ -1216,7 +1356,10 @@ private fun SumFirstDetails(state: CalmHomeState, wiz: WizardDialogUiState, line
         Spacer(Modifier.height(10.dp))
         val rows = WizardReasons.details(line, wiz)
         val bg = if (wiz.isMgdl) "${wiz.bg.roundToInt()}" else WidgetLogic.decimal(wiz.bg, 1)
-        val target = if (wiz.isMgdl) "${wiz.targetBGHigh.roundToInt()}" else WidgetLogic.decimal(wiz.targetBGHigh, 1)
+        // §23.29 W1: the view model leaves targetBGLow/High at 0 (WizardDialogViewModel.kt:526-527); the target the
+        // calculator used is bg − insulinFromBG × ISF (exact whenever the glucose term is there, the only time it shows)
+        val targetValue = wiz.bg - wiz.insulinFromBG * wiz.isf
+        val target = if (wiz.isMgdl) "${targetValue.roundToInt()}" else WidgetLogic.decimal(targetValue, 1)
         val isf = if (wiz.isMgdl) "${wiz.isf.roundToInt()}" else WidgetLogic.decimal(wiz.isf, 1)
         var first = true
         val percent = line.percent
@@ -1230,7 +1373,8 @@ private fun SumFirstDetails(state: CalmHomeState, wiz: WizardDialogUiState, line
             val sub = when (r.term) {
                 WizardReasons.Term.CARBS    -> stringResource(R.string.kusi_wizb_d_carbs_sub, wiz.carbs, WidgetLogic.decimal(wiz.ic, if (wiz.ic % 1.0 == 0.0) 0 else 1), unit)
                 WizardReasons.Term.GLUCOSE  -> stringResource(if (wiz.insulinFromBG >= 0) R.string.kusi_wizb_d_glucose_above else R.string.kusi_wizb_d_glucose_below, bg, target, isf)
-                WizardReasons.Term.ACTIVE   -> stringResource(R.string.kusi_wizb_d_active_sub, unitsNumber(wiz.insulinFromBolusIOB), unitsNumber(wiz.insulinFromBasalIOB))
+                // every amount with its unit (§23.29 F1): "Bolus 0,90 IE + Basal 0,35 IE"
+                WizardReasons.Term.ACTIVE   -> stringResource(R.string.kusi_wizb_d_active_sub, units(wiz.insulinFromBolusIOB), units(wiz.insulinFromBasalIOB))
                 WizardReasons.Term.ROUNDING -> stringResource(R.string.kusi_wizb_d_rounding_sub, unitsNumber(wiz.bolusStep) + "-" + unit)
                 else                        -> null
             }
@@ -1238,6 +1382,7 @@ private fun SumFirstDetails(state: CalmHomeState, wiz: WizardDialogUiState, line
             first = false
         }
         if (percent != null && !subtotalShown && rows.isNotEmpty()) SubtotalRow(rows.filter { it.term in scaledTerms }.sumOf { it.value }, percent)
+        // the anti-stacking facts on this page too: the last bolus (the active insulin is the "aktiv" row or "nicht gezählt" below)
         if (line.raw < 0.0) {
             EquationRow("=", line.shownSum, "→ " + units(0.0), null, negative = true)
             Text(
@@ -1248,6 +1393,8 @@ private fun SumFirstDetails(state: CalmHomeState, wiz: WizardDialogUiState, line
             EquationRow("=", line.total, "", null, strong = true)
             line.capped?.let { Text(stringResource(R.string.kusi_wizb_d_capped, units(it)), color = c.amber, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp)) }
         }
+        Spacer(Modifier.height(6.dp))
+        DetailsFacts(state)
         Spacer(Modifier.height(14.dp))
         Text(stringResource(R.string.kusi_wiz_details_title), color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val counted = buildList {
@@ -1264,8 +1411,8 @@ private fun SumFirstDetails(state: CalmHomeState, wiz: WizardDialogUiState, line
             if (!wiz.useCOB && wiz.currentCOB >= 1.0) add(stringResource(R.string.kusi_wiz_d_cob) + " ${wiz.currentCOB.roundToInt()} " + stringResource(R.string.kusi_calm_unit_g))
             if (wiz.hasTempTarget && !wiz.useTT) add(stringResource(R.string.kusi_wiz_d_tt))
         }
-        if (counted.isNotEmpty()) CountedRow(stringResource(R.string.kusi_wiz_d_counted), counted.joinToString(", "), c.text)
-        if (notCounted.isNotEmpty()) CountedRow(stringResource(R.string.kusi_wiz_d_not_counted), notCounted.joinToString(", "), c.text)
+        if (counted.isNotEmpty()) CountedRow(stringResource(R.string.kusi_wiz_d_counted), counted.joinToString(", "), c.text, large)
+        if (notCounted.isNotEmpty()) CountedRow(stringResource(R.string.kusi_wiz_d_not_counted), notCounted.joinToString(", "), c.text, large)
         Spacer(Modifier.height(6.dp))
         if (mode == WizardMode.CARBS) MehrRow(SheetBMehr.Row.Adjust, grams, onAction, large)
         MehrRow(SheetBMehr.Row.FullCalculator, grams, onAction, large)
@@ -1307,14 +1454,25 @@ private fun EquationRow(sign: String, amount: Double, word: String, sub: String?
 
 @Composable
 private fun SubtotalRow(scaledSum: Double, percent: Int) {
-    EquationRow("=", scaledSum * percent / 100.0, stringResource(R.string.kusi_wizb_d_subtotal, percent), null)
+    // the subtotal as shown (two decimals): the rounding row is taken against it, so the rows sum by reading (§23.29 N2)
+    EquationRow("=", WizardReasons.detailsSubtotal(scaledSum, percent), stringResource(R.string.kusi_wizb_d_subtotal, percent), null)
+}
+
+/** Details' anti-stacking line: "Letzter Bolus 1,00 IE vor 42 Min." / "Heute noch kein Bolus" */
+@Composable
+private fun DetailsFacts(state: CalmHomeState) {
+    val c = LocalCalmColors.current
+    val last = state.facts.lastBolus
+    val text = if (last != null) stringResource(R.string.kusi_wizb_last_bolus, units(last.amount), agoText(last.at, state.now)) else stringResource(R.string.kusi_wizb_no_bolus)
+    Text(wholeTerms(text), color = c.text2, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 28.dp).testTag(WizardTags.DETAILS_FACTS))
 }
 
 @Composable
-private fun CountedRow(label: String, value: String, ink: Color) {
+private fun CountedRow(label: String, value: String, ink: Color, large: Boolean) {
     val c = LocalCalmColors.current
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Top) {
-        Text(label, color = c.text2, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.width(112.dp))
+        // at font 1,3 "nicht gezählt" keeps one line (§23.29 F12)
+        Text(label, color = c.text2, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.width(if (large) 128.dp else 112.dp))
         Text(value, color = ink, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
     }
 }
