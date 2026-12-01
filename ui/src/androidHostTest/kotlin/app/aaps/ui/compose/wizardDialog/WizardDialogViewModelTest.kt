@@ -1,6 +1,13 @@
 package app.aaps.ui.compose.wizardDialog
 
 import androidx.lifecycle.SavedStateHandle
+import app.aaps.core.data.iob.InMemoryGlucoseValue
+import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.interfaces.aps.AutosensDataStore
+import app.aaps.core.interfaces.aps.IobTotal
+import app.aaps.core.interfaces.pump.PumpWithConcentration
+import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.data.model.BolusWizardData
 import app.aaps.core.data.model.CarbsType
 import app.aaps.core.data.model.GV
@@ -470,5 +477,116 @@ internal class WizardDialogViewModelTest {
     fun `discardManualWizard drops the parked dose`() {
         sut.discardManualWizard(9L)
         verify(wizardExecutor).discard(9L)
+    }
+
+    // ---- KUSI: calm wizard (H9). The result says which inputs and which reading it was calculated from ----
+
+    /**
+     * Calm home's wizard shows a number only while it belongs to the inputs that "Weiter" sends. The result carries them,
+     * with the eCarbs of its own calculation: the state's eCarbs are the last result's, so a cake or pizza result tagged
+     * with them would never match the inputs again (veto R1).
+     */
+    @Test
+    fun `a result carries the inputs it was calculated from, with its own eCarbs, for every carbs type`() {
+        givenAnOpenDialogThatCalculates()
+        for (type in CarbsType.entries) {
+            sut.updateCarbs(40)
+            sut.updateCarbsType(type)
+            mainDispatcher.scheduler.advanceUntilIdle()
+            val s = sut.uiState.value
+            assertThat(s.hasResult).isTrue()
+            assertThat(s.carbs).isEqualTo(40)
+            assertThat(s.resultInputs).isEqualTo(sut.wizardInputs(s))
+            assertThat(s.resultInputs!!.carbs).isEqualTo(type.carbsNow(40))
+            assertThat(s.resultInputs!!.eCarbsGrams).isEqualTo(type.eCarbs(40))
+            assertThat(s.resultInputs!!.eCarbsDelayMinutes).isEqualTo(type.eCarbsDelayMinutes)
+            assertThat(s.resultInputs!!.eCarbsDurationHours).isEqualTo(type.eCarbsDurationHours)
+        }
+    }
+
+    @Test
+    fun `while a changed input waits for its calculation the result does not match the inputs`() {
+        givenAnOpenDialogThatCalculates()
+        sut.updateCarbsType(CarbsType.CAKE)
+        sut.updateCarbs(40)
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertThat(sut.uiState.value.resultInputs).isEqualTo(sut.wizardInputs(sut.uiState.value))
+
+        sut.updateCarbs(50) // its calculation is queued, not run
+        assertThat(sut.uiState.value.resultInputs).isNotEqualTo(sut.wizardInputs(sut.uiState.value))
+        sut.updateCarbsType(CarbsType.PIZZA)
+        assertThat(sut.uiState.value.resultInputs).isNotEqualTo(sut.wizardInputs(sut.uiState.value))
+
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertThat(sut.uiState.value.resultInputs).isEqualTo(sut.wizardInputs(sut.uiState.value))
+        assertThat(sut.uiState.value.resultInputs!!.carbs).isEqualTo(CarbsType.PIZZA.carbsNow(50))
+        assertThat(sut.uiState.value.carbs).isEqualTo(50)
+    }
+
+    @Test
+    fun `readingAt is the reading of the BG field, and the result says which reading it was calculated from`() {
+        val finished = MutableSharedFlow<EventAutosensCalculationFinished>(extraBufferCapacity = 4)
+        whenever(rxBus.toFlow(EventAutosensCalculationFinished::class)).thenReturn(finished)
+        val ads = mock<AutosensDataStore>()
+        val first = InMemoryGlucoseValue(timestamp = NOW - 60_000, value = 110.0)
+        val second = InMemoryGlucoseValue(timestamp = NOW, value = 130.0)
+        whenever(ads.actualStatusBg()).thenReturn(first)
+        givenAnOpenDialogThatCalculates(ads)
+
+        mainDispatcher.scheduler.advanceUntilIdle() // initialize() and its calculation
+        assertThat(sut.uiState.value.initialized).isTrue()
+        assertThat(sut.uiState.value.readingAt).isEqualTo(first.timestamp)
+        assertThat(sut.uiState.value.resultReadingAt).isEqualTo(first.timestamp)
+        assertThat(sut.uiState.value.bg).isEqualTo(110.0)
+
+        whenever(ads.actualStatusBg()).thenReturn(second)
+        assertThat(finished.tryEmit(EventAutosensCalculationFinished(triggeredByNewBG = true))).isTrue()
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertThat(sut.uiState.value.readingAt).isEqualTo(second.timestamp)
+        assertThat(sut.uiState.value.resultReadingAt).isEqualTo(second.timestamp)
+        assertThat(sut.uiState.value.bg).isEqualTo(130.0)
+
+        // an edited BG field keeps its value and its reading
+        sut.updateBg(99.0)
+        whenever(ads.actualStatusBg()).thenReturn(InMemoryGlucoseValue(timestamp = NOW + 60_000, value = 150.0))
+        assertThat(finished.tryEmit(EventAutosensCalculationFinished(triggeredByNewBG = true))).isTrue()
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertThat(sut.uiState.value.readingAt).isEqualTo(second.timestamp)
+        assertThat(sut.uiState.value.bg).isEqualTo(99.0)
+    }
+
+    /** A dialog that opens (initialize() runs whole, max carbs 100) and calculates with a mocked BolusWizard */
+    private fun givenAnOpenDialogThatCalculates(ads: AutosensDataStore = mock()) {
+        givenADialogThatOpens(ads)
+        profileFunction.stub {
+            onBlocking { getProfile() } doReturn mock<EffectiveProfile>()
+            onBlocking { getProfileName() } doReturn "Test"
+        }
+        whenever(constraintChecker.applyCarbsConstraints(any())).thenAnswer { it.arguments[0] }
+        whenever(bolusWizardProvider.invoke()).thenAnswer {
+            mock<BolusWizard>(defaultAnswer = { invocation ->
+                if (invocation.method.name == "doCalc") invocation.mock else RETURNS_DEFAULTS.answer(invocation)
+            }).also { wizard -> whenever(wizard.data).thenReturn(mock<BolusWizardData>()) }
+        }
+        mainDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    /** What initialize() reads, in mg/dl; recalculateSuspend() stops at the missing profile */
+    private fun givenADialogThatOpens(ads: AutosensDataStore) {
+        whenever(profileRepository.profile).thenReturn(MutableStateFlow(mock<ProfileStore>()))
+        whenever(profileFunction.getUnits()).thenReturn(GlucoseUnit.MGDL)
+        whenever(constraintChecker.getMaxCarbsAllowed()).thenReturn(ConstraintObject(100, aapsLogger))
+        whenever(constraintChecker.getMaxBolusAllowed()).thenReturn(ConstraintObject(6.0, aapsLogger))
+        val pump = mock<PumpWithConcentration>()
+        whenever(pump.pumpDescription).thenReturn(PumpDescription())
+        whenever(activePlugin.activePump).thenReturn(pump)
+        whenever(rh.gs(any<TextRef>())).thenReturn("Active")
+        whenever(dateUtil.now()).thenReturn(NOW)
+        whenever(preferences.get(IntKey.OverviewBolusPercentage)).thenReturn(100)
+        whenever(iobCobCalculator.ads).thenReturn(ads)
+        iobCobCalculator.stub {
+            onBlocking { calculateIobFromBolus() } doReturn IobTotal(NOW)
+            onBlocking { calculateIobFromTempBasalsIncludingConvertedExtended() } doReturn IobTotal(NOW)
+        }
     }
 }

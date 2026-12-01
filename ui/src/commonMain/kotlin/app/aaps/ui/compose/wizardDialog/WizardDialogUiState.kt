@@ -3,6 +3,7 @@ package app.aaps.ui.compose.wizardDialog
 import androidx.compose.runtime.Immutable
 import app.aaps.core.data.model.CarbsType
 import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.interfaces.bolus.MasterActionExecutor // KUSI: calm wizard
 
 @Immutable
 data class WizardDialogUiState(
@@ -85,7 +86,13 @@ data class WizardDialogUiState(
     /** An SMB is being delivered on this phone (always false on a client: its master decides). */
     val smbBeingDelivered: Boolean = false,
     /** The user has changed the BG field. From then on it keeps their value and no longer follows new readings. */
-    val bgEdited: Boolean = false
+    val bgEdited: Boolean = false,
+    /** The inputs the shown result was calculated from, as [WizardDialogViewModel.wizardInputs] maps them; null before the first result. */
+    val resultInputs: MasterActionExecutor.WizardInputs? = null, // KUSI: calm wizard
+    /** The time of the sensor reading the shown result was calculated from (the [readingAt] when it started). */
+    val resultReadingAt: Long? = null, // KUSI: calm wizard
+    /** The time of the sensor reading in the BG field: set when the dialog opens and when it follows a new reading. */
+    val readingAt: Long? = null // KUSI: calm wizard
 )
 
 /**

@@ -151,7 +151,7 @@ class WizardDialogViewModel(
         if (reading.timestamp == followedReading) return
         followedReading = reading.timestamp
         val ageMinutes = ((dateUtil.now() - reading.timestamp) / 60000).toInt()
-        _uiState.update { it.withNewReading(reading.valueToUnits(it.units), ageMinutes) }
+        _uiState.update { it.withNewReading(reading.valueToUnits(it.units), ageMinutes).copy(readingAt = reading.timestamp) } // KUSI: calm wizard (readingAt)
         recalculate()
     }
 
@@ -251,7 +251,8 @@ class WizardDialogViewModel(
                 bgAgeMinutes = bgAgeMinutes,
                 // Initial IOB display
                 totalIOB = -totalIOB,
-                forcedRecordOnly = forcedRecordOnly
+                forcedRecordOnly = forcedRecordOnly,
+                readingAt = actualBg?.timestamp // KUSI: calm wizard
             )
         }
 
@@ -531,7 +532,10 @@ class WizardDialogViewModel(
                 effectiveCarbs = effectiveCarbs,
                 eCarbs = eCarbs,
                 eCarbsDelayMinutes = carbsType.eCarbsDelayMinutes,
-                eCarbsDurationHours = carbsType.eCarbsDurationHours
+                eCarbsDurationHours = carbsType.eCarbsDurationHours,
+                // KUSI: calm wizard. The inputs of this result, with the eCarbs of this calculation (the state's are the last result's)
+                resultInputs = wizardInputs(state.copy(eCarbs = eCarbs, eCarbsDelayMinutes = carbsType.eCarbsDelayMinutes, eCarbsDurationHours = carbsType.eCarbsDurationHours)),
+                resultReadingAt = state.readingAt // KUSI: calm wizard
             )
         }
     }
