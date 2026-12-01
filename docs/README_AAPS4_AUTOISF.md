@@ -8,7 +8,8 @@
 > [Defaults that differ](kusi/HOW_IT_IS_BUILT.md#defaults-that-differ) on the mod's How it is built page. The same
 > applies to the defaults named in the [AutoISF v4 guide](AutoISF-v4-Guide.md).
 >
-> The branches, the feedback link and the build steps below are those of the **base**. Please do not
+> The branches, the feedback link and the build steps below are those of the **base**; this mod's build steps are
+> in [Build it yourself](kusi/HOW_IT_IS_BUILT.md#build-it-yourself). Please do not
 > report problems with this mod to blaqone or to the AndroidAPS team. The mod itself is described in
 > the [main README](../README.md) and in [KUSI_CHANGES.md](kusi/KUSI_CHANGES.md).
 

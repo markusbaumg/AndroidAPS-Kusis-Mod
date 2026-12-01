@@ -62,9 +62,10 @@ test run with AI is labelled as what it is.
 - **Changes to this mod's own dosing code, limits and loop timing** are separate `DOSING:` commits with a written
   review and tests, merged only on the maintainer's decision. Every review is listed in the
   [dosing reviews](reviews/README.md).
-- **Decided without a dosing review:** the Objectives switch, the history retention setting and the insulin-first
-  watch input were decided by the maintainer without a dosing review; they are recorded in
-  [KUSI_PATCHES.md](KUSI_PATCHES.md).
+- **Decided without a dosing review:** the Objectives switch and the insulin-first watch input were decided by the
+  maintainer without a dosing review; they are recorded in [KUSI_PATCHES.md](KUSI_PATCHES.md). The history retention
+  setting has its review in [DOSING_REVIEW_R3.md](reviews/DOSING_REVIEW_R3.md), section (3); its value is the
+  maintainer's decision.
 - **A design panel never stands in for a dosing review.** Its scores are not evidence that a design is safe.
 
 ### How the screens were designed
@@ -75,9 +76,9 @@ test run with AI is labelled as what it is.
 - **Simulated persona panels.** AI personas, from a loop developer to a teen diagnosed four months ago, live through
   a day with the mock-ups or with renders of the real code, and score them; a critical misreading fails a round. They
   are simulated personas (AI), not real people; not a clinical or usability study.
-- **Render audits.** The real code of Calm home, the widgets and the watch faces is rendered off-device in every
-  state, at every size checked, in English and German and at several font sizes, and a test fails on text that is cut,
-  overlapping or too close to an edge. The audits prove that nothing is cut off or overlapping; they do not prove that
+- **Render audits.** The real code of Calm home, the widgets and the watch faces is rendered off-device in the states
+  and sizes of each surface's catalogue (for the widgets and Calm home also in English and German and at several font
+  sizes), and a test fails on text that is cut, overlapping or too close to an edge. The audits prove that nothing is cut off or overlapping; they do not prove that
   a design is safe.
 - **Real use.** I install each build at a quiet moment and live with it; what bothers me becomes the next brief.
 

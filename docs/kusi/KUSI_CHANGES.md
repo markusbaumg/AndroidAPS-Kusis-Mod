@@ -720,9 +720,10 @@ Review: [DOSING_REVIEW_R6.md](reviews/DOSING_REVIEW_R6.md) (the change) and
 - **Additive ledger:** every core touch is a thin hook marked `// KUSI: <topic>`, listed in
   [KUSI_PATCHES.md](KUSI_PATCHES.md) with its guarding test. Every upstream port is listed in
   [KUSI_BACKPORTS.md](KUSI_BACKPORTS.md). Changes to this mod's own dosing code, limits and loop
-  timing are `DOSING:` commits with a written review and tests. The Objectives switch, the history
-  retention setting and the insulin-first watch input were decided by the maintainer without a dosing
-  review and are recorded in `KUSI_PATCHES.md`. A rebase onto a newer port or AAPS release stays
+  timing are `DOSING:` commits with a written review and tests. The Objectives switch and the
+  insulin-first watch input were decided by the maintainer without a dosing review and are recorded in
+  `KUSI_PATCHES.md`; the history retention setting is reviewed in
+  [DOSING_REVIEW_R3.md](reviews/DOSING_REVIEW_R3.md), section (3). A rebase onto a newer port or AAPS release stays
   cheap.
 - **Build helper:** signing and versionCode are injected on the Gradle command line, so no core build
   file is edited. There are targets for the AAPSClient (a follower or remote-control phone) and for
