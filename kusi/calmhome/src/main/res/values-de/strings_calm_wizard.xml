@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: calm wizard, German. RENDER-ONLY PROTOTYPE (docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md). Nothing
+     in the live flow shows these yet. Amounts come in as the flow's own "4,00 IE" text. -->
+<resources>
+
+    <!-- S0: eine Frage, zwei Kacheln -->
+    <string name="kusi_wiz_question">Was gibst du ein?</string>
+    <string name="kusi_wiz_tile_carbs">Kohlenhydrate</string>
+    <string name="kusi_wiz_tile_carbs_unit">in Gramm</string>
+    <string name="kusi_wiz_tile_carbs_sub">AAPS rechnet das Insulin</string>
+    <string name="kusi_wiz_tile_insulin">Insulin</string>
+    <string name="kusi_wiz_tile_insulin_unit">in %1$s</string>
+    <string name="kusi_wiz_tile_insulin_sub">deine eigene Menge</string>
+    <string name="kusi_wiz_now_none">AAPS jetzt, ohne KH: kein Insulin nötig</string>
+    <string name="kusi_wiz_now_correction">AAPS jetzt, ohne KH: Korrektur %1$s</string>
+    <string name="kusi_wiz_now_correction_action">Korrektur %1$s prüfen</string>
+    <string name="kusi_wiz_pen">Pen-Dosis erfassen</string>
+
+    <!-- Schritt 2 -->
+    <string name="kusi_wiz_title_carbs">Kohlenhydrate</string>
+    <string name="kusi_wiz_title_insulin">Insulin</string>
+    <string name="kusi_wiz_suggests">AAPS schlägt vor</string>
+    <string name="kusi_wiz_calculating">rechnet …</string>
+    <string name="kusi_wiz_none_needed">kein Insulin nötig</string>
+    <string name="kusi_wiz_for_max">für %1$d\u00A0g, das Maximum</string>
+    <string name="kusi_wiz_capped">gekappt von %1$s</string>
+    <string name="kusi_wiz_why">Warum ›</string>
+    <string name="kusi_wiz_own_label">Deine Menge · fest, ohne Rechner</string>
+    <string name="kusi_wiz_calc_now">Rechner jetzt: %1$s</string>
+    <string name="kusi_wiz_calc_now_none">Rechner jetzt: kein Insulin</string>
+    <string name="kusi_wiz_you_eat">Du isst</string>
+    <string name="kusi_wiz_range_carbs">0 bis %1$d\u00A0g</string>
+    <string name="kusi_wiz_range_insulin">0 bis %1$s (dein Max-Bolus)</string>
+    <string name="kusi_wiz_wall_carbs">Stopp: AAPS nimmt höchstens %1$d\u00A0g auf einmal.</string>
+    <string name="kusi_wiz_wall_insulin">Stopp: dein Max-Bolus ist %1$s.</string>
+    <string name="kusi_wiz_near_max">nahe deinem Max-Bolus</string>
+    <string name="kusi_wiz_above_max">über Max.</string>
+    <string name="kusi_wiz_exact">Genau</string>
+    <string name="kusi_wiz_exact_done">Zurück zur Leiste</string>
+    <string name="kusi_wiz_carbs_only">Nur KH</string>
+    <string name="kusi_wiz_details">Details</string>
+    <string name="kusi_wiz_choose">Menge wählen</string>
+    <string name="kusi_wiz_let_go">Loslassen, dann prüfen</string>
+    <string name="kusi_wiz_wait">AAPS rechnet …</string>
+    <string name="kusi_wiz_facts">%1$s aktiv · Bolus %2$s vor %3$s</string>
+    <string name="kusi_wiz_facts_none">%1$s aktiv · heute kein Bolus</string>
+    <string name="kusi_wiz_chips_off">Schnellmengen aus: %1$s</string>
+
+    <!-- TalkBack -->
+    <string name="kusi_wiz_bar_carbs_a11y">Kohlenhydrate, Wertleiste</string>
+    <string name="kusi_wiz_bar_insulin_a11y">Insulin, Wertleiste</string>
+    <string name="kusi_wiz_bar_state_a11y">%1$s, %2$s</string>
+    <string name="kusi_wiz_minus_a11y">Weniger, %1$s pro Schritt</string>
+    <string name="kusi_wiz_plus_a11y">Mehr, %1$s pro Schritt</string>
+    <string name="kusi_wiz_grams_a11y">%1$d Gramm</string>
+
+    <!-- Details -->
+    <string name="kusi_wiz_details_title">Was AAPS mitrechnet</string>
+    <string name="kusi_wiz_d_glucose">Glukose</string>
+    <string name="kusi_wiz_d_glucose_value">%1$s, vor %2$s</string>
+    <string name="kusi_wiz_d_trend">Trend</string>
+    <string name="kusi_wiz_d_iob">Aktives Insulin</string>
+    <string name="kusi_wiz_d_cob">Aktive KH</string>
+    <string name="kusi_wiz_d_counted">gezählt</string>
+    <string name="kusi_wiz_d_not_counted">nicht gezählt</string>
+    <string name="kusi_wiz_d_tt">Temp. Ziel</string>
+    <string name="kusi_wiz_d_none">keins</string>
+    <string name="kusi_wiz_d_percent">Profil-Prozent</string>
+    <string name="kusi_wiz_d_correction">Eigene Korrektur</string>
+    <string name="kusi_wiz_d_carb_time">Essen</string>
+    <string name="kusi_wiz_d_now">jetzt</string>
+    <string name="kusi_wiz_d_in">in %1$d\u00A0Min.</string>
+    <string name="kusi_wiz_d_parts">So kommt AAPS auf %1$s</string>
+    <string name="kusi_wiz_d_close">Schließen</string>
+
+    <!-- Variante B: ein Blatt mit zwei Reitern -->
+    <string name="kusi_wiz_tab_carbs">Kohlenhydrate</string>
+    <string name="kusi_wiz_tab_insulin">Insulin</string>
+</resources>
