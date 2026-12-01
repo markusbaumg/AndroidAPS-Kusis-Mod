@@ -650,3 +650,929 @@ Renders: `BC_776_*` frames 05 to 08.
 7. **Pips above a 10 IE max bolus:** the row shows 10 slots of 1 IE, so amounts above 10 IE fill it. Is a coarser slot wanted there? It does not matter at the 6,00 used in the renders.
 8. **"Nur KH" on the carbs step,** or only in Details?
 9. **The setting's default** after R10: the calm front, or the 1611 keypad?
+
+## 23. B calm (1 Dec, after the owner's choice)
+
+> **Status.** This is a spec only. B calm is render-only and is not wired into the app. No code was changed, nothing was committed and nothing was rendered in this step.
+>
+> **Build (1 Dec, same day).** B calm is now built and rendered, still render-only and not wired: see §23.28 for what was built, the measured values and every deviation from this spec.
+>
+> **What it replaces.**
+> - It supersedes §21.1 for B.
+> - For B, it replaces the rows "Tap Insulin" and "Long press" of §16 and §20 item 7.
+> - It answers §22 points 2, 3 and 8.
+> - A (§0–§20) and C (§21.2) stay as they are, in the code too. Only B is rendered in full.
+>
+> **Dosing math does not change.** B reads the calculator's results and shows them. The number on screen is always `insulinAfterConstraints`.
+>
+> **Sources:**
+> - the calm concepts E1 "Eine Karte" (five things), E2 "B2 Ruhig" (number is control) and E3 "progressive";
+> - the panel judgement;
+> - the safety judgement. Its text ends after X-D; nothing after X-D was received;
+> - the final review of the prototype.
+>
+> Every panel result named here comes from **simulated personas (AI), not real people; not a clinical or usability study**.
+
+### 23.1 Owner decisions and the opening choice
+
+| Decision | In B calm |
+|---|---|
+| Front: B "Ein Blatt" | One sheet with two underline tabs, "Kohlenhydrate" and "Insulin". |
+| Long press on Calm home "Insulin" (owner, 1 Dec) | Opens the sheet on the **Insulin** tab. |
+| Tap on Calm home "Insulin" | **My choice:** always opens on **Kohlenhydrate**, not on the last used tab. Reasons below. |
+| Pen-Dosis and Ganzer AAPS-Rechner reachable but quiet | Both are text rows in Mehr, on both tabs. They are two taps away, never a box, never in the calm state. |
+| "Insulin-Eingabe: Ruhig / Tastatur (1611)" (§16) | Unchanged. It defaults to 1611 until R10 and the owner's go. |
+
+**Why tap opens a fixed tab and not the last used one:**
+1. **One gesture, one result.** Tap opens the calculator; long press opens your own amount. With "last used", what a tap opens would depend on a meal hours ago. That is hidden state, and on most days tap and long press would do the same thing.
+2. **The safer default.** The calculator counts active insulin and a low; a fixed amount does neither. A fixed dose stays behind the deliberate gesture.
+3. **No setting.** The "Öffnen mit" setting (§16, §22.3) is dropped.
+
+**Other opening rules:**
+- The mapping lives in one function, `SheetBOpening.tab(entry)`. Switching to "last used" is a one-function change (the tab of the last bolus sent from the sheet, Kohlenhydrate by default). It is open point 23.26-1.
+- The value starts at 0 on every open, on both tabs (I6).
+- FlowFrame's slide-in and lockout (`SETTLE_MS` + `LOCKOUT_MS`, about 0,8 s) still block blind taps.
+
+### 23.2 The calm state: five elements, one box
+
+**Definitions:**
+- **Calm state:** the finger is up, no state cue applies, the sheet is on its main page, and the value is 0 or a chosen value away from the wall and from near-max.
+- **Box:** a filled or outlined shape whose sides are both ≥ 12 dp. Lines are not boxes: the tab underline, the gauge and the grip strokes.
+- The render audit (23.23) enforces both definitions.
+
+| # | Element | Kohlenhydrate (0 g) | Insulin (0,00 IE) | Box? |
+|---|---|---|---|---|
+| 1 | Header | underline tabs + bare ✕ | same | no (lines only) |
+| 2 | Number element | number line "🍴 0 g → kein Insulin nötig" + the quiet text under it | "💧 0,00 IE" + the quiet text | no |
+| 3 | Wertleiste | "−", start words "15 g · 30 g · 45 g", gauge, "+" | "−", "0,50 IE · 1,00 IE", segmented gauge, "+" | no (lines only) |
+| 4 | "⌃ Mehr" | words with a chevron | same | no |
+| 5 | Primary | "Menge wählen" (off, dashed) → "4,00 IE prüfen" | "Menge wählen" → "1,00 IE prüfen" | **the only box** |
+
+Not counted: the FlowFrame grabber (sheet chrome), the empty cue zone and the empty helper slot. The cue zone and helper slot are reserved space that draws nothing in the calm state.
+
+**Two counting calls for the owner (23.26):**
+- The ✕ sits in the header band and counts as part of element 1. P6's "Where is Abbrechen?" is why it stays.
+- The reasons and the anti-stacking fact are **one quiet text** (one element, one TalkBack node), counted as part of the number element. At 14 sp on a 352 dp column, the sum with units takes about 341 dp, so text and facts cannot share one visual line. The text wraps by whole terms over up to 3 reserved lines. It is never truncated (V4) and never shrunk to tiny type.
+
+### 23.3 Wireframes (384 × 776 dp, font 1,0, dark)
+
+Legend:
+- (G) = fork icon, (T) = drop icon;
+- ━ = filled gauge or underline, ─ = gauge base;
+- ┌╌┐ = the dashed off primary, (███) = the blue primary, (▓▓▓) = the neutral primary.
+- The frames are not to scale, and some empty rows are folded.
+- The right column gives y in dp relative to the sheet top (264).
+- Times and the low title are shown the way today's formatters render them.
+
+```text
+C1  Kohlenhydrate, just opened (tap): the calm state, 776 dp, font 1,0, sheet top 264
+╭────────────────────────────────────────────────────────────╮
+│                            ────                            │    0–20  grabber (FlowFrame chrome, not counted)
+│  (G) Kohlenhydrate            (T) Insulin               ✕  │  20–68  1 header: underline tabs + ✕ 48 × 48
+│  ━━━━━━━━━━━━━━━━━                                         │          3 dp underline, text ink
+│                                                            │
+│           (air: 68–187, empty in the calm state)           │          cue zone: cards and hints only in their state
+│                                                            │
+│              (G) 0 g   →   kein Insulin nötig              │  187–251  2 number line
+│         0,76 IE Glukose − 1,25 IE aktiv = −0,49 IE         │  255–312    quiet text (part of 2), 3 lines reserved
+│             Letzter Bolus 1,00 IE vor 42 Min.              │
+│                                                            │
+│  −          15 g       30 g       45 g                 +   │  332–396  3 Wertleiste, no box: ends, start words
+│     ────────────────────────────────────────────────       │             gauge 6 dp, hair2
+│                                                            │  396–416    helper slot, empty
+│  ⌃ Mehr    ┌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┐  │  432–500  4 Mehr (words) · 5 primary, off
+│            ╎                Menge wählen                ╎  │
+│            └╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┘  │
+╰────────────────────────────────────────────────────────────╯  776
+
+C2  45 g by one tap on the word "45 g", settled
+╭────────────────────────────────────────────────────────────╮
+│                            ────                            │
+│  (G) Kohlenhydrate            (T) Insulin               ✕  │
+│  ━━━━━━━━━━━━━━━━━                                         │
+│                                                            │
+│                           (air)                            │
+│                                                            │
+│                  (G) 45 g  →  (T) 4,00 IE                  │  grams 30 sp text · IE 56 sp blue
+│ 4,50 IE Essen + 0,76 IE Glukose − 1,25 IE aktiv, gerundet  │  4,50 + 0,76 − 1,25 = 4,01, shown 4,00
+│             Letzter Bolus 1,00 IE vor 42 Min.              │
+│                                                            │
+│  −          15 g       30 g       45 g                 +   │  "45 g" in text ink, 2 dp underline
+│                                    ‾‾‾‾                    │
+│     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━───       │  gauge 45 of 48, text ink
+│  ⌃ Mehr    (██████████████ 4,00 IE prüfen ██████████████)  │  432–500  4 Mehr · 5 primary, blue fill
+╰────────────────────────────────────────────────────────────╯
+
+C3  dragging 45 → 42 g, finger still down
+╭────────────────────────────────────────────────────────────╮
+│                            ────                            │
+│  (G) Kohlenhydrate            (T) Insulin               ✕  │
+│  ━━━━━━━━━━━━━━━━━                                         │
+│                                                            │
+│                           (air)                            │
+│                                                            │
+│                       (G) 42 g  →  …                       │  IE slot "…": never a number for other grams
+│     1,25 IE aktiv · Letzter Bolus 1,00 IE vor 42 Min.      │  the facts stay while dragging (X-D)
+│                                                            │
+│                                                            │
+│  −                       ┃ ┃ ┃                         +   │  words fade out, grip in text ink
+│     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━──────       │  gauge 8 dp while touched
+│                                                            │
+│  ⌃ Mehr    ┌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┐  │  primary off while the finger is down
+│            ╎           Loslassen, dann prüfen           ╎  │
+│            └╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┘  │
+╰────────────────────────────────────────────────────────────╯
+
+I2  Insulin (long press), 1,00 IE by one tap on the word "1,00 IE"
+╭────────────────────────────────────────────────────────────╮
+│                            ────                            │
+│  (G) Kohlenhydrate            (T) Insulin               ✕  │
+│                               ━━━━━━━━━━━                  │          3 dp underline, blue
+│                                                            │
+│                           (air)                            │
+│                                                            │
+│                        (T) 1,00 IE                         │  one big number, 56 sp blue
+│              Deine Menge · fest, ohne Rechner              │  quiet text: label (V5)
+│                Rechner jetzt: kein Insulin                 │             calculator now (V5)
+│         1,25 IE aktiv · Bolus 1,00 IE vor 42 Min.          │             anti-stacking fact
+│  −             0,50 IE          1,00 IE                +   │  "1,00 IE" blue, underlined
+│                                ‾‾‾‾‾‾‾                     │
+│     ━━━━━━━ ─────── ─────── ─────── ─────── ───────        │  gauge: one segment per IE (1 of 6)
+│                                                            │
+│  ⌃ Mehr    (██████████████ 1,00 IE prüfen ██████████████)  │  4 Mehr · 5 primary, blue fill
+╰────────────────────────────────────────────────────────────╯
+
+L1  15 g at 3,6 ↘ (low): the red card takes the air; nothing below it moved
+╭────────────────────────────────────────────────────────────╮
+│                            ────                            │
+│  (G) Kohlenhydrate            (T) Insulin               ✕  │
+│  ━━━━━━━━━━━━━━━━━                                         │
+│  ┌──────────────────────────────────────────────────────┐  │  red card (1611 FlowLowWarning, SHEET body)
+│  │ ⚠ Glukose tief: 3,6 ↘                                │  │  only in a low
+│  │   Behandle zuerst das Tief. Der Rechner              │  │
+│  │   berücksichtigt es, feste Mengen nicht.             │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                  (G) 15 g  →  (T) 0,45 IE                  │  AAPS counts the low
+│ 1,50 IE Essen − 0,76 IE Glukose − 0,30 IE aktiv, gerundet  │  1,50 − 0,76 − 0,30 = 0,44, shown 0,45
+│               Letzter Bolus 1,00 IE vor 3 h                │
+│                                                            │
+│  −          15 g       30 g       45 g                 +   │
+│              ‾‾‾‾                                          │
+│     ━━━━━━━━━━━━━━━──────────────────────────────────      │
+│                                                            │
+│  ⌃ Mehr    (▓▓▓▓▓▓▓▓▓▓ Nur 15 g KH eintragen ▓▓▓▓▓▓▓▓▓▓▓)  │  safe action under the thumb
+╰────────────────────────────────────────────────────────────╯  Mehr, row 1: "Insulin 0,45 IE prüfen" (two taps, never a lock)
+
+M1  Mehr at 45 g (the sheet grows on purpose: full height, top = capsule bottom + 8)
+╭────────────────────────────────────────────────────────────╮
+│                            ────                            │
+│  Mehr                                                   ✕  │  header: page title + ✕
+│                                                            │
+│                  (G) 45 g  →  (T) 4,00 IE                  │  the number element stays
+│ 4,50 IE Essen + 0,76 IE Glukose − 1,25 IE aktiv, gerundet  │
+│             Letzter Bolus 1,00 IE vor 42 Min.              │
+│                                                            │
+│  ∑   So rechnet AAPS                                   ›   │  rows 56 dp: icon 20, 16 sp, no boxes
+│  ⌨   Genau eingeben                                    ›   │
+│  (G) Nur KH eintragen · 45 g                           ›   │
+│  ⚙   Anpassen                                          ›   │
+│  ✎   Pen-Dosis erfassen                                ›   │  quiet but reachable
+│  ▦   Ganzer AAPS-Rechner                               ›   │  quiet but reachable
+│                                                            │
+│  ⌄ Zurück  (██████████████ 4,00 IE prüfen ██████████████)  │  the primary is unchanged
+╰────────────────────────────────────────────────────────────╯
+```
+
+### 23.4 Layout and dp
+
+All content is bottom-anchored. The free space ("air") sits between the header and the number. Nothing under the thumb moves (E3): anything that grows, grows upwards.
+
+| Band | Font 1,0 | Font 1,3 |
+|---|---|---|
+| Grabber (FlowFrame) | 20 | 20 |
+| Header | 48 | 56 |
+| **Top stack** | **68** | **76** |
+| Air (cue zone inside it) | 20 … 136 | 20 … 136 |
+| Number line | 64 | 70 |
+| Gap | 4 | 4 |
+| Quiet text, 3 lines reserved | 57 | 74 |
+| Gap | 20 | 20 |
+| Wertleiste | 64 | 64 |
+| Helper slot | 20 | 24 |
+| Gap | 16 | 16 |
+| Dock (DockRow 6 + 56 + 6) | 68 | 68 |
+| Bottom padding | 12 | 12 |
+| **Bottom stack** | **325** | **352** |
+
+| Item | Value |
+|---|---|
+| Side gutters | 16 dp (FlowFrame). Content width W = 352 at 384 dp, 380 at 412 dp. |
+| Tabs | Width W − 48. Weights 0,58 / 0,42, so 176 / 128 dp at 384. Icon 20 dp + 8 dp gap. Label 16 sp Medium with FitText down to 13 sp. ≥ 12 dp from the label to the tab edge on both sides. |
+| Tab underline | 3 dp, radius 1,5. Width = icon + label + 8. Its bottom is the header's bottom. |
+| ✕ | 24 dp glyph in text2, target 48 × 48, at the header's right edge. |
+| Air | `AIR_MAX` 136, `AIR_MIN` 20. The cue stack sits 8 dp below the header and 12 dp above the number line. |
+| Number line, carbs | The arrow "→" (22 sp, text3) is centred at 34 % of W (x 120 at 352). Grams group right-aligned to 12 dp before the arrow: fork 22 dp text2 · 4 · grams 30 sp SemiBold tabular · 2 · "g" 18 sp text2. IE group left-aligned from 12 dp after the arrow: drop 30 dp blue · 4 · number 56 sp SemiBold tabular blue (FitText down to 44 sp) · 4 · "IE" 22 sp blue. First baselines aligned. |
+| Number line, insulin | Centred: drop 30 dp · 4 · number 56 sp · 4 · "IE" 22 sp, all blue. The number is text3 at 0,00. |
+| Numerals at large font | `cappedSp`: the numbers grow only up to font 1,15. |
+| IE slot words | 20 sp text2: "kein Insulin nötig", "💧 Korrektur 1,25 IE", "erst Glukose". |
+| IE slot pending | "…" at 40 sp, text3. |
+| Quiet text | 14 sp, 19 sp line height, centred. Words in text2, amounts in text (regular weight). 3 lines reserved, top-aligned under the number. Breaks only at " + ", " − ", " = ", " · ", ", " before "gerundet"/"gekappt", with NBSP inside each term. 12 sp only if a single term is wider than the line. More than 3 lines grow the block upwards by whole lines. |
+| Wertleiste | 64 dp tall. End zones 56 × 64 with "−"/"+" at 28 sp Medium text2 (text3 when off). Track zone W − 112 (240 at 384, 268 at 412). |
+| Gauge | 6 dp (8 dp while touched), radius 3, y 46–52 inside the Wertleiste, inset 8 dp in the track (224 dp at 384). Base hair2, fill in the mode ink. Insulin: one segment per IE with 4 dp gaps. Amber end cap 3 × 14 dp at a wall. |
+| Grip | 3 strokes of 2 × 16 dp, 6 dp apart, at the track centre, y 16–32. |
+| Start words | 17 sp SemiBold text2, evenly spaced across the track zone, centred at y 22. Targets ≥ 72 × 48 (carbs) and ≥ 96 × 48 (insulin). Chosen word: mode ink plus a 2 dp underline 4 dp below the baseline. |
+| Helper slot | 13 sp / 18 sp, 1 line reserved, centred. 12 sp only for an unbreakable phrase. |
+| Dock | "⌃ Mehr": 20 dp chevron + 6 + "Mehr" 16 sp Medium text2, target ≥ 96 × 56. Then a 12 dp gap and the primary: 56 dp, radius 28, FitText 17 sp down to 11 sp, maxLines 2, inner padding 20. |
+| Cue cards | Low: today's `LowWarningCard` (redSoft, 1,5 dp red border, ⚠, title 15 sp, body 14 sp). Old glucose: the same metrics in amberSoft and amber. 8 dp between cue items. |
+| Hints line | 13 sp SemiBold amber, centred. Wraps and is never cut. |
+| Mehr rows | 56 dp (60 at 1,3). Icon 20 dp in the mode ink or text2, 16 dp gap, label 16 sp text, chevron 20 dp text3. No dividers. |
+| Details | Result 28 sp SemiBold blue. Equation rows ≥ 48 dp: sign in a 16 dp column, amount 16 sp tabular right-aligned in 88 dp, word 16 sp, sub-line 13 sp text2. |
+
+Wireframe C1 at 776/1,0, y relative to the sheet top 264:
+- header 20–68, air 68–187;
+- number 187–251 (absolute 451–515);
+- quiet 255–312, Wertleiste 332–396, helper 396–416;
+- dock 432–500, primary 438–494 (absolute 702–758);
+- from the Wertleiste's bottom to the primary is 42 dp (≥ 24 dp, `CONTROL_TO_PRIMARY`).
+
+### 23.5 Where the sheet sits (fixes "slices the home and changes height")
+
+Rule (`SheetBGeometry`, grid 4 dp):
+- `topCalm = snap4(heroBottom + 12)`, where `heroBottom` is the bottom of Calm home's hero block, up to and including its line under the number (`CalmTags.HERO` / `CalmTags.META`).
+- `top = max(topCalm, H − (topStack + bottomStack + AIR_MAX))`.
+- When the content needs more than `H − topCalm` (cue, hints, block growth or a user page), the sheet goes **full height**: `top = capsuleBottom + 8`, where `capsuleBottom` is the bottom of row 1, `CalmTags.ROW1`. The capsule stays readable (V2).
+- So the sheet either leaves the whole hero visible or covers all of it. It never cuts the number.
+- While the sheet covers the hero, the quiet text's facts segment starts with the glucose and its arrow ("7,4 ↗ · …"), so glucose stays visible.
+- The sheet grows only on purpose (cue, hints, block growth, user pages), animated over 200 ms (instant with reduced motion).
+- It never shrinks while open. The one exception: leaving Mehr, Details or Genau returns it to the main page height.
+- Switching tabs never changes the height: both tabs reserve the same bands.
+
+| Set | heroBottom | topCalm | Top | Height | Air (calm) | Cue capacity (air − 20) |
+|---|---|---|---|---|---|---|
+| 384 × 776, 1,0 | 251 | 264 | 264 | 512 | 119 | 99 |
+| 384 × 745, 1,0 | 251 | 264 | 264 | 481 | 88 | 68 |
+| 384 × 776, 1,3 | ≈ 275 | 288 | 288 | 488 | 60 | 40 |
+| 384 × 745, 1,3 | 274,5 | 288 | 288 | 457 | 29 | 9 |
+| 412 × 836, 1,0 (S24 at small zoom) | 251 (to measure) | 264 | 307 | 529 | 136 | 116 |
+
+Notes on the table:
+- **Measured values:** heroBottom 251 at 776/1,0 and 745/1,0; capsule bottom 51 at 1,0 and 75 at 1,3 DE.
+- **Assumed values:** DE 776/1,3 is taken to be like 745/1,3. The render test measures every value and asserts the rule (23.23).
+- **Full-height top:** 59 at 1,0 and 83 at 1,3.
+- **Which cue fits:**
+  - The low card (about 80–90 dp, measured) fits only at 776/1,0.
+  - The old-glucose card (about 67 dp) fits at 1,0.
+  - Everything else goes full height. This happens only in a state, never in the calm state (P1: "Why does the whole home vanish?").
+- **Scrim:** `SheetBColors.scrim` is `FlowColors.scrim` at 37 % alpha, not the 62 % of 0x9E. A rules test asserts that the capsule text keeps ≥ 4,5 : 1 contrast over it in the dark, light and night palettes (V2).
+
+### 23.6 Palette tokens
+
+| Token | Use in B calm |
+|---|---|
+| `surface` | the sheet |
+| `text` | grams; the carbs tab ink (underline, gauge fill, chosen word); amounts in the quiet text; the NEUTRAL primary's fill |
+| `text2` | quiet words; unselected tab; fork icon; ✕; "⌃ Mehr"; start words; ± |
+| `text3` | arrow; "…"; values at 0; the grip at rest; ± when off; Mehr chevrons |
+| `blue` | insulin only: drop icon, IE number and unit, insulin tab ink, segment fill, the PRIMARY fill |
+| `FlowColors.onBlue` | the PRIMARY's ink |
+| `surface` as ink | the NEUTRAL primary's ink |
+| `hair2` | gauge base; the dashed border of the DISABLED primary |
+| `amber`, `amberSoft` | state cues only: near max, wall, "nicht gezählt", "gekappt", hints line, old-glucose card |
+| `red`, `redSoft` | the low card only |
+| `SheetBColors.scrim` | the home behind the sheet |
+
+`surface2`, `hair` and `blueSoft` are not used in the calm state. The dark, light and night palettes use the same tokens.
+
+### 23.7 Header
+
+- **Tabs:** "🍴 Kohlenhydrate" and "💧 Insulin" (`kusi_wiz_tab_carbs` / `_insulin`).
+  - Selected: label in text plus the 3 dp underline in the tab's ink (text for carbs, blue for insulin).
+  - Unselected: text2. The drop icon is always blue and the fork icon is always text2.
+- **Tab switch:** a tap clears the value of the tab you leave, so what you see is what you set. Nothing is given.
+- **No swipe between tabs:** horizontal drags belong to the Wertleiste.
+- **✕:** closes the sheet. Its a11y label is "Schließen. Es wurde nichts abgegeben." ("Noch nichts abgegeben" is no longer a visible line; S6 still says it.)
+- **Sub-pages:** the header shows the page title (16 sp SemiBold) and the ✕. The tabs come back with "⌄ Zurück". The number line keeps the mode clear (icon, unit, colour).
+
+### 23.8 Number element
+
+**The number line.** It shows the grams (carbs tab) and the IE slot. The IE slot has exactly these states (`IeSlot`):
+
+| IE slot | When |
+|---|---|
+| **Pending "…"** | The finger is down, or the 500 ms settle has not passed, or there is no result yet, or the result was computed for other grams, or for a glucose value older than the newest one the sheet shows (a new reading while open). |
+| **Number** `insulinAfterConstraints` | The result matches the shown grams and glucose, and it is > 0. |
+| **"kein Insulin nötig"** | The result is 0 at grams > 0, or at 0 g with no correction. |
+| **"💧 Korrektur 1,25 IE"** (words, not big blue) | 0 g, and the 0-g calculator gives > 0. It is never offered as the primary (P1 on E3: "My loop is already doing that"). |
+| **"erst Glukose"** | `InsulinFlowModel.sensorMissing`, and the user has not chosen "Ohne Glukose rechnen". |
+
+**No stale number, ever.** The prototype's dimmed old number is gone. On the insulin tab, the number is the user's own value, so it follows the finger live: nothing is computed, so nothing can go stale.
+
+**Quiet text** (`QuietText`) is one text made of two segments: reasons, then facts. The facts segment is kept whole and starts a new line whenever the two segments do not fit on one. The active insulin (IOB) appears **exactly once per tab**.
+
+| Tab and state | Reasons segment | Facts segment |
+|---|---|---|
+| Carbs, result shown, IOB counted | the summing line (23.9), IOB inside it as "− 1,25 IE aktiv" | "Letzter Bolus 1,00 IE vor 42 Min." or "Heute noch kein Bolus" |
+| Carbs, IOB not counted (useIOB off, or clamped) | the summing line without "aktiv" | "1,25 IE aktiv, nicht gezählt" (amber) · "Letzter Bolus …" |
+| Carbs, counted IOB is 0,00 | the summing line (the 0 term dropped) | "0,00 IE aktiv · Letzter Bolus …" |
+| Carbs, pending, dragging or "erst Glukose" | (none) | "1,25 IE aktiv · Letzter Bolus 1,00 IE vor 42 Min." |
+| Insulin, any state | "Deine Menge · fest, ohne Rechner" · "Rechner jetzt: kein Insulin / 1,25 IE / erst Glukose / …" | `kusi_wiz_facts`: "1,25 IE aktiv · Bolus 1,00 IE vor 42 Min." |
+| Either tab, sheet covers the hero | as above | prefixed with the glucose and arrow: "7,4 ↗ · …" |
+
+- The real IOB is `CalmHomeState.facts.iob`, the same source as A's FactsLine. It shows in every state, including while dragging (X-D).
+- Whether the IOB was counted is decided from the flags (`useIOB`, the positive-only clamp), not by comparing numbers. A minute of IOB decay must never print "nicht gezählt".
+- The last bolus time uses today's `agoText`.
+
+### 23.9 The summing line: `WizardReasons` (X-A, V1)
+
+`WizardReasons.of(state: WizardDialogUiState, realIob: Double, positiveIobOnly: Boolean = false)` is a pure display model. It mirrors `core/objects/.../wizard/BolusWizard.kt:228–298` exactly:
+
+- **scaled** = Glukose (`insulinFromBG`) + Trend (`insulinFromTrend`) + Essen (`insulinFromCarbs`) + KH aktiv (`insulinFromCOB`);
+- **aktiv** = −(`insulinFromBolusIOB` + `insulinFromBasalIOB`). In AAPS 4 these fields hold the active insulin as a **positive** number (BolusWizard.kt:244–248, copied unchanged by WizardDialogViewModel.kt:510–511). With `positiveIobOnly` and a negative sum, the term is 0 and shown as not counted;
+- **unscaled** = aktiv + Korrektur (`insulinFromCorrection`);
+- **raw** = scaled × p / 100 + unscaled, with p = the percentage the VM passes as `percentageCorrection`. The wired build verifies this (R10);
+- **total**: if raw < 0 it becomes 0, and `carbsEquivalent` = −raw × IC. Then `Round.roundTo(total, bolusStep)` gives `totalInsulin`;
+- **after cap**: `insulinAfterConstraints`. "Gekappt" shows whenever it differs from `totalInsulin` by ≥ 0,005, not only above one step as `constraintApplied` requires;
+- a superbolus is not part of `calculatedTotalInsulin` in this core, and B never sets one.
+
+**Line rules:**
+1. **Fixed order:** Essen, Glukose, then Trend and KH aktiv. When both are non-zero they merge into one term, "weitere"; when only one is, it is named. Then Korrektur, then **aktiv, pinned last**. Largest-remainder ordering is vetoed (V1).
+2. **Every amount** is `units(|x|)`: 2 decimals + NBSP + "IE". The sign is the operator; the first term carries "−" only when it is negative.
+3. **Terms** are rounded to 0,01 as computed. Terms below 0,005 are dropped, except as row 3 of the quiet text table says.
+4. **p ≠ 100:** the scaled group goes in parentheses with "× 80 %".
+5. **Endings:**
+   - ", gerundet" when Σ shown ≠ `totalInsulin`;
+   - " = −0,49 IE" when raw < 0 (the 0 is the number line's "kein Insulin nötig");
+   - " = 6,24 IE, gekappt auf 6,00 IE (Max-Bolus)" when capped. The "=" value is Σ of the shown terms, so the line is arithmetically true.
+6. **Details** shows every term apart, plus an exact "Rundung" term = `totalInsulin` − Σ shown.
+7. **Negative IOB:** the line shows "+ 0,40 IE (aktiv −0,40 IE)".
+
+Worked examples (Generic ABC profile: IC 10, ISF 2,5, target 5,5, max bolus 6,00, max carbs 48 g, step 0,05):
+
+| Frame | Story | Quiet text, reasons segment | Raw → shown |
+|---|---|---|---|
+| B01 0 g | calm 7,4, IOB 0,90 + 0,35 | 0,76 IE Glukose − 1,25 IE aktiv = −0,49 IE | −0,49 → kein Insulin nötig (carbsEquivalent 4,9 g) |
+| B02 45 g | calm | 4,50 IE Essen + 0,76 IE Glukose − 1,25 IE aktiv, gerundet | 4,01 → 4,00 |
+| B04 42 g | calm | 4,20 IE Essen + 0,76 IE Glukose − 1,25 IE aktiv, gerundet | 3,71 → 3,70 |
+| B05 48 g | calm | 4,80 IE Essen + 0,76 IE Glukose − 1,25 IE aktiv, gerundet | 4,31 → 4,30 |
+| B06 48 g | limit 9,6, IOB 0,20 | 4,80 IE Essen + 1,64 IE Glukose − 0,20 IE aktiv = 6,24 IE, gekappt auf 6,00 IE (Max-Bolus) | 6,24 → 6,25 → 6,00 |
+| B07 0 g | correction 11,8 | 2,52 IE Glukose − 1,25 IE aktiv, gerundet | 1,27 → 1,25 (words "Korrektur 1,25 IE") |
+| B08 30 g | percent80 | (3,00 IE Essen + 0,76 IE Glukose) × 80 % − 1,25 IE aktiv, gerundet | 1,758 → 1,75 |
+| B09 45 g | iobOff | 4,50 IE Essen + 0,76 IE Glukose, gerundet (facts: "1,25 IE aktiv, nicht gezählt") | 5,26 → 5,25 |
+| B10 30 g | negativeIob −0,40 | 3,00 IE Essen + 0,76 IE Glukose + 0,40 IE (aktiv −0,40 IE), gerundet | 4,16 → 4,15 |
+| B17 15 g | low 3,6, IOB 0,30 | 1,50 IE Essen − 0,76 IE Glukose − 0,30 IE aktiv, gerundet | 0,44 → 0,45 |
+| B19 45 g | lowWhileOpen, before (4,4) | 4,50 IE Essen − 0,44 IE Glukose − 1,25 IE aktiv, gerundet | 2,81 → 2,80 |
+| B20 45 g | lowWhileOpen, after (3,8) | 4,50 IE Essen − 0,68 IE Glukose − 1,25 IE aktiv, gerundet | 2,57 → 2,55 |
+| B28 45 g | fallingFast 6,8 | 4,50 IE Essen + 0,52 IE Glukose − 1,25 IE aktiv, gerundet | 3,77 → 3,75 |
+
+Estimated widths at 14 sp (Roboto advances), against a 352 dp line:
+- the B02 sum is about 341 dp, so it fits one line at 1,0 and wraps at 1,3;
+- the insulin tab's two label parts are 205 + 156 dp, so they take 2 lines;
+- B06, B08 and B09 take 2 lines plus the facts line.
+
+### 23.10 Wertleiste (bare value bar)
+
+- **ValueBar rules are unchanged:**
+  - pitch 12 dp, first step 10 dp, hysteresis 4 dp;
+  - lift-off undo within 100 ms, settle 500 ms;
+  - repeat after 500 ms, then every 200 ms;
+  - direction lock 1,5 : 1;
+  - no momentum, no fling, no tap-to-jump.
+  - `WizardScale` steps are unchanged.
+- **The drag surface is the track zone only.** The digits are never a drag surface (V3), and the number is not a control (no keypad on tap: P1 on E2).
+- **New rule: a touch that starts in an end zone is tap or hold only, never a drag.** Tap = one step; hold = repeat. A drag that starts on a start word is a drag: the word's click is cancelled at the first step. A tap on a word sets that value (X1 semantics: choosing never gives). A tap elsewhere on the track does nothing. One gesture detector on the track decides tap or drag; the words carry their own a11y nodes.
+- **Start words:** shown while the finger is up and the value is 0 or a quick value; hidden (150 ms fade) while touched or at any other value, when the grip shows instead.
+  - Carbs: 15 g · 30 g · 45 g, filtered to ≤ the max carbs. No dead word: 60 g is dropped. A's chip set stays 15/30/45/60.
+  - Insulin: today's `QuickAmountRules` nominals 0,50 IE · 1,00 IE. Above max: not offered. `Disabled(reason)`: no words, and the reason goes in the helper slot. `Hidden`: no words.
+- **Gauge:**
+  - Carbs: a continuous fill, grams / max carbs, in text ink.
+  - Insulin: one segment per whole IE up to the max. At most 10 segments, by the `MagnitudePips` rule; this merges §10.3's pips into the track, so there is no pips row. Segments fill blue, and turn amber from `KusiConfirmBuilder.NEAR_MAX_FRACTION` (0,8) × max.
+  - 0,50 is half a blue segment; 5,00 is five amber segments plus amber words. They differ by far more than their digits (R3/R4).
+  - At either wall: an amber end cap, "+" in text3, and the `Reject` haptic.
+
+### 23.11 Helper slot
+
+The helper slot shows one line, by priority, and is empty in the calm state:
+1. **Wall:**
+   - carbs: "Stopp: AAPS nimmt höchstens 48 g auf einmal." (`kusi_wiz_wall_carbs`);
+   - insulin: "Stopp: dein Max-Bolus ist 6,00 IE." (`kusi_wiz_wall_insulin`).
+   - Amber, polite live region, spoken once per push.
+2. **Near max (insulin):** "Nahe deinem Max-Bolus (6,00 IE)." Amber.
+3. **Quick amounts off:** "Schnellmengen aus: Glukose fällt schnell." (`kusi_wiz_chips_off`). text2.
+4. **Genau page only, the range:** "0 bis 48 g" / "0 bis 6,00 IE (dein Max-Bolus)" (`kusi_wiz_range_*`). text2.
+
+### 23.12 Cue zone (state-only, inside the air)
+
+The cue zone is a stack inside the air, 12 dp above the number. In this order:
+1. **The low card.** Today's `FlowLowWarning` and `LowWarningCard`:
+   - carbs tab: `FlowLowBody.SHEET` ("Behandle zuerst das Tief. Der Rechner berücksichtigt es, feste Mengen nicht.");
+   - insulin tab: `FIXED` ("… Diese Menge berücksichtigt es nicht.", V5/X-C);
+   - `SHEET_NO_GLUCOSE` and `BEFORE` exactly as in 1611.
+   - It shows only in a low and is never a lock.
+2. **The old-glucose card** (amber, new `OldGlucoseCard` in ui/wizard), shown when `sensorMissing`:
+   - title "Glukose 23 Min. alt: 7,4 um 14:09", or "Keine Glukose vom Sensor";
+   - body, on the carbs tab only: "Der Rechner braucht einen frischen Wert.";
+   - insulin tab: the title only;
+   - actions: the primary "Fingerstich eingeben" (→ today's S1-F) and the first Mehr row, "Kein Messgerät? Ohne Glukose rechnen" (`kusi_ins_no_meter`).
+3. **The hints line**, carbs tab only (V5/X-B: never behind Mehr):
+   - today's `InsulinFlowModel.chips` with CobCounted only from 1 g;
+   - minus `IobNotCounted`, which goes into the quiet text so the IOB appears once;
+   - plus one new chip, "Glukose fällt schnell, Trend nicht gezählt": the same falling-fast rule as `QuickAmountRules`, shown when `useTrend` is off;
+   - after a fingerstick or "ohne Glukose", today's Fingerstick and WithoutGlucose chips carry the state.
+
+### 23.13 Dock
+
+The dock has two parts: "⌃ Mehr" on the left (it becomes "⌄ Zurück" on sub-pages) and the primary. B draws its own `SheetBButton`, so `FlowKit.FlowButton` stays untouched. Its styles are PRIMARY (blue / onBlue), NEUTRAL (fill `text`, ink `surface`) and DISABLED (surface + dashed hair2, words always).
+
+| Situation | Primary label | Style |
+|---|---|---|
+| Value 0 (either tab; also 0 g with a correction) | Menge wählen | DISABLED |
+| Finger on the Wertleiste | Loslassen, dann prüfen | DISABLED |
+| Carbs: IE slot pending | AAPS rechnet … | DISABLED |
+| Carbs: result > 0, no low | 4,00 IE prüfen | PRIMARY |
+| Carbs: result 0 at grams > 0 | 5 g KH eintragen | NEUTRAL |
+| Carbs: low and grams > 0 | **Nur 15 g KH eintragen** (the insulin path becomes the first Mehr row, in blue) | NEUTRAL |
+| Carbs: glucose old or missing | Fingerstich eingeben | NEUTRAL |
+| Insulin: value > 0 (also in a low; the red card warns) | 1,00 IE prüfen | PRIMARY |
+
+**Role-change lockout.** When the primary's role changes without a user action, the dock ignores taps for 800 ms (`ROLE_LOCK_MS`) after the new role appears. Examples: a low arrives, glucose goes old, a new reading changes the answer. A polite live region says "Glukose tief. Die Taste heißt jetzt: Nur 45 g KH eintragen." Role changes the user causes (drag, word, tab) are not locked out.
+
+### 23.14 Mehr, So rechnet AAPS, Genau
+
+**Mehr page** (M1):
+- The header shows the title "Mehr" and the ✕.
+- The number element stays visible, then come the text rows and the unchanged primary.
+- The sheet grows on purpose (usually to full height) and scrolls with FlowBody's MORE_BELOW cue at 1,3.
+
+| Row | Carbs tab | Insulin tab | Shown when |
+|---|---|---|---|
+| "Insulin 0,45 IE prüfen" (blue drop and label) | 1st | – | low, grams > 0, result > 0 |
+| "Kein Messgerät? Ohne Glukose rechnen" | 1st | – | glucose old or missing |
+| So rechnet AAPS | ✓ | ✓ (the calculator now, at 0 g) | a result exists |
+| Genau eingeben | ✓ | ✓ | always |
+| Nur KH eintragen · 45 g | ✓ | – | grams > 0, result > 0, no low |
+| Korrektur 1,25 IE prüfen | ✓ (at 0 g) | ✓ | the 0-g calculator gives > 0 |
+| Anpassen | ✓ | – | always (today's S3; wired build) |
+| Pen-Dosis erfassen | ✓ | ✓ | always |
+| Ganzer AAPS-Rechner | ✓ | ✓ | always |
+
+**So rechnet AAPS** (Details), sum first:
+
+```text
+4,00 IE für 45 g
+
+   4,50 IE   Essen      45 g ÷ 10 g/IE
+ + 0,76 IE   Glukose    7,4 über Ziel 5,5 · ISF 2,5
+ − 1,25 IE   aktiv      Bolus 0,90 + Basal 0,35
+ − 0,01 IE   Rundung    auf 0,05-IE-Schritte
+ = 4,00 IE
+
+Was AAPS mitrechnet
+ gezählt        Glukose, aktives Insulin
+ nicht gezählt  Trend ↗, KH aktiv 30 g
+```
+
+The page also shows, when they apply:
+- a "Zwischensumme × 80 %" row;
+- a "Korrektur" row;
+- "gekappt auf 6,00 IE · Max-Bolus" in amber;
+- at raw < 0: "= −0,49 IE → 0,00 IE" and "Das aktive Insulin reicht für 4,9 g KH mehr.".
+
+Then the rows Anpassen and Ganzer AAPS-Rechner. There are no boxes and no dividers. The confirm screen S6 stays unchanged and still carries the full breakdown.
+
+**Genau eingeben** (both tabs):
+- The number line becomes the field: a caret plus a 2 dp underline in the mode ink under the grams or the IE number.
+- The helper shows the range.
+- `CalmKeypad` takes the Wertleiste's place, with the same clamp and wall words as A's `ExactPanel`.
+- The dock reads "⌄ Zurück" plus the primary.
+- On the insulin tab, the value hands off as Own(x).
+- The eating-soon temp target stays on Calm home's Ziel sheet (X10).
+
+### 23.15 Every state (render frames)
+
+The stories are from `CalmWizardFixtures`. "Calm" = 7,4 ↗, IOB 0,90 + 0,35, COB 30 (not counted), last bolus 1,00 IE 42 min ago. The locked view S9 and the confirm screen S6 are unchanged and not re-rendered.
+
+| Frame | State | Number element | Wertleiste / helper | Cue | Primary |
+|---|---|---|---|---|---|
+| B01 | carbs_open_0g (tap) | 0 g → kein Insulin nötig; −0,49 sum | words, empty gauge | – | Menge wählen (off) |
+| B02 | carbs_45g_word | 45 g → 4,00 IE | "45 g" chosen | – | 4,00 IE prüfen |
+| B03 | carbs_dragging_42g | 42 g → …; facts only | grip, 8 dp gauge | – | Loslassen, dann prüfen |
+| B04 | carbs_settled_42g | 42 g → 3,70 IE | grip at rest | – | 3,70 IE prüfen |
+| B05 | carbs_wall_48g | 48 g → 4,30 IE | amber cap; wall words | – | 4,30 IE prüfen |
+| B06 | carbs_capped_48g (limit) | 48 g → 6,00 IE; "gekappt" in amber | carbs wall words | – | 6,00 IE prüfen |
+| B07 | carbs_0g_correction (11,8) | 0 g → 💧 Korrektur 1,25 IE (words) | words | – | Menge wählen (off); Mehr row "Korrektur 1,25 IE prüfen" |
+| B08 | carbs_percent80_30g | 30 g → 1,75 IE; "× 80 %" | "30 g" chosen | hints line (80 %) | 1,75 IE prüfen |
+| B09 | carbs_iob_off_45g | 45 g → 5,25 IE; "nicht gezählt" in amber | – | – | 5,25 IE prüfen |
+| B10 | carbs_negative_iob_30g | 30 g → 4,15 IE | – | – | 4,15 IE prüfen |
+| B11 | insulin_open_0 (long press) | 0,00 IE (text3); label · Rechner jetzt · facts | 0,50 · 1,00 IE, 6 empty segments | – | Menge wählen (off) |
+| B12 | insulin_word_1_00 | 1,00 IE | "1,00 IE" chosen, 1 segment | – | 1,00 IE prüfen |
+| B13 | insulin_dragging_1_35 | 1,35 IE (live) | grip, 1,35 segments | – | Loslassen, dann prüfen |
+| B14 | insulin_near_max_5_00 | 5,00 IE | 5 amber segments; near-max words | – | 5,00 IE prüfen |
+| B15 | insulin_wall_6_00 | 6,00 IE | 6 amber, cap; wall words | – | 6,00 IE prüfen |
+| B16 | insulin_quick_off_falling_fast (6,8 ⇊) | 0,00 IE | no words; "Schnellmengen aus: Glukose fällt schnell." | – | Menge wählen (off) |
+| B17 | carbs_low_15g (3,6 ↘) | 15 g → 0,45 IE | "15 g" chosen | red card, SHEET | **Nur 15 g KH eintragen** (neutral) |
+| B18 | insulin_low_0_50 | 0,50 IE | as `QuickAmountRules` returns | red card, FIXED | 0,50 IE prüfen (blue) |
+| B19 | carbs_low_while_open_before (4,4) | 45 g → 2,80 IE | – | – | 2,80 IE prüfen |
+| B20 | carbs_low_while_open_after (3,8) | 45 g → 2,55 IE (after "…") | – | red card | Nur 45 g KH eintragen, 800 ms lockout |
+| B21 | carbs_old_glucose_45g | 45 g → erst Glukose; facts only | – | amber card | Fingerstich eingeben (neutral) |
+| B22 | insulin_old_glucose | 0,00 IE; "Rechner jetzt: erst Glukose" | words | amber title | Menge wählen (off) |
+| B23 | mehr_carbs_45g | as B02 | rows | – | 4,00 IE prüfen |
+| B24 | details_carbs_45g | sum first | – | – | 4,00 IE prüfen |
+| B25 | genau_carbs_42g | field "42 g" → 3,70 IE | keypad; range | – | 3,70 IE prüfen |
+| B26 | genau_insulin_1_35 | field "1,35 IE" | keypad; range | – | 1,35 IE prüfen |
+| B27 | mehr_insulin | as B11 | rows | – | Menge wählen (off) |
+| B28 | carbs_falling_fast_45g (6,8 ⇊) | 45 g → 3,75 IE | – | hints line "Glukose fällt schnell, Trend nicht gezählt" | 3,75 IE prüfen |
+
+### 23.16 Interactions and haptics
+
+- **Open:**
+  - A tap on Calm home Insulin opens Kohlenhydrate; a long press opens Insulin. The value starts at 0.
+  - The slide-in and its lockout are unchanged.
+  - The long press gets a TalkBack custom action on the Calm home button, "Insulin-Menge direkt". This is a Calm home hook for the wired build.
+- **Tabs:** tap only. The value of the tab you leave is cleared.
+- **Wertleiste:** see 23.10.
+- **Primary:** `Review(handOff)` → prepare → S6 → hold of about 1 s, all unchanged (23.19). Nothing else on the sheet ever gives insulin.
+- **Mehr / Zurück:**
+  - system Back on a sub-page goes to the main page; on the main page it closes the sheet;
+  - ✕ and a scrim tap close the sheet; nothing is given.
+- **New glucose while open:**
+  - the IE slot goes to "…" and the host recalculates for the same grams (wired build);
+  - until then the primary is "AAPS rechnet …";
+  - the low card and old-glucose card come and go with the data;
+  - if the wired host cannot recalculate, `FlowLowBody.BEFORE` applies and the IE slot stays "…".
+- **Haptics:** as §12, plus:
+  - a word tap gives the button's own click;
+  - an end-zone hold gives one `SegmentFrequentTick` per step;
+  - a wall gives `Reject` once per push;
+  - a role change gives no haptic; the words and the live region carry it.
+
+### 23.17 Accessibility
+
+- **Order:** header → cue → number element → Wertleiste ("−", words, track, "+") → helper → Mehr → primary.
+- **Tabs:** `selectableGroup`, each tab `Role.Tab` with `selected`. ✕ is `Role.Button` with "Schließen. Es wurde nichts abgegeben."
+- **Number element:** one merged node with spoken units ("4,00 Einheiten"). Its polite live region updates only when the IE slot settles to a number or words, never on "…" and never per step.
+- **Track:** one node.
+  - contentDescription `kusi_wiz_bar_carbs_a11y` / `_insulin_a11y`;
+  - stateDescription `kusi_wiz_bar_state_a11y` ("45 Gramm, 0 bis 48 g");
+  - range info;
+  - `setProgress` makes exactly one step and never a jump (R10-8).
+- **Words, ±, Mehr:**
+  - words are buttons, "15 g wählen"; hidden words are hidden from TalkBack too;
+  - ± use `kusi_wiz_minus_a11y` / `kusi_wiz_plus_a11y`;
+  - Mehr reads "Mehr: So rechnet AAPS, Genau eingeben, Pen-Dosis, Ganzer AAPS-Rechner".
+- **Primary:** `kusi_ins_review_a11y`, unchanged. Disabled states are read as "nicht verfügbar".
+- **Live regions:** the cue cards and the helper are polite live regions.
+- **Font 1,3:**
+  - numerals use `cappedSp` (1,15);
+  - labels use FitText with floors: tabs 13 sp, primary 11 sp, maxLines 2;
+  - the quiet text is never truncated;
+  - the tab margin stays ≥ 12 dp, measured;
+  - the f130 sets render at 776 and 745 dp.
+- **Wet finger:** every target is ≥ 48 dp; the end zones are tap or hold only; hysteresis and lift-off undo apply; the open lockout and the role-change lockout (800 ms) block stray taps.
+- **Reduced motion:** growth and the cross-fades are instant.
+
+### 23.18 Limits
+
+- **Carbs:** 0 … AAPS max carbs (48 g in the fixtures). At the top: wall words, the amber cap and `Reject`. Words above the max are not offered.
+- **Insulin:**
+  - 0 … the applied max bolus (6,00), from the same source as today;
+  - amber from 0,8 × max with words;
+  - a hard wall at the max with words;
+  - at most 10 segments.
+- **Carbs result above the max bolus:** AAPS caps it. The quiet text says "gekappt auf 6,00 IE (Max-Bolus)", and the number is `insulinAfterConstraints`.
+- **Genau:** A's `ExactPanel` clamp and words.
+- **Prepare:** AAPS still checks everything at prepare, unchanged.
+
+### 23.19 Hand-off (no new dose path)
+
+| Trigger | `WizardHandOff` | Route (today's) |
+|---|---|---|
+| "x IE prüfen" on the carbs tab, or Mehr "Insulin x IE prüfen" in a low | `Calculator(g)` | FlowIntent.Wizard → prepare → S6 → hold |
+| "x IE prüfen" on the insulin tab, value from a word, not moved | `Quick(nominal)` | FlowIntent.Quick |
+| "x IE prüfen" on the insulin tab, any other value (moved or Genau) | `Own(x)` | FlowIntent.Own |
+| Mehr "Korrektur x IE prüfen" | `Calculator(0)` (`WizardHandOff.correction()`, X2) | FlowIntent.Wizard |
+| "x g KH eintragen" (result 0) | today's mapping for that answer, unchanged | unchanged |
+| "Nur x g KH eintragen" (low), or Mehr "Nur KH eintragen · x g" | **new** `CarbsOnly(g)` | today's carbs route (`onCarbs`). Grams carried only if P2 can do so with no core change (23.26) |
+| "Fingerstich eingeben" | – | today's S1-F |
+| Mehr Pen-Dosis / Ganzer AAPS-Rechner / Anpassen | `WizardAction.Pen` / `.FullCalculator` / new `.Adjust` | today's pen route / stock calculator / S3 |
+| ✕, Back, scrim | `Nothing` | close |
+
+### 23.20 Grafts and what was left out
+
+| Graft | From | Where in B calm |
+|---|---|---|
+| One number line "45 g → 4,00 IE" | E1 | 23.8 |
+| One quiet text, IOB once | E1 | 23.8 |
+| "…" while settling | E1 | IE slot |
+| Underline tabs, 0,58 / 0,42, FitText to 13 sp | E1 | 23.7 |
+| Start values inside the control at value 0 | E1 | start words |
+| "⌃ Mehr" + primary dock (the Calm home idiom) | E1 | 23.13 |
+| Constant height (R-H1); the top never cuts the home number (R-H2) | E1 | 23.5 |
+| No outlined boxes; only the primary is a shape | E2 | 23.2 + audit |
+| Bottom-anchored content | E2 | 23.4 |
+| Safe action under the thumb in a low, neutral fill (P5) | E2 | 23.13 |
+| ✕ in the header (P6, "Where is Abbrechen?") | E2 | 23.7 |
+| A pure display model for the sum, with a test | E2 | `WizardReasons` |
+| Nothing under the thumb moves; growth goes upwards | E3 | 23.4, 23.5 |
+| Fixed-order summing, "aktiv" pinned | E3 | 23.9 |
+| Special cases for "gekappt" and total ≤ 0 | E3 | 23.9 |
+| Magnitude cue | E3 pips | merged into the segmented gauge |
+
+Left out:
+- E1's tonal pill: it is a filled box;
+- E1's gauge as the only magnitude cue: too weak for 0,50 vs 5,00;
+- E2's full height in the calm state (P1);
+- E3's largest-remainder rounding (V1);
+- E3's correction offered on open (P1);
+- E3's always-visible pips row;
+- E2's tap-on-number keypad (P1, V3).
+
+### 23.21 Final review → fix
+
+| Review finding | Fix |
+|---|---|
+| 12 stacked rows; the lower half is 4 rows of outlined boxes | 5 elements, one box (23.2), audited per calm frame |
+| IOB shown twice | Once per tab (23.8); "IOB once" audit |
+| Two AAPS lines at 0 g (also B's) | One: the IE slot's words plus their sum. NowLine is gone from B. |
+| Links row "Genau · Nur KH · Details" drawn as boxes | Gone. These are text rows in Mehr (23.14). |
+| Dead 60 g chip | Words filtered to ≤ max carbs (23.10); rules test |
+| Reasons line does not sum and has no units (`CalmWizardKit.kt:253`, `REASONS_SHOWN = 2` at :288) | `WizardReasons`: all terms, fixed order, IE on every amount, rounding/cap/≤ 0 explicit (23.9); grid test |
+| Stale dimmed number while settling | IE slot "…" plus the match rule (23.8); audit |
+| "Nur KH" too quiet in a low | It becomes the primary (neutral, under the thumb); insulin is the first Mehr row (23.13) |
+| Sheet slices the home and changes height | 23.5: top ≥ heroBottom + 12, or full height to the capsule; constant per set; grows only on purpose |
+| Details puts the sum last | Sum first (23.14) |
+| B lacks Pen-Dosis and Ganzer AAPS-Rechner (X10) | Mehr rows on both tabs |
+| Tab label touches its edge at font 1,3 | Weights 0,58 / 0,42, FitText to 13 sp, margin ≥ 12 dp measured. At 1,3, "Kohlenhydrate" fits at about 15 sp. |
+| `StatusLine` FitText down to 9 sp (:553) | B has no StatusLine; the helper's floor is 12 sp |
+| Missing renders: Genau for insulin, old glucose (S1-F), going low while open, 412 dp | B26, B21/B22, B19/B20, the B_412 set |
+
+### 23.22 Safety rules, vetoes and must-fixes → where
+
+| Rule | In B calm | Proof |
+|---|---|---|
+| Choosing a number never gives insulin | Only the primary emits `Review` | gesture test "no hand-off without the primary" |
+| Give path "… prüfen" → S6 → hold unchanged | 23.19 | R10-1 |
+| 2 decimals + "IE" always | `units()` everywhere, also in quiet terms, rows and Details | audit regex `\d+,\d\d IE` |
+| 0,50 vs 5,00 differ by more than digits | segments, amber from 0,8, words | B12 vs B14; audit |
+| No fling; hard wall with words | ValueBar unchanged; end zones tap or hold only; helper words | B05, B15; gesture test |
+| Carbs vs insulin unmistakable | tab title, icon, unit, colour (blue only for insulin) | renders |
+| Result and summing reasons visible before confirm | number element (23.8–23.9) | `WizardReasonsTest` |
+| Anti-stacking fact visible | IOB and last bolus in every state, including dragging | audit |
+| Low: red warning, never a lock; "Nur KH" strong | red card, neutral primary, insulin two taps away; the insulin tab stays blue | `SheetBRulesTest` |
+| Exact entry reachable | Mehr → Genau, both tabs | B25, B26 |
+| TalkBack, font 1,3, wet finger | 23.17 | f130 sets, gesture tests |
+| No dosing math change; old glucose called out | display only; amber card + "erst Glukose" | R10-10; B21, B22 |
+| V1 no largest remainder | fixed order, aktiv pinned, exact Rundung | `WizardReasonsTest` |
+| V2 scrim keeps the capsule readable | 37 % scrim; full height stops at capsule + 8 | contrast test, geometry audit |
+| V3 no dragging over the digits | the track zone is the only drag surface | gesture test |
+| V4 facts never truncated | wrap by terms; 12 sp only for an unbreakable term | ClipAudit + no-ellipsis audit |
+| V5 / X-B / X-C hints, insulin labels, IOB, last bolus never behind Mehr | cue zone; insulin quiet text; the FIXED low body | audit |
+| X-A summing models BolusWizard | 23.9 | grid test |
+| X-D real IOB in every state; "nicht gezählt" | 23.8 | B03, B09 |
+| Panel on E1: Nur KH in a low, Abbrechen, weak gauge, end-zone touch | dock, ✕, segments + words, tap-only end zones | renders, tests |
+
+### 23.23 Code changes (render-only; paths under `kusi/calmhome/src/`)
+
+**Main code** (`main/kotlin/app/aaps/kusi/calmhome/`):
+
+1. **`model/wizard/WizardReasons.kt` (new, pure).** `WizardReasons.of(state, realIob, positiveIobOnly)` returns a `Line`:
+   - `scaled: List<Shown>`, `percent: Int?`, `scaledResult: Double?`, `correction: Shown?`;
+   - `active: Counted(x) | NotCounted(realIob)`;
+   - `rounding`, `total`, `raw`, `capped: Double?`, `carbsEquivalent`;
+   - `enum Term { CARBS, GLUCOSE, TREND, COB, MORE, CORRECTION, ACTIVE, ROUNDING }`;
+   - `details()` for the sum-first page.
+2. **`model/wizard/SheetBRules.kt` (new, pure):**
+   - `SheetBOpening.tab(entry)`;
+   - `SheetBGeometry` (`HERO_GAP` 12, `AIR_MAX` 136, `AIR_MIN` 20, `CAPSULE_GAP` 8, grid 4, `place(…)`, the grow-only `next(…)`);
+   - `QuickWords` (carbs, insulin);
+   - `IeSlot`, `QuietText` (segments, IOB once);
+   - `SheetBHelper` (priority);
+   - `SheetBDock` (label and style matrix, `ROLE_LOCK_MS` 800);
+   - `SheetBMehr` (rows per state).
+3. **`model/wizard/CalmWizardRules.kt`:** add `WizardHandOff.CarbsOnly(grams: Int)`. Nothing else changes: ValueBar, scales, A's chips and `MagnitudePips` stay.
+4. **`ui/wizard/CalmWizard.kt`:**
+   - `ONE_SHEET` routes to `CalmSheetB`;
+   - `CalmWizardView` gains `page` (MAIN, MEHR, DETAILS, EXACT), `entry`, `heroBottom`, `capsuleBottom`;
+   - new actions `Close`, `OpenMehr`, `BackPage`, `QuickWord(index)`, `Adjust`, `WithoutGlucose`;
+   - B's branches in `StepTwo` are removed, and B no longer calls `ModeTabs`. `ModeTabs` stays only if C uses it.
+5. **`ui/wizard/CalmSheetB.kt` (new):**
+   - `CalmSheetB`;
+   - `SheetHeader` (`UnderlineTabs`, `CloseGlyph`, page title);
+   - `CueZone` (`FlowLowWarning`, `OldGlucoseCard`, `HintsLineB`);
+   - `NumberElement` (`NumberLine`, `IeSlotView`, `QuietTextView`);
+   - `BareValueBar` (`EndZone`, `StartWords`, `Gauge`, `Grip`, one track gesture detector over ValueBar);
+   - `HelperSlot`;
+   - `SheetBDock` (`MehrText`, `SheetBButton`);
+   - `MehrPage`, `SumFirstDetails`, `ExactPage` (reuses `CalmKeypad` and A's exact rules);
+   - `SheetBColors`.
+6. **`ui/wizard/CalmWizardKit.kt`:**
+   - new `WizardTags`: `EL_HEADER`, `EL_NUMBER`, `EL_CONTROL`, `EL_MORE`, `EL_PRIMARY` (`calm_wiz_el_*`), `CLOSE`, `CUE`, `OLD_GLUCOSE`, `QUIET`, `IE_SLOT`, `GAUGE`, `HELPER`, `WORD_PREFIX`, `MEHR_ROW_PREFIX`;
+   - `Modifier.wizShape(kind)`: a semantics key that the audit reads for every drawn shape (`calm_wiz_shape_*`);
+   - A's and C's composables are unchanged.
+7. **`ui/insulin/FlowKit.kt`:** additive only. `FlowFrame` gains two optional parameters, `sheetTop: Dp? = null` and `scrim: Color? = null`; null keeps today's behaviour. The 1611 renders must stay identical.
+8. **Calm home hook (wired build only, not now):** pass `heroBottom` and `capsuleBottom` (onGloballyPositioned on `CalmTags.HERO`/`META` and `ROW1`), the long-press entry, and its TalkBack action.
+
+**New strings** (`res/values` EN, `res/values-de` DE). All are new; reused keys are listed after the table.
+
+| Key | DE | EN |
+|---|---|---|
+| kusi_wizb_close_a11y | Schließen. Es wurde nichts abgegeben. | Close. Nothing was given. |
+| kusi_wizb_back | Zurück | Back |
+| kusi_wizb_term_carbs / _glucose / _trend / _cob / _more / _correction / _active | %1$s Essen / Glukose / Trend / KH aktiv / weitere / Korrektur / aktiv | %1$s meal / glucose / trend / active carbs / more / correction / active |
+| kusi_wizb_term_active_negative | %1$s (aktiv %2$s) | %1$s (active %2$s) |
+| kusi_wizb_rounded | gerundet | rounded |
+| kusi_wizb_percent | × %1$d %% | × %1$d %% |
+| kusi_wizb_capped | gekappt auf %1$s (Max-Bolus) | capped at %1$s (max bolus) |
+| kusi_wizb_not_counted | %1$s aktiv, nicht gezählt | %1$s active, not counted |
+| kusi_wizb_last_bolus / kusi_wizb_no_bolus | Letzter Bolus %1$s vor %2$s / Heute noch kein Bolus | Last bolus %1$s, %2$s ago / No bolus today |
+| kusi_wizb_correction_words | Korrektur %1$s | Correction %1$s |
+| kusi_wizb_need_glucose / kusi_wizb_calc_now_no_bg | erst Glukose / Rechner jetzt: erst Glukose | glucose first / Calculator now: glucose first |
+| kusi_wizb_near_max | Nahe deinem Max-Bolus (%1$s). | Close to your max bolus (%1$s). |
+| kusi_wizb_low_carbs_only | Nur %1$d g KH eintragen | Carbs only: %1$d g |
+| kusi_wizb_low_insulin_row | Insulin %1$s prüfen | Check insulin %1$s |
+| kusi_wizb_carbs_only_row | Nur KH eintragen · %1$d g | Carbs only · %1$d g |
+| kusi_wizb_correction_row | Korrektur %1$s prüfen | Check correction %1$s |
+| kusi_wizb_how / _exact / _adjust / _full_calc | So rechnet AAPS / Genau eingeben / Anpassen / Ganzer AAPS-Rechner | How AAPS calculates / Enter exactly / Adjust / Full AAPS calculator |
+| kusi_wizb_old_title / kusi_wizb_no_glucose_title | Glukose %1$d Min. alt: %2$s um %3$s / Keine Glukose vom Sensor | Glucose %1$d min old: %2$s at %3$s / No glucose from the sensor |
+| kusi_wizb_old_body / kusi_wizb_fs_enter | Der Rechner braucht einen frischen Wert. / Fingerstich eingeben | The calculator needs a fresh value. / Enter fingerstick |
+| kusi_wizb_falling_fast_hint | Glukose fällt schnell, Trend nicht gezählt | Glucose falling fast, trend not counted |
+| kusi_wizb_role_changed_a11y | Glukose tief. Die Taste heißt jetzt: %1$s. | Glucose low. The button now says: %1$s. |
+| kusi_wizb_word_a11y / kusi_wizb_mehr_a11y | %1$s wählen / Mehr: %1$s | Choose %1$s / More: %1$s |
+| kusi_wizb_sum_for | %1$s für %2$d g | %1$s for %2$d g |
+| kusi_wizb_d_rounding / _rounding_sub | Rundung / auf %1$s-Schritte | Rounding / to %1$s steps |
+| kusi_wizb_d_carbs_sub / _glucose_above / _glucose_below / _active_sub | %1$d g ÷ %2$s g/IE / %1$s über Ziel %2$s · ISF %3$s / %1$s unter Ziel %2$s · ISF %3$s / Bolus %1$s + Basal %2$s | (same in EN) |
+| kusi_wizb_d_carbs_eq | Das aktive Insulin reicht für %1$s g KH mehr. | The active insulin covers %1$s g more carbs. |
+
+Reused keys: `kusi_wiz_tab_*`, `kusi_wiz_none_needed`, `kusi_wiz_own_label`, `kusi_wiz_calc_now(_none)`, `kusi_wiz_facts(_none)`, `kusi_wiz_wall_*`, `kusi_wiz_chips_off`, `kusi_wiz_choose`, `kusi_wiz_let_go`, `kusi_wiz_wait`, `kusi_wiz_range_*`, `kusi_wiz_pen`, `kusi_wiz_bar_*_a11y`, `kusi_wiz_minus_a11y`, `kusi_wiz_plus_a11y`, `kusi_wiz_d_counted` / `_not_counted`, `kusi_ins_low_*_body`, `kusi_ins_no_meter`, `kusi_ins_no_bg_source`, `kusi_ins_review_a11y`, `kusi_calm_more`.
+
+**Tests** (`test/kotlin/app/aaps/kusi/calmhome/`):
+- **`model/wizard/WizardReasonsTest.kt` (new)**, with **`BolusWizardReference.kt`**: a test-only line-by-line mirror of BolusWizard.kt:228–298 with the line range in a comment. It runs the X-A grid:
+  - p 70 / 100 / 120 × IOB −0,40 / 0 / +1,25 × useIOB on/off × correction 0 / 0,50, plus the cap, raw < 0 and positiveIobOnly.
+  - Each case asserts:
+    - (a) the Σ of the exact terms equals the reference raw total (to 1e-9);
+    - (b) Σ shown + rounding = `totalInsulin`, and |rounding| ≤ bolusStep/2 + 0,005 per shown term, which catches a dropped term;
+    - (c) the shown number = `insulinAfterConstraints`;
+    - (d) "gekappt" appears exactly when after ≠ total;
+    - (e) raw < 0 gives "= raw" and `carbsEquivalent` = −raw × IC.
+  - A sign-convention test: with phone fields bolus +0,90 and basal +0,35, the line reads "− 1,25 IE aktiv".
+  - Golden strings for every row of the 23.9 table.
+- **`model/wizard/SheetBRulesTest.kt` (new):**
+  - opening;
+  - the geometry table of 23.5 (all 5 rows, the full-height switch, grow-only, shrink only when leaving a page);
+  - quick words (60 dropped at 48; insulin above the max; Disabled gives no words plus a helper);
+  - the IE-slot match rule, including a new glucose while open;
+  - QuietText with the IOB exactly once in every state;
+  - the dock matrix of 23.13, including the low and the insulin tab in a low;
+  - the role-change lockout (data-caused locks, user-caused does not);
+  - helper priority;
+  - Mehr rows per state (Pen and Ganzer always present; insulin first in a low);
+  - scrim contrast ≥ 4,5 : 1 in all three palettes.
+- **`model/wizard/CalmWizardRulesTest.kt`:** add `CarbsOnly`.
+- **`ui/wizard/CalmWizardFixtures.kt`:**
+  - stories `oldGlucose` (23 min), `percent80`, `iobOff`, `negativeIob` (−0,40), `lowWhileOpen` (4,4 → 3,8);
+  - a `bolusWizardLike()` adapter: phone sign convention, IOB and correction unscaled by %, so the B renders match the phone (see F-1);
+  - Calm home behind the sheet, from `CalmHomeScreenshotTest`'s fixture, for measuring `heroBottom` and `capsuleBottom`.
+- **`ui/wizard/SheetBAudit.kt` (new)**, called by `CalmWizardRenderTest` per B frame:
+  - ≤ 5 `calm_wiz_el_*` elements in calm frames;
+  - the only box is `EL_PRIMARY`;
+  - a constant sheet top across a set's main-page frames, otherwise exactly the full-height top;
+  - top ≥ heroBottom + 12 unless full height;
+  - the IE slot is "…" whenever pending (B03, B20 before its result);
+  - IOB once;
+  - the low primary is NEUTRAL and enabled, with an insulin row in Mehr;
+  - tab label margin ≥ 12 dp;
+  - insulin-number format;
+  - no ellipsis, plus the existing ClipAudit and the "grams never outrank the IE number" check.
+- **`ui/wizard/CalmWizardRenderTest.kt`:** `runA` unchanged; new `runB` and `runC`. The old `runBC` frames are removed.
+- **`ui/wizard/CalmWizardGestureTest.kt`:** add these B tests:
+  - a 40 dp drag gives 45 → 42;
+  - a touch starting in an end zone never drags;
+  - a drag starting on a word drags and does not pick the word;
+  - a word tap sets the value;
+  - a tap elsewhere does nothing;
+  - TalkBack `setProgress` makes one step;
+  - ✕ closes with no hand-off;
+  - a tab switch clears the value;
+  - no hand-off without the primary.
+- **`ui/insulin/InsulinFlowRenderTest`:** re-run unchanged. The 1611 frames must be identical (the FlowFrame guard).
+
+**Render sets** (`docs/kusi/insulin-flow/calm-wizard/renders/`, same format as the A sets):
+
+| Set | Qualifiers | Frames |
+|---|---|---|
+| B_776_de_dark_f100 | de-rDE-w384dp-h776dp-xhdpi, font 1,0 | B01–B28 |
+| B_776_de_dark_f130 | the same, font 1,3 | B01–B28 |
+| B_745_de_dark_f130 | w384dp-h745dp, font 1,3 | B01–B28 |
+| B_412_de_dark_f100 | w412dp-h836dp, font 1,0 | B01, B02, B03, B11, B12, B14, B17, B20, B21, B23 |
+| B_776_de_light_f100 / B_776_de_night_f100 | light / night | B01, B02, B12, B15, B17, B21 |
+| C_776_de_dark_f100 / _f130 | as today | C01–C04 (the old BC frames 05–08) |
+
+The `BC_*` sets go. The A sets stay. `contact_B_*.webp`, `contact_C_*.webp` and `INDEX.md` are updated.
+
+**Command** (from `/Users/markus/dev/autoisf4-wt/entry-ux`; the whole module first, as CLAUDE.md asks):
+
+```text
+/Users/markus/dev/autoisf4-wt/gradle-locked.sh :kusi:calmhome:testDebugUnitTest
+/Users/markus/dev/autoisf4-wt/gradle-locked.sh :kusi:calmhome:testDebugUnitTest --tests '*wizard*' --tests '*InsulinFlowRenderTest*' -Pkusi.calmhome.renderDir=docs/kusi/insulin-flow/calm-wizard/renders
+```
+
+### 23.24 F-1: a pre-existing IOB sign mismatch (display only, not dosing)
+
+- **Where:** `InsulinFlowModel.parts()` (`InsulinFlowModel.kt:161`) adds ACTIVE as `insulinFromBolusIOB + insulinFromBasalIOB`.
+- **Why it is wrong:** in AAPS 4 these fields are the **positive** active insulin, and BolusWizard subtracts them (`BolusWizard.kt:244–248`). `WizardDialogViewModel.kt:510–511` copies them unchanged.
+- **What it may show on the phone:**
+  - the 1611 S1 counted line (`EntryScreens.kt:528–546`) may show "+1,25 aktiv", the wrong sign;
+  - the Why row (`EntryScreens.kt:859`, `units(-wiz.insulinFromBolusIOB)`) may show a negative IOB.
+- **Why the renders hide it:** the render fake builds these fields with the 3.x negative sign (`RenderInsulinBackend.kt:174–175`), and `InsulinFlowModelTest.kt:116` uses negative fixtures. The fake also scales IOB and correction by the percentage, which BolusWizard no longer does (#2561). So 1611/A renders at p ≠ 100 show numbers the phone would not.
+- **Dose:** not affected. The dose comes from `insulinAfterConstraints`.
+- **Action:**
+  1. One look at S1 with IOB > 0 on the phone (if 1611 is installed), at a quiet moment and with the owner's go, or from a screenshot.
+  2. Then a separate fix of `parts()`, the Why row, the fake and the fixtures, with tests.
+- **Not part of B calm:** B uses the BolusWizard convention (23.9), and its fixtures go through `bolusWizardLike()`.
+
+### 23.25 Additions to R10 (§20) and gate G2
+
+These items are added to §20:
+- **10.** `WizardReasons` mirrors BolusWizard.kt:228–298:
+  - scaled × p, IOB and correction unscaled;
+  - the positive-only clamp;
+  - ≤ 0 → 0 with carbsEquivalent;
+  - rounding to bolusStep, then the cap.
+  It is display only; the number is `insulinAfterConstraints`. The reviewer confirms that the VM passes the input percentage as `percentageCorrection`.
+- **11.** F-1 (23.24): check S1 on the phone; separate fix.
+- **12.** In a low, the carbs primary becomes "Nur x g KH eintragen" and insulin moves to the first Mehr row: two taps, never a lock. Needs the owner's go.
+- **13.** The long press opens the **Insulin** tab (owner, 1 Dec). This replaces item 7. A tap opens Kohlenhydrate; there is no "Öffnen mit".
+- **14.** The role-change lockout (800 ms), and the "no stale number" rule including a new glucose while open.
+- **15.** `CarbsOnly(g)` reaches today's carbs route. Whether the grams are carried is open (23.26).
+- **16.** The `FlowFrame` optional parameters leave the 1611 renders identical.
+
+**Gate G2 (§19):** a new panel on the B calm renders (simulated personas) plus the owner's look. Not done in this step.
+
+### 23.26 Open points for the owner
+
+1. **Tap mapping:** always Kohlenhydrate (chosen), or the last used tab (a one-function swap)?
+2. **In a low:** insulin goes behind Mehr (two taps), or stays the primary with "Nur KH" shown above it?
+3. **"Nur KH" grams:** carry them into the carbs dialog (only if possible without a core change), or label it "Nur KH eintragen" without grams?
+4. **Rounding cue:** the word "gerundet" at the end of the sum, or "≈" before it?
+5. **The 412 dp screen:** 136 dp of air above the number on the S24 at small zoom. Accept it, or lower `AIR_MAX` (for example to 96)?
+6. **The falling-fast hint text:** "Glukose fällt schnell, Trend nicht gezählt".
+7. **Counting:** is the ✕ part of the header (5 elements), and is the quiet text's 2–3 line wrap one line in the owner's sense?
+8. **The neutral fill:** in dark mode, the carbs-only primary is near-white. Keep it, or use a calmer neutral?
+
+### 23.27 Not done in this step
+
+- No code, no commit and no renders.
+- Gate G2 is not run.
+- The safety judgement's text after X-D was not received; any must-fix after X-D still needs to be added.
+- Panel results here are from **simulated personas (AI), not real people; not a clinical or usability study**.
+
+### 23.28 Build notes and deviations (1 Dec)
+
+B calm is built in `kusi/calmhome` (`ui/wizard/CalmSheetB.kt`, `model/wizard/SheetBRules.kt`, `model/wizard/WizardReasons.kt`, thin hooks in `CalmWizard.kt`, `CalmWizardKit.kt`, `CalmWizardRules.kt` and `FlowKit.kt`). It is **render-only and not wired**: nothing in the app opens it, and the live Insulin flow is build 1611's. The dosing math is not touched: B reads `insulinAfterConstraints` and the calculator's terms; choosing a number hands nothing on; only the primary hands on, and only to the unchanged review → confirm → hold (about 1 s).
+
+**Renders.** `renders/` holds the sets `B2_776_de_dark_f100`, `B2_776_de_dark_f130`, `B2_745_de_dark_f130` (all of B01–B28 plus B20p), `B2_412_de_dark_f100` (10 frames), `B2_776_de_light_f100` and `B2_776_de_night_f100` (6 frames each), `C_776_de_dark_f100` and `C_776_de_dark_f130` (4 frames each), with contact sheets; `INDEX.md` lists them. The prefix is `B2_`, so the first B (boxed tabs, chips) cannot be mistaken for it; its `BC_*` sets were removed from `renders/` and stay in the history of the folder. The A sets are unchanged, byte for byte. The 1611 renders (`InsulinFlowRenderTest`) are identical by hash in 190 of 195 frames; the 5 `04_s3_adjust` frames also differ between two runs of the same code (anti-aliasing in the summary card, at most 29 of 255 in one channel), so that is render noise, not B.
+
+**Element and box counts** (measured by `SheetBAudit` in every frame; before = the first B at commit 02b9ff99db, counted from its code):
+
+| State | Before (rows / boxes) | B calm (elements / boxes) |
+|---|---|---|
+| Carbs open, 0 g | ≈ 11 / 14 (tab pill 2, bar 3, chips 4, links 3, dock 2) | 5 / 1 |
+| Carbs 45 g | 10 / 14 | 5 / 1 |
+| Insulin 1,00 IE | 9 / 11, plus the pips | 5 / 1 |
+| Carbs in a low, 15 g | 11 / 15 | 6 / 2 (the red card) |
+| Dragging, settling (B03, B13) | – | 5 / 1 |
+| Wall, near max, × 80 %, quick off, falling fast | – | 6 / 1 (the helper or hints line) |
+| Low, old glucose (B17–B22, B20p) | – | 6 / 2 (the card) |
+| Mehr / So rechnet AAPS / Genau | – | 4 / 1, 3 / 1, 5 / 2 (the keypad) |
+
+The ✕ counts as part of the header (§23.26 point 7). In a state, each cue item and the helper count as one more element. "Box" is a drawn shape with both sides ≥ 12 dp (tagged `wizShape`); the primary's kind is `primary_<style>` (`primary_primary` blue, `primary_neutral`, `primary_disabled` dashed), and the calm state has exactly one box, the primary.
+
+**Measured geometry** (dp; `CalmWizardRenderTest` measures every frame and asserts the rule):
+
+| Set | heroBottom (calm / low / old) | Curve top under the hero (calm) | Calm top | Low top | Old-glucose top | Full-height top |
+|---|---|---|---|---|---|---|
+| 384 × 776, 1,0 | 281,5 / 226,5 / 165,5 | 293,5 | 292 (11,8: 300) | 236 | 176 | 64 |
+| 384 × 776, 1,3 | 276,5 / 197,5 / 173,5 | 288,5 | 288 | 208 (carbs: full) | 184 | 64 |
+| 384 × 745, 1,3 | 253,5 / 191 / 173,5 | 265,5 | 264 | full | 184 (carbs: full) | 64 |
+| 412 × 836, 1,0 | 326 / 271 / 196,5 | 338 | 336 | 280 | 208 | 64 |
+
+- Calm home's hero is taller than §23.5 assumed (281,5, not 251, at 776/1,0) and differs between a calm value, a high (11,8 with "Über Ziel"), a low and an old value. So the top is **constant per home** (the same home gives the same top in every frame; the sheet's content never moves it), not one top per set. The render test groups by the measured home.
+- The capsule's bottom is 56 at both font sizes (its height does not grow with the font), so the full-height top is 64, not 59 / 83.
+- **Nothing half-sliced behind the sheet (new rule).** `SheetBGeometry.calmTop` takes the top of Calm home's next block under the hero (the curve, its summary or the loop line). When the top would leave a sliver of that block above the sheet, the sheet starts at the block's top (on the 4 dp grid) and covers it whole; the hero itself is never covered. At 776/1,0 this puts the calm top at 292 (10,5 dp under the hero, not 12), because the curve starts 12 dp under it. With a compact hero (a low, an old value) the air cap gives way (more air, never a cut): 236 and 176 instead of 247. `SheetBAudit` checks the backdrop in every frame: no home text, no hero, meta line, capsule, curve plot, curve summary or loop line straddles the sheet's top.
+- The calm air above the number (sheet height − the two bands) is 91 dp at 776/1,0 (§23.5: 119) and 107 dp at 412 × 836 (§23.5: 136); point 5 of §23.26 stands with 107 dp.
+
+**Deviations and choices**
+1. **B20p, a new frame:** the moment the new low reading is in and AAPS has not answered yet. The low wins over "pending": the red card and "Nur 45 g KH eintragen" show at once, the IE slot shows "…", and no amount shows anywhere (also not in Mehr). While pending, Mehr has no "Insulin … prüfen" row (there is no answer to offer); it comes back with the answer (B20).
+2. **The calculator in the B renders** is a test mirror of AAPS 4's BolusWizard (`BolusWizardReference`, lines 208–298, IOB fields positive, #2561 percentage on the scaled parts only), not `RenderInsulinBackend`, whose 3.x sign and scaled IOB would make the reasons not sum (F-1). The A and C renders keep the render double. `WizardReasonsTest` checks the summing line against the mirror over the X-A grid.
+3. **Scrim:** 37 % as specified. The capsule's values (`text`) keep ≥ 4,5 : 1 in dark, light and night. Its quiet words (`text2`, "übrig", the labels) fall to 3,3 … 4,75 : 1 under the scrim (≥ 6,8 : 1 without it); the test asserts ≥ 3 : 1. **Open point for the owner:** keep 37 %, or a lighter scrim (≈ 30 %) so the quiet words keep 4,5 : 1.
+4. **Old-glucose title:** "7,4 um 14:09" never breaks between the value and its time (a no-break space).
+5. **Extra strings** beyond the §23.23 table: the Details rows' words (`kusi_wizb_w_*`: Essen, Glukose, Trend, KH aktiv, Korrektur, aktiv), "Zwischensumme × %d %" and "gekappt auf … · Max-Bolus" in Details, "… jetzt, ohne KH" (Details at 0 g), "Rechner jetzt: rechnet …", "%d g KH eintragen", "… aktiv" (the facts), and for TalkBack the spoken "… Einheiten" and "…, nicht verfügbar". German and English both exist; only German is rendered.
+6. **A and C:** unchanged code. C keeps its 4 frames (`C_*`), re-rendered only under the new prefix; the old `ModeTabs` and B branches inside A's step 2 were removed (B is now its own sheet).
+
+**Tests** (`:kusi:calmhome:testDebugUnitTest`):
+- `WizardReasonsTest`: the §23.9 table word for word; the worked numbers are BolusWizard's; the sign convention; the X-A grid (p 70 / 100 / 120 × IOB −0,40 / 0 / 1,25 × IOB on / off × correction 0 / 0,5, the cap, raw < 0, positive IOB only): the reasons sum to the hero, with units; Details rows sum to the result; the hero has two decimals and "IE", and 0,50 and 5,00 differ by more than the digits.
+- `SheetBRulesTest`: opening; the §23.5 table; nothing half-sliced; full height and grow-only; the scrim; start words; the IE slot never shows a stale value; the dock never offers a stale amount while settling; the active insulin said exactly once and the last bolus always; walls always have words; the hard wall at max bolus and max carbs; the dock matrix; "Nur KH" is the strong button in a low, never a lock; the 800 ms role lock; Mehr's rows; choosing never hands anything on.
+- `CalmWizardRulesTest`: "Nur KH" hands on the grams only, never an amount of insulin.
+- `CalmWizardGestureTest` (B): a 40 dp drag is 45 → 42 g; an end zone is one step, never a drag; a drag on a start word drags; a tap on a word sets the value and gives nothing; a tap elsewhere does nothing; one TalkBack adjust is one step; ✕ closes and gives nothing; a tab switch clears; only the primary hands on, and only to the review.
+- `CalmWizardRenderTest` + `SheetBAudit` in every B frame: the calm state ≤ 5 elements and exactly 1 box; every text inside an element; the sheet's top (calm or full) and the backdrop; two decimals and "IE" on every amount; no ellipsis; the grams never outrank the IE number; "…" and no amount while pending; the active insulin once and "Bolus" always; in a low on the carbs tab "Nur … g KH eintragen" is the strong, neutral, enabled primary and the red warning is there; every wall starts "Stopp:"; the tab labels keep 12 dp; plus the clip audit.
+
+**Still not done:** wiring, gate G2, a device or emulator check, and the safety judgement's text after X-D (§23.27).
