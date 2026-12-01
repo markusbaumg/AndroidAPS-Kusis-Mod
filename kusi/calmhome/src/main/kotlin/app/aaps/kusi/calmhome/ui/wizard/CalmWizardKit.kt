@@ -192,11 +192,33 @@ internal val WizShapeKey = androidx.compose.ui.semantics.SemanticsPropertyKey<St
 
 internal fun Modifier.wizShape(kind: String): Modifier = semantics { set(WizShapeKey, kind) }
 
-/** A numeral size that grows with the font only up to 1,15 (the flow's own rule), so 1,3 never pushes the bar off screen */
+/**
+ * A numeral size that grows with the font only up to 1,15 (the flow's own rule), so 1,3 never pushes the bar off screen.
+ *
+ * KUSI: calm wizard (build 1614, §23.30 item 11). It aims at a dp size, [base] × min(font scale, 1,15), and lets the
+ * density's own converter turn that into sp. Android 14's font scaling is non-linear for large text
+ * (FontScaleConverter): the old `base × min(f, 1,15) / f` sp was drawn smaller at 1,3 than at 1,0. Through the
+ * converter the digits are never smaller at a larger font, and never above 1,15 × [base] dp.
+ */
 @Composable
 internal fun cappedSp(base: Float): TextUnit {
+    val d = LocalDensity.current
+    val target = base * d.fontScale.coerceAtMost(CAPPED_FONT_SCALE)
+    return with(d) { target.dp.toSp() }
+}
+
+/** The font scale [cappedSp] grows the numerals with at most */
+internal const val CAPPED_FONT_SCALE = 1.15f
+
+/**
+ * The rule before build 1614, kept only for the render-only prototypes A ("Zwei Schritte") and C (Band): their step 2
+ * was reviewed with it, and with the fixed rule A's 745 dp / font 1,3 low frame no longer shows its links row without
+ * scrolling. Neither is wired; the shipped calm sheet B uses [cappedSp].
+ */
+@Composable
+internal fun cappedSpLinear(base: Float): TextUnit {
     val f = LocalDensity.current.fontScale
-    return (base * f.coerceAtMost(1.15f) / f).sp
+    return (base * f.coerceAtMost(CAPPED_FONT_SCALE) / f).sp
 }
 
 /** "45 g", "1,00 IE": the value of [index] on [scale] with its unit */
@@ -320,7 +342,7 @@ private const val REASONS_SHOWN = 2
 
 @Composable
 private fun HeroNumber(text: String, color: Color) {
-    val size = cappedSp(WizardMetrics.HERO_SP)
+    val size = cappedSpLinear(WizardMetrics.HERO_SP)
     Text(
         text, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.testTag(WizardTags.HERO_NUMBER),
         style = TextStyle(
@@ -397,7 +419,7 @@ internal fun GramsRow(grams: Int, max: Int, editing: Boolean) {
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.kusi_wiz_you_eat), color = c.text2, fontSize = 15.sp)
         Spacer(Modifier.width(10.dp))
-        val size = cappedSp(WizardMetrics.GRAMS_SP)
+        val size = cappedSpLinear(WizardMetrics.GRAMS_SP)
         Text("$grams", color = c.text, fontSize = size, lineHeight = size, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.width(4.dp))
         Text(stringResource(R.string.kusi_calm_unit_g), color = c.text2, fontSize = 18.sp)

@@ -18,13 +18,12 @@ import androidx.compose.ui.unit.dp
  * taller), [gap], the quiet text and [barGap] down to the value bar fill the same band as before the polish (§23.4,
  * §23.30): the number element's top, the bar and the dock stay where they were, so the sheet's tops and its air never
  * move with the type (the render test measures it in every compare frame). Numerals grow with the font only up to
- * 1,15 (`cappedSp`); with Compose's non-linear font scaling they end up smaller at 1,3 than at 1,0 (§23.30, open point
- * §23.26 item 11).
+ * 1,15 (`cappedSp`); since build 1614 they are never smaller at 1,3 than at 1,0 (§23.26 item 11, `CappedSpTest`).
  *
  * [unitAlpha], [amountsQuiet], [amountWeight] and [quietLineSp] differ only between the typography compare's options
  * (`SheetBTypeOptions` in the tests), and [LocalSheetBType] exists only so the render test can swap the type for that
- * compare. The sheet itself draws [CALM] alone. Before B is wired, reduce this to T3's constants, or keep it together
- * with the compare.
+ * compare. The sheet itself draws [CALM] alone; it is kept together with the compare (the wired build 1614 changes no
+ * type).
  */
 internal data class SheetBType(
     /** the IE number: always the biggest on the sheet */
