@@ -653,7 +653,9 @@ fun CalmHomeScreen(
                                 onRangeCycle = onRangeCycle,
                                 lit = light == CalmLight.Light.LIT,
                                 frame = style.curve,
-                                onNowDot = { factsBounds.nowDot = it }
+                                onNowDot = { factsBounds.nowDot = it },
+                                // Glass: the scale row steps back under an open facts card (no text over text)
+                                scaleHidden = reveal != FactsReveal.NONE
                             )
                         }
                     )

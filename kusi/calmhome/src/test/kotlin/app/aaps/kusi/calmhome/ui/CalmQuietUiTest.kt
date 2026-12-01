@@ -7,7 +7,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -196,6 +201,67 @@ class CalmQuietUiTest {
         compose.onNodeWithTag(CurveTags.RANGE_CAPTION, useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag(CurveTags.RANGE_CHIP, useUnmergedTree = true).assertIsDisplayed()
         assertThat(sent).isEmpty()
+    }
+
+    /** Review fix: the hour labels and the chip showed through the translucent facts card (text on text) */
+    @Test
+    fun `Glass - an open facts card hides the scale row, it is back once the card has folded`() {
+        home("01g_carbs_trace", device = HeroDevice.B_CARD)
+        compose.onNodeWithTag(CurveTags.RANGE_CHIP, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(CalmTags.FACTS_IOB).performClick()
+        compose.mainClock.advanceTimeBy(400L)
+        compose.waitForIdle()
+        compose.onNodeWithTag(CalmTags.FACTS_CARD_IOB, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(CurveTags.RANGE_CHIP, useUnmergedTree = true).assertDoesNotExist()
+        // the curve itself stays, with its summary for TalkBack
+        compose.onNodeWithTag(CurveTags.PLOT).assertIsDisplayed()
+        compose.onNodeWithTag(CalmTags.FACTS_IOB).performClick()
+        compose.mainClock.advanceTimeBy(600L)
+        compose.waitForIdle()
+        compose.onNodeWithTag(CalmTags.FACTS_CARD_IOB, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(CurveTags.RANGE_CHIP, useUnmergedTree = true).assertIsDisplayed()
+        assertThat(sent).isEmpty()
+    }
+
+    /**
+     * Review fix (a LOW under an URGENT banner at font 1,3 / 745 dp lost its line to the summary): below its full height
+     * Glass's curve drops its scale row before it gives way to the summary line; Family's curve is as before
+     */
+    @Test
+    fun `Glass - below its full form the curve drops its scale row first, then the summary line`() {
+        val s = ShipFixtures.screens(en).first { it.name == "03b_low_carbs_required" }
+        val hero = CalmStateMapper.map(s.input).hero
+        val frame = CalmStyles.GLASS.curve
+        var height by mutableStateOf(0.dp)
+        var curveFrame by mutableStateOf(frame)
+        compose.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalCalmColors provides CalmPalette.Dark, LocalCalmFormat provides format()) {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(344.dp).height(height)) {
+                    CalmCurve(s.curve, hero, showForecast = false, mmol = hero.mmol, modifier = androidx.compose.ui.Modifier.fillMaxSize(), frame = curveFrame)
+                }
+            }
+        }
+        val d = androidx.compose.ui.unit.Density(compose.density.density, compose.density.fontScale)
+        val full = CurveMetrics.box(d, frame, frame.valueMin)
+        val tight = CurveMetrics.box(d, frame.copy(scale = CurveScale.NONE), frame.valueMin)
+        assertThat(tight.value).isLessThan(full.value - 20f)
+        fun shows(h: androidx.compose.ui.unit.Dp): Triple<Boolean, Boolean, Boolean> {
+            height = h
+            compose.waitForIdle()
+            fun has(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            return Triple(has(CurveTags.PLOT), has(CurveTags.RANGE_CHIP), has(CurveTags.SUMMARY))
+        }
+        // plot, chip, summary
+        assertThat(shows(full + 1.dp)).isEqualTo(Triple(true, true, false))
+        assertThat(shows(full - 2.dp)).isEqualTo(Triple(true, false, false))
+        assertThat(shows(tight + 1.dp)).isEqualTo(Triple(true, false, false))
+        assertThat(shows(tight - 2.dp)).isEqualTo(Triple(false, false, true))
+        // Family: no scale row, so nothing changes below its full form (the summary at once)
+        curveFrame = CalmStyles.FAMILY.curve
+        val familyFull = CurveMetrics.box(d, CalmStyles.FAMILY.curve, CalmStyles.FAMILY.curve.valueMin)
+        assertThat(familyFull).isEqualTo(tight)
+        assertThat(shows(familyFull + 1.dp)).isEqualTo(Triple(true, false, false))
+        assertThat(shows(familyFull - 2.dp)).isEqualTo(Triple(false, false, true))
     }
 
     @Test

@@ -169,7 +169,9 @@ internal sealed interface ReadGroup {
      * Once G2's value area has [valueComfort], what is left goes, in this order ([GlassRules]): G1 grows by up to
      * [growMax] (its content centred), up to [airMax] of air above G1 (none under a banner), the value area to the curve
      * slot's [CurveFrame.valueMax], the rest inside G2 above the plot. The plot sits [insetStart] / [insetEnd] from G2's
-     * sides, [padTop] / [padBottom] from its top and bottom; the summary line [summaryPad] from both.
+     * sides, [padTop] / [padBottom] from its top and bottom; the summary line [summaryPad] from both. Too little room for
+     * that (review fix): the pads go to [padTight] above and under the plot, then the plot drops its scale row, and only
+     * then G2 becomes the summary glass.
      */
     data class Glasses(
         val gap: Dp = GlassCard.GAP,
@@ -181,7 +183,8 @@ internal sealed interface ReadGroup {
         val insetEnd: Dp = GlassCard.PLOT_INSET_END,
         val padTop: Dp = GlassCard.CURVE_PAD_TOP,
         val padBottom: Dp = GlassCard.CURVE_PAD_BOTTOM,
-        val summaryPad: Dp = GlassCard.SUMMARY_PAD
+        val summaryPad: Dp = GlassCard.SUMMARY_PAD,
+        val padTight: Dp = GlassCard.CURVE_PAD_TIGHT
     ) : ReadGroup
 
     /**

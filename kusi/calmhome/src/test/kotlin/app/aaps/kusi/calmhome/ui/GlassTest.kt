@@ -84,6 +84,8 @@ class GlassTest {
         assertThat(g.padTop.value).isEqualTo(12f)
         assertThat(g.padBottom.value).isEqualTo(10f)
         assertThat(g.summaryPad.value).isEqualTo(10f)
+        // review fix: the tight form's pads, tried before the summary glass
+        assertThat(g.padTight.value).isEqualTo(6f)
         assertThat(CalmStyles.GLASS.curve.inset).isEqualTo(CurveInset.CARD)
         assertThat(CalmStyles.GLASS.curve.scale).isEqualTo(CurveScale.CHIP_HOURS)
         // G1's pads: 20 / 18 calm, 14 / 12 compact, 18 / 16 alarm; the words 8 dp under the number; with the loop line 8
@@ -241,6 +243,32 @@ class GlassTest {
             assertWithMessage("$name text2 on LOW").that(contrast(sc.text2, low)).isAtLeast(4.5)
             // URGENT LOW: white on the opaque fill
             assertWithMessage("$name urgent ink").that(contrast(sc.urgentInk, sc.urgent)).isAtLeast(4.5)
+        }
+    }
+
+    /**
+     * Review fix: the stale form's dashed edge is a shape cue (§7, WCAG 1.4.11): at least 3 : 1 to the aurora outside G1
+     * (the field and every layer at full strength) and to the frost inside it, in every palette. In the frost's own edge
+     * colour it was about 1,1 : 1 in the light palette
+     */
+    @Test
+    fun `the stale form's dashed edge keeps 3 to 1 to the aurora and to the frost in every palette`() {
+        listOf("dark" to CalmPalette.Dark, "night" to CalmPalette.Night, "light" to CalmPalette.Light).forEach { (name, c) ->
+            val sc = GlassCard.screenColors(CalmStyles.GLASS.colorsFor(c))
+            val f = Frost.pane(c)
+            val look = BackdropLook.of(c, CalmLight.Light.UNLIT)
+            val field = GlassCard.screenColors(c).bg
+            val outside = listOf(field) + GlassCard.AURORA_LAYERS.map { a -> a.tone(look).let { (tone, alpha) -> over(tone.copy(alpha = alpha), field) } }
+            val edge = GlassCard.oldEdge(sc)
+            outside.forEach { under ->
+                // the stroke lies on G1's edge, over its frost (no highlight, no sheen in the old form)
+                val inside = glassAt(f, under, 0f)
+                val stroke = over(edge, inside)
+                assertWithMessage("$name edge to the aurora").that(contrast(stroke, under)).isAtLeast(3.0)
+                assertWithMessage("$name edge to the frost").that(contrast(stroke, inside)).isAtLeast(3.0)
+            }
+            // the frost's own edge was too faint for that in the light palette
+            if (!c.dark) assertThat(contrast(over(f.edge, glassAt(f, field, 0f)), field)).isLessThan(3.0)
         }
     }
 

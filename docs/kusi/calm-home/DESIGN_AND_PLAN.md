@@ -1752,11 +1752,15 @@ banner):
 - **G1, the glucose glass**, hugs the number (72 dp with the round trend chip), its words ("+0,1 mmol/L · 1 min", the
   delta with its unit, Orbit's rule, now shared as `DeltaAgeWords`) and, when it shows under the number, the loop line.
   Under an URGENT banner it goes compact (56 dp, the shared quiet line). Its form follows the alarm: LOW darker with a
-  2 dp red edge, URGENT LOW filled deep red, an old value with a dashed edge. The bloom (240 × 112 dp, 14 %) is clipped
+  2 dp red edge, URGENT LOW filled deep red, an old value with a dashed edge in the old digits' grey (text3, at least
+  3 : 1 to the aurora in the light palette too). The bloom (240 × 112 dp, 14 %) is clipped
   to G1's full rounded rectangle, so it never shows a cut edge.
 - **G2, the curve glass**, takes the rest of the middle and ends at its foot. The plot sits 16 / 8 dp inside (the band
   runs 16 dp from both edges; mint 6 %, fading in from the left), and under it a scale row: the range chip ("3 h",
-  lit for 1,5 s after a double tap) and the full clock hours. With too little room it shows the summary line instead.
+  lit for 1,5 s after a double tap) and the full clock hours. With too little room its pads go to 6 dp, then the plot
+  drops the scale row, and only then G2 shows the summary line (review fix: a LOW under an URGENT banner at font 1,3
+  keeps its falling line, as in 1611). While a facts card is open the scale row steps back, so no text shows through
+  the card.
 - Where the room goes once the value area has 260 dp (`GlassRules`): G1 grows by up to 32 dp, then up to 12 dp of air
   above G1 (none under a banner), then the value area up to 330 dp, then the rest inside G2 above the plot.
 - The material is `Frost.pane`: darker at the top than the old card, so text2, red and the grey old digits keep their

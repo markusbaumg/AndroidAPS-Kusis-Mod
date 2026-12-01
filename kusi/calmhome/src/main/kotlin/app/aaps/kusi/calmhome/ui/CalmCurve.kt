@@ -81,6 +81,9 @@ import java.util.Calendar
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateFloatAsState
@@ -92,10 +95,10 @@ object CurveTags {
     /** C11: the one-line summary that replaces the curve when even its smallest form does not fit */
     const val SUMMARY = "calm_curve_summary"
 
-    /** Redesign: the short label after a double tap ("12 h", 1,5 s in the plot's headroom); not in Glass */
+    /** Redesign: the short label after a double tap ("12 h", 1,5 s in the plot's headroom); in Glass only in its tight form (no scale row) */
     const val RANGE_LABEL = "calm_curve_range_label"
 
-    /** Redesign: the settled range under the plot at the left, where a time would sit, while the range is not 3 h; not in Glass */
+    /** Redesign: the settled range under the plot at the left, where a time would sit, while the range is not 3 h; in Glass only in its tight form */
     const val RANGE_CAPTION = "calm_curve_range_caption"
 
     /** Glass's two glasses: the range chip at the scale row's left ("3 h", "12 h", "24 h"; lit for a moment after a change) */
@@ -312,7 +315,13 @@ internal fun CalmCurve(
     lit: Boolean = false,
     frame: CurveFrame = CalmStyles.FAMILY.curve,
     /** facts compact: where the now-dot is, in the compose root's coordinates (null = not drawn), for the card's room rule */
-    onNowDot: ((Offset?) -> Unit)? = null
+    onNowDot: ((Offset?) -> Unit)? = null,
+    /**
+     * Glass's scale row steps back while a facts card is open over the curve's foot (review fix: the hour labels and the
+     * chip showed through the translucent card, text on text); it comes back after the card has folded. Nothing else
+     * changes; without a scale row (Family, Halo, Orbit) this does nothing
+     */
+    scaleHidden: Boolean = false
 ) {
     val c = LocalCalmColors.current
     val f = LocalCalmFormat.current
@@ -347,9 +356,8 @@ internal fun CalmCurve(
         }
     }
     val rangeText = stringResource(R.string.kusi_calm_curve_range_hours, range.hours)
-    // Glass's scale row has the range chip in place of the label and the caption
-    val chipRow = frame.scale == CurveScale.CHIP_HOURS
-    val caption = rangeText.takeIf { range != CurveRange.H3 && !labelShown && !chipRow }
+    // Glass's scale row has the range chip in place of the label and the caption (whether it is drawn: by the height)
+    val chipFrame = frame.scale == CurveScale.CHIP_HOURS
     val boluses = data.boluses.inWindow(from, anchor)
     // C17: while a manual bolus runs, its record (the newest drop of the last minutes with the planned amount) is hollow
     val running = if (data.bolusRunning) boluses
@@ -357,7 +365,7 @@ internal fun CalmCurve(
         .maxByOrNull { it.t } else null
     // the drawn line: 10-min buckets at 12 / 24 h, smoothed; hold, the axis and the dot keep the real readings
     val trace = remember(readings, range) { CurveModel.trace(readings, range) }
-    val plot = Plot(
+    val full = Plot(
         from = from, to = to, anchor = anchor, range = range,
         axisTop = CurveModel.axisTop(readings),
         readings = readings, trace = trace, forecast = forecast,
@@ -366,7 +374,6 @@ internal fun CalmCurve(
         carbs = data.carbs.inWindow(from, anchor),
         tt = data.tt, dot = dot, dotHollow = old, dotHalo = lit && frame.nowDot == NowDot.DOT, mmol = mmol, colors = c,
         low = hero.range == GlucoseRange.LOW || hero.range == GlucoseRange.URGENT_LOW,
-        caption = caption,
         frame = frame,
         lit = lit,
         quiet = old || hero.frozen
@@ -374,17 +381,25 @@ internal fun CalmCurve(
     val shortSummary = curveSummaryShort(range, readings, mmol, f, stale = old, frozen = hero.frozen)
     val summary = curveSummary(range, readings, mmol, f, hero, forecast.isNotEmpty())
     val density = LocalDensity.current
+    val motion = LocalCalmMotion.current ?: CalmMotion()
     BoxWithConstraints(modifier) {
+        // Glass (review fix, two glasses): below its full form the curve first drops its scale row (the chip and the
+        // hours), and only then gives way to the summary line, so a LOW under an URGENT banner keeps its falling line.
+        // This tight form is the other designs' curve: Family's short label after a double tap, then its settled caption
+        val scaleRow = chipFrame && constraints.maxHeight >= CurveMetrics.fullMinPx(density, frame)
+        val drawn = if (chipFrame && !scaleRow) frame.copy(scale = CurveScale.NONE) else frame
         // C11: too little height for the value area: one line in words instead, never a blank band. In whole px, the
         // middle's own measure (CurveMetrics.fullMinPx): a dp test would disagree with it by a rounding
         // Orbit's curve inside the ring has its own, smaller value area ([CurveFrame.valueMin]), so it stays a curve
-        if (constraints.maxHeight < CurveMetrics.fullMinPx(density, frame)) {
+        if (constraints.maxHeight < CurveMetrics.fullMinPx(density, drawn)) {
             if (maxHeight > 0.dp) Text(
                 shortSummary, color = c.text2, style = SUMMARY_STYLE, maxLines = 2,
                 modifier = Modifier.fillMaxWidth().testTag(CurveTags.SUMMARY).semantics { contentDescription = summary }
             )
             return@BoxWithConstraints
         }
+        val caption = rangeText.takeIf { range != CurveRange.H3 && !labelShown && !scaleRow }
+        val plot = full.copy(frame = drawn, caption = caption)
         val cycleLabel = stringResource(R.string.kusi_calm_a11y_curve_cycle)
         var heldX by remember { mutableStateOf<Float?>(null) }
         Box(
@@ -447,14 +462,19 @@ internal fun CalmCurve(
         ) {
             CurvePlot(plot, Modifier.fillMaxSize())
             CurveOverlay(plot, now = data.now, old = old, heldX = heldX, modifier = Modifier.fillMaxSize())
-            // Glass: the scale row under the lane, the range chip and the full clock hours (no label, no caption)
-            if (chipRow) CurveScaleRow(
-                plot, now = data.now, rangeText = rangeText, lit = labelShown,
+            // Glass: the scale row under the lane, the range chip and the full clock hours (no label, no caption). It
+            // steps back while a facts card is open (out as the card grows, back once it has folded)
+            if (scaleRow) AnimatedVisibility(
+                visible = !scaleHidden,
+                enter = fadeIn(motion.tween(CalmMotion.GROW_MS, delay = CalmMotion.FOLD_MS)),
+                exit = fadeOut(motion.tween(CalmMotion.CONTENT_OUT_MS)),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .height(CurveMetrics.scaleRow(density))
-            )
+            ) {
+                CurveScaleRow(plot, now = data.now, rangeText = rangeText, lit = labelShown, modifier = Modifier.fillMaxSize())
+            }
             // the settled caption under the floor at the left, where a time would sit (never on the 10 line)
             if (caption != null) Text(
                 caption, style = CalmType.caption, color = c.text3, maxLines = 1, softWrap = false,
@@ -464,7 +484,7 @@ internal fun CalmCurve(
                     .wrapContentHeight(Alignment.CenterVertically)
                     .testTag(CurveTags.RANGE_CAPTION)
             )
-            if (!chipRow) AnimatedVisibility(
+            if (!scaleRow) AnimatedVisibility(
                 visible = labelShown,
                 enter = fadeIn(tween(120)),
                 exit = fadeOut(tween(300)),
@@ -501,6 +521,10 @@ internal fun CalmCurve(
  * [CurveMetrics.LABEL_CLEAR] of the chip or another label or within [CurveMetrics.NOW_CLEAR] of now ([keepLabels]).
  * TalkBack: the labels are drawn (no nodes); the chip is hidden, but says its new range politely while lit (the curve's
  * own node keeps the summary and the cycle action).
+ *
+ * Battery (review fix): the chip's fade is read only where it is drawn (its fill and its text colour), so the 300 ms
+ * fade redraws the chip and never recomposes the row; the hour labels are measured once per size, window and now
+ * ([drawWithCache]), not on every frame.
  */
 @Composable
 private fun CurveScaleRow(plot: Plot, now: Long, rangeText: String, lit: Boolean, modifier: Modifier) {
@@ -508,33 +532,40 @@ private fun CurveScaleRow(plot: Plot, now: Long, rangeText: String, lit: Boolean
     val f = LocalCalmFormat.current
     val reduced = LocalCalmMotion.current?.reduced == true
     val tm = rememberTextMeasurer()
-    val t by animateFloatAsState(
+    val fade = animateFloatAsState(
         if (lit) 1f else 0f, animationSpec = if (lit || reduced) snap() else tween(CurveMetrics.CHIP_FADE_MS), label = "range chip"
     )
-    val chipStyle = TextStyle(fontSize = CalmType.CAPTION, lineHeight = CalmType.CAPTION_LINE, fontWeight = FontWeight.SemiBold)
-    val labelStyle = TextStyle(color = c.text2, fontSize = CalmType.CAPTION, lineHeight = CalmType.CAPTION_LINE, fontWeight = FontWeight.Medium)
+    val chipStyle = remember { TextStyle(fontSize = CalmType.CAPTION, lineHeight = CalmType.CAPTION_LINE, fontWeight = FontWeight.SemiBold) }
+    val labelStyle = remember(c.text2) { TextStyle(color = c.text2, fontSize = CalmType.CAPTION, lineHeight = CalmType.CAPTION_LINE, fontWeight = FontWeight.Medium) }
     val ticks = remember(plot.from, plot.to, plot.range) { hourTicks(plot.from, plot.to, plot.range) }
     Box(modifier) {
-        Canvas(Modifier.fillMaxSize()) {
-            if (size.width < MIN_PLOT_WIDTH.toPx() || plot.to <= plot.from) return@Canvas
-            val chipRight = tm.measure(rangeText, chipStyle).size.width + 2 * CurveMetrics.CHIP_PAD_H.toPx()
-            val right = size.width - CurveMetrics.RIGHT_INSET.toPx()
-            fun x(at: Long): Float = right * ((at - plot.from).toFloat() / (plot.to - plot.from).toFloat())
-            val labels = ticks.map { at -> tm.measure(f.time(at), labelStyle) to x(at) }
-            val keep = keepLabels(
-                labels.map { (l, cx) -> cx - l.size.width / 2f to cx + l.size.width / 2f },
-                chipRight = chipRight, nowX = x(now).coerceAtMost(right), width = size.width,
-                clear = CurveMetrics.LABEL_CLEAR.toPx(), nowClear = CurveMetrics.NOW_CLEAR.toPx()
-            )
-            labels.forEachIndexed { k, (l, cx) ->
-                if (keep[k]) drawText(l, topLeft = Offset(cx - l.size.width / 2f, (size.height - l.size.height) / 2f))
-            }
-        }
+        Spacer(
+            Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val kept = if (size.width < MIN_PLOT_WIDTH.toPx() || plot.to <= plot.from) emptyList()
+                    else {
+                        val chipRight = tm.measure(rangeText, chipStyle).size.width + 2 * CurveMetrics.CHIP_PAD_H.toPx()
+                        val right = size.width - CurveMetrics.RIGHT_INSET.toPx()
+                        fun x(at: Long): Float = right * ((at - plot.from).toFloat() / (plot.to - plot.from).toFloat())
+                        val labels = ticks.map { at -> tm.measure(f.time(at), labelStyle) to x(at) }
+                        val keep = keepLabels(
+                            labels.map { (l, cx) -> cx - l.size.width / 2f to cx + l.size.width / 2f },
+                            chipRight = chipRight, nowX = x(now).coerceAtMost(right), width = size.width,
+                            clear = CurveMetrics.LABEL_CLEAR.toPx(), nowClear = CurveMetrics.NOW_CLEAR.toPx()
+                        )
+                        labels.filterIndexed { k, _ -> keep[k] }
+                    }
+                    onDrawBehind {
+                        kept.forEach { (l, cx) -> drawText(l, topLeft = Offset(cx - l.size.width / 2f, (size.height - l.size.height) / 2f)) }
+                    }
+                }
+        )
         Box(
             Modifier
                 .align(Alignment.CenterStart)
                 .fillMaxHeight()
-                .drawBehind { drawRangeChip(c, t) }
+                .drawBehind { drawRangeChip(c, fade.value) }
                 .padding(horizontal = CurveMetrics.CHIP_PAD_H)
                 .testTag(CurveTags.RANGE_CHIP)
                 // cleared from semantics (the curve's own node says the range); after a change it announces its text politely
@@ -546,7 +577,7 @@ private fun CurveScaleRow(plot: Plot, now: Long, rangeText: String, lit: Boolean
                 },
             contentAlignment = Alignment.Center
         ) {
-            Text(rangeText, color = lerp(c.text2, c.text, t), style = chipStyle, maxLines = 1, softWrap = false)
+            BasicText(rangeText, style = chipStyle, maxLines = 1, softWrap = false, color = { lerp(c.text2, c.text, fade.value) })
         }
     }
 }
@@ -566,7 +597,8 @@ private fun DrawScope.drawRangeChip(c: CalmColors, t: Float) {
 
 /**
  * The full clock hours in [from]..[to] for Glass's scale row, in [zone] (the phone's): every hour at 3 h, every 3 h at
- * 12 h, every 6 h at 24 h (hours of the day divisible by the step)
+ * 12 h, every 6 h at 24 h (hours of the day divisible by the step). The labels come from [CalmFormat.time], the app's
+ * DateUtil.timeString, which formats in the same default zone; the render tests fix both (TimeZone.setDefault)
  */
 internal fun hourTicks(from: Long, to: Long, range: CurveRange, zone: TimeZone = TimeZone.getDefault()): List<Long> {
     val step = when (range) {

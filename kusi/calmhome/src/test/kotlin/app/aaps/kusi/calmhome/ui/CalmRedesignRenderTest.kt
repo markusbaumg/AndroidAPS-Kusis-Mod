@@ -1099,9 +1099,10 @@ class CalmRedesignRenderTest {
                 Frame("S7_de_f130_745", all.getValue("06c_bolus_running"), dark, fontScale = 1.3f, lit = false, pane = GlassPane.CALM, expect = listOf("Stopp")),
                 Frame("S8_de_f130_745", s8(de), dark, fontScale = 1.3f, lit = false, pane = GlassPane.CALM, expect = listOf("Loop läuft nicht", "kein neuer SMB")),
                 Frame("S11_de_f130_745", all.getValue("01q_bg_flat"), dark, fontScale = 1.3f, lit = false, pane = GlassPane.STALE, expect = listOf("FRAGLICH")),
-                // URGENT banner + LOW: the LOW tile is the safety shape and stays under the banner
+                // URGENT banner + LOW: the LOW tile is the safety shape and stays under the banner; review fix: G2's tight
+                // form keeps the falling line (no scale row, 6 dp pads), never the summary
                 Frame(
-                    "S14_de_f130_745_banner_low", lowNotReached(de), dark, fontScale = 1.3f, lit = false, pane = GlassPane.LOW,
+                    "S14_de_f130_745_banner_low", lowNotReached(de), dark, fontScale = 1.3f, lit = false, pane = GlassPane.LOW, fullCurve = true,
                     expect = listOf("TIEF", "Glukose tief", "KH gegessen", "Pod: temp. Basal 0,00"), once = listOf("Pod nicht erreicht"), absent = listOf("Pod öffnen")
                 ),
                 // spec check 11: URGENT banner + no readings: the grey card yields to the banner's text first (it shrinks,
@@ -2026,8 +2027,10 @@ class CalmRedesignRenderTest {
             |  runs 16 dp from both edges), 12 dp above it, 10 under it, and under the lane the scale row: the range chip
             |  ("3 h", "12 h", "24 h"; lit for 1,5 s after a double tap, then settled) and the full clock hours (every 1 h at
             |  3 h, 3 h at 12 h, 6 h at 24 h; a label is left out within 8 dp of the chip or another label, 16 dp of now).
-            |  Family's floating range label and its caption are not drawn in Glass. Too little room for the plot: the summary
-            |  line, centred in G2.
+            |  Family's floating range label and its caption are not drawn in Glass. Too little room for that: the pads go to
+            |  6 dp above and under the plot, then the plot drops its scale row (Family's short label and settled caption then
+            |  stand in for the chip), and only then G2 shows the summary line, centred in it. While a facts card is open the
+            |  scale row steps back (nothing shows through the card) and comes back once it has folded.
             |
             |Where the room goes once the value area has its comfort size of 260 dp (`GlassRules`): G1 grows by up to 32 dp
             |(its content centred), then up to 12 dp of air above G1 (none under a banner), then the value area to 330 dp,
@@ -2045,7 +2048,8 @@ class CalmRedesignRenderTest {
             |G1 changes its form with the state, never its colour alone (DESIGN_AND_PLAN §7): **LOW** = G1 darker (black 40 %
             |over the frost) with a 2 dp vermilion edge, red digits, the LOW pill; **URGENT LOW** = G1 filled deep red (the
             |white number with its arrow beside it, the inverted pill, the words in white); **stale, no data and frozen** = a
-            |dashed edge (6 / 4), no highlight and no sheen, grey 56 dp digits (struck when old, no bloom). G2 never changes
+            |dashed edge (6 / 4) in the old digits' grey (text3, at least 3 : 1 to the aurora and to the frost in every
+            |palette), no highlight and no sheen, grey 56 dp digits (struck when old, no bloom). G2 never changes
             |its form. Under an URGENT banner G1 goes compact and yields to the banner's text first (spec check 11); the LOW
             |and URGENT LOW forms are safety shapes and stay.
             |
@@ -2072,7 +2076,7 @@ class CalmRedesignRenderTest {
             || `S13_loop_paused.png` | Loop paused by you (ship `05b`) | calm | unlit |
             || `S1l_in_range_light.png` | S1 in the light palette: the pale aurora, white frost, bloom 8 % | calm | lit |
             || `S3l_low_carbs_light.png` | S3 in the light palette | LOW | unlit |
-            || `S5l_no_glucose_light.png` | S5 in the light palette | old | unlit |
+            || `S5l_no_glucose_light.png` | S5 in the light palette: the dashed grey edge | old | unlit |
             || `S10_de_f130_745.png` | S10: S6 in German at font 1,3 and 745 dp, the tightest frame; the banner keeps "Okklusion um 14:27.", G2 the summary | calm (compact) | unlit |
             || `S1_de_f130_745.png` | S1 in German at font 1,3 and 745 dp | calm | lit |
             || `S3_de_f130_745.png` | S3 in German at font 1,3 and 745 dp | LOW | unlit |
@@ -2081,7 +2085,7 @@ class CalmRedesignRenderTest {
             || `S7_de_f130_745.png` | S7 in German at font 1,3 and 745 dp (Stop at 48 dp) | calm | unlit |
             || `S8_de_f130_745.png` | S8 in German at font 1,3 and 745 dp | calm | unlit |
             || `S11_de_f130_745.png` | BG frozen in German at font 1,3 and 745 dp ("FRAGLICH") | old | unlit |
-            || `S14_de_f130_745_banner_low.png` | URGENT banner + LOW: the LOW form stays under the banner, the LOW row with KH gegessen | LOW | unlit |
+            || `S14_de_f130_745_banner_low.png` | URGENT banner + LOW: the LOW form stays under the banner (its pads shrink); G2 in its tight form (6 dp pads, no scale row) keeps the falling line and the red 3,9 line (checked: a plot, never the summary); the LOW row with KH gegessen | LOW | unlit |
             || `S17_de_f130_745_banner_no_readings.png` | URGENT banner + no readings: G1 old and compact; G2 the summary line, G1's pads shrink before the number does | old (compact) | unlit |
             || `S12_de_f130_745.png` | Pod not reached in German at 1,3 / 745: "Pod nicht erreicht" once with what the pod runs, no "Pod öffnen" row | calm (compact) | unlit |
             || `S13_de_f130_745.png` | Loop paused in German at 1,3 / 745: "Loop von dir pausiert bis 15:32" with what the pump delivers | calm | unlit |
@@ -2116,6 +2120,13 @@ class CalmRedesignRenderTest {
             |insets), a range cue at 3 h (the chip and the hour labels), no void above the 12 h chip and no air between a
             |banner and G1 under the summary. New frames: S2r, S2f, S1g. The 120 px contact sheet `../COMPARE.png` still shows
             |the one-card Glass (the tests do not write it).
+            |
+            |Review fixes (1 Dec 2026, "Calm home Glass: review fixes"): while a facts card is open the scale row steps back
+            |(F1, F3 and F4 showed "13:00", cut at the card's edge, and the chip through the translucent card). The stale
+            |form's dashed edge is drawn in text3 (in the frost's own edge colour it was about 1,1 : 1 to the light aurora,
+            |S5l). G2's tight form comes before the summary glass: 6 dp pads, then no scale row (S14: the LOW line with the red
+            |3,9 line is back under the URGENT banner at 1,3 / 745, as in build 1611; it was the summary line). The chip's
+            |fade redraws only the chip, the hour labels are measured once per size and window.
             |
             |Review fixes (29 Nov 2026, "Calm home designs: review fixes"): the pane stays 112 dp when a word shows (the
             |number's line box is trimmed to its size, 4 dp above it; it grew to 130 before); the short range chip sits centred
@@ -2201,7 +2212,7 @@ class CalmRedesignRenderTest {
             |
             || File | State |
             ||---|---|
-            || `F1_iob_open.png` | The IOB card (Glass's frosted facts card is gone: the pills sit on the aurora) |
+            || `F1_iob_open.png` | The IOB card (Glass's frosted facts card is gone: the pills sit on the aurora); the scale row steps back while a card is open |
             || `F2_tt_open.png` | The TT card |
             || `F3_low_iob_open.png` | LOW: the IOB card floats above the LOW row over the curve glass, the glucose glass stays free |
             || `F4_de_f130_745_tt_open.png` | German, 1,3, 745 dp: the TT card as the wide panel |

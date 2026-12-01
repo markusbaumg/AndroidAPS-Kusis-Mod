@@ -67,7 +67,7 @@ enum class GlassPane(internal val form: HeroForm) {
     /** URGENT LOW: G1 filled deep red, a 2 dp vermilion edge (dark), white digits with the arrow beside them, the inverted pill */
     URGENT(HeroForm.URGENT),
 
-    /** Stale, no data or frozen: the frost with a dashed edge, no highlight, no bloom, no trend chip, the grey number (struck when old) */
+    /** Stale, no data or frozen: the frost with a dashed grey edge, no highlight, no bloom, no trend chip, the grey number (struck when old) */
     STALE(HeroForm.OLD)
 }
 
@@ -119,6 +119,12 @@ object GlassCard {
     /** G2 as the summary glass: 10 dp above and under the summary line */
     val SUMMARY_PAD: Dp = 10.dp
 
+    /**
+     * G2's tight form (review fix, a LOW under an URGENT banner at font 1,3 lost its falling line): 6 dp above and under
+     * the plot, tried before the summary glass; with still less room the plot drops its scale row ([CalmCurve])
+     */
+    val CURVE_PAD_TIGHT: Dp = 6.dp
+
     // ---- the glucose glass G1
 
     /** Padding above and under its content: 20 / 18 dp (at least 8 / 6), compact (under a banner) 14 / 12 (6 / 4), LOW and URGENT LOW 18 / 16 (8 / 8) */
@@ -153,6 +159,13 @@ object GlassCard {
     /** Stale, no data, frozen: the 1 dp edge dashed 6 on, 4 off (a shape cue, like Orbit's dashed ring) */
     val OLD_DASH: Dp = 6.dp
     val OLD_GAP: Dp = 4.dp
+
+    /**
+     * The dashed edge's colour: the old digits' grey ([CalmColors.text3], opaque). Review fix: in the frost's own edge
+     * colour (the ink at 10 %) it was about 1,1 : 1 to the light aurora, the shape cue gone; text3 keeps at least 3 : 1
+     * to the aurora outside and to the frost inside in every palette (WCAG 1.4.11; dark 3,1, light 3,4)
+     */
+    fun oldEdge(c: CalmColors): Color = c.text3
 
     /** Number line → words */
     val WORDS_GAP: Dp = 8.dp
@@ -326,7 +339,7 @@ internal fun GlassCurveGlass(modifier: Modifier = Modifier) {
  * G1's forms: CALM the frost ([Frost.pane]); LOW the frost without highlight and sheen, black 40 % over it (light: the
  * ink at 4 %) and a 2 dp vermilion edge (centred 1 dp inside, radius 23) in place of the 1 dp one; URGENT LOW an opaque
  * [CalmColors.urgent] fill with the 2 dp vermilion edge in dark only; STALE the frost without highlight, its 1 dp edge
- * dashed 6 / 4
+ * dashed 6 / 4 in the old digits' grey ([GlassCard.oldEdge])
  */
 internal fun DrawScope.drawNumberGlass(c: CalmColors, pane: GlassPane) {
     if (size.width <= 0f || size.height <= 0f) return
@@ -353,7 +366,7 @@ internal fun DrawScope.drawNumberGlass(c: CalmColors, pane: GlassPane) {
             drawFrost(c, f.copy(edge = Color.Transparent, highlight = Color.Transparent, sheen = Color.Transparent), GlassCard.RADIUS)
             val hair = 1.dp.toPx()
             drawRoundRect(
-                f.edge, Offset(hair / 2f, hair / 2f), Size(size.width - hair, size.height - hair), CornerRadius((r - hair / 2f).coerceAtLeast(0f)),
+                GlassCard.oldEdge(c), Offset(hair / 2f, hair / 2f), Size(size.width - hair, size.height - hair), CornerRadius((r - hair / 2f).coerceAtLeast(0f)),
                 style = Stroke(hair, pathEffect = PathEffect.dashPathEffect(floatArrayOf(GlassCard.OLD_DASH.toPx(), GlassCard.OLD_GAP.toPx())))
             )
         }
