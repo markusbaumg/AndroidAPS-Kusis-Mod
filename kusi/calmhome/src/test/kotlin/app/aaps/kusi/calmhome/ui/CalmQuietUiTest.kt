@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
@@ -48,14 +50,14 @@ class CalmQuietUiTest {
 
     private fun format() = CalmFormat(en) { t -> SimpleDateFormat("HH:mm", en).apply { timeZone = CalmFixtures.ZONE }.format(Date(t)) }
 
-    private fun home(name: String, transform: (CalmInput) -> CalmInput = { it }) {
+    private fun home(name: String, device: HeroDevice = CalmHeroDevice.DEFAULT, transform: (CalmInput) -> CalmInput = { it }) {
         val s = ShipFixtures.screens(en).first { it.name == name }
         input = transform(s.input)
         compose.setContent {
             CalmHome(
                 state = CalmStateMapper.map(input!!), curve = s.curve, colors = CalmPalette.Dark, format = format(),
                 callbacks = CalmFixtures.allCallbacks(sent), initialSheet = s.sheet, more = s.more, glance = s.glance,
-                initialRange = s.range
+                initialRange = s.range, device = device
             )
         }
         compose.mainClock.advanceTimeBy(InWindowSheetDefaults.SETTLE_MS + InWindowSheetDefaults.LOCKOUT_MS + 100L)
@@ -168,6 +170,31 @@ class CalmQuietUiTest {
         compose.onNodeWithContentDescription("Glucose, last 3 hours", substring = true).assertExists()
         // back at 3 h: no caption
         compose.onNodeWithTag(CurveTags.RANGE_CAPTION, useUnmergedTree = true).assertDoesNotExist()
+        assertThat(sent).isEmpty()
+    }
+
+    @Test
+    fun `Glass - a double tap lights the range chip in the scale row, never Family's label or caption`() {
+        home("01_in_range", device = HeroDevice.B_CARD)
+        val said = { compose.onNodeWithTag(CurveTags.RANGE_CHIP, useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()?.replace('\u00A0', ' ') }
+        // at 3 h too: the chip is there, settled (hidden from TalkBack, the curve's node says the range)
+        assertThat(said()).isNull()
+        compose.onNodeWithTag(CurveTags.RANGE_LABEL, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(CurveTags.RANGE_CAPTION, useUnmergedTree = true).assertDoesNotExist()
+
+        compose.onNodeWithTag(CurveTags.PLOT).performTouchInput { doubleClick() }
+        compose.mainClock.advanceTimeBy(500L)
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Glucose, last 12 hours", substring = true).assertExists()
+        // lit: it announces "12 h" politely; no floating label
+        assertThat(said()).isEqualTo("12 h")
+        compose.onNodeWithTag(CurveTags.RANGE_LABEL, useUnmergedTree = true).assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(RANGE_LABEL_MS + 500L)
+        compose.waitForIdle()
+        // settled: still "12 h" in the row, quiet for TalkBack, no caption under the plot
+        assertThat(said()).isNull()
+        compose.onNodeWithTag(CurveTags.RANGE_CAPTION, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag(CurveTags.RANGE_CHIP, useUnmergedTree = true).assertIsDisplayed()
         assertThat(sent).isEmpty()
     }
 

@@ -121,6 +121,9 @@
     <!-- facts -->
     <string name="kusi_calm_unit_u">U</string>
     <string name="kusi_calm_unit_g">g</string>
+    <!-- Glass: the delta's short unit in the glucose glass ("+0,1 mmol/L · 1 min") -->
+    <string name="kusi_calm_unit_mmol_short">mmol/L</string>
+    <string name="kusi_calm_unit_mgdl_short">mg/dL</string>
     <string name="kusi_calm_bolus_running">Bolus läuft · %1$s\u00A0U</string>
     <string name="kusi_calm_target">Ziel</string>
     <string name="kusi_calm_ago_minutes">%1$d\u00A0Min.</string>

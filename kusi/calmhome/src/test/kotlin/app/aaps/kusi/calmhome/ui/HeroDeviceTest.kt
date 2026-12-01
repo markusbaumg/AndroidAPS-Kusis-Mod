@@ -77,7 +77,7 @@ class HeroDeviceTest {
             assertThat(f.yieldsToBanner).isTrue()
         }
         assertThat(HeroFrame.of(HeroDevice.A_HALO, low, banner = true).ring).isEqualTo(HaloRing.CLOSED)
-        // Glass: the number zone of the read card in every state (distinct designs: the card stays under a red row and a
+        // Glass: the glucose glass in every state (distinct designs; two glasses, 1 Dec 2026: it stays under a red row and a
         // banner, so Glass stays itself); the palette's field is the aurora's ink
         HeroFrame.of(HeroDevice.B_CARD, calm, banner = false).let { f ->
             assertThat(f.pane).isEqualTo(GlassPane.CALM)
@@ -104,7 +104,7 @@ class HeroDeviceTest {
         assertThat(HeroFrame.of(HeroDevice.D_LIT, low, banner = true).sharedAlarm).isFalse()
         assertThat(HeroFrame.of(HeroDevice.A_HALO, calm, banner = true).yieldsToBanner).isTrue()
         assertThat(HeroFrame.of(HeroDevice.D_LIT, calm, banner = true).yieldsToBanner).isFalse()
-        // Glass's calm and grey card stay under a banner and yield to its text (spec check 11); its LOW tile never yields
+        // Glass's calm and grey glucose glass stay under a banner and yield to its text (spec check 11); its LOW form never yields
         assertThat(HeroFrame.of(HeroDevice.B_CARD, calm, banner = true).yieldsToBanner).isTrue()
         assertThat(HeroFrame.of(HeroDevice.B_CARD, hero(HeroKind.STALE, 128.0), banner = true).yieldsToBanner).isTrue()
         assertThat(HeroFrame.of(HeroDevice.B_CARD, low, banner = true).yieldsToBanner).isFalse()

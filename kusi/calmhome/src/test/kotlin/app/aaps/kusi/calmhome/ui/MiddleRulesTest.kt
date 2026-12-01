@@ -81,4 +81,36 @@ class MiddleRulesTest {
         assertThat(s.hero).isEqualTo(88 - 8)
         assertThat(s.total).isGreaterThan(180)
     }
+
+    // ---------------------------------------------------------------- Glass, two glasses (1 Dec 2026): GlassRules
+
+    @Test
+    fun `Glass - below the comfort size G2 takes all the room, nothing above G1`() {
+        assertThat(GlassRules.room(200, pads = 22, comfortBox = 304, maxBox = 374, airMax = 12)).isEqualTo(GlassRoom(airTop = 0, glass = 200, box = 178, inside = 0))
+        assertThat(GlassRules.room(326, pads = 22, comfortBox = 304, maxBox = 374, airMax = 12)).isEqualTo(GlassRoom(airTop = 0, glass = 326, box = 304, inside = 0))
+    }
+
+    @Test
+    fun `Glass - beyond the comfort size - the air above G1 first, then the value area, the rest inside G2`() {
+        // 5 beyond: all air above G1
+        assertThat(GlassRules.room(331, pads = 22, comfortBox = 304, maxBox = 374, airMax = 12)).isEqualTo(GlassRoom(airTop = 5, glass = 326, box = 304, inside = 0))
+        // 12 of air, then 50 to the value area
+        assertThat(GlassRules.room(388, pads = 22, comfortBox = 304, maxBox = 374, airMax = 12)).isEqualTo(GlassRoom(airTop = 12, glass = 376, box = 354, inside = 0))
+        // the value area at its cap: the rest inside G2 above the plot; G2 always ends at the room's end
+        val r = GlassRules.room(500, pads = 22, comfortBox = 304, maxBox = 374, airMax = 12)
+        assertThat(r).isEqualTo(GlassRoom(airTop = 12, glass = 488, box = 374, inside = 92))
+        assertThat(r.airTop + r.glass).isEqualTo(500)
+        assertThat(r.glass).isEqualTo(r.box + 22 + r.inside)
+    }
+
+    @Test
+    fun `Glass - G1 grows by 32 at most and never under a banner`() {
+        assertThat(GlassRules.grow(0, 32, banner = false)).isEqualTo(0)
+        assertThat(GlassRules.grow(20, 32, banner = false)).isEqualTo(20)
+        assertThat(GlassRules.grow(90, 32, banner = false)).isEqualTo(32)
+        assertThat(GlassRules.grow(90, 32, banner = true)).isEqualTo(0)
+        assertThat(GlassRules.grow(-4, 32, banner = false)).isEqualTo(0)
+        // under a banner, no air above G1 either
+        assertThat(GlassRules.room(500, pads = 22, comfortBox = 304, maxBox = 374, airMax = 0).airTop).isEqualTo(0)
+    }
 }

@@ -35,9 +35,9 @@ import app.aaps.kusi.calmhome.model.Meta
  * - [A_HALO], A "Halo" (A/SPEC round 2): a slim open ring as a quiet dial around the number, and a shape ladder for the
  *   alarms (LOW closes it, URGENT LOW fills it, stale or frozen dashes it; with an URGENT banner the calm ring steps
  *   aside). Drawn by [HaloHero], see [Halo].
- * - [B_CARD], B "Glass" (B/SPEC round 2): one frosted pane holds the number and rests on its 3 h line; the pane's form
- *   follows the alarms (LOW tile, URGENT LOW block, grey when stale or frozen) and yields to the bare number while another
- *   fault has the focus. Drawn by [GlassHero], see [GlassCard].
+ * - [B_CARD], B "Glass" (two glasses, 1 Dec 2026): the glucose glass holds the number, the curve glass under it the 3 h
+ *   curve; the glucose glass's form follows the alarms (LOW darker with a red edge, URGENT LOW filled, a dashed edge when
+ *   stale or frozen) and goes compact under an URGENT banner. Drawn by [GlassHero], see [GlassCard].
  * - [C_ORBIT], C "Orbit" (C/SPEC round 2): the number inside one bare orbit, lit where light catches the rim at 10:30
  *   (only while lit) and open at the lower right where the light dies out; the shape ladder for the alarms (LOW closes
  *   it, URGENT LOW fills it, stale or frozen dashes it; with an URGENT banner it goes dark). Drawn by [OrbitHero], see
@@ -124,11 +124,13 @@ internal data class HeroFrame(val device: HeroDevice, val ring: HaloRing? = null
 internal fun DeviceHero(
     frame: HeroFrame, hero: Hero, meta: Meta, compact: Boolean, light: CalmLight.Light, onDigitsPlaced: (LayoutCoordinates) -> Unit,
     /** the design's hero slot ([CalmStyle.hero]) */
-    type: HeroType = HeroType.FAMILY
+    type: HeroType = HeroType.FAMILY,
+    /** Glass: the loop line follows in the glucose glass (its zone's bottom pad is smaller); the others ignore it */
+    line: Boolean = false
 ) {
     when {
         frame.ring != null  -> HaloHero(hero, meta, frame.ring, compact = compact, light = light, onDigitsPlaced = onDigitsPlaced, type = type)
-        frame.pane != null  -> GlassHero(hero, meta, frame.pane, compact = compact, light = light, type = type)
+        frame.pane != null  -> GlassHero(hero, meta, frame.pane, compact = compact, light = light, type = type, line = line)
         else                -> HeroView(hero, compact = compact, light = light, type = type)
     }
 }

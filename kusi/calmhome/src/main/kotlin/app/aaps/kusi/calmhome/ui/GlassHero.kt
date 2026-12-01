@@ -21,6 +21,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -50,77 +52,110 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The number zone's forms in B "Glass": an alarm changes the form, never its colour alone (DESIGN_AND_PLAN §7). The read
- * card ([GlassReadCard]) stays in every form, so Glass stays itself; the state's words sit inside the zone.
+ * The glucose glass's forms in B "Glass": an alarm changes the form, never its colour alone (DESIGN_AND_PLAN §7). Two
+ * glasses (1 Dec 2026): the form is the whole glucose glass G1 ([GlassNumberGlass]), never a tile inside it; the curve
+ * glass G2 stays calm frost in every state. The state's words sit inside G1.
  */
 enum class GlassPane(internal val form: HeroForm) {
 
-    /** Calm (in range or above, the age from 6 min, a row or a banner): the digits in the card; the bloom only while lit */
+    /** Calm (in range or above, the age from 6 min, a row or a banner): the calm frost; the bloom only while lit */
     CALM(HeroForm.CALM),
 
-    /** LOW: the zone becomes the LOW tile inset in the card: darker, a 2 dp vermilion edge, red digits, the LOW pill */
+    /** LOW: G1 darker (black 40 % over the frost), a 2 dp vermilion edge, red digits, the LOW pill */
     LOW(HeroForm.LOW),
 
-    /** URGENT LOW: the zone fills: deep red, a 2 dp vermilion edge, white digits with the arrow beside them, the inverted pill */
+    /** URGENT LOW: G1 filled deep red, a 2 dp vermilion edge (dark), white digits with the arrow beside them, the inverted pill */
     URGENT(HeroForm.URGENT),
 
-    /** Stale, no data or frozen: the grey card, no bloom, no trend chip, the grey number (struck when old) and its words */
+    /** Stale, no data or frozen: the frost with a dashed edge, no highlight, no bloom, no trend chip, the grey number (struck when old) */
     STALE(HeroForm.OLD)
 }
 
 /**
  * B "Glass" (DISTINCT SPEC §6, the home widget and the Glass watch face on the phone): a soft, low-saturation aurora
- * behind everything (teal top left, indigo right, blue bottom left; material, it never takes a state hue), and one large
- * frosted card that holds **the number and the 3 h curve together** ([ReadGroup.Card], [GlassReadCard]): the number
- * (72 dp, 600) with the watch's round trend chip beside it, the loop line, the curve on the watch's band ([CurveBand.TINT]).
- * The facts sit in a second frosted card, the controls are frosted tiles ([ControlMaterial.FROST]).
+ * behind everything (teal top left, indigo right, blue bottom left; material, it never takes a state hue), and **two
+ * glasses** in one column (owner, 1 Dec 2026: "let's make 2 glasses, one for the glucose, one for the curve";
+ * [ReadGroup.Glasses]): the glucose glass G1 ([GlassNumberGlass]: the number, 72 dp 600, with the watch's round trend
+ * chip beside it, the delta and age line, the loop line) and the curve glass G2 ([GlassCurveGlass]: the 3 h curve on the
+ * watch's band, [CurveBand.TINT], with the range chip and the hour labels under it). Both gutter to gutter, radius 24,
+ * 12 dp apart (8 under an URGENT banner); G1 hugs its content, G2 takes the rest of the middle and ends at its foot. The
+ * facts are frosted pills, the controls frosted tiles ([ControlMaterial.FROST]).
  *
- * Material and light ([CalmLight]): the aurora, both cards, the tiles and the chip's disc are drawn always. Only while
- * lit: a soft mint bloom inside the card behind the digits, the band's mint, the pale-mint digits and their glow, the
- * mint chip arrow, the now-dot's halo. The card is top-anchored under the status row (X3: it never sits low).
+ * Material and light ([CalmLight]): the aurora, both glasses, the tiles and the chip's disc are drawn always. Only while
+ * lit: a soft mint bloom inside G1 behind the digits, the band's mint, the pale-mint digits and their glow, the mint chip
+ * arrow, the now-dot's halo.
  *
- * The number zone's form follows the state ([GlassPane], [pane]): LOW makes it the LOW tile, URGENT LOW the filled
- * block, stale, no data and frozen the grey card. The card stays under a banner and a red row (compact under a banner,
- * unlit); it yields to the banner's text first: it shrinks, then its curve becomes the summary line, then it gives way
- * to the bare number ([MiddleSplit.floor]).
+ * G1's form follows the state ([GlassPane], [pane]): LOW darkens it and gives it the red edge, URGENT LOW fills it,
+ * stale, no data and frozen dash its edge. G2 stays calm frost. Both stay under a banner and a red row (G1 compact under
+ * a banner, unlit); G1 yields to the banner's text first: it shrinks, then G2 becomes the summary glass.
  *
- * Display only: the card is not a control of its own (a tap on the number is the hero's tap: Glance), nothing is sent.
+ * Display only: the glasses are not controls of their own (a tap on the number is the hero's tap: Glance; the curve's
+ * double tap cycles its range), nothing is sent.
  */
 object GlassCard {
 
-    // ---- the read card
+    // ---- the two glasses (1 Dec 2026)
 
-    /** Gutter to gutter, radius 28 */
-    val RADIUS: Dp = 28.dp
+    /** Both glasses: gutter to gutter, radius 24 (the capsule 22, the tiles 20) */
+    val RADIUS: Dp = 24.dp
 
-    /** Top-anchored: at most 24 dp (and 30 % of the free height) above it (X3); the rest of the air inside it, above the curve (review 1610) */
-    val CARD_AIR_MAX: Dp = 24.dp
-    const val CARD_AIR_SHARE = 0.3f
+    /** Between the glasses (the aurora shows in it, no touch target): 12 dp, 8 under an URGENT banner */
+    val GAP: Dp = 12.dp
+    val GAP_BANNER: Dp = 8.dp
 
-    /** The plot inside the card: 16 dp from its left edge, 20 from its right, 10 above its bottom edge */
+    /** Air above G1 at most (none under a banner), and G1's growth at most (half above, half under its content) */
+    val AIR_MAX: Dp = 12.dp
+    val GROW_MAX: Dp = 32.dp
+
+    /** G2's value area before G1 grows (the slot's [CurveFrame.valueMax] after) */
+    val VALUE_COMFORT: Dp = 260.dp
+
+    /** The plot inside G2: 16 dp from its left edge, 8 from its right (the plot's own 8 dp right inset makes the band end 16 dp from it), 12 above, 10 under */
     val PLOT_INSET_START: Dp = 16.dp
-    val PLOT_INSET_END: Dp = 20.dp
-    val CARD_PAD_BOTTOM: Dp = 10.dp
+    val PLOT_INSET_END: Dp = 8.dp
+    val CURVE_PAD_TOP: Dp = 12.dp
+    val CURVE_PAD_BOTTOM: Dp = 10.dp
 
-    // ---- the number zone
+    /** G2 as the summary glass: 10 dp above and under the summary line */
+    val SUMMARY_PAD: Dp = 10.dp
 
-    /** Padding above and under the number line: 26 / 14 dp, compact (under a banner) 16 / 8 */
-    val ZONE_TOP: Dp = 26.dp
-    val ZONE_BOTTOM: Dp = 14.dp
-    val ZONE_TOP_COMPACT: Dp = 16.dp
-    val ZONE_BOTTOM_COMPACT: Dp = 8.dp
+    // ---- the glucose glass G1
 
-    /** The LOW tile and the URGENT LOW block: inset 8 dp in the card, radius 20, 10 dp inside, a 2 dp vermilion edge */
-    val ALARM_INSET: Dp = 8.dp
-    val ALARM_RADIUS: Dp = 20.dp
-    val ALARM_PAD: Dp = 10.dp
+    /** Padding above and under its content: 20 / 18 dp (at least 8 / 6), compact (under a banner) 14 / 12 (6 / 4), LOW and URGENT LOW 18 / 16 (8 / 8) */
+    val ZONE_TOP: Dp = 20.dp
+    val ZONE_BOTTOM: Dp = 18.dp
+    val ZONE_TOP_MIN: Dp = 8.dp
+    val ZONE_BOTTOM_MIN: Dp = 6.dp
+    val ZONE_TOP_COMPACT: Dp = 14.dp
+    val ZONE_BOTTOM_COMPACT: Dp = 12.dp
+    val ZONE_TOP_COMPACT_MIN: Dp = 6.dp
+    val ZONE_BOTTOM_COMPACT_MIN: Dp = 4.dp
+    val ALARM_TOP: Dp = 18.dp
+    val ALARM_BOTTOM: Dp = 16.dp
+    val ALARM_MIN: Dp = 8.dp
+
+    /** The words are measured 18 dp in from G1's sides */
+    val ZONE_SIDE: Dp = 18.dp
+
+    /** With the loop line in G1: the zone's pad under the words 8 dp (at least 4), the line 16 dp from G1's sides, 14 dp (at least 8) from its bottom */
+    val ZONE_BOTTOM_LINE: Dp = 8.dp
+    val ZONE_BOTTOM_LINE_MIN: Dp = 4.dp
+    val LINE_INSET: Dp = 16.dp
+    val LINE_BOTTOM: Dp = 14.dp
+    val LINE_BOTTOM_MIN: Dp = 8.dp
+
+    /** LOW and URGENT LOW: a 2 dp vermilion edge in place of the 1 dp one */
     val ALARM_EDGE: Dp = 2.dp
 
-    /** The LOW tile's darker zone (the watch's contrast fix): black at this alpha */
+    /** LOW's darker glass (the watch's contrast fix): black at this alpha over the frost (light: the ink at 4 %) */
     const val LOW_FILL_ALPHA = 0.40f
 
+    /** Stale, no data, frozen: the 1 dp edge dashed 6 on, 4 off (a shape cue, like Orbit's dashed ring) */
+    val OLD_DASH: Dp = 6.dp
+    val OLD_GAP: Dp = 4.dp
+
     /** Number line → words */
-    val WORDS_GAP: Dp = 6.dp
+    val WORDS_GAP: Dp = 8.dp
 
     /** the words' gap when the room is short */
     val WORDS_GAP_MIN: Dp = 2.dp
@@ -132,11 +167,12 @@ object GlassCard {
     val CHIP_ARROW: Dp = 22.dp
     const val CHIP_ARROW_STROKE = 2.4f / 22f
 
-    // ---- the bloom inside the card, only while lit: 300 × 150 dp on the digits, 16 % (night 6 %, light 8 %)
+    // ---- the bloom inside G1, only while lit: 240 × 112 dp on the digits, 14 % (night 6 %, light 8 %), clipped to G1's
+    // rounded rectangle; with the 20 dp pad and the 72 dp number its ellipse ends at G1's top edge, never a cut edge
 
-    val BLOOM_W: Dp = 300.dp
-    val BLOOM_H: Dp = 150.dp
-    fun bloomAlpha(c: CalmColors): Float = if (!c.dark) 0.08f else if (c.night) 0.06f else 0.16f
+    val BLOOM_W: Dp = 240.dp
+    val BLOOM_H: Dp = 112.dp
+    fun bloomAlpha(c: CalmColors): Float = if (!c.dark) 0.08f else if (c.night) 0.06f else 0.14f
 
     // ---- the aurora (the owner's wallpaper teal and indigo; never a state hue)
 
@@ -162,12 +198,12 @@ object GlassCard {
     /** The field under the aurora: a deep ink by day, black at night, a cool paper in the light palette */
     private fun base(c: CalmColors): Color = Color(if (!c.dark) 0xFFEEF1F6 else if (c.night) 0xFF000000 else 0xFF090B12)
 
-    // ---- the glass of the range label chip (quieter than the card)
+    // ---- the glass of the range chip under the curve (quieter than the glasses)
 
     val CONTROLS_DAY = CalmGlass(top = Color(0x13FFFFFF), bottom = Color(0x09FFFFFF), edge = Color(0x12FFFFFF), highlight = Color(0x1FFFFFFF))
     val CONTROLS_NIGHT = CalmGlass(top = Color(0x0AFFFFFF), bottom = Color(0x05FFFFFF), edge = Color(0x0BFFFFFF), highlight = Color(0x0EFFFFFF))
 
-    /** The number zone for [hero]: the card stays in every state, the zone's form follows the alarm */
+    /** G1's form for [hero]: both glasses stay in every state, G1's form follows the alarm */
     fun pane(hero: Hero): GlassPane = when (hero.kind) {
         HeroKind.URGENT_BLOCK            -> GlassPane.URGENT
         HeroKind.LOW_TILE                -> GlassPane.LOW
@@ -182,8 +218,9 @@ object GlassCard {
 
 /**
  * Glass's frost on one surface: a smoke fill, the white frost over it, the 1 dp edge, the top highlight and the sheen
- * ([drawFrost]). The read card at full strength; the tiles the same; the capsule more solid (spec check 2: the status
- * row's red, amber and text2 keep at least 4,5 : 1 over the aurora's brightest pixel); the chips at 60 %.
+ * ([drawFrost]). The two glasses [pane] (darker at the top than the old card, so the words over the aurora keep their
+ * contrast); the tiles [card]; the capsule more solid (spec check 2: the status row's red, amber and text2 keep at least
+ * 4,5 : 1 over the aurora's brightest pixel); the chips at 60 % of [card].
  */
 @Immutable
 internal data class Frost(
@@ -204,7 +241,7 @@ internal data class Frost(
 
         private val INK = Color(0xFF0E1116)
 
-        /** The read card (and the facts card): smoke 62 → 70 %, frost white 10 → 3 %, edge 24 %, highlight 34 %, sheen 6 % */
+        /** The tiles (once the read card): smoke 62 → 70 %, frost white 10 → 3 %, edge 24 %, highlight 34 %, sheen 6 % */
         private val CARD_DARK = Frost(
             smokeTop = Color(36, 42, 60).copy(alpha = 0.62f), smokeBottom = Color(16, 19, 30).copy(alpha = 0.70f),
             frostTop = Color.White.copy(alpha = 0.10f), frostBottom = Color.White.copy(alpha = 0.03f),
@@ -228,7 +265,29 @@ internal data class Frost(
             edge = INK.copy(alpha = 0.08f), highlight = Color.Transparent, sheen = Color.Transparent
         )
 
-        /** The read card's frost for the palette (night: every alpha halved) */
+        /**
+         * The two glasses (1 Dec 2026): smoke 66 → 72 %, frost white 6 → 2 %, sheen 3 %, edge 18 %, highlight 40 %: the
+         * top no longer milky, the aurora shows at the edges. Night: smoke and frost halved, sheen 1,5 %, edge 12 %,
+         * highlight 22 %. Light: white 78 → 60 %, the ink's edge at 10 %, no highlight
+         */
+        private val PANE_DARK = Frost(
+            smokeTop = Color(36, 42, 60).copy(alpha = 0.66f), smokeBottom = Color(16, 19, 30).copy(alpha = 0.72f),
+            frostTop = Color.White.copy(alpha = 0.06f), frostBottom = Color.White.copy(alpha = 0.02f),
+            edge = Color.White.copy(alpha = 0.18f), highlight = Color.White.copy(alpha = 0.40f), sheen = Color.White.copy(alpha = 0.03f)
+        )
+        private val PANE_NIGHT = PANE_DARK.times(0.5f).copy(
+            edge = Color.White.copy(alpha = 0.12f), highlight = Color.White.copy(alpha = 0.22f), sheen = Color.White.copy(alpha = 0.015f)
+        )
+        private val PANE_LIGHT = Frost(
+            smokeTop = Color.Transparent, smokeBottom = Color.Transparent,
+            frostTop = Color.White.copy(alpha = 0.78f), frostBottom = Color.White.copy(alpha = 0.60f),
+            edge = INK.copy(alpha = 0.10f), highlight = Color.Transparent, sheen = Color.Transparent
+        )
+
+        /** The glasses' frost for the palette */
+        fun pane(c: CalmColors): Frost = if (!c.dark) PANE_LIGHT else if (c.night) PANE_NIGHT else PANE_DARK
+
+        /** The tiles' frost for the palette (night: every alpha halved) */
         fun card(c: CalmColors): Frost = if (!c.dark) CARD_LIGHT else if (c.night) CARD_DARK.times(0.5f) else CARD_DARK
 
         /** The frost of a control in [role]; [fill] false = edge and highlight only */
@@ -246,24 +305,76 @@ internal data class Frost(
 /** The number zone's test tag, one per form */
 internal fun glassTag(pane: GlassPane): String = "${CalmTags.GLASS}_${pane.name.lowercase()}"
 
-/** The read card behind the number, the loop line and the curve ([ReadGroup.Card]): drawn by the middle, sized to them */
+/**
+ * G1, the glucose glass behind the number, its words and the loop line ([ReadGroup.Glasses]): drawn by the middle, sized
+ * to them, in [pane]'s form ([drawNumberGlass])
+ */
 @Composable
-internal fun GlassReadCard(modifier: Modifier = Modifier) {
+internal fun GlassNumberGlass(pane: GlassPane, modifier: Modifier = Modifier) {
     val c = LocalCalmColors.current
-    Spacer(modifier.drawBehind { drawFrost(c, Frost.card(c), GlassCard.RADIUS) }.testTag(CalmTags.GLASS_CARD))
+    Spacer(modifier.drawBehind { drawNumberGlass(c, pane) }.testTag(CalmTags.GLASS_NUMBER))
+}
+
+/** G2, the curve glass behind the plot (or the summary line): the calm frost in every state */
+@Composable
+internal fun GlassCurveGlass(modifier: Modifier = Modifier) {
+    val c = LocalCalmColors.current
+    Spacer(modifier.drawBehind { drawFrost(c, Frost.pane(c), GlassCard.RADIUS) }.testTag(CalmTags.GLASS_CURVE))
 }
 
 /**
- * B's hero: the number zone of the read card ([pane], from [GlassCard.pane]): the number with the round trend chip beside
- * it (only when there is a trend: spec check 6), the words (state word or pill, the reading's age, "last reading 14:12")
- * under it. [compact]: an URGENT banner shows (the number at 56 dp). LOW and URGENT LOW draw their tile and block inset
- * in the card; the bloom behind the digits only while lit.
+ * G1's forms: CALM the frost ([Frost.pane]); LOW the frost without highlight and sheen, black 40 % over it (light: the
+ * ink at 4 %) and a 2 dp vermilion edge (centred 1 dp inside, radius 23) in place of the 1 dp one; URGENT LOW an opaque
+ * [CalmColors.urgent] fill with the 2 dp vermilion edge in dark only; STALE the frost without highlight, its 1 dp edge
+ * dashed 6 / 4
+ */
+internal fun DrawScope.drawNumberGlass(c: CalmColors, pane: GlassPane) {
+    if (size.width <= 0f || size.height <= 0f) return
+    val f = Frost.pane(c)
+    val r = min(GlassCard.RADIUS.toPx(), min(size.width, size.height) / 2f)
+    val edge = GlassCard.ALARM_EDGE.toPx()
+    fun redEdge() = drawRoundRect(
+        c.red, Offset(edge / 2f, edge / 2f), Size(size.width - edge, size.height - edge), CornerRadius((r - edge / 2f).coerceAtLeast(0f)), style = Stroke(edge)
+    )
+    when (pane) {
+        GlassPane.CALM   -> drawFrost(c, f, GlassCard.RADIUS)
+        GlassPane.LOW    -> {
+            drawFrost(c, f.copy(edge = Color.Transparent, highlight = Color.Transparent, sheen = Color.Transparent), GlassCard.RADIUS)
+            drawRoundRect(if (c.dark) Color.Black.copy(alpha = GlassCard.LOW_FILL_ALPHA) else c.text.copy(alpha = 0.04f), Offset.Zero, size, CornerRadius(r))
+            redEdge()
+        }
+        GlassPane.URGENT -> {
+            drawRoundRect(c.urgent, Offset.Zero, size, CornerRadius(r))
+            // the vermilion edge on the dark field (the light palette's urgent is the red itself, as Family's block)
+            if (c.dark) redEdge()
+        }
+        GlassPane.STALE  -> {
+            // no highlight and no sheen: the grey old digits keep 3 : 1 over the aurora's brightest pixel (W3)
+            drawFrost(c, f.copy(edge = Color.Transparent, highlight = Color.Transparent, sheen = Color.Transparent), GlassCard.RADIUS)
+            val hair = 1.dp.toPx()
+            drawRoundRect(
+                f.edge, Offset(hair / 2f, hair / 2f), Size(size.width - hair, size.height - hair), CornerRadius((r - hair / 2f).coerceAtLeast(0f)),
+                style = Stroke(hair, pathEffect = PathEffect.dashPathEffect(floatArrayOf(GlassCard.OLD_DASH.toPx(), GlassCard.OLD_GAP.toPx())))
+            )
+        }
+    }
+}
+
+/**
+ * B's hero: the content of the glucose glass G1 ([pane], from [GlassCard.pane]): the number with the round trend chip
+ * beside it (only when there is a trend: spec check 6), the words under it ([DeltaAgeWords] with the unit, "+0,1 mmol/L
+ * · 1 min", "[NO DATA] last reading 14:12"; under an URGENT banner ([compact], the number at 56 dp) the shared quiet line,
+ * [MetaLine]). [line]: the loop line sits in G1 under the zone (the zone's bottom pad 8 dp). The bloom behind the digits
+ * only while lit, clipped to the zone's rounded rectangle. G1's form itself is drawn behind by the middle
+ * ([GlassNumberGlass]); the zone grows with its content centred when the middle gives it more height ([GlassZonePolicy]).
  */
 @Composable
 internal fun GlassHero(
     hero: Hero, meta: Meta, pane: GlassPane, compact: Boolean, light: CalmLight.Light, modifier: Modifier = Modifier,
     /** the design's hero slot ([CalmStyle.hero]) */
-    type: HeroType = HeroType.FAMILY
+    type: HeroType = HeroType.FAMILY,
+    /** the loop line sits in G1 under the zone */
+    line: Boolean = false
 ) {
     val c = LocalCalmColors.current
     val f = LocalCalmFormat.current
@@ -279,12 +390,14 @@ internal fun GlassHero(
     // the tiny glow: only behind lit digits (never amber, red or grey)
     val glow = if (lit && c.glowAlpha > 0f) c.mint.copy(alpha = c.glowAlpha) else null
     val strike = heroStrike(c, hero)
-    val words = metaShown(meta, hero)
     val alarm = pane == GlassPane.LOW || pane == GlassPane.URGENT
-    val pads = GlassZonePads.of(alarm, compact)
+    val pads = GlassZonePads.of(alarm, compact, line)
     // where the digits are, for the bloom (set by the layout, read when drawn)
     val digits = remember { DigitsAt() }
     val policy = remember(pads) { GlassZonePolicy(pads, digits) }
+    // the delta and age line (D1: always on, like the Glass watch face and Orbit); under an URGENT banner the shared quiet
+    // line (word, age from 6 min, last reading, no delta), so G1 yields to the banner's text
+    val words: @Composable () -> Unit = { if (compact) MetaLine(meta, hero = hero) else DeltaAgeWords(meta, hero, unit = true) }
     Layout(
         contents = listOf<@Composable () -> Unit>(
             {
@@ -304,13 +417,9 @@ internal fun GlassHero(
             // D/SPEC R2.2 #9: the URGENT LOW pill inverted inside the filled shape
             { if (pane == GlassPane.URGENT) Pill(stateWordText(StateWord.URGENT_LOW), c.urgentInk, filled = true, ink = c.urgent) },
             {
-                if (words) {
-                    // on the deep-red fill the words are white (text2 would not reach 4,5 : 1 there)
-                    if (pane == GlassPane.URGENT) CompositionLocalProvider(LocalCalmColors provides c.copy(text2 = c.urgentInk, text3 = c.urgentInk)) {
-                        MetaLine(meta, hero = hero)
-                    }
-                    else MetaLine(meta, hero = hero)
-                }
+                // on the deep-red fill the words are white (text2 would not reach 4,5 : 1 there)
+                if (pane == GlassPane.URGENT) CompositionLocalProvider(LocalCalmColors provides c.copy(text2 = c.urgentInk, text3 = c.urgentInk)) { words() }
+                else words()
             }
         ),
         modifier = modifier
@@ -327,30 +436,32 @@ internal class DigitsAt(var y: Float = 0f)
 
 /**
  * The zone's padding around its content, dp: [top] and [bottom] at full size, [minTop] and [minBottom] when the room is
- * short (an URGENT banner over the card); [side] left and right (the alarm tile's inset and padding)
+ * short (an URGENT banner over G1); [side] left and right (the words are measured inside it)
  */
 internal data class GlassZonePads(val top: Dp, val bottom: Dp, val minTop: Dp, val minBottom: Dp, val side: Dp) {
 
     companion object {
 
-        fun of(alarm: Boolean, compact: Boolean): GlassZonePads = when {
-            // the LOW tile and the URGENT LOW block: inset 8 dp in the card, 10 dp inside (4 when short)
-            alarm   -> GlassZonePads(
-                GlassCard.ALARM_INSET + GlassCard.ALARM_PAD, GlassCard.ALARM_INSET + GlassCard.ALARM_PAD,
-                GlassCard.ALARM_INSET + 4.dp, GlassCard.ALARM_INSET + 4.dp, GlassCard.ALARM_INSET + GlassCard.ALARM_PAD
-            )
-            compact -> GlassZonePads(GlassCard.ZONE_TOP_COMPACT, GlassCard.ZONE_BOTTOM_COMPACT, 4.dp, 2.dp, GlassCard.ALARM_INSET + GlassCard.ALARM_PAD)
-            else    -> GlassZonePads(GlassCard.ZONE_TOP, GlassCard.ZONE_BOTTOM, 8.dp, 4.dp, GlassCard.ALARM_INSET + GlassCard.ALARM_PAD)
+        /** [line]: the loop line follows in G1, so the zone's own bottom pad is 8 dp (at least 4) */
+        fun of(alarm: Boolean, compact: Boolean, line: Boolean = false): GlassZonePads {
+            val p = when {
+                // LOW and URGENT LOW: 18 / 16 dp, at least 8 / 8
+                alarm   -> GlassZonePads(GlassCard.ALARM_TOP, GlassCard.ALARM_BOTTOM, GlassCard.ALARM_MIN, GlassCard.ALARM_MIN, GlassCard.ZONE_SIDE)
+                compact -> GlassZonePads(GlassCard.ZONE_TOP_COMPACT, GlassCard.ZONE_BOTTOM_COMPACT, GlassCard.ZONE_TOP_COMPACT_MIN, GlassCard.ZONE_BOTTOM_COMPACT_MIN, GlassCard.ZONE_SIDE)
+                else    -> GlassZonePads(GlassCard.ZONE_TOP, GlassCard.ZONE_BOTTOM, GlassCard.ZONE_TOP_MIN, GlassCard.ZONE_BOTTOM_MIN, GlassCard.ZONE_SIDE)
+            }
+            return if (line) p.copy(bottom = GlassCard.ZONE_BOTTOM_LINE, minBottom = GlassCard.ZONE_BOTTOM_LINE_MIN) else p
         }
     }
 }
 
 /**
- * The number zone's fit (spec check 11: the card yields to the banner's text first): measured, never a per-state flag.
- * At full size the pads, the number line, the URGENT LOW pill and the words; with less room the pads and the words' gap
- * shrink to their minimum, then the number line is drawn smaller down to [CalmFit.HERO_FLOOR_SCALE]; the words never
- * shrink (as Family's meta line). An adaptive hero ([HeroGroup]): min intrinsic height < max, with the min put so the
- * middle's model infers the real floor ([MiddleRules.split], as [HaloGeometry.reportedMin]).
+ * The zone's fit (spec check 11: G1 yields to the banner's text first): measured, never a per-state flag. At full size
+ * the pads, the number line, the URGENT LOW pill and the words; with less room the pads and the words' gap shrink to
+ * their minimum, then the number line is drawn smaller down to [CalmFit.HERO_FLOOR_SCALE]; the words never shrink (as
+ * Family's meta line). Given a larger minimum height (G1 grows, [GlassRules]), the content is centred in it. An
+ * adaptive hero ([HeroGroup]): min intrinsic height < max, with the min put so the middle's model infers the real floor
+ * ([MiddleRules.split], as [HaloGeometry.reportedMin]).
  */
 private class GlassZonePolicy(private val pads: GlassZonePads, private val digits: DigitsAt) : MultiContentMeasurePolicy {
 
@@ -405,10 +516,13 @@ private class GlassZonePolicy(private val pads: GlassZonePads, private val digit
         val room = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
         val p = plan(parts, room)
         val numberDrawn = (parts.number * p.scale).roundToInt()
-        val h = (p.padTop + numberDrawn + parts.pill + (if (parts.words > 0) p.wordsGap + parts.words else 0) + p.padBottom).coerceAtLeast(constraints.minHeight)
-        digits.y = p.padTop + numberDrawn / 2f
+        val content = p.padTop + numberDrawn + parts.pill + (if (parts.words > 0) p.wordsGap + parts.words else 0) + p.padBottom
+        val h = content.coerceAtLeast(constraints.minHeight)
+        // G1 grown by the middle: the content centred, the growth split equally above and under it
+        val shift = (h - content) / 2
+        digits.y = shift + p.padTop + numberDrawn / 2f
         return layout(w, h) {
-            var y = p.padTop
+            var y = shift + p.padTop
             numberP.forEach { n ->
                 n.placeWithLayer((w - n.width) / 2, y) {
                     scaleX = p.scale
@@ -469,15 +583,11 @@ private fun TrendChip(arrow: TrendArrow, color: Color) {
 }
 
 /**
- * The number zone behind its content: the bloom behind the lit digits ([digits], from the zone's top), the darker LOW
- * tile with its vermilion edge, or the filled URGENT LOW block, inset in the card. Dithered against OLED banding. No blur.
+ * The zone behind its content: only the bloom behind the lit digits ([digits], from the zone's top), clipped to the
+ * zone's rounded rectangle (all four corners, [GlassCard.RADIUS]): G1's forms are G1's own ([drawNumberGlass]). Dithered
+ * against OLED banding. No blur.
  */
 private fun Modifier.glassZone(c: CalmColors, pane: GlassPane, lit: Boolean, digits: DigitsAt): Modifier = drawWithCache {
-    val inset = GlassCard.ALARM_INSET.toPx()
-    val r = GlassCard.ALARM_RADIUS.toPx()
-    val edge = GlassCard.ALARM_EDGE.toPx()
-    val tileAt = Offset(inset, inset)
-    val tile = Size((size.width - 2 * inset).coerceAtLeast(0f), (size.height - 2 * inset).coerceAtLeast(0f))
     val bloomAlpha = GlassCard.bloomAlpha(c)
     val bloom = if (pane == GlassPane.CALM && lit && bloomAlpha > 0f) {
         val rx = GlassCard.BLOOM_W.toPx() / 2f
@@ -489,34 +599,19 @@ private fun Modifier.glassZone(c: CalmColors, pane: GlassPane, lit: Boolean, dig
         }
     } else null
     onDrawBehind {
-        when (pane) {
-            GlassPane.CALM, GlassPane.STALE -> bloom?.let { p ->
-                val rx = GlassCard.BLOOM_W.toPx() / 2f
-                val ry = GlassCard.BLOOM_H.toPx() / 2f
-                // clipped to the card's top corners: the bloom never spills over the card's edge
-                drawIntoCanvas { canvas ->
-                    val nc = canvas.nativeCanvas
-                    nc.save()
-                    val corner = GlassCard.RADIUS.toPx()
-                    nc.clipPath(android.graphics.Path().apply {
-                        addRoundRect(0f, 0f, size.width, size.height, floatArrayOf(corner, corner, corner, corner, 0f, 0f, 0f, 0f), android.graphics.Path.Direction.CW)
-                    })
-                    nc.translate(size.width / 2f, digits.y)
-                    nc.scale(1f, ry / rx)
-                    nc.drawCircle(0f, 0f, rx, p)
-                    nc.restore()
-                }
-            }
-
-            GlassPane.LOW                   -> {
-                drawRoundRect(if (c.dark) Color.Black.copy(alpha = GlassCard.LOW_FILL_ALPHA) else c.text.copy(alpha = 0.04f), tileAt, tile, CornerRadius(r))
-                drawRoundRect(c.red, tileAt + Offset(edge / 2f, edge / 2f), Size(tile.width - edge, tile.height - edge), CornerRadius((r - edge / 2f).coerceAtLeast(0f)), style = Stroke(edge))
-            }
-
-            GlassPane.URGENT                -> {
-                drawRoundRect(c.urgent, tileAt, tile, CornerRadius(r))
-                // the vermilion edge on the dark field (the light palette's urgent is the red itself, as Family's block)
-                if (c.dark) drawRoundRect(c.red, tileAt + Offset(edge / 2f, edge / 2f), Size(tile.width - edge, tile.height - edge), CornerRadius((r - edge / 2f).coerceAtLeast(0f)), style = Stroke(edge))
+        bloom?.let { p ->
+            val rx = GlassCard.BLOOM_W.toPx() / 2f
+            val ry = GlassCard.BLOOM_H.toPx() / 2f
+            // clipped to G1's rounded rectangle: the bloom never spills over its edge, never a cut band
+            drawIntoCanvas { canvas ->
+                val nc = canvas.nativeCanvas
+                nc.save()
+                val corner = GlassCard.RADIUS.toPx()
+                nc.clipPath(android.graphics.Path().apply { addRoundRect(0f, 0f, size.width, size.height, corner, corner, android.graphics.Path.Direction.CW) })
+                nc.translate(size.width / 2f, digits.y)
+                nc.scale(1f, ry / rx)
+                nc.drawCircle(0f, 0f, rx, p)
+                nc.restore()
             }
         }
     }

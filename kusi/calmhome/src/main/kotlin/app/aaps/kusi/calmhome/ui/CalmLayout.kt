@@ -101,7 +101,9 @@ private class HeroGroupPolicy(private val gap: Dp) : MultiContentMeasurePolicy {
         val metaH = metaP.sumOf { it.height }
         val room = if (constraints.hasBoundedHeight) constraints.maxHeight - metaH - gapPx else Int.MAX_VALUE
         val adaptive = constraints.hasBoundedHeight && numberM.size == 1 && numberM[0].minIntrinsicHeight(w) < numberM[0].maxIntrinsicHeight(w)
-        val numberP = if (adaptive) numberM.map { it.measure(Constraints(maxWidth = w, maxHeight = room.coerceAtLeast(0))) } else numberM.map { it.measure(loose) }
+        // Glass's G1 grown by the middle (GlassRules): the number part gets that height as its minimum (0 otherwise, as before)
+        val numberMin = (constraints.minHeight - metaH - gapPx).coerceIn(0, room.coerceAtLeast(0))
+        val numberP = if (adaptive) numberM.map { it.measure(Constraints(maxWidth = w, minHeight = numberMin, maxHeight = room.coerceAtLeast(0))) } else numberM.map { it.measure(loose) }
         val numberNat = numberP.sumOf { it.height }
         val scale = if (adaptive || numberNat <= 0 || room >= numberNat) 1f else (room.toFloat() / numberNat).coerceIn(CalmFit.HERO_FLOOR_SCALE, 1f)
         val numberH = (numberNat * scale).roundToInt()
@@ -171,16 +173,22 @@ internal fun CalmMiddle(
     readGroup: ReadGroup = CalmStyles.FAMILY.readGroup,
     /** The design's largest value area ([CurveFrame.valueMax]); beyond it, air */
     curveValueMax: Dp = CurveMetrics.VALUE_MAX,
-    /** [ReadGroup.Card]: the card drawn behind the number, the loop line and the curve, sized to them ([GlassReadCard]) */
-    card: (@Composable () -> Unit)? = null
+    /** [ReadGroup.Glasses]: G1, the glass behind the number and the loop line ([GlassNumberGlass]), sized to them */
+    numberGlass: (@Composable () -> Unit)? = null,
+    /** [ReadGroup.Glasses]: G2, the glass behind the curve or its summary line ([GlassCurveGlass]), sized to it */
+    curveGlass: (@Composable () -> Unit)? = null,
+    /** [ReadGroup.Glasses]: the design's curve slot, for its chrome (the scale row) and its largest value area */
+    curveFrame: CurveFrame = CalmStyles.FAMILY.curve
 ) {
     val hasBanner = banner != null
     val hasLine = line != null
-    val policy = remember(viewport, hasBanner, hasLine, summaryHeight, heroYields, readGroup, curveValueMax) {
-        MiddlePolicy(viewport, hasBanner, hasLine, summaryHeight, heroYields, readGroup, curveValueMax)
+    val policy = remember(viewport, hasBanner, hasLine, summaryHeight, heroYields, readGroup, curveValueMax, curveFrame) {
+        MiddlePolicy(viewport, hasBanner, hasLine, summaryHeight, heroYields, readGroup, curveValueMax, curveFrame)
     }
-    val cardContent: @Composable () -> Unit = if (readGroup is ReadGroup.Card) (card ?: {}) else ({})
-    Layout(contents = listOf(cardContent, banner ?: {}, scene, hero, line ?: {}, curve), modifier = modifier, measurePolicy = policy)
+    val glasses = readGroup is ReadGroup.Glasses
+    val g1: @Composable () -> Unit = if (glasses) (numberGlass ?: {}) else ({})
+    val g2: @Composable () -> Unit = if (glasses) (curveGlass ?: {}) else ({})
+    Layout(contents = listOf(g1, g2, banner ?: {}, scene, hero, line ?: {}, curve), modifier = modifier, measurePolicy = policy)
 }
 
 /**
@@ -263,24 +271,35 @@ internal object MiddleRules {
     }
 }
 
-/** [ReadGroup.Card]'s geometry, px: the card's air above it at most, the plot's and the loop line's insets, the pad under the curve */
-internal object CardRules {
+/**
+ * [ReadGroup.Glasses]: where the room goes once the split is done (two glasses, 1 Dec 2026; pure, unit-tested), px. G2
+ * takes the rest of the middle; once its value area has its comfort size, the room beyond goes in this order: G1 grows
+ * ([grow], at most [ReadGroup.Glasses.growMax]), the air above G1 ([room], at most [ReadGroup.Glasses.airMax], none under
+ * a banner), the value area to its cap, and what is left inside G2 above the plot. Never a void under G2.
+ */
+internal object GlassRules {
 
-    /** The loop line inside the card: 16 dp from its sides */
-    val LINE_INSET: Dp = 16.dp
-
-    /** Number zone → the curve inside the card (the zone has its own padding under the number) */
-    val CURVE_GAP: Dp = 4.dp
-
-    /** The card's bottom pad under the curve's summary line (the plot keeps [ReadGroup.Card.padBottom]) */
-    val SUMMARY_PAD: Dp = 4.dp
+    /** How much G1 grows from [air], the room the split left beyond the curve's comfort size: at most [max], none under a banner */
+    fun grow(air: Int, max: Int, banner: Boolean): Int = if (banner) 0 else air.coerceIn(0, max(0, max))
 
     /**
-     * The air above the card: [share] of the free height, at most [max] (X3: the card is top-anchored, it never sits
-     * low); the rest goes under it
+     * G2 and the air above G1 from [room], the height G2 and that air have together: G2's [pads] around the curve's box,
+     * the box up to [comfortBox], then up to [airMax] of air above G1, the box up to [maxBox], the rest [inside] G2
      */
-    fun airTop(air: Int, max: Int, share: Float): Int = min(max, (air * share).roundToInt()).coerceAtLeast(0)
+    fun room(room: Int, pads: Int, comfortBox: Int, maxBox: Int, airMax: Int): GlassRoom {
+        val comfort = comfortBox + pads
+        if (room <= comfort) return GlassRoom(airTop = 0, glass = room, box = (room - pads).coerceAtLeast(0), inside = 0)
+        var spare = room - comfort
+        val air = min(spare, max(0, airMax))
+        spare -= air
+        val more = min(spare, max(0, maxBox - comfortBox))
+        spare -= more
+        return GlassRoom(airTop = air, glass = comfort + more + spare, box = comfortBox + more, inside = spare)
+    }
 }
+
+/** [GlassRules.room]: the air above G1, G2's height, the curve's box inside it and the room inside G2 above the plot, px */
+internal data class GlassRoom(val airTop: Int, val glass: Int, val box: Int, val inside: Int)
 
 private class MiddlePolicy(
     private val viewport: Int,
@@ -289,39 +308,32 @@ private class MiddlePolicy(
     private val summaryHeight: Int,
     private val heroYields: Boolean = false,
     private val readGroup: ReadGroup = CalmStyles.FAMILY.readGroup,
-    private val curveValueMax: Dp = CurveMetrics.VALUE_MAX
+    private val curveValueMax: Dp = CurveMetrics.VALUE_MAX,
+    private val curveFrame: CurveFrame = CalmStyles.FAMILY.curve
 ) : MultiContentMeasurePolicy {
 
     override fun MeasureScope.measure(measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult {
-        val (cardM, bannerM, sceneM, heroM, lineM) = measurables
-        val curveM = measurables[5]
+        if (readGroup is ReadGroup.Glasses) return measureGlasses(readGroup, measurables, constraints)
+        val (_, _, bannerM, sceneM, heroM) = measurables
+        val lineM = measurables[5]
+        val curveM = measurables[6]
         val w = constraints.maxWidth
         val loose = Constraints(maxWidth = w)
-        val card = readGroup as? ReadGroup.Card
         // Orbit with satellites: the ring owns the curve, the middle has none of its own (no curve, no summary, no gap)
         val ring = readGroup as? ReadGroup.Ring
         val airAbove = when (readGroup) {
             is ReadGroup.Stacked -> readGroup.airAbove
-            is ReadGroup.Card    -> readGroup.airShare
             is ReadGroup.Ring    -> 0.5f
+            is ReadGroup.Glasses -> 0f
         }
         val gapBanner = if (hasBanner) 8.dp.roundToPx() else 0
         val gapHero = if (hasBanner) 4.dp.roundToPx() else 12.dp.roundToPx()
-        val gapLine = if (hasLine) (if (card != null) 0.dp else 8.dp).roundToPx() else 0
-        val curveGap = (if (card != null) CardRules.CURVE_GAP else if (ring != null) 0.dp else CalmFit.CURVE_GAP).roundToPx()
-        // inside the card: the loop line and the plot keep off its edges; the card ends under the curve
-        val lineInset = if (card != null) CardRules.LINE_INSET.roundToPx() else 0
-        val plotStart = card?.insetStart?.roundToPx() ?: 0
-        val plotW = (w - plotStart - (card?.insetEnd?.roundToPx() ?: 0)).coerceAtLeast(0)
-        // the card ends padBottom under the plot, CardRules.SUMMARY_PAD under its summary line: the plot's extra pad is
-        // counted as part of the full curve, so the summary line fits first (spec: the curve becomes the summary before
-        // the number zone compacts)
-        val padBottom = (if (card != null) minOf(card.padBottom, CardRules.SUMMARY_PAD) else 0.dp).roundToPx()
-        val plotPad = (card?.padBottom?.roundToPx() ?: 0) - padBottom
+        val gapLine = if (hasLine) 8.dp.roundToPx() else 0
+        val curveGap = (if (ring != null) 0.dp else CalmFit.CURVE_GAP).roundToPx()
 
         val sceneP = sceneM.map { it.measure(loose) }
-        val lineP = lineM.map { it.measure(Constraints(maxWidth = (w - 2 * lineInset).coerceAtLeast(0))) }
-        val fixed = gapBanner + gapHero + gapLine + sceneP.sumOf { it.height } + lineP.sumOf { it.height } + padBottom
+        val lineP = lineM.map { it.measure(Constraints(maxWidth = w)) }
+        val fixed = gapBanner + gapHero + gapLine + sceneP.sumOf { it.height } + lineP.sumOf { it.height }
         val gaps = 1 + (if (hasBanner) 1 else 0) + (if (hasLine) 1 else 0) + 1
         // the hero's natural height, asked before it is measured (an intrinsic asked after a child's measure in the same
         // pass makes Compose measure this layout again, and again)
@@ -337,10 +349,10 @@ private class MiddlePolicy(
             heroMin = heroMin,
             heroNat = heroNat,
             curveGap = curveGap,
-            curveFull = if (ring != null) 0 else CurveMetrics.fullMinPx(this) + plotPad,
+            curveFull = if (ring != null) 0 else CurveMetrics.fullMinPx(this),
             summaryH = summaryHeight,
             gaps = gaps,
-            curveMax = if (ring != null) 0 else CurveMetrics.fullMax(this, curveValueMax).roundToPx() + plotPad,
+            curveMax = if (ring != null) 0 else CurveMetrics.fullMax(this, curveValueMax).roundToPx(),
             airAbove = airAbove
         )
         // The hero is measured before the banner: an adaptive hero (A's ring, C's orbit, HeroGroup) may take less than
@@ -348,7 +360,7 @@ private class MiddlePolicy(
         // that gives way last (review fix: C's S10 lost "Okklusion um 14:27." while the space stayed empty), then to the
         // full curve, up to its largest height; the rest is air, shared like the split's air. D's hero always takes its
         // share (within a pixel), so nothing moves for D. A calm frame that yields ([heroYields]: A's calm ring, B's calm
-        // or grey card, C's dark orbit) is handed its share less what the banner's text still lacks: it shrinks or gives
+        // or grey glass, C's dark orbit) is handed its share less what the banner's text still lacks: it shrinks or gives
         // way first, the text stays.
         val bannerShort = if (hasBanner && heroYields) max(0, bannerNat - split.banner) else 0
         val heroP = heroM.map { it.measure(Constraints(minWidth = w, maxWidth = w, maxHeight = (split.hero - bannerShort).coerceAtLeast(0))) }
@@ -360,8 +372,8 @@ private class MiddlePolicy(
         val bannerRoom = split.banner + if (hasBanner) min(freed, max(0, bannerNat - split.banner)) else 0
         val bannerP = bannerM.map { it.measure(Constraints(maxWidth = w, maxHeight = bannerRoom)) }
         val bannerGrew = (bannerP.sumOf { it.height } - split.banner).coerceIn(0, freed)
-        val curveMaxPx = if (ring != null) 0 else CurveMetrics.fullMax(this, curveValueMax).roundToPx() + plotPad
-        val curveFullPx = if (ring != null) 0 else CurveMetrics.fullMinPx(this) + plotPad
+        val curveMaxPx = if (ring != null) 0 else CurveMetrics.fullMax(this, curveValueMax).roundToPx()
+        val curveFullPx = if (ring != null) 0 else CurveMetrics.fullMinPx(this)
         // what the hero and the banner left over
         val rest = max(0, freed - bannerGrew)
         // Build 1608 (never a blank band): with the summary line, what was left (and the split's extra gaps) brings the
@@ -378,27 +390,13 @@ private class MiddlePolicy(
         }
         val curveH = if (summary) summaryRoom else min(curveRoom, max(if (fullAgain) curveFullPx else split.curve, curveMaxPx))
         val air = (if (summary) rest else curveRoom - curveH).coerceAtLeast(0)
-        // the card is top-anchored: at most its air share and its cap above it, the rest under it (X3)
         val airTop = when {
-            card != null -> CardRules.airTop(split.airTop + split.airBelow + air, card.airAboveMax.roundToPx(), card.airShare)
             // the ring: the air split so the drawn discs sit as far under the status row as over the foot line (F3)
             ring != null -> ring.airTop(split.airTop + split.airBelow + air, ring.belowExtra.roundToPx())
             else         -> split.airTop + (air * airAbove).roundToInt()
         }
-        // the full plot is measured without the card's extra pad under it (the card draws it)
-        val curveP = curveM.map { it.measure(Constraints.fixed(plotW, if (summary) curveH else (curveH - plotPad).coerceAtLeast(0))) }
-        // the card behind the hero, the loop line and the curve (measured last, placed first: drawn under them)
-        val heroH = heroP.sumOf { it.height }
-        val heroTop = gapBanner + (if (hasBanner) bannerP.sumOf { it.height } + extra else 0) + sceneP.sumOf { it.height } + gapHero + extra + airTop
-        val cardBase = heroH + (if (hasLine) gapLine + extra + lineP.sumOf { it.height } else 0) + curveGap + extra + curveH + padBottom
-        // review 1610 (Glass): the air left under the card goes inside it, between the number zone and the curve. The card
-        // stays top-anchored (X3) and ends at the middle's foot (12 dp above the pill row, 16 above a row): never a void
-        // under it once the curve has its largest form
-        val inside = if (card != null) max(0, split.total - heroTop - cardBase) else 0
-        val cardH = cardBase + inside
-        val cardP = if (card != null) cardM.map { it.measure(Constraints.fixed(w, cardH)) } else emptyList()
+        val curveP = curveM.map { it.measure(Constraints.fixed(w, curveH.coerceAtLeast(0))) }
         return layout(w, split.total) {
-            cardP.forEach { it.place(0, heroTop) }
             var y = 0
             if (hasBanner) {
                 y += gapBanner
@@ -410,11 +408,124 @@ private class MiddlePolicy(
             heroP.forEach { it.place(0, y); y += it.height }
             if (hasLine) {
                 y += gapLine + extra
-                lineP.forEach { it.place(lineInset + (w - 2 * lineInset - it.width).coerceAtLeast(0) / 2, y); y += it.height }
+                lineP.forEach { it.place((w - it.width).coerceAtLeast(0) / 2, y); y += it.height }
             }
-            y += curveGap + extra + inside
-            // the rest of the air stays empty under the curve (not in Glass: inside its card, above): the gap to the touch group
-            curveP.forEach { it.place(plotStart, y) }
+            y += curveGap + extra
+            // the rest of the air stays empty under the curve: the gap to the touch group
+            curveP.forEach { it.place(0, y) }
+        }
+    }
+
+    /**
+     * Glass, two glasses (1 Dec 2026, [ReadGroup.Glasses]): G1 (the number, its words and the loop line) hugs its content,
+     * the fixed gap, G2 (the curve with its chrome and pads, or the summary glass) takes the rest of the middle and ends
+     * at its foot. The split is the shared one ([MiddleRules.split]) with G1 as the hero, the gap as the curve's gap and
+     * G2 (pads and chrome included) as the curve; what it leaves beyond the comfort size goes as [GlassRules] says.
+     */
+    private fun MeasureScope.measureGlasses(g: ReadGroup.Glasses, measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult {
+        val (g1M, g2M, bannerM, sceneM, heroM) = measurables
+        val lineM = measurables[5]
+        val curveM = measurables[6]
+        val w = constraints.maxWidth
+        val loose = Constraints(maxWidth = w)
+        val gapBanner = if (hasBanner) 8.dp.roundToPx() else 0
+        val gapHero = if (hasBanner) 4.dp.roundToPx() else 12.dp.roundToPx()
+        val gap = (if (hasBanner) g.gapBanner else g.gap).roundToPx()
+        val lineInset = GlassCard.LINE_INSET.roundToPx()
+        val plotStart = g.insetStart.roundToPx()
+        val plotW = (w - plotStart - g.insetEnd.roundToPx()).coerceAtLeast(0)
+        val padTop = g.padTop.roundToPx()
+        val pads = padTop + g.padBottom.roundToPx()
+        val summaryPad = g.summaryPad.roundToPx()
+        // G2 at the full curve's smallest form, at the comfort size and at the slot's largest value area (pads included)
+        val fullBox = CurveMetrics.fullMinPx(this, curveFrame)
+        val comfortBox = CurveMetrics.box(this, curveFrame, g.valueComfort).roundToPx()
+        val maxBox = max(comfortBox, CurveMetrics.box(this, curveFrame, curveFrame.valueMax).roundToPx())
+        val summaryGlass = summaryHeight + 2 * summaryPad
+
+        val sceneP = sceneM.map { it.measure(loose) }
+        // the loop line inside G1, 16 dp from its sides, 14 dp (at least 8) above G1's bottom
+        val lineP = lineM.map { it.measure(Constraints(maxWidth = (w - 2 * lineInset).coerceAtLeast(0))) }
+        val lineH = lineP.sumOf { it.height }
+        val heroNat = heroM.sumOf { it.maxIntrinsicHeight(w) }
+        val bannerNat = bannerM.sumOf { it.maxIntrinsicHeight(w) }
+        val bannerMin = bannerM.sumOf { it.minIntrinsicHeight(w) }
+        val heroMin = heroM.sumOf { it.minIntrinsicHeight(w) }
+        val base = gapBanner + gapHero + sceneP.sumOf { it.height } + lineH
+        val linePadFull = if (hasLine) GlassCard.LINE_BOTTOM.roundToPx() else 0
+        val linePad = if (hasLine && base + linePadFull + bannerMin + heroMin + gap + summaryGlass > viewport) GlassCard.LINE_BOTTOM_MIN.roundToPx() else linePadFull
+        val fixed = base + linePad
+        // the gaps that share what is left beside the summary glass: above G1, after the banner, between the glasses
+        val gaps = 2 + (if (hasBanner) 1 else 0)
+        val split = MiddleRules.split(
+            viewport = viewport,
+            fixed = fixed,
+            bannerMin = bannerMin,
+            bannerNat = bannerNat,
+            heroMin = heroMin,
+            heroNat = heroNat,
+            curveGap = gap,
+            curveFull = fullBox + pads,
+            summaryH = summaryGlass,
+            gaps = gaps,
+            curveMax = comfortBox + pads,
+            airAbove = 0f
+        )
+        val bannerShort = if (hasBanner && heroYields) max(0, bannerNat - split.banner) else 0
+        // G1 grows first once G2 has its comfort size; decided before the hero is measured (it is measured once)
+        val splitAir = if (split.summary) 0 else split.airTop + split.airBelow
+        val grow = GlassRules.grow(splitAir, g.growMax.roundToPx(), hasBanner)
+        val heroP = heroM.map {
+            it.measure(
+                if (grow > 0) Constraints(minWidth = w, maxWidth = w, minHeight = split.hero + grow, maxHeight = split.hero + grow)
+                else Constraints(minWidth = w, maxWidth = w, maxHeight = (split.hero - bannerShort).coerceAtLeast(0))
+            )
+        }
+        val heroH = heroP.sumOf { it.height }
+        val unused = split.hero + grow - heroH
+        val freedAll = if (unused >= 1.dp.roundToPx()) unused else 0
+        val summaryTaken = if (split.summary && split.curve == 0 && freedAll >= summaryGlass) summaryGlass else 0
+        val freed = freedAll - summaryTaken
+        val bannerRoom = split.banner + if (hasBanner) min(freed, max(0, bannerNat - split.banner)) else 0
+        val bannerP = bannerM.map { it.measure(Constraints(maxWidth = w, maxHeight = bannerRoom)) }
+        val bannerGrew = (bannerP.sumOf { it.height } - split.banner).coerceIn(0, freed)
+        val rest = max(0, freed - bannerGrew)
+        // Build 1608: a summary glass with room for the full curve's smallest form becomes the plot again
+        val summaryRoom = split.curve + summaryTaken
+        val gapsExtra = if (split.summary) split.extraGap * gaps else 0
+        val fullAgain = split.summary && summaryRoom + rest + gapsExtra >= fullBox + pads
+        val summary = split.summary && !fullAgain
+        // G2 and the air above G1 together; under a banner no air above G1. Beside a summary glass the room the split
+        // shares over the gaps stays in G2 (it ends at the middle's foot; never air between the banner and G1, W6)
+        val room = when {
+            !split.summary -> split.curve + rest + splitAir - grow
+            fullAgain      -> summaryRoom + rest + gapsExtra
+            else           -> summaryRoom
+        }
+        val r = if (summary) GlassRoom(airTop = 0, glass = summaryRoom, box = (summaryRoom - 2 * summaryPad).coerceAtLeast(0), inside = 0)
+        else GlassRules.room(room, pads, comfortBox, maxBox, if (hasBanner) 0 else g.airMax.roundToPx())
+        val curveP = curveM.map { it.measure(Constraints.fixed(plotW, if (r.glass > 0) r.box else 0)) }
+        val bannerH = bannerP.sumOf { it.height }
+        val g1Top = gapBanner + bannerH + sceneP.sumOf { it.height } + gapHero + r.airTop
+        val g1H = heroH + (if (hasLine) lineH + linePad else 0)
+        val g2Top = g1Top + g1H + gap
+        // G2 always ends at the middle's foot (what rounding or a summary glass leaves goes inside it)
+        val g2H = if (r.glass > 0) max(r.glass, split.total - g2Top) else 0
+        val inG2 = g2H - r.glass
+        val g1P = g1M.map { it.measure(Constraints.fixed(w, g1H)) }
+        val g2P = g2M.map { it.measure(Constraints.fixed(w, g2H)) }
+        return layout(w, split.total) {
+            // the glasses first: drawn under what they hold
+            g1P.forEach { it.place(0, g1Top) }
+            g2P.forEach { it.place(0, g2Top) }
+            var y = gapBanner
+            bannerP.forEach { it.place(0, y); y += it.height }
+            sceneP.forEach { it.place(0, y); y += it.height }
+            y = g1Top
+            heroP.forEach { it.place(0, y); y += it.height }
+            if (hasLine) lineP.forEach { it.place(lineInset + (w - 2 * lineInset - it.width).coerceAtLeast(0) / 2, y); y += it.height }
+            // the plot inside G2: what is left beyond the cap sits above it, inside G2; the summary line centred in its glass
+            curveP.forEach { it.place(plotStart, g2Top + (if (summary) summaryPad + inG2 / 2 else padTop + r.inside + inG2)) }
         }
     }
 }

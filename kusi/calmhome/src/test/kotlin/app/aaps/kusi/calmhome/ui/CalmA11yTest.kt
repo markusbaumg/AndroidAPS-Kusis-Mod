@@ -12,6 +12,8 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -155,6 +157,22 @@ class CalmA11yTest {
         val plot = compose.onNodeWithTag(CurveTags.PLOT).fetchSemanticsNode()
         assertThat(plot.config[SemanticsActions.OnClick].label).isEqualTo("show 3, 12 or 24 hours")
         compose.onNodeWithContentDescription("More: loop and pump, actions, devices, last 24 hours").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Glass - the curve glass keeps the cycle action, the range chip and the hour labels are not nodes`() {
+        show("01_in_range", device = HeroDevice.B_CARD)
+        compose.onNodeWithContentDescription("Glucose, last 3 hours", substring = true).assertIsDisplayed()
+        val plot = compose.onNodeWithTag(CurveTags.PLOT).fetchSemanticsNode()
+        assertThat(plot.config[SemanticsActions.OnClick].label).isEqualTo("show 3, 12 or 24 hours")
+        // the chip is on the screen but cleared from semantics, as TalkBack sees the tree (settled: hidden, no text, no
+        // child); the hour labels are drawn
+        val chip = compose.onNodeWithTag(CurveTags.RANGE_CHIP).fetchSemanticsNode()
+        assertThat(chip.config.getOrNull(SemanticsProperties.ContentDescription)).isNull()
+        assertThat(chip.config.getOrNull(SemanticsProperties.Text)).isNull()
+        assertThat(chip.config.contains(SemanticsProperties.HideFromAccessibility)).isTrue()
+        assertThat(chip.children).isEmpty()
+        compose.onAllNodesWithText("3 h").assertCountEquals(0)
     }
 
     @Test

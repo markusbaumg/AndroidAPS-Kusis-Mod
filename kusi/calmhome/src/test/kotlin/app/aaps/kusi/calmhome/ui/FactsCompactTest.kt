@@ -490,11 +490,11 @@ class FactsCompactTest {
                     return@forEach
                 }
                 val d = Density(compose.density.density, font)
-                val value = dp(plot.size.height.toFloat()) - CurveMetrics.plotChrome(d).value
+                val value = dp(plot.size.height.toFloat()) - CurveMetrics.plotChrome(d, CalmStyles.of(design).curve).value
                 val cap = CalmStyles.of(design).curve.valueMax.value
                 val band = middle.bottom() - plot.bottom()
-                val glassPad = if (design == HeroDevice.B_CARD) GlassCard.CARD_PAD_BOTTOM.value else 0f
-                // review 1610: Glass's card takes what is left beyond the cap inside it, so no band under it even at the cap
+                val glassPad = if (design == HeroDevice.B_CARD) GlassCard.CURVE_PAD_BOTTOM.value else 0f
+                // two glasses: G2 takes what is left beyond the cap inside it, so no band under it even at the cap
                 val capped = value >= cap - 1f && design != HeroDevice.B_CARD
                 if (band - glassPad > CalmFit.MAX_EMPTY_BAND.value + 0.5f && !capped) bad += "$where: a band of $band dp under a curve of $value dp (cap $cap)"
                 println("FactsCompact band $where: curve value area $value dp (cap $cap), band $band dp, hero ${node(CalmTags.HERO)?.let { dp(it.size.height.toFloat()) }} dp")

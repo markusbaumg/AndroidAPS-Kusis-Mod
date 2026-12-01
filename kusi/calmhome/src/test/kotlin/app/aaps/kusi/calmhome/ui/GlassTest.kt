@@ -11,14 +11,17 @@ import app.aaps.kusi.calmhome.model.Hero
 import app.aaps.kusi.calmhome.model.HeroKind
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import org.junit.jupiter.api.Test
 import java.util.Locale
 
 /**
- * B "Glass" (DISTINCT SPEC §6): the number zone's forms (never colour alone, §7), the read card that stays in every state
- * (Glass stays itself), the card's top anchor, the frost (the card, the tiles, the more solid capsule, the chips), the
- * aurora (always, dimmed at night, never a state hue), the status row's contrast over the aurora (spec check 2), and on
- * every ship fixture: a lit number is always the calm zone, the alarm shapes always show.
+ * B "Glass" (DISTINCT SPEC §6; two glasses, 1 Dec 2026): the glucose glass's forms (never colour alone, §7), the two
+ * glasses that stay in every state (Glass stays itself), their geometry and the room order ([GlassRules]), the frost (the
+ * glasses, the tiles, the more solid capsule, the chips), the words' contrast over the aurora's brightest pixel, the
+ * bloom inside G1, the aurora (always, dimmed at night, never a state hue), the status row's contrast over the aurora
+ * (spec check 2), and on every ship fixture: a lit number is always the calm form, the alarm shapes always show.
  */
 class GlassTest {
 
@@ -63,21 +66,113 @@ class GlassTest {
     }
 
     @Test
-    fun `the read card - number, loop line and curve in one card, top-anchored, the plot inside it`() {
+    fun `two glasses - gutter to gutter, radius 24, 12 dp apart (8 under a banner), the plot inside G2`() {
         val g = CalmStyles.GLASS.readGroup
-        assertThat(g).isInstanceOf(ReadGroup.Card::class.java)
-        g as ReadGroup.Card
-        // X3: at most 24 dp above the card, the rest of the air under it
-        assertThat(CardRules.airTop(air = 400, max = 24, share = g.airShare)).isEqualTo(24)
-        assertThat(CardRules.airTop(air = 40, max = 24, share = g.airShare)).isEqualTo(12)
-        assertThat(CardRules.airTop(air = 0, max = 24, share = g.airShare)).isEqualTo(0)
-        // the plot sits inside the card's frost; the curve slot says so
+        assertThat(g).isInstanceOf(ReadGroup.Glasses::class.java)
+        g as ReadGroup.Glasses
+        assertThat(GlassCard.RADIUS.value).isEqualTo(24f)
+        assertThat(g.gap.value).isEqualTo(12f)
+        assertThat(g.gapBanner.value).isEqualTo(8f)
+        assertThat(g.airMax.value).isEqualTo(12f)
+        assertThat(g.growMax.value).isEqualTo(32f)
+        assertThat(g.valueComfort.value).isEqualTo(260f)
+        assertThat(CalmStyles.GLASS.curve.valueMax.value).isEqualTo(330f)
+        // the plot inside G2: 16 / 8 dp from its sides; with the plot's own 8 dp right inset the band ends 16 dp from G2's
+        // right edge, as it starts 16 dp from its left
+        assertThat(g.insetStart.value).isEqualTo(16f)
+        assertThat(g.insetEnd.value + CurveMetrics.RIGHT_INSET.value).isEqualTo(g.insetStart.value)
+        assertThat(g.padTop.value).isEqualTo(12f)
+        assertThat(g.padBottom.value).isEqualTo(10f)
+        assertThat(g.summaryPad.value).isEqualTo(10f)
         assertThat(CalmStyles.GLASS.curve.inset).isEqualTo(CurveInset.CARD)
-        assertThat(g.insetStart.value).isAtLeast(12f)
-        assertThat(g.padBottom.value).isAtLeast(8f)
-        assertThat(GlassCard.RADIUS.value).isEqualTo(28f)
-        // the zone: 26 / 14 dp around the number, 16 / 8 compact
-        assertThat(GlassCard.ZONE_TOP.value).isGreaterThan(GlassCard.ZONE_TOP_COMPACT.value)
+        assertThat(CalmStyles.GLASS.curve.scale).isEqualTo(CurveScale.CHIP_HOURS)
+        // G1's pads: 20 / 18 calm, 14 / 12 compact, 18 / 16 alarm; the words 8 dp under the number; with the loop line 8
+        assertThat(GlassZonePads.of(alarm = false, compact = false)).isEqualTo(GlassZonePads(20.dp, 18.dp, 8.dp, 6.dp, 18.dp))
+        assertThat(GlassZonePads.of(alarm = false, compact = true)).isEqualTo(GlassZonePads(14.dp, 12.dp, 6.dp, 4.dp, 18.dp))
+        assertThat(GlassZonePads.of(alarm = true, compact = true)).isEqualTo(GlassZonePads(18.dp, 16.dp, 8.dp, 8.dp, 18.dp))
+        assertThat(GlassZonePads.of(alarm = false, compact = false, line = true).bottom.value).isEqualTo(8f)
+        assertThat(GlassCard.WORDS_GAP.value).isEqualTo(8f)
+        // the heights: 20 + 72 + 8 + 18 (the words at font 1,0) + 18 = 136 dp; compact without words 14 + 56 + 12 = 82
+        assertThat(GlassCard.ZONE_TOP.value + 72f + GlassCard.WORDS_GAP.value + 18f + GlassCard.ZONE_BOTTOM.value).isEqualTo(136f)
+        assertThat(GlassCard.ZONE_TOP_COMPACT.value + 56f + GlassCard.ZONE_BOTTOM_COMPACT.value).isEqualTo(82f)
+    }
+
+    @Test
+    fun `G2's chrome - 66 dp at font 1,0 and about 73 at 1,3, the full minimum 154 and about 161 dp`() {
+        val g = CalmStyles.GLASS.readGroup as ReadGroup.Glasses
+        val frame = CalmStyles.GLASS.curve
+        // font 1,0: 4 + 2 + 16 (lane) + 4 + 18 (scale row) + 12 + 10; at 1,3 the lane and the row follow the caption's
+        // line (Android's non-linear font scale: 14 sp at 1,3 is 18,8 dp, so 73,6 rather than the linear 72,4)
+        listOf(1f, 1.3f).forEach { font ->
+            val d = Density(1f, font)
+            val line = with(d) { CalmType.CAPTION_LINE.toDp().value }
+            val chrome = 4f + 2f + maxOf(16f, line) + 4f + (line + 4f) + 12f + 10f
+            if (font == 1f) assertThat(chrome).isWithin(0.05f).of(66f)
+            else assertThat(chrome).isIn(com.google.common.collect.Range.closed(72.3f, 73.7f))
+            val all = CurveMetrics.plotChrome(d, frame).value + g.padTop.value + g.padBottom.value
+            assertWithMessage("font $font").that(all).isWithin(0.05f).of(chrome)
+            assertWithMessage("font $font").that(CurveMetrics.box(d, frame, CurveMetrics.VALUE_MIN).value + g.padTop.value + g.padBottom.value).isWithin(0.05f).of(chrome + 88f)
+        }
+        // the scale row: 18 dp at 1,0; Family, Halo and Orbit have none (their chrome as before)
+        assertThat(CurveMetrics.scaleRow(Density(1f, 1f)).value).isWithin(0.01f).of(18f)
+        listOf(CalmStyles.FAMILY, CalmStyles.HALO, CalmStyles.ORBIT).forEach { st ->
+            assertThat(st.curve.scale).isEqualTo(CurveScale.NONE)
+            assertThat(CurveMetrics.plotChrome(Density(2.8125f, 1f), st.curve)).isEqualTo(CurveMetrics.plotChrome(Density(2.8125f, 1f)))
+            assertThat(CurveMetrics.fullMinPx(Density(2.8125f, 1.3f), st.curve)).isEqualTo(CurveMetrics.fullMinPx(Density(2.8125f, 1.3f), st.curve.valueMin))
+        }
+    }
+
+    @Test
+    fun `the room order - G1 grows 32 dp, then 12 dp of air above it, then the value area to 330, the rest inside G2`() {
+        // px = dp here; G2's pads 22, the chrome 44 at font 1,0 (66 with the pads): the comfort box 304, the cap 374
+        val pads = 22
+        val comfortBox = 260 + 44
+        val maxBox = 330 + 44
+        // below the comfort size: G2 takes it all, nothing above G1
+        assertThat(GlassRules.room(300, pads, comfortBox, maxBox, airMax = 12)).isEqualTo(GlassRoom(airTop = 0, glass = 300, box = 278, inside = 0))
+        // the S24 (spec §2): 53 dp beyond the comfort G2, G1 took 32 of it; 21 left: 12 above G1, 9 to the value area (269)
+        assertThat(GlassRules.grow(53, 32, banner = false)).isEqualTo(32)
+        assertThat(GlassRules.room(326 + 21, pads, comfortBox, maxBox, airMax = 12)).isEqualTo(GlassRoom(airTop = 12, glass = 335, box = 269 + 44, inside = 0))
+        // a tall screen: the value area to 330, the rest inside G2 above the plot (never a void under it)
+        assertThat(GlassRules.room(326 + 12 + 70 + 40, pads, comfortBox, maxBox, airMax = 12)).isEqualTo(GlassRoom(airTop = 12, glass = 326 + 70 + 40, box = maxBox, inside = 40))
+        // under a banner: G1 does not grow, no air above it
+        assertThat(GlassRules.grow(53, 32, banner = true)).isEqualTo(0)
+        assertThat(GlassRules.room(400, pads, comfortBox, maxBox, airMax = 0).airTop).isEqualTo(0)
+        assertThat(GlassRules.grow(20, 32, banner = false)).isEqualTo(20)
+    }
+
+    @Test
+    fun `the bloom stays inside G1 - 240 x 112 dp on the digits, 14 percent by day, never a cut edge at G1's top`() {
+        assertThat(GlassCard.BLOOM_W.value).isEqualTo(240f)
+        assertThat(GlassCard.BLOOM_H.value).isEqualTo(112f)
+        assertThat(GlassCard.bloomAlpha(CalmPalette.Dark)).isEqualTo(0.14f)
+        assertThat(GlassCard.bloomAlpha(CalmPalette.Night)).isEqualTo(0.06f)
+        assertThat(GlassCard.bloomAlpha(CalmPalette.Light)).isEqualTo(0.08f)
+        // the digits' centre 20 + 36 dp under G1's top: the ellipse's top edge (ry 56) is G1's top, its bottom inside G1
+        val centre = GlassCard.ZONE_TOP.value + 72f / 2f
+        assertThat(centre - GlassCard.BLOOM_H.value / 2f).isAtLeast(0f)
+        assertThat(centre + GlassCard.BLOOM_H.value / 2f).isAtMost(136f)
+        assertThat(GlassCard.BLOOM_W.value).isAtMost(344f)
+    }
+
+    @Test
+    fun `the scale row - full clock hours every 1, 3 and 6 h, a label left out near the chip, another label or now`() {
+        val zone = java.util.TimeZone.getTimeZone("Europe/Zurich")
+        val cal = java.util.Calendar.getInstance(zone).apply { clear(); set(2026, java.util.Calendar.DECEMBER, 1, 14, 32, 0) }
+        val now = cal.timeInMillis
+        val h = 3_600_000L
+        val ticks3 = hourTicks(now - 3 * h, now + 5 * 60_000L, app.aaps.kusi.calmhome.model.CurveRange.H3, zone)
+        assertThat(ticks3.map { java.util.Calendar.getInstance(zone).apply { timeInMillis = it }.get(java.util.Calendar.HOUR_OF_DAY) }).containsExactly(12, 13, 14).inOrder()
+        val ticks12 = hourTicks(now - 12 * h, now, app.aaps.kusi.calmhome.model.CurveRange.H12, zone)
+        assertThat(ticks12.map { java.util.Calendar.getInstance(zone).apply { timeInMillis = it }.get(java.util.Calendar.HOUR_OF_DAY) }).containsExactly(3, 6, 9, 12).inOrder()
+        val ticks24 = hourTicks(now - 24 * h, now, app.aaps.kusi.calmhome.model.CurveRange.H24, zone)
+        assertThat(ticks24.map { java.util.Calendar.getInstance(zone).apply { timeInMillis = it }.get(java.util.Calendar.HOUR_OF_DAY) }).containsExactly(18, 0, 6, 12).inOrder()
+        // the drop rule: 8 px from the chip and from the last label kept, 16 px from now, inside the row
+        val keep = keepLabels(
+            listOf(30f to 60f, 50f to 80f, 100f to 130f, 140f to 170f, 280f to 310f, 300f to 330f),
+            chipRight = 36f, nowX = 180f, width = 320f, clear = 8f, nowClear = 16f
+        )
+        assertThat(keep).containsExactly(false, true, true, false, true, false).inOrder()
     }
 
     @Test
@@ -90,7 +185,67 @@ class GlassTest {
     }
 
     @Test
-    fun `the frost - the card full, the chips at 60 percent, the capsule more solid, night halved, light white`() {
+    fun `the glasses' frost - smoke 66 to 72, frost 6 to 2, edge 18, highlight 40, sheen 3 percent, night and light`() {
+        val day = Frost.pane(CalmPalette.Dark)
+        assertThat(day.smokeTop).isEqualTo(Color(36, 42, 60).copy(alpha = 0.66f))
+        assertThat(day.smokeBottom).isEqualTo(Color(16, 19, 30).copy(alpha = 0.72f))
+        assertThat(day.frostTop).isEqualTo(Color.White.copy(alpha = 0.06f))
+        assertThat(day.frostBottom).isEqualTo(Color.White.copy(alpha = 0.02f))
+        assertThat(day.edge).isEqualTo(Color.White.copy(alpha = 0.18f))
+        assertThat(day.highlight).isEqualTo(Color.White.copy(alpha = 0.40f))
+        assertThat(day.sheen).isEqualTo(Color.White.copy(alpha = 0.03f))
+        val night = Frost.pane(CalmPalette.Night)
+        assertThat(night.smokeTop.alpha).isWithin(0.005f).of(0.33f)
+        assertThat(night.frostTop.alpha).isWithin(0.005f).of(0.03f)
+        assertThat(night.edge.alpha).isWithin(0.005f).of(0.12f)
+        assertThat(night.highlight.alpha).isWithin(0.005f).of(0.22f)
+        assertThat(night.sheen.alpha).isWithin(0.002f).of(0.015f)
+        val light = Frost.pane(CalmPalette.Light)
+        assertThat(light.smokeTop.alpha).isEqualTo(0f)
+        assertThat(light.frostTop).isEqualTo(Color.White.copy(alpha = 0.78f))
+        assertThat(light.edge.alpha).isWithin(0.005f).of(0.10f)
+        assertThat(light.highlight.alpha).isEqualTo(0f)
+        // the tiles keep their frost (Insulin and Target unchanged)
+        assertThat(Frost.of(CalmPalette.Dark, ControlRole.BUTTON)).isEqualTo(Frost.card(CalmPalette.Dark))
+        assertThat(Frost.card(CalmPalette.Dark)).isNotEqualTo(day)
+    }
+
+    /** The glass's colour at its top (the gradients' start) and [share] of the way down (smoke, then frost) over [under] */
+    private fun glassAt(f: Frost, under: Color, share: Float): Color {
+        fun mix(a: Color, b: Color) = Color(
+            a.red + (b.red - a.red) * share, a.green + (b.green - a.green) * share, a.blue + (b.blue - a.blue) * share, a.alpha + (b.alpha - a.alpha) * share
+        )
+        return over(mix(f.frostTop, f.frostBottom), over(mix(f.smokeTop, f.smokeBottom), under))
+    }
+
+    /** The brightest the aurora gets under G1: its teal at full strength over the field */
+    private fun brightest(c: CalmColors): Color = brightestUnderRow(c)
+
+    @Test
+    fun `the words keep their contrast over the aurora's brightest pixel - text2 4,5, the grey old digits 3, red on LOW`() {
+        listOf("dark" to CalmPalette.Dark, "night" to CalmPalette.Night, "light" to CalmPalette.Light).forEach { (name, c) ->
+            val sc = CalmStyles.GLASS.colorsFor(c)
+            val f = Frost.pane(c)
+            // G1's top (its brightest point, the sheen included) and the words' line, about 100 of its 136 dp down
+            val top = over(f.sheen, glassAt(f, brightest(c), 0f))
+            val words = glassAt(f, brightest(c), 100f / 136f)
+            assertWithMessage("$name text2 at G1's top").that(contrast(sc.text2, top)).isAtLeast(4.5)
+            assertWithMessage("$name text2 at the words").that(contrast(sc.text2, words)).isAtLeast(4.5)
+            assertWithMessage("$name red at the digits").that(contrast(sc.red, words)).isAtLeast(4.5)
+            // the grey old digits (56 dp, large text) on the old form (no sheen, no highlight): at least 3 : 1
+            val old = glassAt(f, brightest(c), 0f)
+            assertWithMessage("$name text3 digits").that(contrast(sc.text3, old)).isAtLeast(3.0)
+            // on LOW's darker glass: red and text2
+            val low = over(if (c.dark) Color.Black.copy(alpha = GlassCard.LOW_FILL_ALPHA) else c.text.copy(alpha = 0.04f), glassAt(f.copy(sheen = Color.Transparent), brightest(c), 0f))
+            assertWithMessage("$name red on LOW").that(contrast(sc.red, low)).isAtLeast(4.5)
+            assertWithMessage("$name text2 on LOW").that(contrast(sc.text2, low)).isAtLeast(4.5)
+            // URGENT LOW: white on the opaque fill
+            assertWithMessage("$name urgent ink").that(contrast(sc.urgentInk, sc.urgent)).isAtLeast(4.5)
+        }
+    }
+
+    @Test
+    fun `the frost - the tiles full, the chips at 60 percent, the capsule more solid, night halved, light white`() {
         val card = Frost.card(CalmPalette.Dark)
         val chip = Frost.of(CalmPalette.Dark, ControlRole.CHIP)
         val capsule = Frost.of(CalmPalette.Dark, ControlRole.CAPSULE)
@@ -164,7 +319,7 @@ class GlassTest {
     }
 
     @Test
-    fun `every ship fixture - a lit number is the calm zone, the alarm shapes always show`() {
+    fun `every ship fixture - a lit number is the calm form, the alarm shapes always show`() {
         listOf(Locale.ENGLISH, Locale.GERMAN).forEach { l ->
             ShipFixtures.screens(l).forEach { s ->
                 val state = CalmStateMapper.map(s.input)

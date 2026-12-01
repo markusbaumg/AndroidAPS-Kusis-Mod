@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
@@ -75,6 +76,14 @@ import app.aaps.kusi.calmhome.model.HeroKind
 import app.aaps.kusi.calmhome.model.LineBand
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import java.util.TimeZone
+import java.util.Calendar
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateFloatAsState
 
 object CurveTags {
 
@@ -83,11 +92,14 @@ object CurveTags {
     /** C11: the one-line summary that replaces the curve when even its smallest form does not fit */
     const val SUMMARY = "calm_curve_summary"
 
-    /** Redesign: the short label after a double tap ("12 h", 1,5 s in the plot's headroom) */
+    /** Redesign: the short label after a double tap ("12 h", 1,5 s in the plot's headroom); not in Glass */
     const val RANGE_LABEL = "calm_curve_range_label"
 
-    /** Redesign: the settled range under the plot at the left, where a time would sit, while the range is not 3 h */
+    /** Redesign: the settled range under the plot at the left, where a time would sit, while the range is not 3 h; not in Glass */
     const val RANGE_CAPTION = "calm_curve_range_caption"
+
+    /** Glass's two glasses: the range chip at the scale row's left ("3 h", "12 h", "24 h"; lit for a moment after a change) */
+    const val RANGE_CHIP = "calm_curve_range_chip"
 }
 
 /** Test hook: how often the plot layer was composed (design §10 step 5: the curve redraws only on new data) */
@@ -170,8 +182,11 @@ object CurveMetrics {
     const val LANE_ALPHA = 0.30f
     const val LANE_ALPHA_LIGHT = 0.55f
 
-    /** Glass's band: the tint (mint 8 % while lit, ink 4 % unlit), the dashed 10 edge 27 %, the solid 3,9 edge 45 % */
-    const val TINT_LIT = 0.08f
+    /**
+     * Glass's band: the tint (mint 6 % while lit, ink 4 % unlit; two glasses, 1 Dec 2026: 8 → 6 %, the number stays the
+     * hero), the dashed 10 edge 27 %, the solid 3,9 edge 45 %; fill and edges fade in over the first [LANE_FADE]
+     */
+    const val TINT_LIT = 0.06f
     const val TINT_UNLIT = 0.04f
     const val TINT_HIGH_EDGE = 0.27f
     const val TINT_LOW_EDGE = 0.45f
@@ -205,6 +220,30 @@ object CurveMetrics {
     /** The plot box's chrome under and over the value area */
     fun plotChrome(density: Density): Dp = PLOT_TOP + LANE_GAP + lane(density)
 
+    // ---- Glass's scale row ([CurveScale.CHIP_HOURS], two glasses, 1 Dec 2026): under the lane, [SCALE_GAP] below it
+
+    val SCALE_GAP: Dp = 4.dp
+
+    /** The range chip: the row's full height, radius half of it, 8 dp left and right of its text */
+    val CHIP_PAD_H: Dp = 8.dp
+
+    /** An hour label is left out when it comes within [LABEL_CLEAR] of the chip or another label, or [NOW_CLEAR] of now */
+    val LABEL_CLEAR: Dp = 8.dp
+    val NOW_CLEAR: Dp = 16.dp
+
+    /** The range chip lit after a change of the range: its fill × this, fading back over [CHIP_FADE_MS] */
+    const val CHIP_LIT_FILL = 2f
+    const val CHIP_FADE_MS = 300
+
+    /** The scale row's height: the caption line + 4 (18 dp at font 1,0, 22,2 at 1,3) */
+    fun scaleRow(density: Density): Dp = with(density) { CalmType.CAPTION_LINE.toDp() } + 4.dp
+
+    /** What [frame]'s scale row adds under the lane (0 without one) */
+    internal fun scale(density: Density, frame: CurveFrame): Dp = if (frame.scale == CurveScale.CHIP_HOURS) SCALE_GAP + scaleRow(density) else 0.dp
+
+    /** [frame]'s chrome: [plotChrome] and its scale row (Family, Halo, Orbit: [plotChrome] as it is) */
+    internal fun plotChrome(density: Density, frame: CurveFrame): Dp = if (frame.scale == CurveScale.NONE) plotChrome(density) else plotChrome(density) + scale(density, frame)
+
     /** The full curve's smallest height: value area and lane (C11) */
     fun fullMin(density: Density, valueMin: Dp = VALUE_MIN): Dp = valueMin + plotChrome(density)
 
@@ -218,6 +257,13 @@ object CurveMetrics {
 
     /** The full curve's largest height (redesign); [valueMax] = the design's curve slot ([CurveFrame.valueMax]) */
     fun fullMax(density: Density, valueMax: Dp = VALUE_MAX): Dp = valueMax + plotChrome(density)
+
+    /** [fullMinPx] for [frame]: its smallest value area and its chrome, the scale row included (as before without one) */
+    internal fun fullMinPx(density: Density, frame: CurveFrame): Int =
+        if (frame.scale == CurveScale.NONE) fullMinPx(density, frame.valueMin) else with(density) { (frame.valueMin + plotChrome(density, frame)).roundToPx() }
+
+    /** The box of [frame]'s curve at a value area of [value], its chrome included */
+    internal fun box(density: Density, frame: CurveFrame, value: Dp): Dp = value + plotChrome(density, frame)
 }
 
 /** The transient range label shows this long after a change of the range (then the settled caption) */
@@ -301,7 +347,9 @@ internal fun CalmCurve(
         }
     }
     val rangeText = stringResource(R.string.kusi_calm_curve_range_hours, range.hours)
-    val caption = rangeText.takeIf { range != CurveRange.H3 && !labelShown }
+    // Glass's scale row has the range chip in place of the label and the caption
+    val chipRow = frame.scale == CurveScale.CHIP_HOURS
+    val caption = rangeText.takeIf { range != CurveRange.H3 && !labelShown && !chipRow }
     val boluses = data.boluses.inWindow(from, anchor)
     // C17: while a manual bolus runs, its record (the newest drop of the last minutes with the planned amount) is hollow
     val running = if (data.bolusRunning) boluses
@@ -330,7 +378,7 @@ internal fun CalmCurve(
         // C11: too little height for the value area: one line in words instead, never a blank band. In whole px, the
         // middle's own measure (CurveMetrics.fullMinPx): a dp test would disagree with it by a rounding
         // Orbit's curve inside the ring has its own, smaller value area ([CurveFrame.valueMin]), so it stays a curve
-        if (constraints.maxHeight < CurveMetrics.fullMinPx(density, frame.valueMin)) {
+        if (constraints.maxHeight < CurveMetrics.fullMinPx(density, frame)) {
             if (maxHeight > 0.dp) Text(
                 shortSummary, color = c.text2, style = SUMMARY_STYLE, maxLines = 2,
                 modifier = Modifier.fillMaxWidth().testTag(CurveTags.SUMMARY).semantics { contentDescription = summary }
@@ -399,6 +447,14 @@ internal fun CalmCurve(
         ) {
             CurvePlot(plot, Modifier.fillMaxSize())
             CurveOverlay(plot, now = data.now, old = old, heldX = heldX, modifier = Modifier.fillMaxSize())
+            // Glass: the scale row under the lane, the range chip and the full clock hours (no label, no caption)
+            if (chipRow) CurveScaleRow(
+                plot, now = data.now, rangeText = rangeText, lit = labelShown,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .height(CurveMetrics.scaleRow(density))
+            )
             // the settled caption under the floor at the left, where a time would sit (never on the 10 line)
             if (caption != null) Text(
                 caption, style = CalmType.caption, color = c.text3, maxLines = 1, softWrap = false,
@@ -408,7 +464,7 @@ internal fun CalmCurve(
                     .wrapContentHeight(Alignment.CenterVertically)
                     .testTag(CurveTags.RANGE_CAPTION)
             )
-            AnimatedVisibility(
+            if (!chipRow) AnimatedVisibility(
                 visible = labelShown,
                 enter = fadeIn(tween(120)),
                 exit = fadeOut(tween(300)),
@@ -434,6 +490,116 @@ internal fun CalmCurve(
                 )
             }
         }
+    }
+}
+
+/**
+ * Glass's scale row (two glasses, 1 Dec 2026, [CurveScale.CHIP_HOURS]): the range chip at the left ("3 h", "12 h",
+ * "24 h", at 3 h too), lit for [RANGE_LABEL_MS] after a change of the range ([lit]: its fill × [CurveMetrics.CHIP_LIT_FILL],
+ * its text `text`), then fading back over [CurveMetrics.CHIP_FADE_MS] (at once under reduced motion); right of it the
+ * full clock hours ([hourTicks], into the forecast window), each left out where it comes within
+ * [CurveMetrics.LABEL_CLEAR] of the chip or another label or within [CurveMetrics.NOW_CLEAR] of now ([keepLabels]).
+ * TalkBack: the labels are drawn (no nodes); the chip is hidden, but says its new range politely while lit (the curve's
+ * own node keeps the summary and the cycle action).
+ */
+@Composable
+private fun CurveScaleRow(plot: Plot, now: Long, rangeText: String, lit: Boolean, modifier: Modifier) {
+    val c = LocalCalmColors.current
+    val f = LocalCalmFormat.current
+    val reduced = LocalCalmMotion.current?.reduced == true
+    val tm = rememberTextMeasurer()
+    val t by animateFloatAsState(
+        if (lit) 1f else 0f, animationSpec = if (lit || reduced) snap() else tween(CurveMetrics.CHIP_FADE_MS), label = "range chip"
+    )
+    val chipStyle = TextStyle(fontSize = CalmType.CAPTION, lineHeight = CalmType.CAPTION_LINE, fontWeight = FontWeight.SemiBold)
+    val labelStyle = TextStyle(color = c.text2, fontSize = CalmType.CAPTION, lineHeight = CalmType.CAPTION_LINE, fontWeight = FontWeight.Medium)
+    val ticks = remember(plot.from, plot.to, plot.range) { hourTicks(plot.from, plot.to, plot.range) }
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize()) {
+            if (size.width < MIN_PLOT_WIDTH.toPx() || plot.to <= plot.from) return@Canvas
+            val chipRight = tm.measure(rangeText, chipStyle).size.width + 2 * CurveMetrics.CHIP_PAD_H.toPx()
+            val right = size.width - CurveMetrics.RIGHT_INSET.toPx()
+            fun x(at: Long): Float = right * ((at - plot.from).toFloat() / (plot.to - plot.from).toFloat())
+            val labels = ticks.map { at -> tm.measure(f.time(at), labelStyle) to x(at) }
+            val keep = keepLabels(
+                labels.map { (l, cx) -> cx - l.size.width / 2f to cx + l.size.width / 2f },
+                chipRight = chipRight, nowX = x(now).coerceAtMost(right), width = size.width,
+                clear = CurveMetrics.LABEL_CLEAR.toPx(), nowClear = CurveMetrics.NOW_CLEAR.toPx()
+            )
+            labels.forEachIndexed { k, (l, cx) ->
+                if (keep[k]) drawText(l, topLeft = Offset(cx - l.size.width / 2f, (size.height - l.size.height) / 2f))
+            }
+        }
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .drawBehind { drawRangeChip(c, t) }
+                .padding(horizontal = CurveMetrics.CHIP_PAD_H)
+                .testTag(CurveTags.RANGE_CHIP)
+                // cleared from semantics (the curve's own node says the range); after a change it announces its text politely
+                .clearAndSetSemantics {
+                    if (lit) {
+                        contentDescription = rangeText
+                        liveRegion = LiveRegionMode.Polite
+                    } else hideFromAccessibility()
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(rangeText, color = lerp(c.text2, c.text, t), style = chipStyle, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** The range chip's pill: Glass's quieter glass ([CalmColors.glass]), its fill × up to 2 while lit; light: the surface at 92 % */
+private fun DrawScope.drawRangeChip(c: CalmColors, t: Float) {
+    val radius = (size.height / 2f).toDp()
+    val g = c.glass
+    if (g == null) {
+        drawCalmGlass(c, radius, fill = true, insetV = 0.dp, fallbackFill = c.surface2.copy(alpha = CurveMetrics.RANGE_LABEL_BG_ALPHA), fallbackEdge = c.hair2)
+        return
+    }
+    val k = 1f + (CurveMetrics.CHIP_LIT_FILL - 1f) * t
+    val glass = g.copy(top = g.top.copy(alpha = (g.top.alpha * k).coerceAtMost(1f)), bottom = g.bottom.copy(alpha = (g.bottom.alpha * k).coerceAtMost(1f)))
+    drawCalmGlass(c.copy(glass = glass), radius, fill = true, insetV = 0.dp, fallbackFill = null, fallbackEdge = null)
+}
+
+/**
+ * The full clock hours in [from]..[to] for Glass's scale row, in [zone] (the phone's): every hour at 3 h, every 3 h at
+ * 12 h, every 6 h at 24 h (hours of the day divisible by the step)
+ */
+internal fun hourTicks(from: Long, to: Long, range: CurveRange, zone: TimeZone = TimeZone.getDefault()): List<Long> {
+    val step = when (range) {
+        CurveRange.H3  -> 1
+        CurveRange.H12 -> 3
+        CurveRange.H24 -> 6
+    }
+    val cal = Calendar.getInstance(zone).apply {
+        timeInMillis = from
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+        if (timeInMillis < from) add(Calendar.HOUR_OF_DAY, 1)
+    }
+    val out = mutableListOf<Long>()
+    while (cal.timeInMillis <= to) {
+        if (cal.get(Calendar.HOUR_OF_DAY) % step == 0) out += cal.timeInMillis
+        cal.add(Calendar.HOUR_OF_DAY, 1)
+    }
+    return out
+}
+
+/**
+ * Which hour labels stay, left to right ([boxes]: each label's left and right, px): inside the row ([width]), at least
+ * [clear] right of the chip ([chipRight]) and of the last label kept, and never within [nowClear] of [nowX]
+ */
+internal fun keepLabels(boxes: List<Pair<Float, Float>>, chipRight: Float, nowX: Float?, width: Float, clear: Float, nowClear: Float): List<Boolean> {
+    var lastRight = chipRight
+    return boxes.map { (l, r) ->
+        val nearNow = nowX != null && nowX >= l - nowClear && nowX <= r + nowClear
+        val ok = l >= lastRight + clear && l >= 0f && r <= width && !nearNow
+        if (ok) lastRight = r
+        ok
     }
 }
 
@@ -555,7 +721,9 @@ private class Geo(width: Float, height: Float, density: Density, private val p: 
     val lineLeft = left
     val lineRight = right
     val top = with(density) { CurveMetrics.PLOT_TOP.toPx() }
-    val bottom = (height - with(density) { (CurveMetrics.LANE_GAP + CurveMetrics.lane(density)).toPx() }).coerceAtLeast(top + 1f)
+    /** Glass: the scale row under the lane ([CurveMetrics.scale]; 0 in the other frames) */
+    private val scale = if (p.frame.scale == CurveScale.NONE) 0f else with(density) { CurveMetrics.scale(density, p.frame).toPx() }
+    val bottom = (height - with(density) { (CurveMetrics.LANE_GAP + CurveMetrics.lane(density)).toPx() } - scale).coerceAtLeast(top + 1f)
     val laneTop = bottom + with(density) { CurveMetrics.LANE_GAP.toPx() }
     val laneBottom = laneTop + with(density) { CurveMetrics.lane(density).toPx() }
     fun x(t: Long): Float = left + (right - left) * ((t - p.from).toFloat() / (p.to - p.from).toFloat())
@@ -819,15 +987,17 @@ private fun DrawScope.drawBand(p: Plot, g: Geo, yHigh: Float, yLow: Float, faded
         }
 
         // Glass: the watch's sparkline band: a tint (mint while lit), a dashed 10 edge, a solid 3,9 edge
+        // two glasses (1 Dec 2026): fill and edges fade in over the first 12 % (no hard wall at the left, the right end crisp)
         CurveBand.TINT        -> {
             val ink = if (c.dark) Color.White else c.text
             val fill = if (p.lit && !p.low) c.mint.copy(alpha = CurveMetrics.TINT_LIT) else ink.copy(alpha = CurveMetrics.TINT_UNLIT)
-            if (yLow > yHigh) drawRect(fill, Offset(g.left, yHigh), Size(g.right - g.left, yLow - yHigh))
+            fun fadeIn(col: Color) = Brush.horizontalGradient(0f to col.copy(alpha = 0f), CurveMetrics.LANE_FADE to col, 1f to col, startX = g.left, endX = g.right)
+            if (yLow > yHigh && g.right > g.left) drawRect(fadeIn(fill), Offset(g.left, yHigh), Size(g.right - g.left, yLow - yHigh))
             drawLine(
-                ink.copy(alpha = CurveMetrics.TINT_HIGH_EDGE), Offset(g.left, yHigh), Offset(g.right, yHigh), hair,
+                fadeIn(ink.copy(alpha = CurveMetrics.TINT_HIGH_EDGE)), Offset(g.left, yHigh), Offset(g.right, yHigh), hair,
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
             )
-            if (!p.low) drawLine(ink.copy(alpha = CurveMetrics.TINT_LOW_EDGE), Offset(g.left, yLow), Offset(g.right, yLow), hair)
+            if (!p.low) drawLine(fadeIn(ink.copy(alpha = CurveMetrics.TINT_LOW_EDGE)), Offset(g.left, yLow), Offset(g.right, yLow), hair)
         }
 
         // Orbit: the 10 and 3,9 lines edge to edge, fading at the screen's edges

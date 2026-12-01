@@ -70,7 +70,7 @@ class CalmStyleTest {
         assertThat(all.dropLast(1).map { it.curve.valueMin }.toSet()).containsExactly(CurveMetrics.VALUE_MIN)
         assertThat(all.map { it.hero.size.value }).containsExactly(64f, 76f, 72f, 100f).inOrder()
         assertThat(all.map { it.background.field }).containsNoDuplicates()
-        assertThat(CalmStyles.GLASS.readGroup).isInstanceOf(ReadGroup.Card::class.java)
+        assertThat(CalmStyles.GLASS.readGroup).isInstanceOf(ReadGroup.Glasses::class.java)
         assertThat(CalmStyles.ORBIT.control.iconWell).isEqualTo(IconWell.SPHERE)
         assertThat(CalmStyles.ORBIT.curve.area).isTrue()
         // the fields: Halo pure black, Glass the aurora's ink, Orbit deep space (black at night), each its own paper by day

@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -342,6 +343,37 @@ fun MetaLine(meta: Meta, modifier: Modifier = Modifier, hero: Hero? = null) {
                 part()
             }
         }
+    }
+}
+
+/**
+ * The row under the number in Orbit and in Glass's glucose glass (Orbit SPEC §4, moved here from OrbitRing for Glass's
+ * two glasses, 1 Dec 2026): the state word or pill first (LOW, HIGH, NO DATA, FROZEN), then the delta and the age
+ * ("+0,0 · 1 min"); for old or missing glucose "last reading 14:12" in place of the delta and the age (one age only,
+ * §9.1). 13 sp, 500, text2. [unit]: the delta with its short unit ("+0,1 mmol/L · 1 min", Glass); Orbit draws it
+ * without (false, unchanged).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DeltaAgeWords(meta: Meta, hero: Hero, unit: Boolean = false) {
+    val c = LocalCalmColors.current
+    val f = LocalCalmFormat.current
+    val word = CalmQuiet.word(meta, hero)
+    val stale = metaIsStale(meta)
+    val unitText = if (unit) stringResource(if (hero.mmol) R.string.kusi_calm_unit_mmol_short else R.string.kusi_calm_unit_mgdl_short) else null
+    val delta = meta.deltaMgdl?.takeIf { !stale && !hero.frozen }?.let { f.delta(it, hero.mmol) }?.let { d -> unitText?.let { d + " " + it } ?: d }
+    val age = if (stale) meta.lastReadingAt?.let { stringResource(R.string.kusi_calm_last_reading, f.time(it)) } ?: stringResource(R.string.kusi_calm_no_reading)
+    else meta.ageMinutes?.let { stringResource(R.string.kusi_calm_ago_minutes, it.toInt()) }
+    val words = listOfNotNull(delta, age).joinToString(" · ")
+    if (word == null && words.isEmpty()) return
+    FlowRow(
+        Modifier.testTag(CalmTags.META),
+        horizontalArrangement = Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        word?.let { StateWordView(it) }
+        if (word != null && words.isNotEmpty()) Spacer(Modifier.width(8.dp))
+        if (words.isNotEmpty()) Text(words, color = c.text2, fontSize = CalmType.BODY, lineHeight = CalmType.BODY_LINE, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 

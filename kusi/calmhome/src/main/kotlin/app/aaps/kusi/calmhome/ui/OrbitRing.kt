@@ -4,14 +4,9 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -591,7 +586,7 @@ private object Line1Policy : MultiContentMeasurePolicy {
 
 /**
  * The number group (SPEC §4, the fix for the owner's finding 1): the digits' ink on the axis with the arrow beside them
- * (centred on the cap height, its ink 0,15 × the size right of the digits' ink), the row under them ([OrbitWords]). The digits and the arrow
+ * (centred on the cap height, its ink 0,15 × the size right of the digits' ink), the row under them ([DeltaAgeWords]). The digits and the arrow
  * are composed at [HeroType.size] and drawn at the size the ring gives as its min height ([defaultSize] without one).
  * Reports the cap centre ([OrbitCapCentre]).
  */
@@ -621,7 +616,7 @@ private fun OrbitNumber(
         contents = listOf(
             { HeroDigits(number, digitsColor, type.size, heroStrike(c, hero), glow, digitsModifier, type = type, weight = weight) },
             { if (arrow != null) TrendArrowView(arrow, arrowColor, type.size * OrbitRing.ARROW_SHARE, strokeShare = OrbitRing.ARROW_STROKE_SHARE) },
-            { OrbitWords(meta, hero) }
+            { DeltaAgeWords(meta, hero) }
         ),
         modifier = modifier,
         measurePolicy = policy
@@ -672,32 +667,4 @@ private class OrbitNumberPolicy(private val m: NumberMetrics, private val compos
     override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<List<IntrinsicMeasurable>>, width: Int): Int = maxIntrinsicHeight(measurables, width)
     override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<List<IntrinsicMeasurable>>, height: Int): Int = 0
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<List<IntrinsicMeasurable>>, height: Int): Int = 0
-}
-
-/**
- * The row under the number (SPEC §4): the state word or pill first (LOW, HIGH, NO DATA, FROZEN), then the delta and the
- * age ("+0,0 · 1 min"); for old or missing glucose "last reading 14:12" in place of the delta and the age (one age only,
- * §9.1). 13 sp, 500, text2.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun OrbitWords(meta: Meta, hero: Hero) {
-    val c = LocalCalmColors.current
-    val f = LocalCalmFormat.current
-    val word = CalmQuiet.word(meta, hero)
-    val stale = metaIsStale(meta)
-    val delta = meta.deltaMgdl?.takeIf { !stale && !hero.frozen }?.let { f.delta(it, hero.mmol) }
-    val age = if (stale) meta.lastReadingAt?.let { stringResource(R.string.kusi_calm_last_reading, f.time(it)) } ?: stringResource(R.string.kusi_calm_no_reading)
-    else meta.ageMinutes?.let { stringResource(R.string.kusi_calm_ago_minutes, it.toInt()) }
-    val words = listOfNotNull(delta, age).joinToString(" · ")
-    if (word == null && words.isEmpty()) return
-    FlowRow(
-        Modifier.testTag(CalmTags.META),
-        horizontalArrangement = Arrangement.Center,
-        itemVerticalAlignment = Alignment.CenterVertically
-    ) {
-        word?.let { StateWordView(it) }
-        if (word != null && words.isNotEmpty()) Spacer(Modifier.width(8.dp))
-        if (words.isNotEmpty()) Text(words, color = c.text2, fontSize = CalmType.BODY, lineHeight = CalmType.BODY_LINE, fontWeight = FontWeight.Medium, maxLines = 1)
-    }
 }

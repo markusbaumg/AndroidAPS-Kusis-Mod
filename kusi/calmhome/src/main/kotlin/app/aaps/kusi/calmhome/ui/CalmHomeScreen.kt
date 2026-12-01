@@ -247,8 +247,11 @@ object CalmTags {
     /** C "Orbit" with satellites: the ring with its number, curve and discs ([OrbitRingHero]) */
     const val ORBIT_RING = "calm_home_orbit_ring"
 
-    /** B "Glass": the read card behind the number, the loop line and the curve ([GlassReadCard]) */
-    const val GLASS_CARD = "calm_home_glass_card"
+    /** B "Glass", two glasses (1 Dec 2026): G1, the glucose glass behind the number and the loop line ([GlassNumberGlass]) */
+    const val GLASS_NUMBER = "calm_home_glass_number"
+
+    /** B "Glass": G2, the curve glass behind the curve or its summary line ([GlassCurveGlass]) */
+    const val GLASS_CURVE = "calm_home_glass_curve"
 }
 
 /**
@@ -273,8 +276,8 @@ object CalmTags {
  * the bloom behind it, mint arrow and now-dot halo); the hero [device] (the setting "Design", D by default) draws the
  * backdrop behind the whole screen, centred on the digits; the capsule, the buttons and the chips are glass
  * ([calmGlass]). A "Halo" draws its own hero ([HaloHero], words inside the ring) wherever [Halo.ring] gives a ring; B
- * "Glass" its read card in every state ([GlassHero] in [GlassReadCard], [ReadGroup.Card]: the number, the loop line and
- * the curve in one frosted card on the aurora). C "Orbit" its ring with the satellites in every state ([OrbitRingHero],
+ * "Glass" its two glasses in every state ([ReadGroup.Glasses]: the number and the loop line in the glucose glass,
+ * [GlassHero] in [GlassNumberGlass]; the curve in the curve glass, [GlassCurveGlass]; on the aurora). C "Orbit" its ring with the satellites in every state ([OrbitRingHero],
  * [ReadGroup.Ring], [Orbit.rim]). Distinct designs (DISTINCT SPEC): each design fills every slot with its own form ([CalmStyles]).
  *
  * Fit ([CalmFit], C11): inside the system bars (the app is edge to edge), row 1 and the thumb zone keep their full size;
@@ -504,9 +507,9 @@ fun CalmHomeScreen(
                     val summaryText = curveSummaryShortFor(
                         curve, range, state.hero.mmol, stale = state.hero.kind == HeroKind.STALE || state.hero.kind == HeroKind.NO_DATA, frozen = state.hero.frozen
                     )
-                    // inside Glass's card the summary has the plot's width
-                    val card = style.readGroup as? ReadGroup.Card
-                    val widthPx = constraints.maxWidth - (card?.let { with(capped) { (it.insetStart + it.insetEnd).roundToPx() } } ?: 0)
+                    // inside Glass's curve glass the summary has the plot's width
+                    val glasses = style.readGroup as? ReadGroup.Glasses
+                    val widthPx = constraints.maxWidth - (glasses?.let { with(capped) { (it.insetStart + it.insetEnd).roundToPx() } } ?: 0)
                     val summaryHeight = remember(summaryText, widthPx, capped.fontScale) {
                         tm.measure(summaryText, SUMMARY_STYLE, maxLines = 2, constraints = Constraints(maxWidth = widthPx)).size.height
                     }
@@ -527,7 +530,9 @@ fun CalmHomeScreen(
                         heroYields = frame.yieldsToBanner && !ring,
                         readGroup = style.readGroup,
                         curveValueMax = style.curve.valueMax,
-                        card = { GlassReadCard() },
+                        numberGlass = { GlassNumberGlass(frame.pane ?: GlassPane.CALM) },
+                        curveGlass = { GlassCurveGlass() },
+                        curveFrame = style.curve,
                         banner = state.banner?.let { b ->
                             {
                                 UrgentBannerView(
@@ -588,7 +593,9 @@ fun CalmHomeScreen(
                                             val b = c.boundsInRoot()
                                             heroCentre.value = Offset(b.center.x - screenLeftPx, b.center.y - screenTopPx)
                                         },
-                                        type = style.hero
+                                        type = style.hero,
+                                        // Glass: the loop line sits in the glucose glass under the number's words
+                                        line = glasses != null && state.loopLine != null && linePlace == CalmQuiet.LinePlace.UNDER_HERO
                                     )
                                 },
                                 // A's words are inside its ring, B's inside its pane, C's inside its orbit
@@ -598,8 +605,9 @@ fun CalmHomeScreen(
                                     .fillMaxWidth()
                                     .then(covered)
                                     .then(
-                                        // SF13: a small corner, so the touch outline never cuts the left end of a wide state pill
-                                        if (onGlance != null) Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = glanceLabel, role = Role.Button, onClick = onGlance)
+                                        // SF13: a small corner, so the touch outline never cuts the left end of a wide state pill;
+                                        // Glass: the glucose glass's corner (the zone is as wide as the glass)
+                                        if (onGlance != null) Modifier.clip(RoundedCornerShape(if (glasses != null) GlassCard.RADIUS else 12.dp)).clickable(onClickLabel = glanceLabel, role = Role.Button, onClick = onGlance)
                                         else Modifier
                                     )
                                     // merged: TalkBack reads the caption, the words stay on screen as they are

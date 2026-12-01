@@ -48,7 +48,7 @@ import kotlin.math.min
  * the bottom); the curve's safety marks. [colorsFor] keeps every safety tone of the shared palette whatever [palette]
  * returns ([SAFETY_TONES], `CalmStyleTest`).
  *
- * Each slot type holds the forms the four designs draw (Halo's solid pills, Glass's card read group, Orbit's ring, …); the exhaustive `when` at the slot's one use shows where each form is drawn.
+ * Each slot type holds the forms the four designs draw (Halo's solid pills, Glass's two glasses, Orbit's ring, …); the exhaustive `when` at the slot's one use shows where each form is drawn.
  */
 @Immutable
 internal data class CalmStyle(
@@ -162,16 +162,26 @@ internal sealed interface ReadGroup {
     data class Stacked(val airAbove: Float) : ReadGroup
 
     /**
-     * Glass: the number, the loop line and the curve in one frosted card ([GlassReadCard]), top-anchored under the status
-     * row: at most [airAboveMax] (and [airShare] of the free height) above it, the rest of the air under it, so the card
-     * never sits low (X3). The curve sits inside the card, [inset] from its sides, [padBottom] above its bottom edge.
+     * Glass, two glasses (owner, 1 Dec 2026: "the glass does not look right yet, let's make 2 glasses, one for the glucose
+     * one for the curve"): G1, the glucose glass ([GlassNumberGlass]: the number, its words and the loop line), hugs its
+     * content; G2, the curve glass ([GlassCurveGlass]), takes the rest of the middle and ends at its foot. Both gutter to
+     * gutter, radius [GlassCard.RADIUS], [gap] apart ([gapBanner] under an URGENT banner; the aurora shows in the gap).
+     * Once G2's value area has [valueComfort], what is left goes, in this order ([GlassRules]): G1 grows by up to
+     * [growMax] (its content centred), up to [airMax] of air above G1 (none under a banner), the value area to the curve
+     * slot's [CurveFrame.valueMax], the rest inside G2 above the plot. The plot sits [insetStart] / [insetEnd] from G2's
+     * sides, [padTop] / [padBottom] from its top and bottom; the summary line [summaryPad] from both.
      */
-    data class Card(
-        val airAboveMax: Dp = GlassCard.CARD_AIR_MAX,
-        val airShare: Float = GlassCard.CARD_AIR_SHARE,
+    data class Glasses(
+        val gap: Dp = GlassCard.GAP,
+        val gapBanner: Dp = GlassCard.GAP_BANNER,
+        val airMax: Dp = GlassCard.AIR_MAX,
+        val growMax: Dp = GlassCard.GROW_MAX,
+        val valueComfort: Dp = GlassCard.VALUE_COMFORT,
         val insetStart: Dp = GlassCard.PLOT_INSET_START,
         val insetEnd: Dp = GlassCard.PLOT_INSET_END,
-        val padBottom: Dp = GlassCard.CARD_PAD_BOTTOM
+        val padTop: Dp = GlassCard.CURVE_PAD_TOP,
+        val padBottom: Dp = GlassCard.CURVE_PAD_BOTTOM,
+        val summaryPad: Dp = GlassCard.SUMMARY_PAD
     ) : ReadGroup
 
     /**
@@ -208,7 +218,9 @@ internal data class CurveFrame(
     val inset: CurveInset = CurveInset.GUTTER,
     val trace: Dp = CurveMetrics.TRACE,
     /** the smallest value area drawn as a curve; below it the summary line (Orbit's curve in its ring: smaller) */
-    val valueMin: Dp = CurveMetrics.VALUE_MIN
+    val valueMin: Dp = CurveMetrics.VALUE_MIN,
+    /** the row under the lane: none (Family, Halo, Orbit), or Glass's range chip with the hour labels */
+    val scale: CurveScale = CurveScale.NONE
 )
 
 /**
@@ -225,8 +237,15 @@ internal enum class NowDot { DOT, KNOB, ORBIT }
  */
 internal enum class CurveBand { HAIRLINE, LANE, TINT, BLEED_LINES }
 
-/** Where the plot sits: in its box (the screen's gutter, Orbit's ring), or inside Glass's read card */
+/** Where the plot sits: in its box (the screen's gutter, Orbit's ring), or inside Glass's curve glass */
 internal enum class CurveInset { GUTTER, CARD }
+
+/**
+ * The row under the marks lane: [NONE] (Family keeps its transient range label and the settled caption); [CHIP_HOURS]
+ * Glass's scale row: the range chip ("3 h", lit for a moment after a change) and the full clock hours right of it
+ * ([CurveMetrics.scaleRow])
+ */
+internal enum class CurveScale { NONE, CHIP_HOURS }
 
 // ---------------------------------------------------------------- 5 facts
 
@@ -315,7 +334,7 @@ private fun DrawScope.drawOutline(c: CalmColors, s: ControlStyle, fill: Boolean,
 
 /**
  * Glass's frost on a box: the smoke fill, the white frost over it, the 1 dp edge, the top highlight fading at both ends
- * and the sheen (the read card, the facts card, the tiles, the capsule, the chips: [Frost.of])
+ * and the sheen (the two glasses: [Frost.pane]; the tiles, the capsule, the chips: [Frost.of])
  */
 internal fun DrawScope.drawFrost(c: CalmColors, f: Frost, radius: Dp, insetV: Dp = 0.dp) {
     val (at, box, r) = controlBox(radius, insetV) ?: return
@@ -403,17 +422,18 @@ internal object CalmStyles {
     )
 
     /**
-     * B "Glass": the home widget's look. The aurora always behind; the number, the loop line and the curve in one frosted
-     * card ([ReadGroup.Card], [GlassHero], the bloom inside it while lit); the facts in a second card; frosted tiles
+     * B "Glass": the home widget's look. The aurora always behind; two glasses (1 Dec 2026): the number with its words and
+     * the loop line in the glucose glass, the curve with its range chip and hour labels in the curve glass
+     * ([ReadGroup.Glasses], [GlassHero], the bloom inside G1 while lit); the facts as frosted pills; frosted tiles
      */
     val GLASS = CalmStyle(
         device = HeroDevice.B_CARD,
         background = Backdrop(field = Backdrops.AURORA, light = Backdrops.NONE),
         hero = HeroType(size = 72.dp, compact = 56.dp, urgent = 72.dp, weight = FontWeight.SemiBold, alarmWeight = FontWeight.SemiBold, tracking = (-0.02).em),
-        readGroup = ReadGroup.Card(),
-        // facts compact: 200 → 260 dp (the facts card is gone); review 1610: 330 dp, the freed height goes to the curve,
-        // what is left beyond it into the card (CalmMiddle), never a void under the card
-        curve = CurveFrame(valueMax = 330.dp, nowDot = NowDot.DOT, band = CurveBand.TINT, inset = CurveInset.CARD, trace = 2.5.dp),
+        readGroup = ReadGroup.Glasses(),
+        // two glasses: the value area grows to 260 dp (GlassCard.VALUE_COMFORT), then G1 and the air above it, then to
+        // 330 dp, the rest inside G2 above the plot (GlassRules), never a void under G2
+        curve = CurveFrame(valueMax = 330.dp, nowDot = NowDot.DOT, band = CurveBand.TINT, inset = CurveInset.CARD, trace = 2.5.dp, scale = CurveScale.CHIP_HOURS),
         facts = FactsStyle.CARD,
         control = ControlStyle(radius = 20.dp, material = ControlMaterial.FROST),
         chips = ControlStyle(radius = CHIP_RADIUS, material = ControlMaterial.FROST, labelWeight = FontWeight.Medium, role = ControlRole.CHIP),
