@@ -334,7 +334,12 @@ internal data class SheetBWired(
     val fullCalculator: Boolean,
     val pen: Boolean,
     /** bar, words, tabs and keys count (R5: not before the init, not while preparing, not after close) */
-    val open: Boolean
+    val open: Boolean,
+    /**
+     * dosing review R10-3: what keeps Mehr's calculator rows ("Insulin … prüfen", "Korrektur … prüfen") off, from 1613's
+     * primary ([SheetBLive.calcRowGate]); a gate draws them off with its words, null leaves them out
+     */
+    val calcRows: SheetBLive.Gate? = SheetBLive.Gate.Open
 )
 
 // ---------------------------------------------------------------- the sheet
@@ -406,18 +411,20 @@ private fun CalmSheetB(
     }
     val onWord: (QuickWords.Word) -> Unit = { w ->
         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-        onAction(WizardAction.QuickWord(w.index))
+        onAction(WizardAction.QuickWord(w.index, w.nominal))
         bar?.let {
             it.set(w.index, nowMs())
             liveIndex = it.index
         }
     }
     val hasResult = SheetBMehr.hasResult(mode, slot, calcNow) && !glucoseMissing
+    // wired (R10-3): the calculator rows follow 1613's primary: off with its words, or left out (null)
+    val calcGate = if (wired != null) wired.calcRows else SheetBLive.Gate.Open
     val mehrRows = SheetBMehr.rows(
         mode, if (mode == WizardMode.CARBS) index else 0, slot, lowDock, glucoseMissing && mode == WizardMode.CARBS,
         hasResult = hasResult, correction0g = SheetBMehr.correction0g(mode, slot, calcNow),
         carbsOnly = wired?.carbsOnly ?: true, fullCalculator = wired?.fullCalculator ?: true, pen = wired?.pen ?: true
-    )
+    ).filter { calcGate != null || !it.isCalculator() }
     // R2: the rows' amounts get the dock's lockout too: a row whose amount changed without the user (a new reading, the
     // IOB) ignores taps for SheetBDock.ROLE_LOCK_MS
     val rowLock = remember { SheetBDock.RoleLock() }
@@ -444,10 +451,12 @@ private fun CalmSheetB(
         SheetHeader(mode, view.page, onAction, Modifier.onSizeChanged { headerH = it.height })
         when (view.page) {
             SheetBPage.MAIN, SheetBPage.EXACT -> {
-                // the air: the cue zone sits in it, 8 dp under the header and 12 dp above the number (§23.12)
-                var cueH by remember { mutableIntStateOf(0) }
-                var otherH by remember { mutableIntStateOf(0) }
-                var lowerH by remember { mutableIntStateOf(0) }
+                // the air: the cue zone sits in it, 8 dp under the header and 12 dp above the number (§23.12).
+                // UX review M1: the sizes are this page's own (Genau and the main page share this branch): a keypad's
+                // height measured on Genau never counts as the main page's need, so the sheet comes back to its main top
+                var cueH by remember(view.page) { mutableIntStateOf(0) }
+                var otherH by remember(view.page) { mutableIntStateOf(0) }
+                var lowerH by remember(view.page) { mutableIntStateOf(0) }
                 val fallingCue = mode == WizardMode.INSULIN && SheetBCues.insulinFallingFast(state.meta.deltaMgdl, low)
                 val cues = cueList(state, wiz, mode, slot, low, glucoseMissing, view.page, fallingCue, wired?.lines.orEmpty()) { onAction(WizardAction.Choose(WizardMode.CARBS)) }
                 // §23.29 F3: the other tab's cues, measured only (never drawn, never read): both tabs size the air for
@@ -504,19 +513,26 @@ private fun CalmSheetB(
                 ScrollMiddle(Modifier.weight(1f)) {
                     when (view.page) {
                         SheetBPage.MEHR   -> {
+                            // wired (UX review M3): in a low the page keeps one red line; the main page's card is not here
+                            if (wired != null && low) MehrLowLine(state)
                             Spacer(Modifier.height(4.dp))
                             number()
                             Spacer(Modifier.height(type.mehrGap))
-                            mehrRows.forEach { MehrRow(it, if (mode == WizardMode.CARBS) index else 0, onRow, large, plain) }
+                            mehrRows.forEach { r ->
+                                MehrRow(r, if (mode == WizardMode.CARBS) index else 0, onRow, large, plain, gate = if (r.isCalculator()) calcGate ?: SheetBLive.Gate.Open else SheetBLive.Gate.Open)
+                            }
                         }
 
-                        // today's S3, unchanged (EntryScreens.AdjustPanel); its "Fertig" is the page's way back
+                        // today's S3 (EntryScreens.AdjustPanel), inert while the sheet is not open (R10-1); its "Fertig"
+                        // is the page's way back
                         SheetBPage.ADJUST -> adjust?.invoke()
                         else              -> SumFirstDetails(state, wiz, line, mode, index, large, current = hasResult, onAction = onAction)
                     }
                     Spacer(Modifier.height(8.dp))
                 }
-                dockRow()
+                // wired (UX review F2, dosing review R10-1): Anpassen has no "… prüfen". Its inputs change the dose, so the
+                // way on is "Fertig" back to the main page, where the number and its summing reasons are on screen
+                if (view.page != SheetBPage.ADJUST || adjust == null) dockRow()
                 Spacer(Modifier.height(12.dp))
             }
         }
@@ -1411,11 +1427,18 @@ private fun mehrAction(r: SheetBMehr.Row, grams: Int): WizardAction = when (r) {
     SheetBMehr.Row.FullCalculator -> WizardAction.FullCalculator
 }
 
-/** A text row: icon 20 dp, 16 dp, the label 16 sp, a chevron; no box and no divider */
+/** The rows that hand the calculator's answer to today's review (R10-3: they follow its primary) */
+private fun SheetBMehr.Row.isCalculator(): Boolean = this is SheetBMehr.Row.LowInsulin || this is SheetBMehr.Row.Correction
+
+/**
+ * A text row: icon 20 dp, 16 dp, the label 16 sp, a chevron; no box and no divider. Wired (R10-3): a calculator row
+ * whose [gate] is not open is drawn off, with the gate's words under its label and no chevron; a tap does nothing.
+ */
 @Composable
-private fun MehrRow(r: SheetBMehr.Row, grams: Int, onAction: (WizardAction) -> Unit, large: Boolean, plain: Boolean = false) {
+private fun MehrRow(r: SheetBMehr.Row, grams: Int, onAction: (WizardAction) -> Unit, large: Boolean, plain: Boolean = false, gate: SheetBLive.Gate = SheetBLive.Gate.Open) {
     val c = LocalCalmColors.current
-    val blue = r is SheetBMehr.Row.LowInsulin || r is SheetBMehr.Row.Correction
+    val off = !gate.open
+    val blue = r.isCalculator() && !off
     val icon = when (r) {
         is SheetBMehr.Row.LowInsulin, is SheetBMehr.Row.Correction -> Icons.Filled.InvertColors
         SheetBMehr.Row.WithoutGlucose -> Icons.Filled.SensorsOff
@@ -1431,15 +1454,43 @@ private fun MehrRow(r: SheetBMehr.Row, grams: Int, onAction: (WizardAction) -> U
         Modifier
             .fillMaxWidth()
             .heightIn(min = if (large) SheetBMetrics.ROW_LARGE else SheetBMetrics.ROW)
-            .clickable { onAction(mehrAction(r, grams)) }
-            .semantics(mergeDescendants = true) { role = Role.Button }
+            .then(if (off) Modifier else Modifier.clickable { onAction(mehrAction(r, grams)) })
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                if (off) disabled()
+            }
             .testTag(mehrTag(r)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = if (blue) c.blue else c.text2, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = if (blue) c.blue else if (off) c.text3 else c.text2, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(16.dp))
-        Text(label.replace(" · ", " · "), color = if (blue) c.blue else c.text, fontSize = 16.sp, fontWeight = if (blue) FontWeight.SemiBold else null, modifier = Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = c.text3, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                label.replace(" · ", " · "), color = if (blue) c.blue else if (off) c.text2 else c.text, fontSize = 16.sp,
+                fontWeight = if (blue) FontWeight.SemiBold else null
+            )
+            if (off) Text(gateText(gate), color = c.text2, fontSize = 14.sp, lineHeight = 18.sp, modifier = Modifier.testTag(WizardTags.MEHR_ROW_GATE))
+        }
+        if (!off) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = c.text3, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** UX review M3: in a low, Mehr's one red line ("Glukose tief: 3,6."), the main page's card title in short */
+@Composable
+private fun MehrLowLine(state: CalmHomeState) {
+    val c = LocalCalmColors.current
+    val f = LocalCalmFormat.current
+    val hero = state.hero
+    val value = hero.glucoseMgdl?.let { f.glucose(it, hero.mmol) } ?: "–"
+    val urgent = hero.range == app.aaps.kusi.calmhome.model.GlucoseRange.URGENT_LOW
+    val text = stringResource(if (urgent) R.string.kusi_calm_insulin_very_low_title else R.string.kusi_calm_insulin_low_title, value)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp).semantics(mergeDescendants = true) {}.testTag(WizardTags.MEHR_LOW),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Filled.Warning, contentDescription = null, tint = c.red, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(f.keepUnits(text), color = c.red, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp)
     }
 }
 
@@ -1509,7 +1560,14 @@ private fun SumFirstDetails(
                 subtotalShown = true
             }
             val sub = when (r.term) {
-                WizardReasons.Term.CARBS    -> stringResource(R.string.kusi_wizb_d_carbs_sub, wiz.carbs, WidgetLogic.decimal(wiz.ic, if (wiz.ic % 1.0 == 0.0) 0 else 1), unit)
+                // the grams the calculator counts now: with Kuchen or Pizza part of them comes later (AAPS's eCarbs, not
+                // in this sum), so "45 g ÷ 10" next to 4,00 IE would not add up (found with dosing review R10-4's renders)
+                WizardReasons.Term.CARBS    -> {
+                    val now = wiz.carbsType.carbsNow(wiz.carbs)
+                    val later = wiz.carbsType.eCarbs(wiz.carbs)
+                    val sub = stringResource(R.string.kusi_wizb_d_carbs_sub, now, WidgetLogic.decimal(wiz.ic, if (wiz.ic % 1.0 == 0.0) 0 else 1), unit)
+                    if (later > 0) sub + " · " + stringResource(R.string.kusi_wizb_d_carbs_later, later) else sub
+                }
                 WizardReasons.Term.GLUCOSE  -> stringResource(if (wiz.insulinFromBG >= 0) R.string.kusi_wizb_d_glucose_above else R.string.kusi_wizb_d_glucose_below, bg, target, isf)
                 // every amount with its unit (§23.29 F1): "Bolus 0,90 IE + Basal 0,35 IE"
                 WizardReasons.Term.ACTIVE   -> stringResource(R.string.kusi_wizb_d_active_sub, units(wiz.insulinFromBolusIOB), units(wiz.insulinFromBasalIOB))

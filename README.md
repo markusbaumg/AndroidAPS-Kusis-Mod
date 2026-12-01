@@ -210,8 +210,13 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
   "… IE prüfen", which goes to the same confirm and hold as before. A tap on Insulin opens Kohlenhydrate, holding it
   opens Insulin, and a setting brings back build 1613's keypad. The number shows only while AAPS's calculator has
   answered for exactly the grams, settings and reading on the screen; for that, one display-only hook tags each
-  result of the stock calculator with its inputs and its reading. The numerals no longer shrink at font 1,3. Nothing
-  that is given changes. It waits for its dosing review (round 10, pending), a check on the phone and the owner's go
+  result of the stock calculator with its inputs and its reading. The numerals no longer shrink at font 1,3, on the
+  sheet and on the confirm. Nothing that is given changes. Its dosing review
+  ([round 10](docs/kusi/reviews/DOSING_REVIEW_R10_calm_wizard.md)) found no veto and one finding to fix first: the
+  settings page inside the sheet stayed live while AAPS checked a dose. That finding and the smaller ones of the
+  dosing, UX and code reviews are fixed: while AAPS checks, the sheet shows its number and nothing changes the
+  calculator; the settings page has no "… prüfen"; the rows in "Mehr" say why they are off; a low keeps its red line.
+  It waits for the reviewer's short re-check, a check on the phone and the owner's go
   ([Build 1614](docs/kusi/KUSI_CHANGES.md#build-1614-candidate),
   [spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate),
   [renders](docs/kusi/insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1614-candidate)).

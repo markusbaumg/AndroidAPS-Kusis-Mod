@@ -11,18 +11,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import app.aaps.core.data.configuration.Constants
+import app.aaps.core.data.model.CarbsType
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.kusi.calmhome.model.CalmInput
@@ -252,6 +259,23 @@ class CalmWizardWiredRenderTest {
     private fun heroNumberHeightDp(): Float =
         compose.onAllNodesWithTag(WizardTags.HERO_NUMBER, useUnmergedTree = true).fetchSemanticsNodes().first().size.height / compose.density.density
 
+    /** UX review F1: the height of the text [number] inside the node tagged [tag] (S6's amount, S1-F's field) */
+    private fun numeralHeightDp(tag: String, number: String): Float {
+        val root = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().first()
+        fun find(n: SemanticsNode): SemanticsNode? =
+            if (n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == number } == true) n else n.children.firstNotNullOfOrNull { find(it) }
+        val node = find(root) ?: error("no \"$number\" in $tag")
+        return node.size.height / compose.density.density
+    }
+
+    /** UX review M1: where the sheet's body starts (dp from the window's top) */
+    private fun sheetTopDp(): Float =
+        compose.onAllNodesWithTag(WizardTags.B_SHEET, useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot.top / compose.density.density
+
+    private fun shown(text: String): Boolean = compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun amountText(v: Double) = String.format(variant.locale, "%.2f", v)
+
     // ------------------------------------------------------------------------------------------------ the frames
 
     private val bad = mutableListOf<String>()
@@ -259,6 +283,8 @@ class CalmWizardWiredRenderTest {
     private var frameNo = 0
 
     private fun frame(screen: String, what: String) {
+        // UX review N4: the press ripple of the last tap has faded before the picture
+        compose.mainClock.advanceTimeBy(RIPPLE_MS)
         compose.waitForIdle()
         val file = "W_${variant.set}_%02d_$screen".format(++frameNo)
         ClipAudit.findings(compose.onRoot(useUnmergedTree = true).fetchSemanticsNode()).forEach { bad += "$file: $it" }
@@ -307,15 +333,20 @@ class CalmWizardWiredRenderTest {
         backend.newReading(7.9, at = now)
         compose.waitForIdle()
         frame("carbs_new_reading_followed", "the calculator followed 7,9: its new answer %.2f IE (the button's new amount ignores taps for 800 ms, R2)".format(variant.locale, backend.wizardAnswer()))
+        val mainTop = sheetTopDp()
 
         // ---- Mehr, Anpassen, So rechnet AAPS, Genau
         tap(WizardTags.EL_MORE)
         frame("carbs_mehr", "\"⌃ Mehr\": So rechnet AAPS, Genau eingeben, Nur KH eintragen, Anpassen, Pen-Dosis, Ganzer AAPS-Rechner")
         tap(WizardTags.MEHR_ROW_PREFIX + "adjust")
-        frame("carbs_adjust", "Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); \"Fertig\" goes back")
+        assertWithMessage("Anpassen has no \"… prüfen\": Fertig is the way on (UX F2, R10-1)").that(exists(WizardTags.EL_PRIMARY)).isFalse()
+        frame("carbs_adjust", "Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); no \"… prüfen\" here: \"Fertig\" goes back to the number and its reasons (UX F2, R10-1)")
         tap("calm_ins_carb_type_CAKE")
         frame("carbs_adjust_kuchen", "Anpassen → Kuchen: the calculator's inputs changed; the sheet offers only the answer for Kuchen's own inputs (R1)")
         tap("calm_ins_adjust_done")
+        // R10-4: the calculator counts Kuchen's carbs now (90 %); the rest is AAPS's eCarbs, not in this sum
+        assertWithMessage("Kuchen: the carbs counted now").that(backend.wizardState()!!.insulinFromCarbs).isWithin(1e-9).of(CarbsType.CAKE.carbsNow(45) / 10.0)
+        frame("carbs_kuchen_main", "back from Anpassen with Kuchen: the main page with the calculator's answer for 40 g now and 9 g later (AAPS's eCarbs); the reasons count the 40 g")
         // on a page, "⌄ Zurück" (the Mehr element) is the way back
         tap(WizardTags.EL_MORE)
         tap(WizardTags.MEHR_ROW_PREFIX + "how")
@@ -330,6 +361,7 @@ class CalmWizardWiredRenderTest {
         noPrepare("exact")
         listOf("back", "back", "4", "5").forEach { tap(FlowTags.KEY_PREFIX + it) }
         tap(WizardTags.EL_MORE)
+        assertWithMessage("after Genau the sheet is back at its main top (UX M1)").that(sheetTopDp()).isWithin(1f).of(mainTop)
         // back to Normal for the hand-off
         tap(WizardTags.EL_MORE)
         tap(WizardTags.MEHR_ROW_PREFIX + "adjust")
@@ -347,7 +379,8 @@ class CalmWizardWiredRenderTest {
         tap(FlowTags.CANCEL)
         advance(400L)
         assertWithMessage("Cancel goes back to the sheet").that(exists(WizardTags.B_SHEET)).isTrue()
-        frame("handoff_cancel_back", "Abbrechen on the confirm: back on the sheet, 45 g kept, the prepared id discarded; nothing was given")
+        assertWithMessage("after Abbrechen the sheet is back at its main top (UX M1)").that(sheetTopDp()).isWithin(1f).of(mainTop)
+        frame("handoff_cancel_back", "Abbrechen on the confirm: back on the sheet at its main top, 45 g kept, the prepared id discarded; nothing was given")
         assertThat(backend.committed).isEmpty()
         assertThat(backend.discarded).hasSize(1)
         close()
@@ -380,15 +413,28 @@ class CalmWizardWiredRenderTest {
         frame("low_carbs", "3,6 ↘ and 15 g: the red low card on the sheet, the strong button \"Nur KH eintragen\" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked")
         noPrepare("low")
         tap(WizardTags.EL_MORE)
-        frame("low_mehr", "in the low, Mehr starts with the insulin row of the calculator's own answer for 15 g")
-        tap(WizardTags.EL_MORE)
+        assertWithMessage("Mehr keeps the low in one red line (UX M3)").that(exists(WizardTags.MEHR_LOW)).isTrue()
+        frame("low_mehr", "in the low, Mehr keeps one red line \"Glukose tief: 3,6.\" and starts with the insulin row of the calculator's own answer for 15 g")
+        val lowAmount = backend.wizardAnswer()
+        tap(WizardTags.MEHR_ROW_PREFIX + "low_insulin")
+        reviews++
+        advance(400L)
+        assertWithMessage("the low's insulin row goes to today's confirm").that(exists(FlowTags.CONFIRM_LINES)).isTrue()
+        advance(6_000L)
+        frame("low_confirm", "Mehr → \"Insulin %s IE prüfen\" in the low: today's S6 confirm with its own red low warning (never a lock), hold about 1 s to give".format(amountText(lowAmount)))
+        tap(FlowTags.CANCEL)
+        advance(400L)
+        assertWithMessage("Cancel goes back to the sheet").that(exists(WizardTags.B_SHEET)).isTrue()
+        assertThat(backend.committed).isEmpty()
         close()
 
         // ---- old glucose: the fingerstick first (as 1613)
         start(oldGlucose)
         open()
         tap(WizardTags.WORD_PREFIX + "45_g")
-        frame("old_glucose_fingerstick", "the reading is 14 min old: the slot says \"erst Glukose\", the button \"Fingerstich eingeben\"; Mehr has \"Ohne Glukose rechnen\"")
+        assertWithMessage("old glucose: no \"waits for the new reading\" (R10-2)").that(shown(compose.activity.getString(app.aaps.kusi.calmhome.R.string.kusi_wizb_waits_reading))).isFalse()
+        assertWithMessage("old glucose: one message, the card (UX M2)").that(shown(compose.activity.getString(app.aaps.kusi.calmhome.R.string.kusi_calm_dialogs_only_glucose_old))).isFalse()
+        frame("old_glucose_fingerstick", "the reading is 14 min old: the amber card says it once, the slot says \"erst Glukose\", the button \"Fingerstich eingeben\" (no \"Rechner wartet\": R10-2); Mehr has \"Ohne Glukose rechnen\"")
         tap(WizardTags.EL_PRIMARY)
         assertWithMessage("1613's fingerstick field").that(exists(FlowTags.FS_FIELD)).isTrue()
         frame("old_glucose_s1f", "\"Fingerstich eingeben\" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet")
@@ -436,6 +482,19 @@ class CalmWizardWiredRenderTest {
     @Test
     fun `776 dp German light font 1,0`() = runAll(Variant("776_de_light_f100", Locale.GERMANY, CalmPalette.Light, 1f))
 
+    /** UX review F3: the night palette (21:00 to 07:00 with "dark at night") */
+    @Test
+    fun `776 dp German night font 1,0`() = runAll(Variant("776_de_night_f100", Locale.GERMANY, CalmPalette.Night, 1f))
+
+    /** UX review F3: a wider phone (412 × 836 dp) */
+    @Test
+    @Config(qualifiers = "de-rDE-w412dp-h836dp-xhdpi")
+    fun `412 dp German dark font 1,0`() = runAll(Variant("412_de_dark_f100", Locale.GERMANY, CalmPalette.Dark, 1f))
+
+    @Test
+    @Config(qualifiers = "de-rDE-w412dp-h836dp-xhdpi")
+    fun `412 dp German dark font 1,3`() = runAll(Variant("412_de_dark_f130", Locale.GERMANY, CalmPalette.Dark, 1.3f))
+
     /** §23.30 item 11 on the wired sheet: the IE number's digits at the owner's font 1,3 are at least the 1,0 ones */
     @Test
     fun `the IE number is not smaller at font 1,3 than at 1,0`() {
@@ -452,6 +511,89 @@ class CalmWizardWiredRenderTest {
         // and the sheet is still the calm sheet on the same value, nothing prepared
         assertThat(exists(WizardTags.B_SHEET)).isTrue()
         assertThat(backend.committed + backend.discarded).isEmpty()
+
+        // UX review F1: the hand-off keeps the rule: S6's amount at 1,3 is not smaller than at 1,0
+        font = 1f
+        compose.waitForIdle()
+        roleLockPassed()
+        tap(WizardTags.EL_PRIMARY)
+        advance(400L)
+        val amount = amountText(backend.wizardAnswer())
+        val s6at10 = numeralHeightDp(FlowTags.CONFIRM_AMOUNT, amount)
+        font = 1.3f
+        compose.waitForIdle()
+        val s6at13 = numeralHeightDp(FlowTags.CONFIRM_AMOUNT, amount)
+        assertWithMessage("S6 amount at 1,3 ($s6at13 dp) ≥ at 1,0 ($s6at10 dp)").that(s6at13).isAtLeast(s6at10)
+        assertWithMessage("S6 amount at 1,3 stops at 1,15").that(s6at13).isAtMost(s6at10 * 1.15f + 1f)
+        tap(FlowTags.CANCEL)
+        advance(400L)
+        close()
+
+        // and 1613's fingerstick field (S1-F), the same rule
+        font = 1f
+        start(oldGlucose)
+        open()
+        tap(WizardTags.WORD_PREFIX + "45_g")
+        tap(WizardTags.EL_PRIMARY)
+        tap(FlowTags.KEY_PREFIX + "8")
+        val fsAt10 = numeralHeightDp(FlowTags.FS_FIELD, "8")
+        font = 1.3f
+        compose.waitForIdle()
+        val fsAt13 = numeralHeightDp(FlowTags.FS_FIELD, "8")
+        assertWithMessage("S1-F digits at 1,3 ($fsAt13 dp) ≥ at 1,0 ($fsAt10 dp)").that(fsAt13).isAtLeast(fsAt10)
+        assertThat(backend.committed).isEmpty()
+    }
+
+    /**
+     * Dosing review R10-1: while AAPS checks the sheet shows its main page, and Anpassen (reachable through Mehr) changes
+     * nothing; Mehr's calculator row is off with the words "wird geprüft" (R10-3). The confirm then shows the checked amount.
+     */
+    @Test
+    fun `while AAPS checks Anpassen and Mehr's insulin row change nothing`() {
+        setUp(Variant("checks", Locale.GERMANY, CalmPalette.Dark, 1f))
+        start(low)
+        open()
+        tap(WizardTags.WORD_PREFIX + "15_g")
+        val drawn = backend.wizardAnswer()
+        tap(WizardTags.EL_MORE)
+        tap(WizardTags.MEHR_ROW_PREFIX + "adjust")
+        assertThat(exists(WizardTags.EL_PRIMARY)).isFalse()
+        tap("calm_ins_adjust_done")
+        tap(WizardTags.EL_MORE)
+        backend.gate = kotlinx.coroutines.CompletableDeferred()
+        tap(WizardTags.MEHR_ROW_PREFIX + "low_insulin")
+        assertWithMessage("AAPS checks").that(exists(FlowTags.CONFIRM_LINES)).isFalse()
+        assertWithMessage("the review brought the sheet to its main page").that(exists(WizardTags.MEHR_ROW_PREFIX + "adjust")).isFalse()
+        // Mehr while it checks: the insulin row is off with its words, a tap does nothing
+        tap(WizardTags.EL_MORE)
+        assertThat(exists(WizardTags.MEHR_ROW_GATE)).isTrue()
+        tap(WizardTags.MEHR_ROW_PREFIX + "low_insulin")
+        // Anpassen while it checks: inert (Kuchen, 50 %, without trend stay as they were)
+        tap(WizardTags.MEHR_ROW_PREFIX + "adjust")
+        val before = backend.wizardState()!!
+        tap("calm_ins_carb_type_CAKE")
+        val switches = compose.onAllNodes(isToggleable() and hasAnyAncestor(hasTestTag(WizardTags.B_SHEET)), useUnmergedTree = true)
+        val count = switches.fetchSemanticsNodes().size
+        assertWithMessage("Anpassen's switches (trend, COB)").that(count).isAtLeast(2)
+        for (i in 0 until count) {
+            switches[i].assertIsNotEnabled()
+            switches[i].performClick()
+        }
+        compose.waitForIdle()
+        val after = backend.wizardState()!!
+        assertWithMessage("Anpassen changed nothing while AAPS checks").that(H9Emulation.inputsOf(after)).isEqualTo(H9Emulation.inputsOf(before))
+        assertThat(after.carbsType).isEqualTo(before.carbsType)
+        tap("calm_ins_adjust_done")
+        backend.gate!!.complete(Unit)
+        advance(400L)
+        assertWithMessage("the confirm").that(exists(FlowTags.CONFIRM_LINES)).isTrue()
+        assertWithMessage("one prepare: the row's tap while it checked did nothing").that(backend.prepares).isEqualTo(1)
+        assertWithMessage("the confirm names the checked amount").that(
+            compose.onAllNodesWithTag(FlowTags.CONFIRM_AMOUNT).fetchSemanticsNodes().first().config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
+        ).contains(amountText(drawn))
+        tap(FlowTags.CANCEL)
+        advance(400L)
+        assertThat(backend.committed).isEmpty()
     }
 
     /** The long press with the calm sheet first: the same protection gate as the tap, then the Insulin tab */
@@ -479,6 +621,7 @@ class CalmWizardWiredRenderTest {
 
     private companion object {
 
+        const val RIPPLE_MS = 500L
         const val MIN = 60_000L
         const val H = 60 * MIN
     }

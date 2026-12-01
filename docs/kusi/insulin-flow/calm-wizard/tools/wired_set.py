@@ -23,6 +23,9 @@ SETS = [
     ("W_776_de_dark_f130", "W · verdrahtet (Build 1614) · 776 dp · Deutsch · dunkel · Schrift 1,3"),
     ("W_745_de_dark_f130", "W · verdrahtet (Build 1614) · 745 dp (drei Tasten) · Deutsch · dunkel · Schrift 1,3"),
     ("W_776_de_light_f100", "W · verdrahtet (Build 1614) · 776 dp · Deutsch · hell · Schrift 1,0"),
+    ("W_776_de_night_f100", "W · verdrahtet (Build 1614) · 776 dp · Deutsch · Nacht · Schrift 1,0"),
+    ("W_412_de_dark_f100", "W · verdrahtet (Build 1614) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,0"),
+    ("W_412_de_dark_f130", "W · verdrahtet (Build 1614) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,3"),
 ]
 
 BEGIN = "<!-- wired: begin -->"
@@ -39,11 +42,14 @@ reading (hook H9, emulated by the double as the view model tags it), the insulin
 insulin scale ends at the effective max bolus, and the sheet's top comes from Calm home's own measured blocks. The frames show the B2 states as the live flow draws
 them, the hand-off to today's S6 confirm (hold about 1 s), Cancel back to the sheet, the long press on the Insulin
 tab, a low (red card, "Nur KH eintragen" strong, never a lock), an old reading (the fingerstick on build 1613's S1-F),
-falling fast (quick amounts off) and the switch back to build 1613's keypad. Every frame passed the clip audit;
-choosing never prepared anything. At font 1,3 the numerals follow the fixed `cappedSp` (never smaller than at 1,0).
+falling fast (quick amounts off) and the switch back to build 1613's keypad. Since the review fixes: Anpassen has no
+"… prüfen" (Fertig goes back to the number and its reasons), Kuchen's reasons count the carbs eaten now, Mehr keeps a
+red line in a low, and the low's insulin row goes to today's S6 with its red warning. Every frame passed the clip
+audit; choosing never prepared anything. At font 1,3 the numerals follow the fixed `cappedSp` (never smaller than at
+1,0), on the sheet and on S6. Sets: dark, light and night at 776 dp, 745 dp (three buttons) and 412 × 836 dp.
 
 ```
-./gradlew :kusi:calmhome:testDebugUnitTest --tests 'app.aaps.kusi.calmhome.ui.insulin.CalmWizardWiredRenderTest' -Pkusi.calmhome.renderDir=$RAW
+./gradle-locked.sh :kusi:calmhome:testDebugUnitTest --tests 'app.aaps.kusi.calmhome.ui.insulin.CalmWizardWiredRenderTest' -Pkusi.calmhome.renderDir=$RAW
 python3 -I docs/kusi/insulin-flow/calm-wizard/tools/wired_set.py $RAW docs/kusi/insulin-flow/calm-wizard/renders
 ```
 

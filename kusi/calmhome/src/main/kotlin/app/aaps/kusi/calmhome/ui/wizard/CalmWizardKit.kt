@@ -162,6 +162,12 @@ internal object WizardTags {
     const val HELPER = "calm_wiz_helper"
     const val WORD_PREFIX = "calm_wiz_word_"
     const val MEHR_ROW_PREFIX = "calm_wiz_mehr_"
+
+    /** KUSI: calm wizard (wired, R10-3): the words under a Mehr calculator row that is off */
+    const val MEHR_ROW_GATE = "calm_wiz_mehrgate"
+
+    /** KUSI: calm wizard (wired, UX review M3): Mehr's red line in a low */
+    const val MEHR_LOW = "calm_wiz_mehrlow"
     const val PRIMARY_TEXT = "calm_wiz_primary_text"
     const val DETAILS_FACTS = "calm_wiz_details_facts"
 
@@ -202,11 +208,14 @@ internal fun Modifier.wizShape(kind: String): Modifier = semantics { set(WizShap
  * density's own converter turn that into sp. Android 14's font scaling is non-linear for large text
  * (FontScaleConverter): the old `base × min(f, 1,15) / f` sp was drawn smaller at 1,3 than at 1,0. Through the
  * converter the digits are never smaller at a larger font, and never above 1,15 × [base] dp.
+ *
+ * [maxScale]: a screen with less room grows less (UX review F1: build 1613's S1 cells keep their 1,0 size above it, so
+ * its fold at 745 dp / font 1,3 stays as reviewed; never smaller than at 1,0).
  */
 @Composable
-internal fun cappedSp(base: Float): TextUnit {
+internal fun cappedSp(base: Float, maxScale: Float = CAPPED_FONT_SCALE): TextUnit {
     val d = LocalDensity.current
-    val target = base * d.fontScale.coerceAtMost(CAPPED_FONT_SCALE)
+    val target = base * d.fontScale.coerceAtMost(maxScale)
     return with(d) { target.dp.toSp() }
 }
 

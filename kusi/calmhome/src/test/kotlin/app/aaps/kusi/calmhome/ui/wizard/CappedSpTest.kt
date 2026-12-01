@@ -40,13 +40,13 @@ class CappedSpTest {
     private var font by mutableFloatStateOf(1f)
 
     /** the digits' line box in dp at [f], for every size the sheet draws with cappedSp */
-    private fun heights(bases: List<Float>): Map<Pair<Float, Float>, Float> {
+    private fun heights(bases: List<Float>, maxScale: Float = CAPPED_FONT_SCALE): Map<Pair<Float, Float>, Float> {
         compose.setContent {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, font)) {
                 androidx.compose.foundation.layout.Column {
                     bases.forEach { b ->
-                        val size = cappedSp(b)
+                        val size = cappedSp(b, maxScale)
                         Text("4,00", style = TextStyle(fontSize = size, lineHeight = size), maxLines = 1, modifier = Modifier.testTag("n_$b"))
                     }
                 }
@@ -82,6 +82,17 @@ class CappedSpTest {
             // the owner's font 1,3: at least the 1,0 size (it was 21 % smaller before the fix)
             assertWithMessage("$b sp: at font 1,3 at least the 1,0 size").that(h.getValue(b to 1.3f)).isAtLeast(at10)
         }
+    }
+
+    /** UX review F1: the flow's cells after the calm sheet (S1-F, S4, S5) hold their 1,0 size: never smaller, never larger */
+    @Test
+    fun `held at 1,0 the cells' numerals are the 1,0 size from font 1,0 up`() {
+        val h = heights(listOf(44f), maxScale = 1f)
+        val at10 = h.getValue(44f to 1f)
+        for (f in FONTS.filter { it >= 1f }) {
+            assertWithMessage("44 sp held: at font $f the 1,0 size").that(h.getValue(44f to f)).isWithin(0.5f).of(at10)
+        }
+        assertWithMessage("below 1,0 it follows the font").that(h.getValue(44f to 0.85f)).isLessThan(at10)
     }
 
     @Test

@@ -73,6 +73,12 @@ class RenderInsulinBackend(
 
     /** the open calculator's answer (for the render's own checks) */
     fun wizardAnswer(): Double = wizards.lastOrNull()?.state?.value?.insulinAfterConstraints ?: 0.0
+
+    /** KUSI: calm wizard: the open calculator's state (for the render's own checks) */
+    fun wizardState(): WizardDialogUiState? = wizards.lastOrNull()?.state?.value
+
+    /** KUSI: calm wizard (R10-1 test): when set, a prepare waits for it (AAPS still checking) */
+    var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     val committed = mutableListOf<Long>()
     val discarded = mutableListOf<Long>()
 
@@ -110,13 +116,15 @@ class RenderInsulinBackend(
             initialized = true, bg = bgMmol, maxCarbs = 48, maxBolus = maxBolusValue, bolusStep = step, units = GlucoseUnit.MMOL,
             isf = 2.5, ic = 10.0, useBg = true, useIOB = true, hasBgData = lastBgAt != null, targetBGLow = 5.5, targetBGHigh = 5.5,
             currentCOB = cob, totalIOB = -(bolusIob + basalIob), useBolusAdvisor = advisor,
-            // KUSI: calm wizard (H9): the reading the field follows is the home's
-            readingAt = lastBgAt
+            // KUSI: calm wizard (H9): the reading the field follows is the home's; as the stock `initialize`, none when it
+            // is older than 9 minutes (`actualStatusBg()` is null then: dosing review R10-2)
+            readingAt = lastBgAt?.takeIf { clock - it <= FakeInsulinFlowBackend.STALE_MS }
         ),
         bolusIob, basalIob, advisor
     ).also { wizards += it }
 
     override suspend fun prepareBatch(actions: List<BatchAction>): ActionProgress {
+        gate?.await()
         val b = actions.filterIsInstance<BatchAction.Bolus>().single()
         val offered = if (b.recordOnly) b.insulin else min(b.insulin, maxBolusValue)
         val lines = buildList {
@@ -180,7 +188,9 @@ class RenderWizard(
     private fun recalc(s: WizardDialogUiState): WizardDialogUiState = H9Emulation.tag(s, calc(s))
 
     private fun calc(s: WizardDialogUiState): WizardDialogUiState {
-        val fromCarbs = s.carbs / s.ic
+        // as the stock view model: the calculator counts the carbs eaten now (Kuchen, Pizza: the rest is AAPS's eCarbs;
+        // dosing review R10-4)
+        val fromCarbs = s.carbsType.carbsNow(s.carbs) / s.ic
         val fromBg = when {
             !s.useBg                -> 0.0
             s.bg > s.targetBGHigh   -> (s.bg - s.targetBGHigh) / s.isf
@@ -222,6 +232,7 @@ class RenderWizard(
     override fun hasAction(): Boolean = flow.value.carbs > 0 || flow.value.insulinAfterConstraints > 0.0
 
     override suspend fun prepare(): ActionProgress {
+        backend.gate?.await()
         val s = flow.value
         val insulin = s.insulinAfterConstraints
         val lines = buildList {

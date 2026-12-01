@@ -1,13 +1,16 @@
 # Calm wizard: final spec and build plan
 
 Status: **wired as build 1614 candidate (§24), 1 Dec 2026**: B calm is Calm home's insulin sheet on the branch
-`kusi/4.0.0-r19`, not built and not installed; it waits for dosing review R10 and the owner's go. §0 to §23 are the
-design spec with the render-only prototype as it was before the wiring. The base was build 1611, which is
-`feature/kusi/4.0.0` at `0ed8bc02c5`. The prototype is on the branch
-`kusi/4.0.0-calm-wizard`. It contains the winner and both alternatives as composables in `kusi/calmhome`
-(`ui/wizard/`, `model/wizard/`) and their render, gesture and rule tests. **Nothing in the app opens it.** The
-shipped app behaves exactly as 1611: no core file changed, and no flow, controller, backend or dosing path calls the
-new code.
+`kusi/4.0.0-r19`, not built and not installed. Dosing review R10 of the wired code gave **fix first, no veto**; its
+findings and those of the UX and code reviews are fixed in the commit "Calm wizard B wiring: review fixes" (§24.9).
+It waits for the reviewer's short re-check of R10-1, the phone check G2 and the owner's go.
+
+§0 to §23 are the design spec with the render-only prototype as it was before the wiring. **Their statements that
+nothing in the app opens it and that no core file changes describe that prototype, not build 1614** (wired: §24, with
+one display-only core hook, H9). The prototype's base was build 1611, which is `feature/kusi/4.0.0` at `0ed8bc02c5`.
+The prototype is on the branch `kusi/4.0.0-calm-wizard`. It contains the winner and both alternatives as composables
+in `kusi/calmhome` (`ui/wizard/`, `model/wizard/`) and their render, gesture and rule tests. In the prototype nothing
+in the app opened it, no core file changed, and no flow, controller, backend or dosing path called the new code.
 
 What this covers: a new, calm entry front for the Calm home Insulin sheet. The user enters **either carbs or insulin**,
 with chips and a detented value bar instead of a keypad. Everything else the stock bolus wizard shows becomes either a
@@ -15,11 +18,11 @@ quiet hint or one "Details" peek.
 
 It is additive:
 - the new code lives in `kusi/calmhome`;
-- no core file changes;
+- no core file changes in the prototype (wired: one display-only hook, H9, §24.2);
 - no dosing math, limit, path, confirm or hold changes;
 - the stock AAPS wizard stays untouched and reachable from Full AAPS, from Details ("Ganzer AAPS-Rechner ›") and through the setting "Insulin opens = Calculator".
 
-Insulin is dosed from this code. Before it goes on the phone it needs dosing review **R10** (§20) and **the owner's go**, then an install at a quiet moment, with phone and watch as a matched pair.
+Insulin is dosed from this code. Before it goes on the phone it needs dosing review **R10** (§20; done for the wired code: fix first, no veto, fixed in §24.9, a short re-check of R10-1 follows) and **the owner's go**, then an install at a quiet moment, with phone and watch as a matched pair.
 
 > Every panel result in this document comes from **simulated personas (AI), not real people; not a clinical or usability study**.
 > The scores are a structured design critique, not evidence.
@@ -1191,7 +1194,7 @@ The stories are from `CalmWizardFixtures`. "Calm" = 7,4 ↗, IOB 0,90 + 0,35, CO
 - **Open:**
   - A tap on Calm home Insulin opens Kohlenhydrate; a long press opens Insulin. The value starts at 0.
   - The slide-in and its lockout are unchanged.
-  - The long press gets a TalkBack custom action on the Calm home button, "Insulin-Menge direkt". This is a Calm home hook for the wired build.
+  - The long press gets a TalkBack custom action on the Calm home button, "Insulin-Tab öffnen" (wired build; until the review fixes it read "Insulin-Menge direkt"). This is a Calm home hook for the wired build.
 - **Tabs:** tap only. The value of the tab you leave is cleared.
 - **Wertleiste:** see 23.10.
 - **Primary:** `Review(handOff)` → prepare → S6 → hold of about 1 s, all unchanged (23.19). Nothing else on the sheet ever gives insulin.
@@ -1758,8 +1761,10 @@ Not applied, and why:
 
 Status (1 Dec 2026): **B calm is Calm home's insulin sheet on the branch `kusi/4.0.0-r19`** (on top of build 1613,
 `kusi/4.0.0-r18`). It is **not built and not installed**. Before it goes onto the phone it needs:
-- dosing review R10 of the wired code: `docs/kusi/reviews/DOSING_REVIEW_R10_calm_wizard.md`, **pending** (written by
-  the dosing reviewer; the pre-code review of the wiring plan, "go with changes", set R1 to R6 below);
+- dosing review R10 of the wired code: [`DOSING_REVIEW_R10_calm_wizard.md`](../../reviews/DOSING_REVIEW_R10_calm_wizard.md),
+  **fix first, no veto** (at `a73c334a7f`; the pre-code review of the wiring plan, "go with changes", set R1 to R6
+  below). R10-1 to R10-5 are fixed in the commit "Calm wizard B wiring: review fixes" (§24.9), with the UX and code
+  reviews' findings; **a short re-check of R10-1 by the reviewer** follows;
 - the phone check G2 (§24.8) and **the owner's go**, then an install at a quiet moment, phone and watch as a matched pair.
 
 Renders of the wired sheet: the `W_` sets in [`renders/INDEX.md`](renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1614-candidate).
@@ -1767,16 +1772,24 @@ Renders of the wired sheet: the `W_` sets in [`renders/INDEX.md`](renders/INDEX.
 ### 24.1 What changes for the user
 
 - **A tap on Insulin** opens the calm sheet on **Kohlenhydrate** (§23.1). **Holding Insulin** opens it on **Insulin**
-  (owner, 1 Dec), through the same protection gate as the tap; TalkBack says "Insulin-Menge direkt".
+  (owner, 1 Dec), through the same protection gate as the tap; TalkBack says "Insulin-Tab öffnen".
 - **"… IE prüfen" is the only way on, and it is today's way:** today's prepare (H8 for the calculator, the batch prepare
   for an amount), today's confirm S6 with AAPS's own lines, the 0,8 s lockout and the hold of about 1 s, the check at
   the end of the hold on fresh data, today's commit. Choosing a number, a word, a step, a tab or a page gives nothing.
 - **Mehr:** So rechnet AAPS, Genau eingeben, Nur KH eintragen (the stock carbs dialog), **Anpassen** (today's S3 in the
   sheet: trend, COB, TT, %, correction, eating time, carbs type), Pen-Dosis (today's S5), Ganzer AAPS-Rechner (the
-  stock wizard). With old glucose also "Ohne Glukose rechnen".
+  stock wizard). With old glucose also "Ohne Glukose rechnen". **Anpassen has no "… prüfen"**: its inputs change the
+  dose, so "Fertig" goes back to the number and its summing reasons, and the button is there. While AAPS checks a
+  dose, the sheet is on its main page and Anpassen's switches and steps are off (R10-1).
+- **Mehr's calculator rows** ("Insulin x IE prüfen" in a low, "Korrektur x IE prüfen") follow the calculator's button:
+  off with the same words ("AAPS prüft …", "Wartet, bis ein SMB fertig ist …", "Pod gibt kein Insulin ab", …), or not
+  offered when a fingerstick comes first (R10-3). In a low Mehr keeps one red line, "Glukose tief: 3,6." (UX M3).
 - **Old or missing glucose:** "Fingerstich eingeben" opens build 1613's fingerstick screen S1-F; Back returns to the
-  calm sheet. A value computed for an older reading or other grams is never offered: while Calm home shows a newer
-  reading than the calculator, the IE slot is "…" with "Rechner wartet auf den neuen Wert", and there is no button.
+  calm sheet. The amber card says it once: no "Rechner wartet auf den neuen Wert" (waiting does not help, R10-2) and no
+  second "dialogs only" line about the glucose (UX M2). A value computed for an older reading or other grams is never
+  offered: while Calm home shows a newer reading than the calculator, the IE slot is "…" with "Rechner wartet auf den
+  neuen Wert", and there is no button. With Kuchen or Pizza the number is current only for the later carbs that the
+  grams on screen give (R10-5), and So rechnet AAPS counts the grams eaten now ("40 g ÷ 10 g/IE · 9 g später").
 - **A low warns, never locks:** the red card on the sheet, "Nur KH eintragen" is the strong button on the carbs tab, the
   calculator's insulin is the first Mehr row (two taps); on the Insulin tab the amount stays the primary.
 - **The insulin tab:** the start words are today's quick amounts (0,50 / 1,00 IE, with today's rules and their reason
@@ -1787,7 +1800,10 @@ Renders of the wired sheet: the `W_` sets in [`renders/INDEX.md`](renders/INDEX.
   Telefon"; the "AAPS dialogs only" reason and a refused or expired confirm appear in the cue zone.
 - **The wall words name the right limit:** "dein Max-Bolus", or "die AAPS-Grenze" when the hard limit is the scale's
   top (N7).
-- **Font 1,3:** the numerals are never smaller than at 1,0 (§23.26 item 11, §24.5).
+- **Font 1,3:** the numerals are never smaller than at 1,0 (§23.26 item 11, §24.5): on the sheet, on today's confirm
+  S6 (up to 1,15 ×, like the sheet's number) and in the fields of S1-F, S4 and S5 (held at their 1,0 size). Build
+  1613's S1 (only with the Tastenfeld setting) keeps its rule, see §24.9.
+- **The last bolus** in the flow's strip has two decimals ("1,00 IE"), as every other insulin amount (UX N1).
 - **The switch back:** Settings → Calm home → **Insulin: erster Bildschirm**: "Ruhiges Blatt (Kohlenhydrate |
   Insulin)" (default) or "Tastenfeld (Build 1613)". With the keypad everything is build 1613's: a tap opens the keypad
   sheet, holding Insulin opens the AAPS calculator. "Insulin opens" (sheet, menu, the stock dialogs) stays as it is;
@@ -1805,14 +1821,15 @@ Renders of the wired sheet: the `W_` sets in [`renders/INDEX.md`](renders/INDEX.
 
 | File | What |
 |---|---|
-| `model/wizard/SheetBLive.kt` (new) | pure rules: `resultCurrent` (H9's tag equals the inputs now; for a sensor glucose the result's reading is the state's and not older than Calm home's), `waitsForReading`, the dock `Gate` in 1613's order, `wallIsHardLimit` |
+| `model/wizard/SheetBLive.kt` (new) | pure rules: `resultCurrent` (H9's tag equals the inputs now, and the later carbs the grams and type on screen give (R10-5); for a sensor glucose the result's reading is the state's and not older than Calm home's), `waitsForReading`, the dock `Gate` in 1613's order, `calcRowGate` for Mehr's calculator rows (R10-3), `wallIsHardLimit` |
 | `model/wizard/SheetBRules.kt`, `CalmWizardRules.kt` | `SheetBPage.ADJUST`; `SheetBDock.of(…, gate)` and `Label.Gated`; every hand-off carries the amount drawn; the role lock's role includes the hand-off kind and can lock Mehr's rows; Mehr's rows only where the phone has the route |
 | `ui/insulin/InsulinFlowController.kt` | additive: `sheetOpen`, `setCarbs`, `resultCurrent`, `reviewCalculator`, `sheetAmountEnabled`, `reviewSheetAmount`, `quickNominal`; `reviewOwn` now calls a private `prepareOwn` with the same calls |
 | `ui/insulin/InsulinFlowBackend.kt`, `host/InsulinFlowDeps.kt` | `WizardPort.inputsOf(s)` = the view model's own `wizardInputs(s)` |
 | `ui/wizard/CalmWizardHost.kt` (new) | the session (tab, insulin value, start word, page) and the host: B's inputs from live state, every `WizardAction` to a controller call |
 | `ui/wizard/CalmSheetB.kt`, `CalmWizard.kt`, `CalmWizardKit.kt` | `CalmSheetBBody` with the live values (`SheetBWired`), the Anpassen page, the gate words, the cue lines; `WizardAction.Bar`; the `cappedSp` fix |
 | `ui/insulin/InsulinFlow.kt` | `front` and `openOn`: on Entry (and Preparing from Entry) the calm sheet, everything else (S1-F, S4, S5, S6, the outcome, the lock view) unchanged in the same `FlowFrame` |
-| `ui/insulin/EntryScreens.kt` | `AdjustPanel` and `checkFirst` internal (no behaviour change) |
+| `ui/insulin/EntryScreens.kt` | `AdjustPanel` and `checkFirst` internal; review fixes: `AdjustPanel(…, enabled)` (inert while the sheet is not open; 1613's S3 keeps the default), the field cells' numerals (S1-F, S4, S5 held at the 1,0 size; 1613's S1 and the prototype A keep the old rule), the strip's last bolus with two decimals |
+| `ui/insulin/ConfirmScreens.kt` | review fix: S6's amount through `cappedSp(56)` (never smaller at 1,3 than at 1,0) |
 | `ui/CalmSheetAnchors.kt` (new), `ui/CalmHomeScreen.kt`, `ui/Hero.kt`, `ui/CalmCurve.kt` | W3: Calm home reports where its hero, meta row, first row, curve and loop line sit, in window coordinates relative to the overlay, so the sheet's calm top is under the whole hero |
 | `nav/CalmActions.kt`, `CalmHomeKeys.kt`, `CalmHomePlugin.kt`, `host/CalmHomeHost.kt`, `ui/CalmHome.kt`, `ui/ThumbButtons.kt` | the setting `kusi_calm_home_insulin_entry` (calm / keypad, default calm), `insulinHold(…)` for the long press, its TalkBack label |
 | `res/values{,-de}/strings_calm_home.xml`, `strings_calm_wizard.xml` | the setting, the long-press label, "Nur KH eintragen" without grams, the gate words, "Rechner wartet auf den neuen Wert", the hard-limit words |
@@ -1824,9 +1841,9 @@ Renders of the wired sheet: the `W_` sets in [`renders/INDEX.md`](renders/INDEX.
 |---|---|---|---|
 | R1 | the result's tag holds this calculation's eCarbs, so Kuchen/Pizza do not stay "…" for good | H9 tags with `state.copy(eCarbs = eCarbs, …delay, …duration)` of the same calculation and `resultReadingAt = state.readingAt` | `WizardDialogViewModelTest` (bread, cake, pizza; a changed input does not match; `readingAt` follows a new reading); `CalmSheetLiveTest` "Kuchen …"; frame `W_…_07_carbs_adjust_kuchen` |
 | R2 | the value drawn travels with the tap; Quick and Own are refused when it differs; no silent floor or swap; the role lock on Mehr's rows | `Calculator(carbs, insulin)`, `Quick(nominal, amount)`, `Own(amount)`; `reviewCalculator` refuses unless the field, the view model's carbs and the current result are the drawn grams and IE (±0,0005); `quickNominal` unless the offered pill gives the drawn amount; `reviewSheetAmount` unless the amount is on the pump's grid and ≤ the max; Mehr's LowInsulin and Correction rows carry their amount; the 800 ms role lock (real clock) on the dock and on Mehr's rows | `CalmSheetLiveTest` (R2 cases, hand-offs), `SheetBRulesTest`, `CalmWizardGestureTest`; frame 04 |
-| R3 | a start word's value never turns Quick into Own unseen | the session records the word; while quick is off the dock is off with the QuickOff words until the bar, a step or Genau moves the value; the role key includes the hand-off kind | `CalmSheetLiveTest` "falling fast …", "the long press …, a step makes it an own amount"; frame 20 |
-| R4 | Genau never clamps and then offers | carbs: the sheet's keys on the flow's carbs field (`keyCarbs`), above max kept as typed with "Höchstens 48 g auf einmal"; insulin: today's S4 (`openOwn`) with its rules | `CalmSheetLiveTest` "Genau …"; frame 09 |
-| R5 | one source of truth; inert while not ready, preparing or closed; `withoutGlucose = !wiz.useBg`; grams = `s.carbs` under `resultCurrent` | the carbs value is `typedCarbs()` on every frame (also after S1-F, the lock view, S3, a cancelled, expired or refused confirm); a refused `setCarbs` puts the bar back; bar, words, steps, tabs, keys only while `sheetOpen`; no session glucose flag; `resultInputs.carbs` is never shown or compared as grams | `CalmSheetLiveTest` (init, preparing, tab switch, setCarbs); frame 11 |
+| R3 | a start word's value never turns Quick into Own unseen | the session records the word; while quick is off the dock is off with the QuickOff words until the bar, a step or Genau moves the value; the role key includes the hand-off kind | `CalmSheetLiveTest` "falling fast …", "the long press …, a step makes it an own amount"; frame 22 |
+| R4 | Genau never clamps and then offers | carbs: the sheet's keys on the flow's carbs field (`keyCarbs`), above max kept as typed with "Höchstens 48 g auf einmal"; insulin: today's S4 (`openOwn`) with its rules | `CalmSheetLiveTest` "Genau …"; frame 10 |
+| R5 | one source of truth; inert while not ready, preparing or closed; `withoutGlucose = !wiz.useBg`; grams = `s.carbs` under `resultCurrent` | the carbs value is `typedCarbs()` on every frame (also after S1-F, the lock view, S3, a cancelled, expired or refused confirm); a refused `setCarbs` puts the bar back; bar, words, steps, tabs, keys, **and since the review fixes Anpassen** (R10-1) only while `sheetOpen`; a started review puts the sheet on its main page; no session glucose flag; `resultInputs.carbs` is never shown or compared as grams | `CalmSheetLiveTest` (init, preparing, tab switch, setCarbs, R10-1); `CalmWizardWiredRenderTest` "while AAPS checks …"; frame 12 |
 | R6 | (the received text ends at "A tab s…") | a tab switch clears the value of the tab you leave (I6): to Insulin the carbs field goes to 0 g (refused → no switch), back to Kohlenhydrate the insulin value and word reset; tabs inert like the bar | `CalmSheetLiveTest` "a tab switch clears …", "while a prepare runs …" |
 
 The plan's dock gate (missing in the prototype) is `SheetBLive.gate`: not ready, AAPS checking, the SMB wait, pod
@@ -1869,7 +1886,11 @@ The owner has not answered §23.26; each recommended default is built and stays 
 **Item 11 in numbers:** under Android's non-linear font scaling the old rule drew 50 sp at font 1,3 smaller than at
 1,0. Now the line box of every numeral the sheet draws with `cappedSp` (the IE number, the grams, "…", Details' result)
 is never smaller at a larger font and at most 1,15 × its 1,0 size (`CappedSpTest`, fonts 0,85 to 2,0), and
-`CalmWizardWiredRenderTest` measures the real IE number on the wired sheet at 1,3 ≥ 1,0. The B2 `f130` prototype
+`CalmWizardWiredRenderTest` measures the real IE number on the wired sheet at 1,3 ≥ 1,0. Since the review fixes the
+hand-off keeps the rule (UX F1): S6's amount uses `cappedSp(56)`, and the field cells of S1-F, S4 and S5 hold their
+1,0 size (`cappedSp(44, maxScale = 1)`); the wired render test measures S6's amount and S1-F's digits at 1,3 ≥ 1,0.
+Build 1613's S1 (the Tastenfeld setting) keeps the old rule: with its cells at the 1,0 size the falling-fast reason
+under its quick row moves under the "more below" chevron at 745 dp / 1,3 (clip audit). The B2 `f130` prototype
 frames were re-rendered with it; their audits (viewport, clip, one box, the band) pass. A and C keep the old rule
 (`cappedSpLinear`, render-only, never wired): with the fixed rule A's 745 dp low frame at 1,3 no longer showed its links
 row without scrolling. The typography compare sheets of §23.30 are the record of 1 Dec and predate the fix.
@@ -1886,22 +1907,21 @@ row without scrolling. The typography compare sheets of §23.30 are the record o
 - **The wired frames' numbers** come from the flow's render double (a picture-only calculator, emulating H9's tag);
   the real view model's tag is tested in `WizardDialogViewModelTest`.
 
-### 24.7 Tests (fresh, `--rerun`, 1 Dec)
+### 24.7 Tests (fresh, `--rerun`, after the review fixes, 2 Dec)
 
 | Task | Result |
 |---|---|
-| `:kusi:calmhome:testDebugUnitTest` | 998 tests, 0 failures, 1 skipped (the README hero of `CalmRedesignRenderTest`, which needs `KUSI_SHOWCASE_OUT`; not new) |
-| of these: `CalmSheetLiveTest` (new) | 21: the controller's sheet paths and the host against the flow's fakes (R1 to R6, W2, W4, the gate order, choosing never gives, the hand-offs, the hard-limit words) |
-| `CalmWizardWiredRenderTest` (new) | 6: four `W_` sets of 21 frames through the real Calm home and `InsulinFlow`, each frame clip-audited, no prepare without its "… prüfen"; the IE number at 1,3 ≥ 1,0; the hold opens Insulin through the protection gate |
-| `CappedSpTest` (new) | 2: monotone, ≤ 1,15 ×, at 1,3 ≥ 1,0; why the old rule shrank |
-| `CalmActionsTest` | 17 (2 new: `insulinHold`, the setting's values and default) |
-| `SheetBRulesTest`, `CalmWizardGestureTest`, `CalmWizardRenderTest`, `SheetBTypeTest` | 23, 15, 15, 3 |
-| 1613's `InsulinFlowUiTest`, `InsulinFlowRenderTest`, `InsulinFlowControllerTest` | 33, 5, 45; 185 of the 190 insulin flow frames byte for byte as committed, the other 5 (frame 04, Adjust) only in the click ripple that differs between two runs; the 232 Calm home redesign renders pixel for pixel |
-| `:kusi:widgets:testDebugUnitTest` | 238 tests, 0 failures, 10 skipped |
-| `:app:testFullDebugUnitTest` | 222 tests, 0 failures (with `PreferenceKeySnapshotTest` and the new key) |
-| `:ui:testAndroidHostTest` | 962 tests, 2 failures: `OverviewScreenVariantsTest` ("300s ago"), not new; `WizardDialogViewModelTest` 22, all passing |
-| `:wear:compileFullReleaseKotlin` | compiles |
+| `:kusi:calmhome:testDebugUnitTest` | 1013 tests, 0 failures, 1 skipped (the README hero of `CalmRedesignRenderTest`, which needs `KUSI_SHOWCASE_OUT`; not new) |
+| of these: `CalmSheetLiveTest` | 31: the controller's sheet paths and the host against the flow's fakes (R1 to R6, W2, W4, the gate order, choosing never gives, the hand-offs, the hard-limit words); 10 of them for the review fixes (R10-1, R10-2, R10-3 twice, R10-5, code F2, F3, F5, N2, N6) |
+| `CalmWizardWiredRenderTest` | 10: seven `W_` sets of 23 frames through the real Calm home and `InsulinFlow` (dark, light and night at 776 dp; dark at 1,3 on 776 and 745 dp; dark at 1,0 and 1,3 on 412 × 836 dp), each frame clip-audited, no prepare without its "… prüfen", no "… prüfen" on Anpassen, the sheet back at its main top after Genau and after Abbrechen, the low's S6; the IE number, S6's amount and S1-F's digits at 1,3 ≥ 1,0; the hold opens Insulin through the protection gate; while AAPS checks, Anpassen and Mehr's insulin row change nothing |
+| `CappedSpTest` | 3: monotone, ≤ 1,15 ×, at 1,3 ≥ 1,0; held at the 1,0 size; why the old rule shrank |
+| `CalmActionsTest` | 17 |
+| `SheetBRulesTest`, `CalmWizardGestureTest`, `CalmWizardRenderTest`, `SheetBTypeTest` | 23, 15, 15, 3; the prototype's 207 frames (A, B2, C) byte for byte as committed |
+| 1613's `InsulinFlowUiTest`, `InsulinFlowRenderTest`, `InsulinFlowControllerTest` | 33, 5, 45; 175 of the 190 insulin flow frames re-rendered: the strip's last bolus with two decimals (UX N1) and, at font 1,3, the digits of S1-F, S4 and S5 (UX F1); S1 keeps its cells; every audit passes |
+| `:app:testFullDebugUnitTest` | 222 tests, 0 failures (with `PreferenceKeySnapshotTest`) |
+| `:ui:testAndroidHostTest --tests '*WizardDialogViewModelTest*'` | 22, all passing (H9 unchanged) |
 | `:kusi:whatif:checkDosingEquivalence` | passes: the same dosing code as the installed builds it lists; no file in `kusi/whatif/dosing-paths.txt` differs from `origin/feature/kusi/4.0.0` |
+| `:kusi:widgets`, `:wear` | not affected: the review fixes change nothing outside `kusi/calmhome` and the docs (in the wiring commit: 238 tests, 0 failures, 10 skipped; the watch compiles) |
 
 ### 24.8 Gate G2: the phone check (only with the owner's go)
 
@@ -1912,18 +1932,74 @@ IOB afterwards. Then on the phone, without giving anything unless meant:
    Orbit and Family.
 2. **The drag's gearing (P-13):** the bar follows the thumb at a calm speed, one detent per step, no jumps; 45 g and
    1,00 IE are easy to hit; a lift settles the value, a tap on a word or a step does not wait.
-3. **The long press:** holding Insulin opens the Insulin tab; a tap opens Kohlenhydrate; TalkBack says "Insulin-Menge
-   direkt"; both pass the protection gate.
+3. **The long press:** holding Insulin opens the Insulin tab; a tap opens Kohlenhydrate; TalkBack says "Insulin-Tab
+   öffnen"; both pass the protection gate.
 4. **The hand-off and the hold:** "… IE prüfen" shows today's confirm with AAPS's lines; the hold needs about 1 s
    after the lockout; Abbrechen returns to the sheet with the grams kept; nothing is given without the hold.
 5. **A new reading while the sheet is open:** "…" with "Rechner wartet auf den neuen Wert" for a moment, then the new
    answer; the button's new amount ignores taps for 0,8 s. Check on the real view model that Calm home's reading time
    and the calculator's `readingAt` come from the same reading (no "…" that never ends).
-6. **Kuchen/Pizza:** Mehr → Anpassen → Kuchen, then 40 g: a current number appears (R1).
+6. **Kuchen/Pizza:** Mehr → Anpassen → Kuchen → Fertig, then 40 g: a current number appears (R1), lower than for
+   Normal; So rechnet AAPS counts the grams now and names the later ones. Anpassen has no "… prüfen"; while "AAPS prüft
+   …" runs, the sheet shows its main page (R10-1).
 7. **The setting:** "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)" brings back 1613's keypad and the hold on
    the AAPS calculator; back to "Ruhiges Blatt".
-8. **Font 1,3:** the IE number is not smaller than at 1,0 and stays inside its line; nothing clips.
+8. **Font 1,3:** the IE number is not smaller than at 1,0 and stays inside its line, on the sheet and on S6; nothing
+   clips. Genau → back and Abbrechen bring the sheet back to its main top (UX M1).
 9. **The role lock's feel:** after a new answer or a changed row, taps in the first 0,8 s do nothing; it must not feel
    broken.
 10. **A low and old glucose** (only if they happen; never provoke one): the red card and "Nur KH eintragen"; the
     fingerstick path to S1-F and back.
+
+### 24.9 Review fixes (2 Dec, commit "Calm wizard B wiring: review fixes")
+
+Three reviews of the wired sheet at `a73c334a7f`: dosing review R10
+([`DOSING_REVIEW_R10_calm_wizard.md`](../../reviews/DOSING_REVIEW_R10_calm_wizard.md), **fix first, no veto**), a UX
+review and a code review. Every fix is inside `kusi/calmhome` (no core file, no hook, no file under the dosing paths);
+no dosing math, SMB/AutoISF logic, limit, loop input or timing changed. A short re-check of R10-1 by the dosing
+reviewer is still open.
+
+**Fixed**
+
+| Finding | Fix | Test |
+|---|---|---|
+| R10-1 (fix first) = code F1: Anpassen stayed live while "AAPS prüft …" | `AdjustPanel(…, enabled)`: the calm sheet passes `sheetOpen`, every switch, step and carbs type is drawn off and does nothing while AAPS checks (1613's S3 keeps the default); a started review puts the sheet on its main page, so Cancel and every refusal come back to it; Anpassen has no "… prüfen" (UX F2) | `CalmSheetLiveTest` "R10-1 …"; `CalmWizardWiredRenderTest` "while AAPS checks …" (Kuchen and both switches inert, one prepare, the confirm names the checked amount); frame 06 |
+| R10-2 = code F6: "Rechner wartet auf den neuen Wert" with old glucose | the line only while the glucose counts (`!glucoseMissing`); the test doubles follow the stock rule (no `readingAt` for a reading older than 9 minutes) | `CalmSheetLiveTest` "R10-2 …"; the wired story checks frame 20 |
+| R10-3 = code F4: Mehr's insulin rows ignored the dock's gate | `SheetBLive.calcRowGate`: from 1613's primary; the row is drawn off with the dock's words (not clickable, TalkBack "disabled"), or not offered when a fingerstick comes first or nothing is to give | `CalmSheetLiveTest` "R10-3 …" (the mapping; an SMB being delivered); `CalmWizardWiredRenderTest` "while AAPS checks …" |
+| R10-4: the render double ignored the carbs type | `RenderWizard` and `FakeWizard` count `carbsType.carbsNow(carbs)`; So rechnet AAPS names the grams the calculator counts now and the later ones ("40 g ÷ 10 g/IE · 9 g später"); new frame 08 (Kuchen back on the main page) | the wired story asserts Kuchen's carbs counted now; frames 07 to 09 |
+| R10-5 (optional, taken): eCarbs of the last result | `resultCurrent` also needs the tag to hold the later carbs, delay and duration that the grams and type on screen give (`SheetBLive.withOwnECarbs`, the stock formula); stricter only | `CalmSheetLiveTest` "R10-5 - Pizza 45 to 46 g …" |
+| UX F1: the number shrank at font 1,3 after the hand-off | S6's amount through `cappedSp(56)` (up to 1,15 ×, like the sheet's number); the field cells of S1-F, S4 and S5 through `cappedSp(44, maxScale = 1)` (never smaller than at 1,0) | `CappedSpTest` "held …"; the wired font test measures S6's amount and S1-F's digits |
+| UX F2: "… prüfen" under Anpassen | no dock on the wired Anpassen page; "Fertig", ✕ and Back stay | the wired story; frame 06 |
+| UX F3: missing variants | the sets `W_776_de_night_f100`, `W_412_de_dark_f100`, `W_412_de_dark_f130` | 3 new render tests |
+| UX M1: the sheet came back too high after Genau | the measured heights of the main page and Genau are each page's own (`remember(view.page)`), so Genau's keypad never counts as the main page's need | the wired story: the sheet's top after Genau → back and after Abbrechen equals the main page's (without the fix 226 instead of 314 dp) |
+| UX M2: old glucose said twice | no "dialogs only" glucose line while the old-glucose card shows | the wired story checks frame 20 |
+| UX M3: Mehr lost the low | Mehr keeps one red line in a low ("Glukose tief: 3,6.", the main card's title); new frame 19: the low's insulin row → today's S6 with its red warning | the wired story |
+| UX N1: last bolus "1,0" next to "1,00 IE" | the flow's strip shows the last bolus with two decimals (display only; also on 1613's screens) | 1613's renders re-rendered |
+| UX N4: the press ripple on the frames | each frame waits 500 ms before the picture | all `W_` frames |
+| code F2: a start word's tap after it went away | `WizardAction.QuickWord` carries the word's quick nominal; on the Insulin tab the host takes it only while that word is offered at that value, otherwise the tap does nothing (never an own amount by surprise) | `CalmSheetLiveTest` "code F2 …" |
+| code F3: a finger that never lifted | a lift always ends the touch (also while AAPS checks); a bar that leaves the screen ends it too | `CalmSheetLiveTest` "code F3 …" |
+| code F5: the host kept the first callbacks | `CalmWizardHost.update(…)` from the flow's composition | `CalmSheetLiveTest` "code F5 …" |
+| code N2: the tag's fields unpinned | a test pins `WizardInputs`' field names | `CalmSheetLiveTest` "code N2 …" |
+| code N3: the TalkBack label | "Insulin-Tab öffnen" / "open the Insulin tab" | strings |
+| code N4: stale words | this spec's header marks the prototype's "nothing opens it / no core file" as pre-§24; the render tools name `./gradle-locked.sh` | docs |
+| code N6: a refused confirm's words stayed | a new amount on the Insulin tab clears them, as the carbs field does (`InsulinFlowController.clearNotice`) | `CalmSheetLiveTest` "code N6 …" |
+
+**Not changed, and why**
+
+| Finding | Why |
+|---|---|
+| UX F1 for build 1613's S1 | S1 shows only with the Tastenfeld setting (the calm sheet replaces it). With its two cells at the 1,0 size, the falling-fast reason under the quick row moves under the "more below" chevron at 745 dp / 1,3 (clip audit); S1 keeps 1613's rule and stays as reviewed. 1613's quick pills keep their labels "0,5 U" / "1,0 U"; on the calm sheet every amount has two decimals |
+| UX M4 | an owner decision: §23.26 item 3 ("Nur KH eintragen" without grams; carrying them needs a core change) |
+| UX M5 | S6's placement is build 1613's; a change needs a measured two-pass height of `FlowFrame` and its own review |
+| UX N2 | S1-F's fold at 745 dp / 1,3 is 1613's; F1 makes its cells about 5 dp taller (44 instead of 39 dp digits) and the audit passes |
+| UX N3 | the chevron is the flow's standard "more below" cue and clears on scroll |
+| UX N5 | an owner point: §23.26 item 7 |
+| UX N6 | the reviewer called it acceptable |
+| code N1 | pumps with variable bolus steps: the DASH has one step (0,05 U); for the community release |
+| code N5 | no new role lock after an automatic return to the sheet: a tap there only starts another prepare, confirm and hold |
+
+**Still open for the owner (§23.26, the defaults built, §24.5):** 1 a tap opens Kohlenhydrate · 2 in a low the
+calculator's insulin behind Mehr, "Nur KH eintragen" strong · 3 "Nur KH eintragen" without grams · 4 "gerundet" at the
+end of the sum · 5 `AIR_MAX` 136 dp · 6 the falling-fast hint · 7 the ✕ as part of the header · 8 the neutral
+near-white carbs-only fill in dark · 9 the covering card in the middle of the air · 10 the amber falling-fast cue at
+1,3 · 11 numerals targeting dp, up to 1,15 × · §23.28-3 the scrim at 37 %.

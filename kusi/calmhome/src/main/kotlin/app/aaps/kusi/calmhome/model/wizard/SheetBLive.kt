@@ -1,6 +1,8 @@
 package app.aaps.kusi.calmhome.model.wizard
 
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
+import app.aaps.kusi.calmhome.model.insulin.InsulinFlowModel
+import app.aaps.kusi.calmhome.model.insulin.InsulinFlowModel.enabled
 import app.aaps.kusi.calmhome.model.insulin.QuickAmountRules
 import app.aaps.ui.compose.wizardDialog.WizardDialogUiState
 import app.aaps.ui.compose.wizardDialog.waitsForSmb
@@ -28,12 +30,44 @@ object SheetBLive {
         if (!s.initialized || !s.hasResult) return false
         val tag = s.resultInputs ?: return false
         if (tag != inputsNow) return false
+        // dosing review R10-5: the state's eCarbs are the last result's; a gram that leaves the carbs eaten now equal
+        // (Pizza 45 → 46 g) must not count the old result for the new grams' later carbs. The tag must also hold the
+        // eCarbs, delay and duration the grams and type on screen give (as the stock calculation writes them)
+        if (tag != withOwnECarbs(s, inputsNow)) return false
         if (s.useBg && !s.bgEdited) {
             val at = s.readingAt ?: return false
             if (s.resultReadingAt != at) return false
             if (homeBgAt != null && homeBgAt > at) return false
         }
         return true
+    }
+
+    /**
+     * [inputs] with the later carbs that [s]'s own grams and carbs type give: what the stock calculation writes into the
+     * state with its result (`carbsType.eCarbs(carbs)`, the type's delay plus the eating time, the type's duration)
+     */
+    fun withOwnECarbs(s: WizardDialogUiState, inputs: MasterActionExecutor.WizardInputs): MasterActionExecutor.WizardInputs {
+        val t = s.carbsType
+        return inputs.copy(eCarbsGrams = t.eCarbs(s.carbs), eCarbsDelayMinutes = t.eCarbsDelayMinutes + s.carbTime, eCarbsDurationHours = t.eCarbsDurationHours)
+    }
+
+    /**
+     * Dosing review R10-3: what keeps Mehr's calculator rows ("Insulin … prüfen" in a low, "Korrektur … prüfen") off.
+     * They go through today's review, so 1613's primary decides, with its words: [Gate.Open] = the row can be tapped;
+     * a gate = the row is drawn off with the gate's words; null = the row is not offered (a fingerstick first, nothing
+     * to give, the calculator not yet at the typed grams).
+     */
+    fun calcRowGate(p: InsulinFlowModel.Primary, busy: Boolean): Gate? {
+        if (busy) return Gate.Checking
+        if (p.enabled) return Gate.Open
+        return when (p) {
+            InsulinFlowModel.Primary.NotReady      -> Gate.NotReady
+            InsulinFlowModel.Primary.Checking      -> Gate.Checking
+            InsulinFlowModel.Primary.WaitingSmb    -> Gate.WaitingSmb
+            InsulinFlowModel.Primary.PodCannotGive -> Gate.PodCannotGive
+            is InsulinFlowModel.Primary.CarbsAboveMax -> Gate.CarbsAboveMax(p.typed, p.max)
+            else                                   -> null
+        }
     }
 
     /** Calm home shows a newer reading than the one the calculator follows: "Rechner wartet auf den neuen Wert" */

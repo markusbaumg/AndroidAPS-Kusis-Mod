@@ -141,6 +141,8 @@
     <string name="kusi_wizb_d_subtotal">Subtotal × %1$d %%</string>
     <string name="kusi_wizb_d_capped">capped at %1$s · max bolus</string>
     <string name="kusi_wizb_d_carbs_sub">%1$d g ÷ %2$s g/%3$s</string>
+    <!-- KUSI: calm wizard (build 1614): the later carbs of Kuchen or Pizza (AAPS's eCarbs), after the grams counted now -->
+    <string name="kusi_wizb_d_carbs_later">%1$d\u00A0g later</string>
     <string name="kusi_wizb_d_glucose_above">%1$s above target %2$s · ISF %3$s</string>
     <string name="kusi_wizb_d_glucose_below">%1$s below target %2$s · ISF %3$s</string>
     <string name="kusi_wizb_d_active_sub">Bolus %1$s + basal %2$s</string>

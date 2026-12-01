@@ -325,6 +325,12 @@ class InsulinFlowController(
         (_screen.value as? FlowScreen.Entry)?.let { if (it.notice != null) _screen.value = it.copy(notice = null) }
     }
 
+    /**
+     * KUSI: calm wizard (build 1614, code review N6). A new value on the calm sheet's Insulin tab clears a refused or
+     * expired confirm's words, as a key on S1 and a carbs value on the sheet do (display only)
+     */
+    fun clearNotice() = clearEntryNotice()
+
     // ---- navigation inside the flow ----
 
     fun showWhy() = (_screen.value as? FlowScreen.Entry)?.let { _screen.value = it.copy(sub = FlowScreen.Entry.Sub.WHY) }

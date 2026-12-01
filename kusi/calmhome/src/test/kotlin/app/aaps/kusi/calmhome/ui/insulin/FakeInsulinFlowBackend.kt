@@ -24,6 +24,12 @@ import kotlin.math.min
  */
 class FakeInsulinFlowBackend(var clock: Long = 1_800_000_000_000L) : InsulinFlowBackend {
 
+    companion object {
+
+        /** the stock calculator takes no sensor reading older than this (`actualStatusBg`, 9 minutes) */
+        const val STALE_MS = 9 * 60_000L
+    }
+
     var maxBolusValue = 6.0
     var hardLimitValue = 17.0
     var step = 0.05
@@ -53,7 +59,10 @@ class FakeInsulinFlowBackend(var clock: Long = 1_800_000_000_000L) : InsulinFlow
     /** AAPS without any insulin configuration: the pen batch cannot be built (the real deps return no actions, F9) */
     var penNoInsulin = false
 
-    override fun newWizard(): WizardPort = FakeWizard(this, initial).also { wizards += it }
+    // KUSI: calm wizard (dosing review R10-2): as the stock `initialize`, a reading older than 9 minutes is no reading
+    // for the calculator (`actualStatusBg()` is null): its readingAt is null
+    override fun newWizard(): WizardPort = FakeWizard(this, initial.let { s -> if (s.readingAt?.let { clock - it > STALE_MS } == true) s.copy(readingAt = null) else s })
+        .also { wizards += it }
 
     override suspend fun prepareBatch(actions: List<BatchAction>): ActionProgress {
         gate?.await()
@@ -137,7 +146,8 @@ class FakeWizard(private val backend: FakeInsulinFlowBackend, initial: WizardDia
     private fun recalc(s: WizardDialogUiState): WizardDialogUiState = H9Emulation.tag(s, calc(s))
 
     private fun calc(s: WizardDialogUiState): WizardDialogUiState {
-        val fromCarbs = s.carbs / 10.0
+        // as the stock view model: the carbs eaten now (Kuchen, Pizza: the rest is AAPS's eCarbs; dosing review R10-4)
+        val fromCarbs = s.carbsType.carbsNow(s.carbs) / 10.0
         val fromBg = if (s.useBg) (s.bg - 5.5) / 2.5 else 0.0
         // as AAPS 4's BolusWizard (#2561): the percentage scales the suggestions, never the correction
         val total = (fromCarbs + fromBg) * s.percentage / 100.0 + s.directCorrection

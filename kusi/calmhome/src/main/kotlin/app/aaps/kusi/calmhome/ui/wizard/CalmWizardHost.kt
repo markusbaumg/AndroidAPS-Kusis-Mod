@@ -1,6 +1,7 @@
 package app.aaps.kusi.calmhome.ui.wizard
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -12,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import app.aaps.kusi.calmhome.R
 import app.aaps.kusi.calmhome.model.CalmHomeState
+import app.aaps.kusi.calmhome.model.DialogsOnlyReason
 import app.aaps.kusi.calmhome.model.InsulinAvailability
 import app.aaps.kusi.calmhome.model.insulin.FlowLowWarning
 import app.aaps.kusi.calmhome.model.insulin.FlowNotice
@@ -95,11 +97,23 @@ internal class CalmWizardSession(val entry: SheetBEntry, val id: Int) {
 internal class CalmWizardHost(
     val controller: InsulinFlowController,
     val session: CalmWizardSession,
-    private val onClose: () -> Unit,
-    private val onCarbs: (() -> Unit)?,
-    private val onCalculator: (() -> Unit)?,
+    onClose: () -> Unit,
+    onCarbs: (() -> Unit)?,
+    onCalculator: (() -> Unit)?,
     private val clock: () -> Long
 ) {
+
+    // code review F5: the host lives as long as the open sheet; the flow hands it its newest callbacks ([update])
+    private var onClose: () -> Unit = onClose
+    private var onCarbs: (() -> Unit)? = onCarbs
+    private var onCalculator: (() -> Unit)? = onCalculator
+
+    /** The newest callbacks of the composition that shows the sheet (the same routes the wired rows use) */
+    fun update(onClose: () -> Unit, onCarbs: (() -> Unit)?, onCalculator: (() -> Unit)?) {
+        this.onClose = onClose
+        this.onCarbs = onCarbs
+        this.onCalculator = onCalculator
+    }
 
     fun carbsScale(s: WizardDialogUiState = controller.wizard.state.value): WizardScale = WizardScale.carbs(s.maxCarbs)
 
@@ -126,17 +140,20 @@ internal class CalmWizardHost(
             WizardAction.Details                     -> session.page = SheetBPage.DETAILS
             WizardAction.Adjust                      -> session.page = SheetBPage.ADJUST
             is WizardAction.Choose                   -> choose(a.mode)
-            is WizardAction.Bar                      -> if (controller.sheetOpen) {
-                session.touching = a.touching
-                // the value goes to the flow when the finger lifts (the bar's lift grace has run): one input, not one per step
-                if (!a.touching) set(a.index, word = null, settle = true)
+            is WizardAction.Bar                      -> when {
+                // code review F3: the lift always counts for the finger (never a sheet stuck on "touching"); its value
+                // goes to the flow only while the sheet is open (the bar's lift grace has run: one input, not one per step)
+                !a.touching          -> {
+                    session.touching = false
+                    if (controller.sheetOpen) set(a.index, word = null, settle = true)
+                }
+
+                controller.sheetOpen -> session.touching = true
+                else                 -> Unit
             }
 
             is WizardAction.Nudge                    -> if (controller.sheetOpen) set(index() + a.direction.coerceIn(-1, 1), word = null, settle = false)
-            is WizardAction.QuickWord                -> if (controller.sheetOpen) {
-                val w = if (session.mode == WizardMode.INSULIN) QuickWords.insulin(controller.quickState(), insulinScale()).firstOrNull { it.index == a.index } else null
-                set(a.index, word = w, settle = false)
-            }
+            is WizardAction.QuickWord                -> if (controller.sheetOpen) quickWord(a)
 
             WizardAction.Exact                       -> if (controller.sheetOpen) {
                 // R4: carbs on the sheet's keys (the flow's own carbs field); insulin is today's own amount screen (S4)
@@ -163,12 +180,33 @@ internal class CalmWizardHost(
      * The one way from the sheet to insulin: today's paths, each refusing when the live value is not the drawn one.
      * @return whether a prepare started (or the carbs dialog opened)
      */
-    fun review(h: WizardHandOff): Boolean = when (h) {
-        is WizardHandOff.CarbsOnly  -> onCarbs?.let { it(); true } ?: false
-        is WizardHandOff.Calculator -> h.insulin?.let { controller.reviewCalculator(it, h.carbs) } ?: false
-        is WizardHandOff.Quick      -> h.amount?.let { controller.quickNominal(h.nominal, it) } ?: false
-        is WizardHandOff.Own        -> controller.reviewSheetAmount(h.amount)
-        WizardHandOff.Nothing       -> false
+    fun review(h: WizardHandOff): Boolean {
+        val started = when (h) {
+            is WizardHandOff.CarbsOnly  -> return onCarbs?.let { it(); true } ?: false
+            is WizardHandOff.Calculator -> h.insulin?.let { controller.reviewCalculator(it, h.carbs) } ?: false
+            is WizardHandOff.Quick      -> h.amount?.let { controller.quickNominal(h.nominal, it) } ?: false
+            is WizardHandOff.Own        -> controller.reviewSheetAmount(h.amount)
+            WizardHandOff.Nothing       -> false
+        }
+        // dosing review R10-1 (b): while AAPS checks, the sheet is on its main page (the number and its reasons, nothing
+        // that changes the calculator's inputs is on screen); Cancel and every refusal come back to it
+        if (started) session.page = SheetBPage.MAIN
+        return started
+    }
+
+    /**
+     * A start word (code review F2): on the Insulin tab only the word that is offered now at that value, with the
+     * nominal the tap carried; when it is gone (an SMB started, the quick amounts went off between the frame and the
+     * tap) the tap does nothing, so a word is never recorded as an own amount (R3). Carbs words are grams only.
+     */
+    private fun quickWord(a: WizardAction.QuickWord) {
+        if (session.mode == WizardMode.CARBS) {
+            set(a.index, word = null, settle = false)
+            return
+        }
+        val w = QuickWords.insulin(controller.quickState(), insulinScale()).firstOrNull { it.index == a.index && (a.nominal == null || it.nominal == a.nominal) }
+            ?: return
+        set(a.index, word = w, settle = false)
     }
 
     /** A tab switch clears the value of the tab you leave (I6): the carbs field goes to 0 g, the insulin value to 0 */
@@ -205,6 +243,8 @@ internal class CalmWizardHost(
                 val moved = i != session.insulinIndex
                 session.insulinIndex = i
                 session.wordNominal = word?.nominal
+                // code review N6: a new amount clears the words of a refused or expired confirm, as the carbs field does
+                if (moved) controller.clearNotice()
                 moved
             }
         }
@@ -256,9 +296,14 @@ internal fun CalmWizardHost.wired(
     notice?.let { lines += noticeText(it) to (it !is FlowNotice.Refused) }
     if (wiz.forcedRecordOnly && notice != FlowNotice.CannotDeliver) lines += stringResource(R.string.kusi_ins_cannot_deliver) to true
     (state.insulin as? InsulinAvailability.DialogsOnly)?.reason?.let { r ->
-        lines += dialogsOnlyText(r, state.loopAgeMin, state.capsule.pod?.patchPump ?: true) to r.checkFirst()
+        // UX review M2: with old glucose the amber card already says it (with the age and the value): one message, not two
+        if (!(glucoseMissing && r == DialogsOnlyReason.GLUCOSE_OLD)) lines += dialogsOnlyText(r, state.loopAgeMin, state.capsule.pod?.patchPump ?: true) to r.checkFirst()
     }
-    if (session.mode == WizardMode.CARBS && SheetBLive.waitsForReading(wiz, controller.home.bgTimestamp)) lines += stringResource(R.string.kusi_wizb_waits_reading) to false
+    // dosing review R10-2: "waits for the new reading" only while the sensor counts; with old or missing glucose the
+    // card and "Fingerstich eingeben" say what is needed (the view model has no reading then: readingAt is null)
+    if (session.mode == WizardMode.CARBS && !glucoseMissing && SheetBLive.waitsForReading(wiz, controller.home.bgTimestamp)) {
+        lines += stringResource(R.string.kusi_wizb_waits_reading) to false
+    }
     return SheetBWired(
         maxBolus = maxBolus,
         bolusStep = controller.bolusStep(maxBolus),
@@ -273,16 +318,22 @@ internal fun CalmWizardHost.wired(
         carbsOnly = hasCarbs,
         fullCalculator = hasCalculator,
         pen = anyAmountAllowed,
-        open = controller.sheetOpen
+        open = controller.sheetOpen,
+        calcRows = SheetBLive.calcRowGate(controller.primary(), controller.busy)
     )
 }
 
-/** Keeps the bar on the host's value while the finger is up (a refused or outside value goes back), and runs the settle timer */
+/**
+ * Keeps the bar on the host's value while the finger is up (a refused or outside value goes back), and runs the settle
+ * timer. Code review F3: a drag that ends without a lift (a new bar after a max change, no bar while the sheet is not
+ * open, the sheet leaves the screen) ends the touch, so "… prüfen" never waits for a finger that is gone.
+ */
 @Composable
 internal fun SyncBar(session: CalmWizardSession, bar: ValueBar?, index: Int, clock: () -> Long) {
     SideEffect {
         if (bar != null && !bar.touching && bar.index != index.coerceIn(0, bar.scale.maxIndex)) bar.set(index, clock())
     }
+    DisposableEffect(bar) { onDispose { session.touching = false } }
     LaunchedEffect(session.changedAt, session.touching) {
         if (session.changedAt != Long.MIN_VALUE && !session.touching) {
             delay(ValueBarRules.SETTLE_MS + 1)

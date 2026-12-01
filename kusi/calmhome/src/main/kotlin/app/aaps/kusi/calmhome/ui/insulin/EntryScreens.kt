@@ -129,13 +129,18 @@ internal fun FlowStrip(state: CalmHomeState, four: Boolean = true, glucoseOld: B
     ContextStrip(cells)
 }
 
-/** The last bolus cell with AAPS's unit word and a label that fits a quarter strip at DE 1,3 ("Bolus") */
+/**
+ * The last bolus cell with AAPS's unit word and a label that fits a quarter strip at DE 1,3 ("Bolus").
+ * KUSI: calm wizard (build 1614, UX review N1): the amount with two decimals ("1,00"), as the calm sheet and every
+ * insulin amount of the flow write it, so the same fact keeps its format at the hand-off. Display only.
+ */
 @Composable
 internal fun flowLastBolus(state: CalmHomeState): StripCell = StripCells.lastBolus(state).let { cell ->
     val label = stringResource(R.string.kusi_ins_strip_last_bolus)
-    val unit = if (state.facts.lastBolus != null) unitWord() else cell.unit
+    val last = state.facts.lastBolus
+    val unit = if (last != null) unitWord() else cell.unit
     StripCell(
-        label = label, value = cell.value, valueColor = cell.valueColor, unit = unit, sub = cell.sub, extra = cell.extra, valueEdge = cell.valueEdge,
+        label = label, value = last?.let { unitsNumber(it.amount) } ?: cell.value, valueColor = cell.valueColor, unit = unit, sub = cell.sub, extra = cell.extra, valueEdge = cell.valueEdge,
         valueFill = cell.valueFill, strike = cell.strike, subColor = cell.subColor, subStrong = cell.subStrong, tag = cell.tag, subLines = cell.subLines
     )
 }
@@ -231,7 +236,8 @@ internal fun RowScope.FieldCell(
     subAmber: Boolean = false,
     struck: Boolean = false,
     pen: Boolean = false,
-    a11y: String? = null
+    a11y: String? = null,
+    numeralsBefore1614: Boolean = false
 ) {
     val c = LocalCalmColors.current
     val shape = RoundedCornerShape(18.dp)
@@ -252,7 +258,12 @@ internal fun RowScope.FieldCell(
     ) {
         FitText(label, c.text2, 14.sp, minSize = 10.sp)
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(vertical = if (large) 2.dp else 4.dp)) {
-            val big = (44f * LocalDensity.current.fontScale.coerceAtMost(1.15f) / LocalDensity.current.fontScale).sp
+            // KUSI: calm wizard (build 1614, UX review F1): on the screens the calm sheet hands on to (S1-F, S4, S5) the digits
+            // are never smaller at font 1,3 than at 1,0 (`cappedSp`, held at the 1,0 size). [numeralsBefore1614] keeps the
+            // old rule for build 1613's S1 (the Tastenfeld setting: its five cells and the falling-fast reason stay above
+            // the fold at 745 dp / 1,3 only with it, clip audit) and the render-only prototype A
+            val big = if (numeralsBefore1614) (44f * LocalDensity.current.fontScale.coerceAtMost(1.15f) / LocalDensity.current.fontScale).sp
+            else app.aaps.kusi.calmhome.ui.wizard.cappedSp(44f, maxScale = 1f)
             Text(
                 value, color = when {
                     placeholder -> c.text3
@@ -364,7 +375,8 @@ internal fun ColumnScope.EntryScreen(
                 label = stringResource(if (s1f) R.string.kusi_ins_carbs_q_numbered else R.string.kusi_ins_carbs_q),
                 value = carbsText.ifEmpty { "0" }, placeholder = carbsText.isEmpty(), unit = stringResource(R.string.kusi_calm_unit_g),
                 sub = if (above) stringResource(R.string.kusi_ins_above_max_carbs, typed, maxCarbs) else if (maxCarbs > 0) stringResource(R.string.kusi_ins_carbs_max, maxCarbs) else null,
-                focused = !onFs, tag = FlowTags.CARBS_FIELD, onClick = { controller.focusCarbs() }, subAmber = above, struck = above
+                focused = !onFs, tag = FlowTags.CARBS_FIELD, onClick = { controller.focusCarbs() }, subAmber = above, struck = above,
+                numeralsBefore1614 = !s1f
             )
             if (!s1f) {
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = c.text3, modifier = Modifier.size(20.dp))
@@ -893,31 +905,43 @@ private fun WhyPanel(wiz: WizardDialogUiState, onAdjust: () -> Unit, onCalculato
     }
 }
 
-/** S3: the rare inputs, one sheet away; ± only here; the stock defaults stay (nothing new is chosen for the owner) */
+/**
+ * S3: the rare inputs, one sheet away; ± only here; the stock defaults stay (nothing new is chosen for the owner).
+ *
+ * KUSI: calm wizard (build 1614, dosing review R10-1), additive: [enabled] false draws every input disabled and makes its
+ * handler do nothing (the calm sheet passes `sheetOpen`: inert before the calculator's init, while AAPS checks a prepare
+ * and after close, as the bar and the tabs). "Fertig" stays a way back. 1613's S3 keeps the default (unchanged).
+ */
 @Composable
-internal fun AdjustPanel(controller: InsulinFlowController, wiz: WizardDialogUiState, onDone: () -> Unit) {
+internal fun AdjustPanel(controller: InsulinFlowController, wiz: WizardDialogUiState, onDone: () -> Unit, enabled: Boolean = true) {
     val c = LocalCalmColors.current
+    // the inputs act only while enabled (a disabled control also ignores a tap that was already on its way)
+    val on: (() -> Unit) -> (() -> Unit)? = { f -> if (enabled) f else null }
     Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Text(stringResource(R.string.kusi_ins_adjust_title), color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        SwitchRow(stringResource(R.string.kusi_ins_adjust_trend), wiz.useTrend) { controller.wizard.toggleTrend(it) }
-        SwitchRow(stringResource(R.string.kusi_ins_adjust_cob, wiz.currentCOB.toInt()), wiz.useCOB) { controller.wizard.toggleCOB(it) }
-        if (wiz.hasTempTarget) SwitchRow(stringResource(R.string.kusi_ins_adjust_tt), wiz.useTT) { controller.wizard.toggleTT(it) }
-        StepRow(stringResource(R.string.kusi_ins_adjust_percent, wiz.percentage), onMinus = { controller.wizard.updatePercentage((wiz.percentage - 10).coerceAtLeast(10)) }, onPlus = { controller.wizard.updatePercentage((wiz.percentage + 10).coerceAtMost(200)) })
+        SwitchRow(stringResource(R.string.kusi_ins_adjust_trend), wiz.useTrend, enabled) { controller.wizard.toggleTrend(it) }
+        SwitchRow(stringResource(R.string.kusi_ins_adjust_cob, wiz.currentCOB.toInt()), wiz.useCOB, enabled) { controller.wizard.toggleCOB(it) }
+        if (wiz.hasTempTarget) SwitchRow(stringResource(R.string.kusi_ins_adjust_tt), wiz.useTT, enabled) { controller.wizard.toggleTT(it) }
+        StepRow(
+            stringResource(R.string.kusi_ins_adjust_percent, wiz.percentage),
+            onMinus = on { controller.wizard.updatePercentage((wiz.percentage - 10).coerceAtLeast(10)) },
+            onPlus = on { controller.wizard.updatePercentage((wiz.percentage + 10).coerceAtMost(200)) }
+        )
         StepRow(
             stringResource(R.string.kusi_ins_adjust_correction, signed(wiz.directCorrection)),
-            onMinus = { controller.wizard.updateDirectCorrection(wiz.directCorrection - wiz.bolusStep.coerceAtLeast(0.05)) },
-            onPlus = { controller.wizard.updateDirectCorrection(wiz.directCorrection + wiz.bolusStep.coerceAtLeast(0.05)) }
+            onMinus = on { controller.wizard.updateDirectCorrection(wiz.directCorrection - wiz.bolusStep.coerceAtLeast(0.05)) },
+            onPlus = on { controller.wizard.updateDirectCorrection(wiz.directCorrection + wiz.bolusStep.coerceAtLeast(0.05)) }
         )
         StepRow(
             if (wiz.carbTime == 0) stringResource(R.string.kusi_ins_adjust_eat_now) else stringResource(R.string.kusi_ins_adjust_eat_in, wiz.carbTime),
-            onMinus = { controller.wizard.updateCarbTime(wiz.carbTime - 5) }, onPlus = { controller.wizard.updateCarbTime(wiz.carbTime + 5) }
+            onMinus = on { controller.wizard.updateCarbTime(wiz.carbTime - 5) }, onPlus = on { controller.wizard.updateCarbTime(wiz.carbTime + 5) }
         )
-        if (wiz.carbTime > 0) SwitchRow(stringResource(R.string.kusi_ins_adjust_alarm), wiz.alarmChecked) { controller.wizard.toggleAlarm(it) }
+        if (wiz.carbTime > 0) SwitchRow(stringResource(R.string.kusi_ins_adjust_alarm), wiz.alarmChecked, enabled) { controller.wizard.toggleAlarm(it) }
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(CarbsType.BREAD to R.string.kusi_ins_carb_type_normal, CarbsType.CAKE to R.string.kusi_ins_carb_type_slow, CarbsType.PIZZA to R.string.kusi_ins_carb_type_very_slow).forEach { (t, label) ->
                 val sel = wiz.carbsType == t
                 QuietCell(
-                    (if (sel) "✓ " else "") + stringResource(label), null, c.text, onClick = { controller.wizard.updateCarbsType(t) }, tag = "calm_ins_carb_type_${t.name}", strong = sel
+                    (if (sel) "✓ " else "") + stringResource(label), null, c.text, onClick = on { controller.wizard.updateCarbsType(t) }, tag = "calm_ins_carb_type_${t.name}", strong = sel
                 )
             }
         }
@@ -928,21 +952,21 @@ internal fun AdjustPanel(controller: InsulinFlowController, wiz: WizardDialogUiS
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val c = LocalCalmColors.current
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = c.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text(label, color = if (enabled) c.text else c.text3, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Text(stringResource(if (checked) R.string.kusi_ins_on else R.string.kusi_ins_off), color = c.text2, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
-        FlowSwitch(checked, onChange)
+        FlowSwitch(checked, enabled) { if (enabled) onChange(it) }
     }
 }
 
 /** A switch in Calm's palette: Off reads as off in every theme (a quiet track), On is blue (Material's pale Off track read as On) */
 @Composable
-internal fun FlowSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun FlowSwitch(checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val c = LocalCalmColors.current
     Switch(
-        checked = checked, onCheckedChange = onChange,
+        checked = checked, onCheckedChange = onChange, enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedTrackColor = c.blue, checkedThumbColor = FlowColors.onBlue(c), checkedBorderColor = c.blue,
             uncheckedTrackColor = c.surface2, uncheckedThumbColor = c.text3, uncheckedBorderColor = c.hair2
@@ -950,14 +974,16 @@ internal fun FlowSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
     )
 }
 
+/** KUSI: calm wizard (R10-1): a null handler draws the step disabled (dashed, no tap) */
 @Composable
-private fun StepRow(label: String, onMinus: () -> Unit, onPlus: () -> Unit) {
+private fun StepRow(label: String, onMinus: (() -> Unit)?, onPlus: (() -> Unit)?) {
     val c = LocalCalmColors.current
+    val style = { f: (() -> Unit)? -> if (f != null) FlowButtonStyle.QUIET else FlowButtonStyle.DISABLED }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = c.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        FlowButton("−", FlowButtonStyle.QUIET, onMinus, Modifier.width(56.dp), tag = "calm_ins_minus", height = 44.dp, a11y = stringResource(R.string.kusi_ins_minus, label))
+        Text(label, color = if (onMinus != null || onPlus != null) c.text else c.text3, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        FlowButton("−", style(onMinus), onMinus, Modifier.width(56.dp), tag = "calm_ins_minus", height = 44.dp, a11y = stringResource(R.string.kusi_ins_minus, label))
         Spacer(Modifier.width(8.dp))
-        FlowButton("+", FlowButtonStyle.QUIET, onPlus, Modifier.width(56.dp), tag = "calm_ins_plus", height = 44.dp, a11y = stringResource(R.string.kusi_ins_plus, label))
+        FlowButton("+", style(onPlus), onPlus, Modifier.width(56.dp), tag = "calm_ins_plus", height = 44.dp, a11y = stringResource(R.string.kusi_ins_plus, label))
     }
 }
 

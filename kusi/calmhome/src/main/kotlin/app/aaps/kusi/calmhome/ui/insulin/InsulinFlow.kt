@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -139,6 +140,8 @@ fun InsulinFlow(
     // ---- KUSI: calm wizard B, wired: one session per open sheet; its host maps the sheet's actions to this controller
     val session = remember { CalmWizardSession(openOn, nextCalmSession()) }
     val host = remember(controller, session) { CalmWizardHost(controller, session, onClose, carbsNav, calcNav, hooks.monoMs) }
+    // code review F5: the host keeps this composition's newest callbacks (the wired rows use the same ones)
+    SideEffect { host.update(onClose, carbsNav, calcNav) }
     val fingerstickNow = controller.needsFingerstickNow()
     LaunchedEffect(fingerstickNow) { if (!fingerstickNow) session.fingerstick = false }
     // the calm sheet on the calculator screen and while its prepare runs; 1613's S1-F while a fingerstick is typed there
@@ -218,9 +221,11 @@ fun InsulinFlow(
                 val scale = if (session.mode == WizardMode.CARBS) host.carbsScale(wiz) else host.insulinScale()
                 val bar = if (wired.open) session.bar(scale) else null
                 SyncBar(session, bar, view.index, hooks.monoMs)
+                // dosing review R10-1 (a): Anpassen's inputs count only while the sheet is open (not while AAPS checks)
+                val adjustEnabled = wired.open
                 CalmSheetBBody(
                     state, wiz, view, quick, host::act, bar, placement, needs, wired = wired,
-                    adjust = { AdjustPanel(controller, wiz, onDone = { host.act(WizardAction.BackPage) }) }
+                    adjust = { AdjustPanel(controller, wiz, onDone = { host.act(WizardAction.BackPage) }, enabled = adjustEnabled) }
                 )
             } else screens()
         }

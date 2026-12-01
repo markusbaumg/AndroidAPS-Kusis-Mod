@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -307,8 +306,9 @@ private fun AmountTile(s: FlowScreen.Confirm, pen: Boolean, carbsOnly: Boolean, 
     val f = LocalCalmFormat.current
     val offered = s.prepared.offeredInsulin
     val bigFromLine = (s.frame as? ConfirmFrame.Result.Pump)?.bigFromLine == true
-    val scale = LocalDensity.current.fontScale
-    val big = (56f * scale.coerceAtMost(1.15f) / scale).sp
+    // KUSI: calm wizard (build 1614, UX review F1): the calm sheet's numeral rule, so the number is never smaller at font
+    // 1,3 than at 1,0 at the hand-off (the old `56 × min(f, 1,15) / f` sp shrank under Android's non-linear font scaling)
+    val big = app.aaps.kusi.calmhome.ui.wizard.cappedSp(56f)
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics(mergeDescendants = true) {}.testTag(FlowTags.CONFIRM_AMOUNT), verticalAlignment = Alignment.CenterVertically) {
         val tileShape = RoundedCornerShape(16.dp)
         Box(

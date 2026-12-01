@@ -305,7 +305,7 @@
     <string name="kusi_calm_glance_carbs">%1$d\u00A0g Kohlenhydrate nötig</string>
     <string name="kusi_calm_a11y_glance">Details zum letzten Loop-Lauf</string>
     <string name="kusi_calm_a11y_hold_insulin">Rechner öffnen</string>
-    <string name="kusi_calm_a11y_hold_insulin_direct">Insulin-Menge direkt</string>
+    <string name="kusi_calm_a11y_hold_insulin_direct">Insulin-Tab öffnen</string>
     <string name="kusi_calm_a11y_hold_target">Temporäres-Ziel-Bildschirm öffnen</string>
     <string name="kusi_calm_curve_range_hours">%1$d\u00A0h</string>
     <string name="kusi_calm_a11y_curve_range">Kurve, %1$d Stunden</string>

@@ -5,6 +5,7 @@ import app.aaps.kusi.calmhome.model.insulin.CalmBatchActions
 import app.aaps.kusi.calmhome.model.insulin.FlowIntent
 import app.aaps.kusi.calmhome.model.insulin.FlowScreen
 import app.aaps.kusi.calmhome.model.insulin.GlucoseSource
+import app.aaps.kusi.calmhome.model.insulin.InsulinFlowModel.Primary as p
 import app.aaps.kusi.calmhome.model.insulin.KeypadRules
 import app.aaps.kusi.calmhome.model.insulin.QuickAmountRules
 import app.aaps.kusi.calmhome.model.wizard.QuickWords
@@ -419,6 +420,178 @@ class CalmSheetLiveTest {
         assertThat(closed).containsExactly("calculator", "close").inOrder()
         nothingPrepared(c)
         c.close()
+    }
+
+    // ---------------------------------------------------------------- review fixes (dosing review R10, UX and code reviews)
+
+    @Test
+    fun `R10-1 - a review brings the sheet to its main page, and Anpassen does not count while AAPS checks`() = runTest {
+        val c = flow()
+        val h = host(c)
+        h.act(WizardAction.Bar(45, touching = false))
+        h.act(WizardAction.OpenMehr)
+        h.act(WizardAction.Adjust)
+        assertThat(h.session.page).isEqualTo(SheetBPage.ADJUST)
+        backend.gate = kotlinx.coroutines.CompletableDeferred()
+        val shown = c.wiz.state.value.insulinAfterConstraints
+        assertThat(h.review(WizardHandOff.Calculator(45, shown))).isTrue()
+        // while AAPS checks: the main page, and the sheet is not open (Anpassen's switches are off: enabled = sheetOpen)
+        assertThat(h.session.page).isEqualTo(SheetBPage.MAIN)
+        assertThat(c.busy).isTrue()
+        assertThat(c.sheetOpen).isFalse()
+        backend.gate!!.complete(Unit)
+        advanceUntilIdle()
+        assertThat((c.screen.value as FlowScreen.Confirm).prepared.offeredInsulin).isEqualTo(shown)
+        // Cancel: back on the sheet's main page
+        c.cancelConfirm()
+        assertThat(c.screen.value).isInstanceOf(FlowScreen.Entry::class.java)
+        assertThat(h.session.page).isEqualTo(SheetBPage.MAIN)
+        assertThat(c.sheetOpen).isTrue()
+        // a refused review leaves the page alone
+        h.act(WizardAction.OpenMehr)
+        assertThat(h.review(WizardHandOff.Calculator(45, shown + 0.05))).isFalse()
+        assertThat(h.session.page).isEqualTo(SheetBPage.MEHR)
+        c.close()
+    }
+
+    @Test
+    fun `R10-5 - Pizza 45 to 46 g - the same carbs now but other later carbs is not the old result`() = runTest {
+        val c = flow()
+        c.wizard.updateCarbsType(CarbsType.PIZZA)
+        c.setCarbs(45)
+        assertThat(c.resultCurrent()).isTrue()
+        assertThat(c.wiz.state.value.eCarbs).isEqualTo(15)
+        c.wiz.holdResults = true
+        c.setCarbs(46)
+        val s = c.wiz.state.value
+        // 80 % now: 36 g for 45 g and for 46 g; the later carbs 15 g → 16 g are not in the state yet
+        assertThat(CarbsType.PIZZA.carbsNow(46)).isEqualTo(CarbsType.PIZZA.carbsNow(45))
+        assertThat(s.eCarbs).isEqualTo(15)
+        assertWithMessage("the tag alone would match").that(s.resultInputs).isEqualTo(c.wizard.inputsOf(s))
+        assertThat(c.resultCurrent()).isFalse()
+        assertThat(c.reviewCalculator(s.insulinAfterConstraints, 46)).isFalse()
+        nothingPrepared(c)
+        c.wiz.release()
+        assertThat(c.wiz.state.value.eCarbs).isEqualTo(16)
+        assertThat(c.resultCurrent()).isTrue()
+        c.close()
+    }
+
+    @Test
+    fun `R10-2 - a reading older than 9 minutes is no reading for the calculator, so nothing waits for a new one`() = runTest {
+        backend.initial = backend.initial.copy(readingAt = backend.clock - 14 * 60_000L)
+        val c = flow(InsulinFlowController.Home(deltaMgdl = 1.0, bgMgdl = 133.0, bgTimestamp = backend.clock - 14 * 60_000L, needsFingerstick = true))
+        assertWithMessage("as the stock initialize: actualStatusBg() is null").that(c.wiz.state.value.readingAt).isNull()
+        // the waits test alone would say "waits"; the wired line is shown only without old or missing glucose
+        assertThat(SheetBLive.waitsForReading(c.wiz.state.value, c.home.bgTimestamp)).isTrue()
+        assertThat(c.needsFingerstickNow()).isTrue()
+        c.close()
+    }
+
+    @Test
+    fun `R10-3 - Mehr's calculator rows follow 1613's primary - open, off with its words, or not offered`() {
+        assertThat(SheetBLive.calcRowGate(p.Review(1.0), busy = false)).isEqualTo(SheetBLive.Gate.Open)
+        assertThat(SheetBLive.calcRowGate(p.ReviewCorrection(0.5), busy = false)).isEqualTo(SheetBLive.Gate.Open)
+        assertThat(SheetBLive.calcRowGate(p.Review(1.0), busy = true)).isEqualTo(SheetBLive.Gate.Checking)
+        assertThat(SheetBLive.calcRowGate(p.NotReady, busy = false)).isEqualTo(SheetBLive.Gate.NotReady)
+        assertThat(SheetBLive.calcRowGate(p.Checking, busy = false)).isEqualTo(SheetBLive.Gate.Checking)
+        assertThat(SheetBLive.calcRowGate(p.WaitingSmb, busy = false)).isEqualTo(SheetBLive.Gate.WaitingSmb)
+        assertThat(SheetBLive.calcRowGate(p.PodCannotGive, busy = false)).isEqualTo(SheetBLive.Gate.PodCannotGive)
+        assertThat(SheetBLive.calcRowGate(p.CarbsAboveMax(150, 120), busy = false)).isEqualTo(SheetBLive.Gate.CarbsAboveMax(150, 120))
+        // a fingerstick first, nothing needed: the rows are not offered
+        assertThat(SheetBLive.calcRowGate(p.FingerstickFirst, busy = false)).isNull()
+        assertThat(SheetBLive.calcRowGate(p.NoneNeeded, busy = false)).isNull()
+    }
+
+    @Test
+    fun `R10-3 - an SMB being delivered keeps the calculator rows off, as 1613's primary`() = runTest {
+        backend.initial = backend.initial.copy(smbBeingDelivered = true)
+        val c = flow()
+        c.setCarbs(45)
+        assertThat(SheetBLive.calcRowGate(c.primary(), c.busy)).isEqualTo(SheetBLive.Gate.WaitingSmb)
+        assertThat(c.primary()).isEqualTo(p.WaitingSmb)
+        c.close()
+    }
+
+    @Test
+    fun `code F2 - a start word that went away between the frame and the tap does nothing`() = runTest {
+        val c = flow()
+        val h = host(c, SheetBEntry.LONG_PRESS)
+        val w = QuickWords.insulin(c.quickState(), h.insulinScale()).first { it.nominal == 1.0 }
+        // the tap carries another nominal than the word offered now at that value: nothing
+        h.act(WizardAction.QuickWord(w.index, nominal = 3.0))
+        assertThat(h.session.insulinIndex).isEqualTo(0)
+        assertThat(h.session.wordNominal).isNull()
+        // the quick amounts go off (falling fast) before the tap lands: the tap is not an own amount either
+        c.home = c.home.copy(deltaMgdl = -20.0)
+        assertThat(c.quickState()).isInstanceOf(QuickAmountRules.State.Disabled::class.java)
+        h.act(WizardAction.QuickWord(w.index, w.nominal))
+        assertThat(h.session.insulinIndex).isEqualTo(0)
+        assertThat(h.session.wordNominal).isNull()
+        nothingPrepared(c)
+        c.close()
+    }
+
+    @Test
+    fun `code F3 - a lift always ends the touch, also while AAPS checks`() = runTest {
+        val c = flow()
+        val h = host(c)
+        h.act(WizardAction.Bar(45, touching = false))
+        h.act(WizardAction.Bar(20, touching = true))
+        assertThat(h.session.touching).isTrue()
+        backend.gate = kotlinx.coroutines.CompletableDeferred()
+        assertThat(c.reviewCalculator(c.wiz.state.value.insulinAfterConstraints, 45)).isTrue()
+        h.act(WizardAction.Bar(30, touching = false))
+        assertThat(h.session.touching).isFalse()
+        // the value did not count (the sheet is not open)
+        assertThat(c.typedCarbs()).isEqualTo(45)
+        // and no new touch starts while it checks
+        h.act(WizardAction.Bar(30, touching = true))
+        assertThat(h.session.touching).isFalse()
+        backend.gate!!.complete(Unit)
+        advanceUntilIdle()
+        c.close()
+    }
+
+    @Test
+    fun `code N6 - a new insulin amount clears the words of an expired confirm`() = runTest {
+        val c = flow()
+        val h = host(c, SheetBEntry.LONG_PRESS)
+        h.act(WizardAction.Bar(27, touching = false))
+        assertThat(h.review(WizardHandOff.Own(1.35))).isTrue()
+        advanceUntilIdle()
+        c.expire()
+        assertThat((c.screen.value as FlowScreen.Entry).notice).isNotNull()
+        // the same value again: the words stay
+        h.act(WizardAction.Bar(27, touching = false))
+        assertThat((c.screen.value as FlowScreen.Entry).notice).isNotNull()
+        h.act(WizardAction.Nudge(+1))
+        assertThat((c.screen.value as FlowScreen.Entry).notice).isNull()
+        c.close()
+    }
+
+    @Test
+    fun `code F5 - the host takes the newest callbacks`() = runTest {
+        val c = flow()
+        val h = host(c)
+        h.update(onClose = { closed += "close2" }, onCarbs = null, onCalculator = { closed += "calculator2" })
+        h.act(WizardAction.FullCalculator)
+        h.act(WizardAction.CarbsOnly)
+        h.act(WizardAction.Close)
+        assertThat(closed).containsExactly("calculator2", "close2").inOrder()
+        assertThat(h.review(WizardHandOff.CarbsOnly(45))).isFalse()
+        c.close()
+    }
+
+    @Test
+    fun `code N2 - the WizardInputs fields the sheet compares are the ones the core class has`() {
+        // the H9 tag and the sheet's own comparison read these fields by name; a renamed or added field in core shows here
+        val fields = app.aaps.core.interfaces.bolus.MasterActionExecutor.WizardInputs::class.java.declaredFields
+            .filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }.map { it.name }.sorted()
+        assertThat(fields).containsExactly(
+            "alarm", "bg", "carbTime", "carbs", "directCorrection", "eCarbsDelayMinutes", "eCarbsDurationHours", "eCarbsGrams",
+            "notes", "percentage", "profileName", "source", "useBg", "useCob", "useIob", "useTrend", "useTt"
+        )
     }
 
     @Test

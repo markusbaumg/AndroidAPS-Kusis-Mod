@@ -316,15 +316,18 @@ reading (hook H9, emulated by the double as the view model tags it), the insulin
 insulin scale ends at the effective max bolus, and the sheet's top comes from Calm home's own measured blocks. The frames show the B2 states as the live flow draws
 them, the hand-off to today's S6 confirm (hold about 1 s), Cancel back to the sheet, the long press on the Insulin
 tab, a low (red card, "Nur KH eintragen" strong, never a lock), an old reading (the fingerstick on build 1613's S1-F),
-falling fast (quick amounts off) and the switch back to build 1613's keypad. Every frame passed the clip audit;
-choosing never prepared anything. At font 1,3 the numerals follow the fixed `cappedSp` (never smaller than at 1,0).
+falling fast (quick amounts off) and the switch back to build 1613's keypad. Since the review fixes: Anpassen has no
+"… prüfen" (Fertig goes back to the number and its reasons), Kuchen's reasons count the carbs eaten now, Mehr keeps a
+red line in a low, and the low's insulin row goes to today's S6 with its red warning. Every frame passed the clip
+audit; choosing never prepared anything. At font 1,3 the numerals follow the fixed `cappedSp` (never smaller than at
+1,0), on the sheet and on S6. Sets: dark, light and night at 776 dp, 745 dp (three buttons) and 412 × 836 dp.
 
 ```
-./gradlew :kusi:calmhome:testDebugUnitTest --tests 'app.aaps.kusi.calmhome.ui.insulin.CalmWizardWiredRenderTest' -Pkusi.calmhome.renderDir=$RAW
+./gradle-locked.sh :kusi:calmhome:testDebugUnitTest --tests 'app.aaps.kusi.calmhome.ui.insulin.CalmWizardWiredRenderTest' -Pkusi.calmhome.renderDir=$RAW
 python3 -I docs/kusi/insulin-flow/calm-wizard/tools/wired_set.py $RAW docs/kusi/insulin-flow/calm-wizard/renders
 ```
 
-Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.webp), [`contact_W_776_de_dark_f130.webp`](contact_W_776_de_dark_f130.webp), [`contact_W_745_de_dark_f130.webp`](contact_W_745_de_dark_f130.webp), [`contact_W_776_de_light_f100.webp`](contact_W_776_de_light_f100.webp).
+Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.webp), [`contact_W_776_de_dark_f130.webp`](contact_W_776_de_dark_f130.webp), [`contact_W_745_de_dark_f130.webp`](contact_W_745_de_dark_f130.webp), [`contact_W_776_de_light_f100.webp`](contact_W_776_de_light_f100.webp), [`contact_W_776_de_night_f100.webp`](contact_W_776_de_night_f100.webp), [`contact_W_412_de_dark_f100.webp`](contact_W_412_de_dark_f100.webp), [`contact_W_412_de_dark_f130.webp`](contact_W_412_de_dark_f130.webp).
 
 ### W · verdrahtet (Build 1614) · 776 dp · Deutsch · dunkel · Schrift 1,0
 
@@ -333,22 +336,24 @@ Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.w
 - [`W_776_de_dark_f100_03_carbs_new_reading_waits.png`](W_776_de_dark_f100_03_carbs_new_reading_waits.png): a new reading 7,9 is on Calm home, the calculator still has 7,4: the IE slot is "…", no button, "Rechner wartet auf den neuen Wert" (W2: a value for an older reading is never offered)
 - [`W_776_de_dark_f100_04_carbs_new_reading_followed.png`](W_776_de_dark_f100_04_carbs_new_reading_followed.png): the calculator followed 7,9: its new answer 4,20 IE (the button's new amount ignores taps for 800 ms, R2)
 - [`W_776_de_dark_f100_05_carbs_mehr.png`](W_776_de_dark_f100_05_carbs_mehr.png): "⌃ Mehr": So rechnet AAPS, Genau eingeben, Nur KH eintragen, Anpassen, Pen-Dosis, Ganzer AAPS-Rechner
-- [`W_776_de_dark_f100_06_carbs_adjust.png`](W_776_de_dark_f100_06_carbs_adjust.png): Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); "Fertig" goes back
+- [`W_776_de_dark_f100_06_carbs_adjust.png`](W_776_de_dark_f100_06_carbs_adjust.png): Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); no "… prüfen" here: "Fertig" goes back to the number and its reasons (UX F2, R10-1)
 - [`W_776_de_dark_f100_07_carbs_adjust_kuchen.png`](W_776_de_dark_f100_07_carbs_adjust_kuchen.png): Anpassen → Kuchen: the calculator's inputs changed; the sheet offers only the answer for Kuchen's own inputs (R1)
-- [`W_776_de_dark_f100_08_carbs_details.png`](W_776_de_dark_f100_08_carbs_details.png): Mehr → So rechnet AAPS: the sum first, every term with its unit (from carbs, from glucose, active insulin, COB)
-- [`W_776_de_dark_f100_09_carbs_exact_above_max.png`](W_776_de_dark_f100_09_carbs_exact_above_max.png): Genau eingeben, 60 g typed: kept as typed, never clamped (R4); the button says "Höchstens 48 g auf einmal" and stays off
-- [`W_776_de_dark_f100_10_handoff_confirm.png`](W_776_de_dark_f100_10_handoff_confirm.png): "… IE prüfen" → today's prepare → today's S6 confirm (the master's own lines, Bolus 4,20 IE + 45 g), hold about 1 s to give
-- [`W_776_de_dark_f100_11_handoff_cancel_back.png`](W_776_de_dark_f100_11_handoff_cancel_back.png): Abbrechen on the confirm: back on the sheet, 45 g kept, the prepared id discarded; nothing was given
-- [`W_776_de_dark_f100_12_insulin_hold_open.png`](W_776_de_dark_f100_12_insulin_hold_open.png): holding Insulin: the calm sheet on Insulin at 0,00 IE (owner, 1 Dec 2026); the calculator is one tab away
-- [`W_776_de_dark_f100_13_insulin_word_1_00.png`](W_776_de_dark_f100_13_insulin_word_1_00.png): the start word 1,00 IE: today's quick amount, the button "1,00 IE prüfen" (R3: it stays a quick amount)
-- [`W_776_de_dark_f100_14_insulin_own_1_05.png`](W_776_de_dark_f100_14_insulin_own_1_05.png): + one step: an own amount now, 1,05 IE (two decimals and IE always); the button hands it to today's own-amount prepare
-- [`W_776_de_dark_f100_15_insulin_confirm.png`](W_776_de_dark_f100_15_insulin_confirm.png): "1,05 IE prüfen" → today's own-amount prepare → today's S6 confirm (Bolus 1,05 IE), hold to give
-- [`W_776_de_dark_f100_16_low_carbs.png`](W_776_de_dark_f100_16_low_carbs.png): 3,6 ↘ and 15 g: the red low card on the sheet, the strong button "Nur KH eintragen" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked
-- [`W_776_de_dark_f100_17_low_mehr.png`](W_776_de_dark_f100_17_low_mehr.png): in the low, Mehr starts with the insulin row of the calculator's own answer for 15 g
-- [`W_776_de_dark_f100_18_old_glucose_fingerstick.png`](W_776_de_dark_f100_18_old_glucose_fingerstick.png): the reading is 14 min old: the slot says "erst Glukose", the button "Fingerstich eingeben"; Mehr has "Ohne Glukose rechnen"
-- [`W_776_de_dark_f100_19_old_glucose_s1f.png`](W_776_de_dark_f100_19_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
-- [`W_776_de_dark_f100_20_insulin_falling_quick_off.png`](W_776_de_dark_f100_20_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
-- [`W_776_de_dark_f100_21_switch_back_keypad.png`](W_776_de_dark_f100_21_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+- [`W_776_de_dark_f100_08_carbs_kuchen_main.png`](W_776_de_dark_f100_08_carbs_kuchen_main.png): back from Anpassen with Kuchen: the main page with the calculator's answer for 40 g now and 9 g later (AAPS's eCarbs); the reasons count the 40 g
+- [`W_776_de_dark_f100_09_carbs_details.png`](W_776_de_dark_f100_09_carbs_details.png): Mehr → So rechnet AAPS: the sum first, every term with its unit (from carbs, from glucose, active insulin, COB)
+- [`W_776_de_dark_f100_10_carbs_exact_above_max.png`](W_776_de_dark_f100_10_carbs_exact_above_max.png): Genau eingeben, 60 g typed: kept as typed, never clamped (R4); the button says "Höchstens 48 g auf einmal" and stays off
+- [`W_776_de_dark_f100_11_handoff_confirm.png`](W_776_de_dark_f100_11_handoff_confirm.png): "… IE prüfen" → today's prepare → today's S6 confirm (the master's own lines, Bolus 4,20 IE + 45 g), hold about 1 s to give
+- [`W_776_de_dark_f100_12_handoff_cancel_back.png`](W_776_de_dark_f100_12_handoff_cancel_back.png): Abbrechen on the confirm: back on the sheet at its main top, 45 g kept, the prepared id discarded; nothing was given
+- [`W_776_de_dark_f100_13_insulin_hold_open.png`](W_776_de_dark_f100_13_insulin_hold_open.png): holding Insulin: the calm sheet on Insulin at 0,00 IE (owner, 1 Dec 2026); the calculator is one tab away
+- [`W_776_de_dark_f100_14_insulin_word_1_00.png`](W_776_de_dark_f100_14_insulin_word_1_00.png): the start word 1,00 IE: today's quick amount, the button "1,00 IE prüfen" (R3: it stays a quick amount)
+- [`W_776_de_dark_f100_15_insulin_own_1_05.png`](W_776_de_dark_f100_15_insulin_own_1_05.png): + one step: an own amount now, 1,05 IE (two decimals and IE always); the button hands it to today's own-amount prepare
+- [`W_776_de_dark_f100_16_insulin_confirm.png`](W_776_de_dark_f100_16_insulin_confirm.png): "1,05 IE prüfen" → today's own-amount prepare → today's S6 confirm (Bolus 1,05 IE), hold to give
+- [`W_776_de_dark_f100_17_low_carbs.png`](W_776_de_dark_f100_17_low_carbs.png): 3,6 ↘ and 15 g: the red low card on the sheet, the strong button "Nur KH eintragen" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked
+- [`W_776_de_dark_f100_18_low_mehr.png`](W_776_de_dark_f100_18_low_mehr.png): in the low, Mehr keeps one red line "Glukose tief: 3,6." and starts with the insulin row of the calculator's own answer for 15 g
+- [`W_776_de_dark_f100_19_low_confirm.png`](W_776_de_dark_f100_19_low_confirm.png): Mehr → "Insulin 0,45 IE prüfen" in the low: today's S6 confirm with its own red low warning (never a lock), hold about 1 s to give
+- [`W_776_de_dark_f100_20_old_glucose_fingerstick.png`](W_776_de_dark_f100_20_old_glucose_fingerstick.png): the reading is 14 min old: the amber card says it once, the slot says "erst Glukose", the button "Fingerstich eingeben" (no "Rechner wartet": R10-2); Mehr has "Ohne Glukose rechnen"
+- [`W_776_de_dark_f100_21_old_glucose_s1f.png`](W_776_de_dark_f100_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
+- [`W_776_de_dark_f100_22_insulin_falling_quick_off.png`](W_776_de_dark_f100_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
+- [`W_776_de_dark_f100_23_switch_back_keypad.png`](W_776_de_dark_f100_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
 
 ### W · verdrahtet (Build 1614) · 776 dp · Deutsch · dunkel · Schrift 1,3
 
@@ -357,22 +362,24 @@ Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.w
 - [`W_776_de_dark_f130_03_carbs_new_reading_waits.png`](W_776_de_dark_f130_03_carbs_new_reading_waits.png): a new reading 7,9 is on Calm home, the calculator still has 7,4: the IE slot is "…", no button, "Rechner wartet auf den neuen Wert" (W2: a value for an older reading is never offered)
 - [`W_776_de_dark_f130_04_carbs_new_reading_followed.png`](W_776_de_dark_f130_04_carbs_new_reading_followed.png): the calculator followed 7,9: its new answer 4,20 IE (the button's new amount ignores taps for 800 ms, R2)
 - [`W_776_de_dark_f130_05_carbs_mehr.png`](W_776_de_dark_f130_05_carbs_mehr.png): "⌃ Mehr": So rechnet AAPS, Genau eingeben, Nur KH eintragen, Anpassen, Pen-Dosis, Ganzer AAPS-Rechner
-- [`W_776_de_dark_f130_06_carbs_adjust.png`](W_776_de_dark_f130_06_carbs_adjust.png): Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); "Fertig" goes back
+- [`W_776_de_dark_f130_06_carbs_adjust.png`](W_776_de_dark_f130_06_carbs_adjust.png): Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); no "… prüfen" here: "Fertig" goes back to the number and its reasons (UX F2, R10-1)
 - [`W_776_de_dark_f130_07_carbs_adjust_kuchen.png`](W_776_de_dark_f130_07_carbs_adjust_kuchen.png): Anpassen → Kuchen: the calculator's inputs changed; the sheet offers only the answer for Kuchen's own inputs (R1)
-- [`W_776_de_dark_f130_08_carbs_details.png`](W_776_de_dark_f130_08_carbs_details.png): Mehr → So rechnet AAPS: the sum first, every term with its unit (from carbs, from glucose, active insulin, COB)
-- [`W_776_de_dark_f130_09_carbs_exact_above_max.png`](W_776_de_dark_f130_09_carbs_exact_above_max.png): Genau eingeben, 60 g typed: kept as typed, never clamped (R4); the button says "Höchstens 48 g auf einmal" and stays off
-- [`W_776_de_dark_f130_10_handoff_confirm.png`](W_776_de_dark_f130_10_handoff_confirm.png): "… IE prüfen" → today's prepare → today's S6 confirm (the master's own lines, Bolus 4,20 IE + 45 g), hold about 1 s to give
-- [`W_776_de_dark_f130_11_handoff_cancel_back.png`](W_776_de_dark_f130_11_handoff_cancel_back.png): Abbrechen on the confirm: back on the sheet, 45 g kept, the prepared id discarded; nothing was given
-- [`W_776_de_dark_f130_12_insulin_hold_open.png`](W_776_de_dark_f130_12_insulin_hold_open.png): holding Insulin: the calm sheet on Insulin at 0,00 IE (owner, 1 Dec 2026); the calculator is one tab away
-- [`W_776_de_dark_f130_13_insulin_word_1_00.png`](W_776_de_dark_f130_13_insulin_word_1_00.png): the start word 1,00 IE: today's quick amount, the button "1,00 IE prüfen" (R3: it stays a quick amount)
-- [`W_776_de_dark_f130_14_insulin_own_1_05.png`](W_776_de_dark_f130_14_insulin_own_1_05.png): + one step: an own amount now, 1,05 IE (two decimals and IE always); the button hands it to today's own-amount prepare
-- [`W_776_de_dark_f130_15_insulin_confirm.png`](W_776_de_dark_f130_15_insulin_confirm.png): "1,05 IE prüfen" → today's own-amount prepare → today's S6 confirm (Bolus 1,05 IE), hold to give
-- [`W_776_de_dark_f130_16_low_carbs.png`](W_776_de_dark_f130_16_low_carbs.png): 3,6 ↘ and 15 g: the red low card on the sheet, the strong button "Nur KH eintragen" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked
-- [`W_776_de_dark_f130_17_low_mehr.png`](W_776_de_dark_f130_17_low_mehr.png): in the low, Mehr starts with the insulin row of the calculator's own answer for 15 g
-- [`W_776_de_dark_f130_18_old_glucose_fingerstick.png`](W_776_de_dark_f130_18_old_glucose_fingerstick.png): the reading is 14 min old: the slot says "erst Glukose", the button "Fingerstich eingeben"; Mehr has "Ohne Glukose rechnen"
-- [`W_776_de_dark_f130_19_old_glucose_s1f.png`](W_776_de_dark_f130_19_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
-- [`W_776_de_dark_f130_20_insulin_falling_quick_off.png`](W_776_de_dark_f130_20_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
-- [`W_776_de_dark_f130_21_switch_back_keypad.png`](W_776_de_dark_f130_21_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+- [`W_776_de_dark_f130_08_carbs_kuchen_main.png`](W_776_de_dark_f130_08_carbs_kuchen_main.png): back from Anpassen with Kuchen: the main page with the calculator's answer for 40 g now and 9 g later (AAPS's eCarbs); the reasons count the 40 g
+- [`W_776_de_dark_f130_09_carbs_details.png`](W_776_de_dark_f130_09_carbs_details.png): Mehr → So rechnet AAPS: the sum first, every term with its unit (from carbs, from glucose, active insulin, COB)
+- [`W_776_de_dark_f130_10_carbs_exact_above_max.png`](W_776_de_dark_f130_10_carbs_exact_above_max.png): Genau eingeben, 60 g typed: kept as typed, never clamped (R4); the button says "Höchstens 48 g auf einmal" and stays off
+- [`W_776_de_dark_f130_11_handoff_confirm.png`](W_776_de_dark_f130_11_handoff_confirm.png): "… IE prüfen" → today's prepare → today's S6 confirm (the master's own lines, Bolus 4,20 IE + 45 g), hold about 1 s to give
+- [`W_776_de_dark_f130_12_handoff_cancel_back.png`](W_776_de_dark_f130_12_handoff_cancel_back.png): Abbrechen on the confirm: back on the sheet at its main top, 45 g kept, the prepared id discarded; nothing was given
+- [`W_776_de_dark_f130_13_insulin_hold_open.png`](W_776_de_dark_f130_13_insulin_hold_open.png): holding Insulin: the calm sheet on Insulin at 0,00 IE (owner, 1 Dec 2026); the calculator is one tab away
+- [`W_776_de_dark_f130_14_insulin_word_1_00.png`](W_776_de_dark_f130_14_insulin_word_1_00.png): the start word 1,00 IE: today's quick amount, the button "1,00 IE prüfen" (R3: it stays a quick amount)
+- [`W_776_de_dark_f130_15_insulin_own_1_05.png`](W_776_de_dark_f130_15_insulin_own_1_05.png): + one step: an own amount now, 1,05 IE (two decimals and IE always); the button hands it to today's own-amount prepare
+- [`W_776_de_dark_f130_16_insulin_confirm.png`](W_776_de_dark_f130_16_insulin_confirm.png): "1,05 IE prüfen" → today's own-amount prepare → today's S6 confirm (Bolus 1,05 IE), hold to give
+- [`W_776_de_dark_f130_17_low_carbs.png`](W_776_de_dark_f130_17_low_carbs.png): 3,6 ↘ and 15 g: the red low card on the sheet, the strong button "Nur KH eintragen" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked
+- [`W_776_de_dark_f130_18_low_mehr.png`](W_776_de_dark_f130_18_low_mehr.png): in the low, Mehr keeps one red line "Glukose tief: 3,6." and starts with the insulin row of the calculator's own answer for 15 g
+- [`W_776_de_dark_f130_19_low_confirm.png`](W_776_de_dark_f130_19_low_confirm.png): Mehr → "Insulin 0,45 IE prüfen" in the low: today's S6 confirm with its own red low warning (never a lock), hold about 1 s to give
+- [`W_776_de_dark_f130_20_old_glucose_fingerstick.png`](W_776_de_dark_f130_20_old_glucose_fingerstick.png): the reading is 14 min old: the amber card says it once, the slot says "erst Glukose", the button "Fingerstich eingeben" (no "Rechner wartet": R10-2); Mehr has "Ohne Glukose rechnen"
+- [`W_776_de_dark_f130_21_old_glucose_s1f.png`](W_776_de_dark_f130_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
+- [`W_776_de_dark_f130_22_insulin_falling_quick_off.png`](W_776_de_dark_f130_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
+- [`W_776_de_dark_f130_23_switch_back_keypad.png`](W_776_de_dark_f130_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
 
 ### W · verdrahtet (Build 1614) · 745 dp (drei Tasten) · Deutsch · dunkel · Schrift 1,3
 
@@ -381,22 +388,24 @@ Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.w
 - [`W_745_de_dark_f130_03_carbs_new_reading_waits.png`](W_745_de_dark_f130_03_carbs_new_reading_waits.png): a new reading 7,9 is on Calm home, the calculator still has 7,4: the IE slot is "…", no button, "Rechner wartet auf den neuen Wert" (W2: a value for an older reading is never offered)
 - [`W_745_de_dark_f130_04_carbs_new_reading_followed.png`](W_745_de_dark_f130_04_carbs_new_reading_followed.png): the calculator followed 7,9: its new answer 4,20 IE (the button's new amount ignores taps for 800 ms, R2)
 - [`W_745_de_dark_f130_05_carbs_mehr.png`](W_745_de_dark_f130_05_carbs_mehr.png): "⌃ Mehr": So rechnet AAPS, Genau eingeben, Nur KH eintragen, Anpassen, Pen-Dosis, Ganzer AAPS-Rechner
-- [`W_745_de_dark_f130_06_carbs_adjust.png`](W_745_de_dark_f130_06_carbs_adjust.png): Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); "Fertig" goes back
+- [`W_745_de_dark_f130_06_carbs_adjust.png`](W_745_de_dark_f130_06_carbs_adjust.png): Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); no "… prüfen" here: "Fertig" goes back to the number and its reasons (UX F2, R10-1)
 - [`W_745_de_dark_f130_07_carbs_adjust_kuchen.png`](W_745_de_dark_f130_07_carbs_adjust_kuchen.png): Anpassen → Kuchen: the calculator's inputs changed; the sheet offers only the answer for Kuchen's own inputs (R1)
-- [`W_745_de_dark_f130_08_carbs_details.png`](W_745_de_dark_f130_08_carbs_details.png): Mehr → So rechnet AAPS: the sum first, every term with its unit (from carbs, from glucose, active insulin, COB)
-- [`W_745_de_dark_f130_09_carbs_exact_above_max.png`](W_745_de_dark_f130_09_carbs_exact_above_max.png): Genau eingeben, 60 g typed: kept as typed, never clamped (R4); the button says "Höchstens 48 g auf einmal" and stays off
-- [`W_745_de_dark_f130_10_handoff_confirm.png`](W_745_de_dark_f130_10_handoff_confirm.png): "… IE prüfen" → today's prepare → today's S6 confirm (the master's own lines, Bolus 4,20 IE + 45 g), hold about 1 s to give
-- [`W_745_de_dark_f130_11_handoff_cancel_back.png`](W_745_de_dark_f130_11_handoff_cancel_back.png): Abbrechen on the confirm: back on the sheet, 45 g kept, the prepared id discarded; nothing was given
-- [`W_745_de_dark_f130_12_insulin_hold_open.png`](W_745_de_dark_f130_12_insulin_hold_open.png): holding Insulin: the calm sheet on Insulin at 0,00 IE (owner, 1 Dec 2026); the calculator is one tab away
-- [`W_745_de_dark_f130_13_insulin_word_1_00.png`](W_745_de_dark_f130_13_insulin_word_1_00.png): the start word 1,00 IE: today's quick amount, the button "1,00 IE prüfen" (R3: it stays a quick amount)
-- [`W_745_de_dark_f130_14_insulin_own_1_05.png`](W_745_de_dark_f130_14_insulin_own_1_05.png): + one step: an own amount now, 1,05 IE (two decimals and IE always); the button hands it to today's own-amount prepare
-- [`W_745_de_dark_f130_15_insulin_confirm.png`](W_745_de_dark_f130_15_insulin_confirm.png): "1,05 IE prüfen" → today's own-amount prepare → today's S6 confirm (Bolus 1,05 IE), hold to give
-- [`W_745_de_dark_f130_16_low_carbs.png`](W_745_de_dark_f130_16_low_carbs.png): 3,6 ↘ and 15 g: the red low card on the sheet, the strong button "Nur KH eintragen" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked
-- [`W_745_de_dark_f130_17_low_mehr.png`](W_745_de_dark_f130_17_low_mehr.png): in the low, Mehr starts with the insulin row of the calculator's own answer for 15 g
-- [`W_745_de_dark_f130_18_old_glucose_fingerstick.png`](W_745_de_dark_f130_18_old_glucose_fingerstick.png): the reading is 14 min old: the slot says "erst Glukose", the button "Fingerstich eingeben"; Mehr has "Ohne Glukose rechnen"
-- [`W_745_de_dark_f130_19_old_glucose_s1f.png`](W_745_de_dark_f130_19_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
-- [`W_745_de_dark_f130_20_insulin_falling_quick_off.png`](W_745_de_dark_f130_20_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
-- [`W_745_de_dark_f130_21_switch_back_keypad.png`](W_745_de_dark_f130_21_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+- [`W_745_de_dark_f130_08_carbs_kuchen_main.png`](W_745_de_dark_f130_08_carbs_kuchen_main.png): back from Anpassen with Kuchen: the main page with the calculator's answer for 40 g now and 9 g later (AAPS's eCarbs); the reasons count the 40 g
+- [`W_745_de_dark_f130_09_carbs_details.png`](W_745_de_dark_f130_09_carbs_details.png): Mehr → So rechnet AAPS: the sum first, every term with its unit (from carbs, from glucose, active insulin, COB)
+- [`W_745_de_dark_f130_10_carbs_exact_above_max.png`](W_745_de_dark_f130_10_carbs_exact_above_max.png): Genau eingeben, 60 g typed: kept as typed, never clamped (R4); the button says "Höchstens 48 g auf einmal" and stays off
+- [`W_745_de_dark_f130_11_handoff_confirm.png`](W_745_de_dark_f130_11_handoff_confirm.png): "… IE prüfen" → today's prepare → today's S6 confirm (the master's own lines, Bolus 4,20 IE + 45 g), hold about 1 s to give
+- [`W_745_de_dark_f130_12_handoff_cancel_back.png`](W_745_de_dark_f130_12_handoff_cancel_back.png): Abbrechen on the confirm: back on the sheet at its main top, 45 g kept, the prepared id discarded; nothing was given
+- [`W_745_de_dark_f130_13_insulin_hold_open.png`](W_745_de_dark_f130_13_insulin_hold_open.png): holding Insulin: the calm sheet on Insulin at 0,00 IE (owner, 1 Dec 2026); the calculator is one tab away
+- [`W_745_de_dark_f130_14_insulin_word_1_00.png`](W_745_de_dark_f130_14_insulin_word_1_00.png): the start word 1,00 IE: today's quick amount, the button "1,00 IE prüfen" (R3: it stays a quick amount)
+- [`W_745_de_dark_f130_15_insulin_own_1_05.png`](W_745_de_dark_f130_15_insulin_own_1_05.png): + one step: an own amount now, 1,05 IE (two decimals and IE always); the button hands it to today's own-amount prepare
+- [`W_745_de_dark_f130_16_insulin_confirm.png`](W_745_de_dark_f130_16_insulin_confirm.png): "1,05 IE prüfen" → today's own-amount prepare → today's S6 confirm (Bolus 1,05 IE), hold to give
+- [`W_745_de_dark_f130_17_low_carbs.png`](W_745_de_dark_f130_17_low_carbs.png): 3,6 ↘ and 15 g: the red low card on the sheet, the strong button "Nur KH eintragen" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked
+- [`W_745_de_dark_f130_18_low_mehr.png`](W_745_de_dark_f130_18_low_mehr.png): in the low, Mehr keeps one red line "Glukose tief: 3,6." and starts with the insulin row of the calculator's own answer for 15 g
+- [`W_745_de_dark_f130_19_low_confirm.png`](W_745_de_dark_f130_19_low_confirm.png): Mehr → "Insulin 0,45 IE prüfen" in the low: today's S6 confirm with its own red low warning (never a lock), hold about 1 s to give
+- [`W_745_de_dark_f130_20_old_glucose_fingerstick.png`](W_745_de_dark_f130_20_old_glucose_fingerstick.png): the reading is 14 min old: the amber card says it once, the slot says "erst Glukose", the button "Fingerstich eingeben" (no "Rechner wartet": R10-2); Mehr has "Ohne Glukose rechnen"
+- [`W_745_de_dark_f130_21_old_glucose_s1f.png`](W_745_de_dark_f130_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
+- [`W_745_de_dark_f130_22_insulin_falling_quick_off.png`](W_745_de_dark_f130_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
+- [`W_745_de_dark_f130_23_switch_back_keypad.png`](W_745_de_dark_f130_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
 
 ### W · verdrahtet (Build 1614) · 776 dp · Deutsch · hell · Schrift 1,0
 
@@ -405,20 +414,100 @@ Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.w
 - [`W_776_de_light_f100_03_carbs_new_reading_waits.png`](W_776_de_light_f100_03_carbs_new_reading_waits.png): a new reading 7,9 is on Calm home, the calculator still has 7,4: the IE slot is "…", no button, "Rechner wartet auf den neuen Wert" (W2: a value for an older reading is never offered)
 - [`W_776_de_light_f100_04_carbs_new_reading_followed.png`](W_776_de_light_f100_04_carbs_new_reading_followed.png): the calculator followed 7,9: its new answer 4,20 IE (the button's new amount ignores taps for 800 ms, R2)
 - [`W_776_de_light_f100_05_carbs_mehr.png`](W_776_de_light_f100_05_carbs_mehr.png): "⌃ Mehr": So rechnet AAPS, Genau eingeben, Nur KH eintragen, Anpassen, Pen-Dosis, Ganzer AAPS-Rechner
-- [`W_776_de_light_f100_06_carbs_adjust.png`](W_776_de_light_f100_06_carbs_adjust.png): Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); "Fertig" goes back
+- [`W_776_de_light_f100_06_carbs_adjust.png`](W_776_de_light_f100_06_carbs_adjust.png): Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); no "… prüfen" here: "Fertig" goes back to the number and its reasons (UX F2, R10-1)
 - [`W_776_de_light_f100_07_carbs_adjust_kuchen.png`](W_776_de_light_f100_07_carbs_adjust_kuchen.png): Anpassen → Kuchen: the calculator's inputs changed; the sheet offers only the answer for Kuchen's own inputs (R1)
-- [`W_776_de_light_f100_08_carbs_details.png`](W_776_de_light_f100_08_carbs_details.png): Mehr → So rechnet AAPS: the sum first, every term with its unit (from carbs, from glucose, active insulin, COB)
-- [`W_776_de_light_f100_09_carbs_exact_above_max.png`](W_776_de_light_f100_09_carbs_exact_above_max.png): Genau eingeben, 60 g typed: kept as typed, never clamped (R4); the button says "Höchstens 48 g auf einmal" and stays off
-- [`W_776_de_light_f100_10_handoff_confirm.png`](W_776_de_light_f100_10_handoff_confirm.png): "… IE prüfen" → today's prepare → today's S6 confirm (the master's own lines, Bolus 4,20 IE + 45 g), hold about 1 s to give
-- [`W_776_de_light_f100_11_handoff_cancel_back.png`](W_776_de_light_f100_11_handoff_cancel_back.png): Abbrechen on the confirm: back on the sheet, 45 g kept, the prepared id discarded; nothing was given
-- [`W_776_de_light_f100_12_insulin_hold_open.png`](W_776_de_light_f100_12_insulin_hold_open.png): holding Insulin: the calm sheet on Insulin at 0,00 IE (owner, 1 Dec 2026); the calculator is one tab away
-- [`W_776_de_light_f100_13_insulin_word_1_00.png`](W_776_de_light_f100_13_insulin_word_1_00.png): the start word 1,00 IE: today's quick amount, the button "1,00 IE prüfen" (R3: it stays a quick amount)
-- [`W_776_de_light_f100_14_insulin_own_1_05.png`](W_776_de_light_f100_14_insulin_own_1_05.png): + one step: an own amount now, 1,05 IE (two decimals and IE always); the button hands it to today's own-amount prepare
-- [`W_776_de_light_f100_15_insulin_confirm.png`](W_776_de_light_f100_15_insulin_confirm.png): "1,05 IE prüfen" → today's own-amount prepare → today's S6 confirm (Bolus 1,05 IE), hold to give
-- [`W_776_de_light_f100_16_low_carbs.png`](W_776_de_light_f100_16_low_carbs.png): 3,6 ↘ and 15 g: the red low card on the sheet, the strong button "Nur KH eintragen" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked
-- [`W_776_de_light_f100_17_low_mehr.png`](W_776_de_light_f100_17_low_mehr.png): in the low, Mehr starts with the insulin row of the calculator's own answer for 15 g
-- [`W_776_de_light_f100_18_old_glucose_fingerstick.png`](W_776_de_light_f100_18_old_glucose_fingerstick.png): the reading is 14 min old: the slot says "erst Glukose", the button "Fingerstich eingeben"; Mehr has "Ohne Glukose rechnen"
-- [`W_776_de_light_f100_19_old_glucose_s1f.png`](W_776_de_light_f100_19_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
-- [`W_776_de_light_f100_20_insulin_falling_quick_off.png`](W_776_de_light_f100_20_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
-- [`W_776_de_light_f100_21_switch_back_keypad.png`](W_776_de_light_f100_21_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+- [`W_776_de_light_f100_08_carbs_kuchen_main.png`](W_776_de_light_f100_08_carbs_kuchen_main.png): back from Anpassen with Kuchen: the main page with the calculator's answer for 40 g now and 9 g later (AAPS's eCarbs); the reasons count the 40 g
+- [`W_776_de_light_f100_09_carbs_details.png`](W_776_de_light_f100_09_carbs_details.png): Mehr → So rechnet AAPS: the sum first, every term with its unit (from carbs, from glucose, active insulin, COB)
+- [`W_776_de_light_f100_10_carbs_exact_above_max.png`](W_776_de_light_f100_10_carbs_exact_above_max.png): Genau eingeben, 60 g typed: kept as typed, never clamped (R4); the button says "Höchstens 48 g auf einmal" and stays off
+- [`W_776_de_light_f100_11_handoff_confirm.png`](W_776_de_light_f100_11_handoff_confirm.png): "… IE prüfen" → today's prepare → today's S6 confirm (the master's own lines, Bolus 4,20 IE + 45 g), hold about 1 s to give
+- [`W_776_de_light_f100_12_handoff_cancel_back.png`](W_776_de_light_f100_12_handoff_cancel_back.png): Abbrechen on the confirm: back on the sheet at its main top, 45 g kept, the prepared id discarded; nothing was given
+- [`W_776_de_light_f100_13_insulin_hold_open.png`](W_776_de_light_f100_13_insulin_hold_open.png): holding Insulin: the calm sheet on Insulin at 0,00 IE (owner, 1 Dec 2026); the calculator is one tab away
+- [`W_776_de_light_f100_14_insulin_word_1_00.png`](W_776_de_light_f100_14_insulin_word_1_00.png): the start word 1,00 IE: today's quick amount, the button "1,00 IE prüfen" (R3: it stays a quick amount)
+- [`W_776_de_light_f100_15_insulin_own_1_05.png`](W_776_de_light_f100_15_insulin_own_1_05.png): + one step: an own amount now, 1,05 IE (two decimals and IE always); the button hands it to today's own-amount prepare
+- [`W_776_de_light_f100_16_insulin_confirm.png`](W_776_de_light_f100_16_insulin_confirm.png): "1,05 IE prüfen" → today's own-amount prepare → today's S6 confirm (Bolus 1,05 IE), hold to give
+- [`W_776_de_light_f100_17_low_carbs.png`](W_776_de_light_f100_17_low_carbs.png): 3,6 ↘ and 15 g: the red low card on the sheet, the strong button "Nur KH eintragen" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked
+- [`W_776_de_light_f100_18_low_mehr.png`](W_776_de_light_f100_18_low_mehr.png): in the low, Mehr keeps one red line "Glukose tief: 3,6." and starts with the insulin row of the calculator's own answer for 15 g
+- [`W_776_de_light_f100_19_low_confirm.png`](W_776_de_light_f100_19_low_confirm.png): Mehr → "Insulin 0,45 IE prüfen" in the low: today's S6 confirm with its own red low warning (never a lock), hold about 1 s to give
+- [`W_776_de_light_f100_20_old_glucose_fingerstick.png`](W_776_de_light_f100_20_old_glucose_fingerstick.png): the reading is 14 min old: the amber card says it once, the slot says "erst Glukose", the button "Fingerstich eingeben" (no "Rechner wartet": R10-2); Mehr has "Ohne Glukose rechnen"
+- [`W_776_de_light_f100_21_old_glucose_s1f.png`](W_776_de_light_f100_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
+- [`W_776_de_light_f100_22_insulin_falling_quick_off.png`](W_776_de_light_f100_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
+- [`W_776_de_light_f100_23_switch_back_keypad.png`](W_776_de_light_f100_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+
+### W · verdrahtet (Build 1614) · 776 dp · Deutsch · Nacht · Schrift 1,0
+
+- [`W_776_de_night_f100_01_carbs_open_0g.png`](W_776_de_night_f100_01_carbs_open_0g.png): a tap on Insulin: the calm sheet on Kohlenhydrate at 0 g, "Menge wählen" off; Calm home's hero stays visible above it (W3: the anchors are Calm home's own)
+- [`W_776_de_night_f100_02_carbs_45g_word.png`](W_776_de_night_f100_02_carbs_45g_word.png): the start word 45 g: the carbs field is 45 g, the calculator's answer 4,00 IE for exactly these inputs (H9) with the summing reasons; the one button "… IE prüfen"
+- [`W_776_de_night_f100_03_carbs_new_reading_waits.png`](W_776_de_night_f100_03_carbs_new_reading_waits.png): a new reading 7,9 is on Calm home, the calculator still has 7,4: the IE slot is "…", no button, "Rechner wartet auf den neuen Wert" (W2: a value for an older reading is never offered)
+- [`W_776_de_night_f100_04_carbs_new_reading_followed.png`](W_776_de_night_f100_04_carbs_new_reading_followed.png): the calculator followed 7,9: its new answer 4,20 IE (the button's new amount ignores taps for 800 ms, R2)
+- [`W_776_de_night_f100_05_carbs_mehr.png`](W_776_de_night_f100_05_carbs_mehr.png): "⌃ Mehr": So rechnet AAPS, Genau eingeben, Nur KH eintragen, Anpassen, Pen-Dosis, Ganzer AAPS-Rechner
+- [`W_776_de_night_f100_06_carbs_adjust.png`](W_776_de_night_f100_06_carbs_adjust.png): Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); no "… prüfen" here: "Fertig" goes back to the number and its reasons (UX F2, R10-1)
+- [`W_776_de_night_f100_07_carbs_adjust_kuchen.png`](W_776_de_night_f100_07_carbs_adjust_kuchen.png): Anpassen → Kuchen: the calculator's inputs changed; the sheet offers only the answer for Kuchen's own inputs (R1)
+- [`W_776_de_night_f100_08_carbs_kuchen_main.png`](W_776_de_night_f100_08_carbs_kuchen_main.png): back from Anpassen with Kuchen: the main page with the calculator's answer for 40 g now and 9 g later (AAPS's eCarbs); the reasons count the 40 g
+- [`W_776_de_night_f100_09_carbs_details.png`](W_776_de_night_f100_09_carbs_details.png): Mehr → So rechnet AAPS: the sum first, every term with its unit (from carbs, from glucose, active insulin, COB)
+- [`W_776_de_night_f100_10_carbs_exact_above_max.png`](W_776_de_night_f100_10_carbs_exact_above_max.png): Genau eingeben, 60 g typed: kept as typed, never clamped (R4); the button says "Höchstens 48 g auf einmal" and stays off
+- [`W_776_de_night_f100_11_handoff_confirm.png`](W_776_de_night_f100_11_handoff_confirm.png): "… IE prüfen" → today's prepare → today's S6 confirm (the master's own lines, Bolus 4,20 IE + 45 g), hold about 1 s to give
+- [`W_776_de_night_f100_12_handoff_cancel_back.png`](W_776_de_night_f100_12_handoff_cancel_back.png): Abbrechen on the confirm: back on the sheet at its main top, 45 g kept, the prepared id discarded; nothing was given
+- [`W_776_de_night_f100_13_insulin_hold_open.png`](W_776_de_night_f100_13_insulin_hold_open.png): holding Insulin: the calm sheet on Insulin at 0,00 IE (owner, 1 Dec 2026); the calculator is one tab away
+- [`W_776_de_night_f100_14_insulin_word_1_00.png`](W_776_de_night_f100_14_insulin_word_1_00.png): the start word 1,00 IE: today's quick amount, the button "1,00 IE prüfen" (R3: it stays a quick amount)
+- [`W_776_de_night_f100_15_insulin_own_1_05.png`](W_776_de_night_f100_15_insulin_own_1_05.png): + one step: an own amount now, 1,05 IE (two decimals and IE always); the button hands it to today's own-amount prepare
+- [`W_776_de_night_f100_16_insulin_confirm.png`](W_776_de_night_f100_16_insulin_confirm.png): "1,05 IE prüfen" → today's own-amount prepare → today's S6 confirm (Bolus 1,05 IE), hold to give
+- [`W_776_de_night_f100_17_low_carbs.png`](W_776_de_night_f100_17_low_carbs.png): 3,6 ↘ and 15 g: the red low card on the sheet, the strong button "Nur KH eintragen" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked
+- [`W_776_de_night_f100_18_low_mehr.png`](W_776_de_night_f100_18_low_mehr.png): in the low, Mehr keeps one red line "Glukose tief: 3,6." and starts with the insulin row of the calculator's own answer for 15 g
+- [`W_776_de_night_f100_19_low_confirm.png`](W_776_de_night_f100_19_low_confirm.png): Mehr → "Insulin 0,45 IE prüfen" in the low: today's S6 confirm with its own red low warning (never a lock), hold about 1 s to give
+- [`W_776_de_night_f100_20_old_glucose_fingerstick.png`](W_776_de_night_f100_20_old_glucose_fingerstick.png): the reading is 14 min old: the amber card says it once, the slot says "erst Glukose", the button "Fingerstich eingeben" (no "Rechner wartet": R10-2); Mehr has "Ohne Glukose rechnen"
+- [`W_776_de_night_f100_21_old_glucose_s1f.png`](W_776_de_night_f100_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
+- [`W_776_de_night_f100_22_insulin_falling_quick_off.png`](W_776_de_night_f100_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
+- [`W_776_de_night_f100_23_switch_back_keypad.png`](W_776_de_night_f100_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+
+### W · verdrahtet (Build 1614) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,0
+
+- [`W_412_de_dark_f100_01_carbs_open_0g.png`](W_412_de_dark_f100_01_carbs_open_0g.png): a tap on Insulin: the calm sheet on Kohlenhydrate at 0 g, "Menge wählen" off; Calm home's hero stays visible above it (W3: the anchors are Calm home's own)
+- [`W_412_de_dark_f100_02_carbs_45g_word.png`](W_412_de_dark_f100_02_carbs_45g_word.png): the start word 45 g: the carbs field is 45 g, the calculator's answer 4,00 IE for exactly these inputs (H9) with the summing reasons; the one button "… IE prüfen"
+- [`W_412_de_dark_f100_03_carbs_new_reading_waits.png`](W_412_de_dark_f100_03_carbs_new_reading_waits.png): a new reading 7,9 is on Calm home, the calculator still has 7,4: the IE slot is "…", no button, "Rechner wartet auf den neuen Wert" (W2: a value for an older reading is never offered)
+- [`W_412_de_dark_f100_04_carbs_new_reading_followed.png`](W_412_de_dark_f100_04_carbs_new_reading_followed.png): the calculator followed 7,9: its new answer 4,20 IE (the button's new amount ignores taps for 800 ms, R2)
+- [`W_412_de_dark_f100_05_carbs_mehr.png`](W_412_de_dark_f100_05_carbs_mehr.png): "⌃ Mehr": So rechnet AAPS, Genau eingeben, Nur KH eintragen, Anpassen, Pen-Dosis, Ganzer AAPS-Rechner
+- [`W_412_de_dark_f100_06_carbs_adjust.png`](W_412_de_dark_f100_06_carbs_adjust.png): Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); no "… prüfen" here: "Fertig" goes back to the number and its reasons (UX F2, R10-1)
+- [`W_412_de_dark_f100_07_carbs_adjust_kuchen.png`](W_412_de_dark_f100_07_carbs_adjust_kuchen.png): Anpassen → Kuchen: the calculator's inputs changed; the sheet offers only the answer for Kuchen's own inputs (R1)
+- [`W_412_de_dark_f100_08_carbs_kuchen_main.png`](W_412_de_dark_f100_08_carbs_kuchen_main.png): back from Anpassen with Kuchen: the main page with the calculator's answer for 40 g now and 9 g later (AAPS's eCarbs); the reasons count the 40 g
+- [`W_412_de_dark_f100_09_carbs_details.png`](W_412_de_dark_f100_09_carbs_details.png): Mehr → So rechnet AAPS: the sum first, every term with its unit (from carbs, from glucose, active insulin, COB)
+- [`W_412_de_dark_f100_10_carbs_exact_above_max.png`](W_412_de_dark_f100_10_carbs_exact_above_max.png): Genau eingeben, 60 g typed: kept as typed, never clamped (R4); the button says "Höchstens 48 g auf einmal" and stays off
+- [`W_412_de_dark_f100_11_handoff_confirm.png`](W_412_de_dark_f100_11_handoff_confirm.png): "… IE prüfen" → today's prepare → today's S6 confirm (the master's own lines, Bolus 4,20 IE + 45 g), hold about 1 s to give
+- [`W_412_de_dark_f100_12_handoff_cancel_back.png`](W_412_de_dark_f100_12_handoff_cancel_back.png): Abbrechen on the confirm: back on the sheet at its main top, 45 g kept, the prepared id discarded; nothing was given
+- [`W_412_de_dark_f100_13_insulin_hold_open.png`](W_412_de_dark_f100_13_insulin_hold_open.png): holding Insulin: the calm sheet on Insulin at 0,00 IE (owner, 1 Dec 2026); the calculator is one tab away
+- [`W_412_de_dark_f100_14_insulin_word_1_00.png`](W_412_de_dark_f100_14_insulin_word_1_00.png): the start word 1,00 IE: today's quick amount, the button "1,00 IE prüfen" (R3: it stays a quick amount)
+- [`W_412_de_dark_f100_15_insulin_own_1_05.png`](W_412_de_dark_f100_15_insulin_own_1_05.png): + one step: an own amount now, 1,05 IE (two decimals and IE always); the button hands it to today's own-amount prepare
+- [`W_412_de_dark_f100_16_insulin_confirm.png`](W_412_de_dark_f100_16_insulin_confirm.png): "1,05 IE prüfen" → today's own-amount prepare → today's S6 confirm (Bolus 1,05 IE), hold to give
+- [`W_412_de_dark_f100_17_low_carbs.png`](W_412_de_dark_f100_17_low_carbs.png): 3,6 ↘ and 15 g: the red low card on the sheet, the strong button "Nur KH eintragen" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked
+- [`W_412_de_dark_f100_18_low_mehr.png`](W_412_de_dark_f100_18_low_mehr.png): in the low, Mehr keeps one red line "Glukose tief: 3,6." and starts with the insulin row of the calculator's own answer for 15 g
+- [`W_412_de_dark_f100_19_low_confirm.png`](W_412_de_dark_f100_19_low_confirm.png): Mehr → "Insulin 0,45 IE prüfen" in the low: today's S6 confirm with its own red low warning (never a lock), hold about 1 s to give
+- [`W_412_de_dark_f100_20_old_glucose_fingerstick.png`](W_412_de_dark_f100_20_old_glucose_fingerstick.png): the reading is 14 min old: the amber card says it once, the slot says "erst Glukose", the button "Fingerstich eingeben" (no "Rechner wartet": R10-2); Mehr has "Ohne Glukose rechnen"
+- [`W_412_de_dark_f100_21_old_glucose_s1f.png`](W_412_de_dark_f100_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
+- [`W_412_de_dark_f100_22_insulin_falling_quick_off.png`](W_412_de_dark_f100_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
+- [`W_412_de_dark_f100_23_switch_back_keypad.png`](W_412_de_dark_f100_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+
+### W · verdrahtet (Build 1614) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,3
+
+- [`W_412_de_dark_f130_01_carbs_open_0g.png`](W_412_de_dark_f130_01_carbs_open_0g.png): a tap on Insulin: the calm sheet on Kohlenhydrate at 0 g, "Menge wählen" off; Calm home's hero stays visible above it (W3: the anchors are Calm home's own)
+- [`W_412_de_dark_f130_02_carbs_45g_word.png`](W_412_de_dark_f130_02_carbs_45g_word.png): the start word 45 g: the carbs field is 45 g, the calculator's answer 4,00 IE for exactly these inputs (H9) with the summing reasons; the one button "… IE prüfen"
+- [`W_412_de_dark_f130_03_carbs_new_reading_waits.png`](W_412_de_dark_f130_03_carbs_new_reading_waits.png): a new reading 7,9 is on Calm home, the calculator still has 7,4: the IE slot is "…", no button, "Rechner wartet auf den neuen Wert" (W2: a value for an older reading is never offered)
+- [`W_412_de_dark_f130_04_carbs_new_reading_followed.png`](W_412_de_dark_f130_04_carbs_new_reading_followed.png): the calculator followed 7,9: its new answer 4,20 IE (the button's new amount ignores taps for 800 ms, R2)
+- [`W_412_de_dark_f130_05_carbs_mehr.png`](W_412_de_dark_f130_05_carbs_mehr.png): "⌃ Mehr": So rechnet AAPS, Genau eingeben, Nur KH eintragen, Anpassen, Pen-Dosis, Ganzer AAPS-Rechner
+- [`W_412_de_dark_f130_06_carbs_adjust.png`](W_412_de_dark_f130_06_carbs_adjust.png): Mehr → Anpassen: today's S3 inside the sheet (trend, COB, TT, %, correction, eating time, carbs type); no "… prüfen" here: "Fertig" goes back to the number and its reasons (UX F2, R10-1)
+- [`W_412_de_dark_f130_07_carbs_adjust_kuchen.png`](W_412_de_dark_f130_07_carbs_adjust_kuchen.png): Anpassen → Kuchen: the calculator's inputs changed; the sheet offers only the answer for Kuchen's own inputs (R1)
+- [`W_412_de_dark_f130_08_carbs_kuchen_main.png`](W_412_de_dark_f130_08_carbs_kuchen_main.png): back from Anpassen with Kuchen: the main page with the calculator's answer for 40 g now and 9 g later (AAPS's eCarbs); the reasons count the 40 g
+- [`W_412_de_dark_f130_09_carbs_details.png`](W_412_de_dark_f130_09_carbs_details.png): Mehr → So rechnet AAPS: the sum first, every term with its unit (from carbs, from glucose, active insulin, COB)
+- [`W_412_de_dark_f130_10_carbs_exact_above_max.png`](W_412_de_dark_f130_10_carbs_exact_above_max.png): Genau eingeben, 60 g typed: kept as typed, never clamped (R4); the button says "Höchstens 48 g auf einmal" and stays off
+- [`W_412_de_dark_f130_11_handoff_confirm.png`](W_412_de_dark_f130_11_handoff_confirm.png): "… IE prüfen" → today's prepare → today's S6 confirm (the master's own lines, Bolus 4,20 IE + 45 g), hold about 1 s to give
+- [`W_412_de_dark_f130_12_handoff_cancel_back.png`](W_412_de_dark_f130_12_handoff_cancel_back.png): Abbrechen on the confirm: back on the sheet at its main top, 45 g kept, the prepared id discarded; nothing was given
+- [`W_412_de_dark_f130_13_insulin_hold_open.png`](W_412_de_dark_f130_13_insulin_hold_open.png): holding Insulin: the calm sheet on Insulin at 0,00 IE (owner, 1 Dec 2026); the calculator is one tab away
+- [`W_412_de_dark_f130_14_insulin_word_1_00.png`](W_412_de_dark_f130_14_insulin_word_1_00.png): the start word 1,00 IE: today's quick amount, the button "1,00 IE prüfen" (R3: it stays a quick amount)
+- [`W_412_de_dark_f130_15_insulin_own_1_05.png`](W_412_de_dark_f130_15_insulin_own_1_05.png): + one step: an own amount now, 1,05 IE (two decimals and IE always); the button hands it to today's own-amount prepare
+- [`W_412_de_dark_f130_16_insulin_confirm.png`](W_412_de_dark_f130_16_insulin_confirm.png): "1,05 IE prüfen" → today's own-amount prepare → today's S6 confirm (Bolus 1,05 IE), hold to give
+- [`W_412_de_dark_f130_17_low_carbs.png`](W_412_de_dark_f130_17_low_carbs.png): 3,6 ↘ and 15 g: the red low card on the sheet, the strong button "Nur KH eintragen" (the stock carbs dialog); insulin stays two taps away in Mehr, never locked
+- [`W_412_de_dark_f130_18_low_mehr.png`](W_412_de_dark_f130_18_low_mehr.png): in the low, Mehr keeps one red line "Glukose tief: 3,6." and starts with the insulin row of the calculator's own answer for 15 g
+- [`W_412_de_dark_f130_19_low_confirm.png`](W_412_de_dark_f130_19_low_confirm.png): Mehr → "Insulin 0,45 IE prüfen" in the low: today's S6 confirm with its own red low warning (never a lock), hold about 1 s to give
+- [`W_412_de_dark_f130_20_old_glucose_fingerstick.png`](W_412_de_dark_f130_20_old_glucose_fingerstick.png): the reading is 14 min old: the amber card says it once, the slot says "erst Glukose", the button "Fingerstich eingeben" (no "Rechner wartet": R10-2); Mehr has "Ohne Glukose rechnen"
+- [`W_412_de_dark_f130_21_old_glucose_s1f.png`](W_412_de_dark_f130_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
+- [`W_412_de_dark_f130_22_insulin_falling_quick_off.png`](W_412_de_dark_f130_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
+- [`W_412_de_dark_f130_23_switch_back_keypad.png`](W_412_de_dark_f130_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
 <!-- wired: end -->

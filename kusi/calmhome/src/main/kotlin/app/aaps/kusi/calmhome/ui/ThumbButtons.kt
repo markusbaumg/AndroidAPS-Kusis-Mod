@@ -119,7 +119,7 @@ internal fun ThumbButtons(
     modifier: Modifier = Modifier,
     /** step 4: hold Insulin → Calculator (a shortcut of Insulin → Calculator); null = no hold */
     onInsulinHold: (() -> Unit)? = null,
-    /** KUSI: calm wizard: the hold opens the calm sheet's Insulin tab ("Insulin-Menge direkt"), not the calculator */
+    /** KUSI: calm wizard: the hold opens the calm sheet's Insulin tab ("Insulin-Tab öffnen"), not the calculator */
     insulinHoldDirect: Boolean = false,
     /** step 4: hold Target → the stock temp-target screen (Custom target…); null = no hold */
     onTargetHold: (() -> Unit)? = null,

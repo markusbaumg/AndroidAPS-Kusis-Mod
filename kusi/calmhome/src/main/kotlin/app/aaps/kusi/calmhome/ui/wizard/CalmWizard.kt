@@ -168,8 +168,11 @@ internal sealed interface WizardAction {
     data object OpenMehr : WizardAction
     /** "⌄ Zurück" or Back on a page: to the main page */
     data object BackPage : WizardAction
-    /** a start word: sets the value only (choosing never gives) */
-    data class QuickWord(val index: Int) : WizardAction
+    /**
+     * a start word: sets the value only (choosing never gives). KUSI: calm wizard (code review F2): an insulin word carries
+     * its quick nominal, and the wired host takes it only while that word is offered at [index]
+     */
+    data class QuickWord(val index: Int, val nominal: Double? = null) : WizardAction
     data object Adjust : WizardAction
     data object WithoutGlucose : WizardAction
     data object Fingerstick : WizardAction
@@ -426,7 +429,7 @@ private fun ExactPanel(mode: WizardMode, text: String, scale: WizardScale, onAct
             value = text.ifEmpty { "0" }, placeholder = text.isEmpty(),
             unit = if (mode == WizardMode.CARBS) stringResource(R.string.kusi_calm_unit_g) else unitWord(),
             sub = if (mode == WizardMode.CARBS) stringResource(R.string.kusi_ins_carbs_max, scale.maxIndex) else stringResource(R.string.kusi_ins_own_cap, units(scale.maxValue)),
-            focused = true, tag = WizardTags.KEYPAD_FIELD, onClick = null
+            focused = true, tag = WizardTags.KEYPAD_FIELD, onClick = null, numeralsBefore1614 = true
         )
     }
     CalmKeypad(separator = mode == WizardMode.INSULIN, onKey = { onAction(WizardAction.Key(it)) })
