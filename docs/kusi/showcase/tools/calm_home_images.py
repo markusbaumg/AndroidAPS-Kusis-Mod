@@ -64,7 +64,7 @@ STRINGS_DEFAULT = os.path.join(ROOT, "kusi", "calmhome", "src", "main", "res", "
 DESIGNS = ["family", "halo", "glass", "orbit"]          # the order of the setting
 DIRS_DEFAULT = "family=.,halo=A,glass=B,orbit=C"
 # used only when the strings file has no description for a design
-DESCRIPTION_FALLBACK = {"family": "the lit number", "halo": "the watch ring", "glass": "a frosted card",
+DESCRIPTION_FALLBACK = {"family": "the lit number", "halo": "the watch ring", "glass": "two frosted glasses",
                         "orbit": "a ring with satellites, like the watch"}
 
 DESIGNS_DEFAULT = "S1_in_range"

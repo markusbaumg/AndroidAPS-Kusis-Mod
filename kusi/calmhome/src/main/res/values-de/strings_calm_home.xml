@@ -150,7 +150,7 @@
     <string name="kusi_calm_home_pref_design_summary">Wie die Zahl aussieht. Jede Wahl zeigt dieselben Werte, Alarme und Warnungen.</string>
     <string name="kusi_calm_home_pref_design_family">Family (die leuchtende Zahl)</string>
     <string name="kusi_calm_home_pref_design_halo">Halo (der Ring der Uhr)</string>
-    <string name="kusi_calm_home_pref_design_glass">Glass (eine Glaskarte)</string>
+    <string name="kusi_calm_home_pref_design_glass">Glass (zwei Gläser)</string>
     <string name="kusi_calm_home_pref_design_orbit">Orbit (ein Ring mit Satelliten, wie auf der Uhr)</string>
 
     <!-- step 2: Insulin button -->

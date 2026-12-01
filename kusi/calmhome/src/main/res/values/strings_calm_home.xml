@@ -151,7 +151,7 @@
     <string name="kusi_calm_home_pref_design_summary">How the number looks. Every choice shows the same values, alarms and warnings.</string>
     <string name="kusi_calm_home_pref_design_family">Family (the lit number)</string>
     <string name="kusi_calm_home_pref_design_halo">Halo (the watch ring)</string>
-    <string name="kusi_calm_home_pref_design_glass">Glass (a frosted card)</string>
+    <string name="kusi_calm_home_pref_design_glass">Glass (two frosted glasses)</string>
     <string name="kusi_calm_home_pref_design_orbit">Orbit (a ring with satellites, like the watch)</string>
 
     <!-- step 2: Insulin button -->
