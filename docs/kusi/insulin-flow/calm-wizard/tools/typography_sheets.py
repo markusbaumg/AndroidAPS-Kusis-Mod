@@ -157,7 +157,9 @@ def compare(raw, dest):
 
 
 def git_png(path):
-    data = subprocess.run(["git", "show", f"{BEFORE_COMMIT}:{path}"], check=True, capture_output=True).stdout
+    """the frame at [path] (from the repository's root) in commit BEFORE_COMMIT; works from any current directory"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    data = subprocess.run(["git", "show", f"{BEFORE_COMMIT}:{path}"], check=True, capture_output=True, cwd=here).stdout
     return Image.open(io.BytesIO(data)).convert("RGB")
 
 

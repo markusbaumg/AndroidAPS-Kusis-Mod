@@ -446,18 +446,27 @@ class CalmWizardRenderTest {
         finish()
     }
 
+    /** the top of Mehr's first row (dp), or null when no Mehr row is shown */
+    private fun mehrRowTopDp(): Float? {
+        val row = SemanticsMatcher("a Mehr row") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(WizardTags.MEHR_ROW_PREFIX) == true }
+        return compose.onAllNodes(row, useUnmergedTree = true).fetchSemanticsNodes().minOfOrNull { it.positionInWindow.y / compose.density.density }
+    }
+
     /**
-     * §23.30, the typography compare (renders/compare_B2_typography.webp): frames 02, 12, 17 and 09 in the options of
-     * [SheetBTypeOptions] ("heute" first), as `B2T_<option>_<set>_<nn>_<screen>.png`. Without a render folder only
-     * "heute" and the chosen type run (the check, no pictures). Every frame gets the full B audit, and with the chosen
-     * type the sheet's top, the number element's top and the bar's top are exactly those of "heute": the type never moves
-     * the sheet, its air or the bar (for the other options a move is written to the measures as a finding).
+     * §23.30, the typography compare (renders/compare_B2_typography.webp shows frames 02, 12, 17 and 09): frames 02, 12,
+     * 17, 09 and 23 (Mehr) in the options of [SheetBTypeOptions] ("heute" first), as `B2T_<option>_<set>_<nn>_<screen>.png`.
+     * Without a render folder only "heute" and the chosen type run (the check, no pictures). Every frame gets the full B
+     * audit, and with the chosen type the sheet's top, the number element's top and the bar's top (on Mehr: the first
+     * row's top) are exactly those of "heute": the type never moves the sheet, its air, the bar or Mehr's rows (for the
+     * other options a move is written to the measures as a finding).
      */
     private fun runTypeCompare(s: Set) {
         begin(s)
         typeMeasures = StringBuilder()
-        val frames = bFrames(s.now).filter { it.no in listOf("02", "12", "17", "09") }
+        val frames = bFrames(s.now).filter { it.no in listOf("02", "12", "17", "09", "23") }
         val options = if (renderDir != null) SheetBTypeOptions.ALL else SheetBTypeOptions.ALL.filter { it.first == "heute" || it.first == SheetBTypeOptions.CHOSEN }
+        // every frame's reference is the first option's: it must be "heute"
+        require(options.first().first == "heute") { "the typography compare needs \"heute\" first, not ${options.first().first}" }
         val bands = mutableMapOf<String, Triple<Float, Float, Float>>()
         options.forEach { (name, t) ->
             type = t
@@ -465,10 +474,13 @@ class CalmWizardRenderTest {
             frames.forEach { f ->
                 showB(f.story, f.carbs, f.view, f.expect, f.resultStory)
                 frame(f.name, "${name}: ${f.what}", number = f.no)
-                val now = Triple(topDp(FlowTags.SHEET) ?: -1f, topDp(WizardTags.EL_NUMBER) ?: -1f, topDp(WizardTags.EL_CONTROL) ?: -1f)
+                // the bar's top, or on Mehr the first row's top (§23.30: mehrGap keeps the rows where they were)
+                val lower = topDp(WizardTags.EL_CONTROL) ?: mehrRowTopDp()
+                if (lower == null) bad += "${set.name}_${f.no}: neither the bar nor a Mehr row to measure"
+                val now = Triple(topDp(FlowTags.SHEET) ?: -1f, topDp(WizardTags.EL_NUMBER) ?: -1f, lower ?: -1f)
                 val heute = bands.getOrPut(f.no) { now }
                 if (kotlin.math.abs(now.first - heute.first) > 0.5f || kotlin.math.abs(now.second - heute.second) > 0.5f || kotlin.math.abs(now.third - heute.third) > 0.5f) {
-                    val moved = "${set.name}_${f.no}: the type moved the sheet (sheet, number, bar tops $now, heute $heute)"
+                    val moved = "${set.name}_${f.no}: the type moved the sheet (sheet, number, bar or first Mehr row tops $now, heute $heute)"
                     // the chosen type must hold it; for the other options it is a finding of the compare (T2's taller lines)
                     if (name == SheetBTypeOptions.CHOSEN) bad += moved else typeMeasures?.append("# $moved\n")
                 }

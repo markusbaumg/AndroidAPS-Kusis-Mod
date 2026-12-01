@@ -17,6 +17,7 @@ walk-through of the prototype renders, with what that walk-through changed. The 
 4. [Render walk-through of the prototype](#4-render-walk-through-of-the-prototype)
 5. [Open for gate G2](#5-open-for-gate-g2)
 6. [B calm (B2): render panel and review fixes](#6-b-calm-b2-render-panel-and-review-fixes)
+7. [B calm typography polish (T3): render panel](#7-b-calm-typography-polish-t3-render-panel)
 
 ## 1. Sources and limits
 
@@ -239,3 +240,34 @@ sheet and takes the content's height instead of an empty full height, the primar
 at a line's end, falling fast looks the same on both tabs, and the insulin tab's red card leads to carbs. **The fixed
 renders have not been rated again.** The scores above are for B2 before these fixes.
 
+## 7. B calm typography polish (T3): render panel
+
+simulated personas (AI), not real people; not a clinical or usability study
+
+> The panel below rated renders. It is not evidence about real users, and it does not show that the design is safe or
+> usable.
+
+The owner, 1 Dec, on frame 02: "the text is a bit close to the bolus unit, and it looks a bit bulky, blocky, like a
+bit too big". The polish chose T3 (spec §23.30). The same eight simulated personas (AI) as in section 6 then compared
+the frames of commit 7a03ec492c ("before") with T3 ("after"), from 1 to 10, against the owner's words: is the text
+still too close, is the number still bulky, and is the hero still the main thing and readable? They looked at
+[`compare_B2_before_after.webp`](renders/compare_B2_before_after.webp),
+[`compare_B2_typography.webp`](renders/compare_B2_typography.webp) and the six B2 contact sheets (frames 02, 03, 06,
+10, 12, 14, 17, 18 and 25 at 776, 745 and 412 dp; dark, light and night; font 1,0 and 1,3).
+
+| Persona (simulated, AI) | Calm | Clarity | Confidence | Remark |
+|---|---|---|---|---|
+| P1 AutoISF looper like the owner | 7 → 8,5 | 8 → 8,5 | 8 → 8,5 | Reads as "a number with its unit", not a block. |
+| P2 Endocrinology nurse | 7 → 8 | 8 → 8 | 8 → 8 | The sum is complete with units; 0,50 and 5,00 still differ. |
+| P3 Parent of a T1D teen | 7 → 8 | 8 → 8 | 7 → 8 | Less alarming; "Nur KH eintragen" still loud in a low. |
+| P4 Low vision, TalkBack, font 1,3 | 7 → 8 | 8 → 8 | 8 → 7,5 | The air helps, but the digits at 1,3 went 36 → 32 dp: not smaller. |
+| P5 One-handed walker | 7 → 8 | 8 → 8,5 | 8 → 8 | A quicker glance; targets, bar and dock unchanged. |
+| P6 Human-factors engineer | 6,5 → 8 | 7,5 → 8,5 | 8 → 8 | ~20 dp to the reasons against ~50 dp to the bar; hero still by far the largest. |
+| P7 Newly diagnosed adult | 6 → 7,5 | 7 → 7,5 | 7 → 7,5 | Less intimidating; "gerundet" and "aktiv" stay jargon. |
+| P8 70 years old, tremor, font 1,3 | 7 → 7,5 | 7,5 → 7,5 | 7,5 → 7,5 | Medium strokes still read solid; do not shrink it further. |
+| **Mean of the eight** | **6,9 → 8,0** | **7,8 → 8,1** | **7,8 → 7,9** | |
+
+None of the eight found the text too close any more. Five said the number is no longer bulky; P1 said "much less",
+P3 "less alarming" and P7 "less intimidating". All eight saw the hero first. The only dip is confidence at font 1,3 (P4), where the number is smaller: that is open point 11 of spec §23.26. The panel's
+other note, that the glucose fact is now the one bright token in the quiet line, is kept on purpose and written into
+spec §23.4 and §23.30.

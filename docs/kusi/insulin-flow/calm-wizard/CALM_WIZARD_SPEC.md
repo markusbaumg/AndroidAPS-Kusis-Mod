@@ -873,10 +873,10 @@ All content is bottom-anchored. The free space ("air") sits between the header a
 | Air | `AIR_MAX` 136, `AIR_MIN` 20. The cue stack sits 8 dp below the header and 12 dp above the number line. |
 | Number line, carbs | The arrow "→" (20 sp, text3) is centred at 34 % of W (x 120 at 352). Grams group right-aligned to 12 dp before the arrow: fork 20 dp text2 · 4 · grams 26 sp Medium tabular · 2 · "g" 16 sp text2. IE group left-aligned from 12 dp after the arrow: drop 26 dp blue · 4 · number 50 sp Medium tabular blue · 6 · "IE" 20 sp Medium blue. First baselines aligned. Before the polish (§23.30): arrow 22 sp, fork 22 dp, grams 30 sp SemiBold, "g" 18 sp, drop 30 dp, number 56 sp SemiBold, 4 dp, "IE" 22 sp SemiBold. |
 | Number line, insulin | Centred: drop 26 dp · 4 · number 50 sp Medium · 6 · "IE" 20 sp Medium, all blue (before: 30 dp, 56 sp SemiBold, 4 dp, 22 sp SemiBold). The number is text3 at 0,00. |
-| Numerals at large font | `cappedSp`: the numbers grow only up to font 1,15. |
+| Numerals at large font | `cappedSp`: the numbers grow only up to font 1,15. With Compose's non-linear font scaling they end up smaller at 1,3 than at 1,0 (the IE number's digits 36 dp at 1,0, 32 dp at 1,3; §23.30, open point §23.26 item 11). |
 | IE slot words | 20 sp text2: "kein Insulin nötig", "💧 Korrektur 1,25 IE", "erst Glukose". |
 | IE slot pending | "…" at 36 sp, text3 (before 40 sp). |
-| Quiet text | 14 sp, 19 sp line height, centred. Words in text2, amounts in text2 Medium (one quiet colour, the weight marks the numbers; before: text, regular weight, §23.30). 3 lines reserved, top-aligned under the number. Breaks only at " + ", " − ", " = ", " · ", ", " before "gerundet"/"gekappt", with NBSP inside each term. 12 sp only if a single term is wider than the line. More than 3 lines grow the block upwards by whole lines. |
+| Quiet text | 14 sp, 19 sp line height, centred. Words in text2, amounts in text2 Medium (one quiet colour, the weight marks the numbers; before: text, regular weight, §23.30). Apart from the amber words, the one exception is the glucose fact ("7,4 ↗", only while the sheet covers the hero, §23.5): it stays in text ink on purpose, because it stands in for the covered glucose hero. 3 lines reserved, top-aligned under the number. Breaks only at " + ", " − ", " = ", " · ", ", " before "gerundet"/"gekappt", with NBSP inside each term. 12 sp only if a single term is wider than the line. More than 3 lines grow the block upwards by whole lines. |
 | Wertleiste | 64 dp tall. End zones 56 × 64 with "−"/"+" at 28 sp Medium text2 (text3 when off). Track zone W − 112 (240 at 384, 268 at 412). |
 | Gauge | 6 dp (8 dp while touched), radius 3, y 46–52 inside the Wertleiste, inset 8 dp in the track (224 dp at 384). Base hair2, fill in the mode ink. Insulin: one segment per IE with 4 dp gaps. Amber end cap 3 × 14 dp at a wall. |
 | Grip | 3 strokes of 2 × 16 dp, 6 dp apart, at the track centre, y 16–32. |
@@ -1519,6 +1519,7 @@ These items are added to §20:
 8. **The neutral fill:** in dark mode, the carbs-only primary is near-white. Keep it, or use a calmer neutral?
 9. **The card in a covering state (§23.29 F6):** in the middle of the air (built), or right under the tabs with the air above the number?
 10. **Falling fast at font 1,3 (§23.29 F7):** the amber cue makes the insulin tab cover the hero at 1,3 (B16). Keep the cue, or say it in the helper line only ("Glukose fällt schnell: Schnellmengen aus.", amber, no extra height)?
+11. **The IE number at font 1,3 (§23.30):** with T3 its digits are 36 dp at 1,0 but 32 dp at 1,3, so at 1,3 the number is 21 % smaller than in the frame the owner liked at 1,0 (40,5 dp) and smaller than T3 at 1,0. The cause is the shared `cappedSp` rule under Compose's non-linear font scaling (A, B and C alike). Is the 1,3 size fine? Look at the 1,3 rows of [`renders/compare_B2_typography.webp`](renders/compare_B2_typography.webp) and at [`B2_776_de_dark_f130_02_carbs_45g_word.png`](renders/B2_776_de_dark_f130_02_carbs_45g_word.png) next to [`B2_776_de_dark_f100_02_carbs_45g_word.png`](renders/B2_776_de_dark_f100_02_carbs_45g_word.png). **Recommended before wiring** (both reviews of the polish): `cappedSp` targets dp, `target = base × min(fontScale, 1,15)` dp, turned into sp by the density's own converter (`with(LocalDensity.current) { target.dp.toSp() }`), so the number is never smaller at 1,3 than at 1,0; a render test asserts that the hero's digit height at 1,3 is ≥ the one at 1,0. This changes A, B and C, and at 1,3 it makes the number taller than its 63 dp line (the band at 1,3 then needs a new check), so it is not done in the polish.
 
 ### 23.27 Not done in this step
 
@@ -1681,6 +1682,7 @@ The values are the same in frames 02, 12 and 09.
    - The number is 11 % smaller (digits 40,5 → 36 dp) and one weight lighter (SemiBold → Medium).
    - "IE", the grams and the drop follow: 22 sp SemiBold → 20 sp Medium, 30 sp SemiBold → 26 sp Medium, and 30 → 26 dp.
    - The sum's amounts are no longer bright white: they are text2 Medium, one quiet colour, and the weight still marks them.
+   - The one token that stays in text ink is the glucose fact ("7,4 ↗", "3,6 ↘"). It shows only while the sheet covers the hero (§23.5), and it stays bright on purpose: it stands in for the covered glucose hero. So in Mehr, Genau, the low frames and 06 at 1,3 it is the only bright token in the line. If the owner finds it pops, it can take the amounts' text2 Medium (except in a low); that needs a B2 re-render.
    - The line now reads as a number with its unit, not as a block.
 3. **Still the hero at 1,3, with low vision and with a tremor.**
    - At 1,3 its digits are 32 dp, against 31 dp for T1 and 28,5 dp for T2 (T2 also has thinner Normal strokes).
@@ -1704,7 +1706,7 @@ The values are the same in frames 02, 12 and 09.
   - every changed pixel lies inside the number element;
   - 3 frames (So rechnet AAPS) are identical.
 - The A and C renders and contact sheets are identical byte for byte.
-- `CalmWizardRenderTest` checks this in both typography compare tests. With the chosen type, the sheet's top, the number element's top and the bar's top equal those of "heute" in frames 02, 12, 17 and 09, at 1,0 and 1,3, with the full B audit on every frame.
+- `CalmWizardRenderTest` checks this in both typography compare tests. With the chosen type, the sheet's top, the number element's top and the bar's top equal those of "heute" in frames 02, 12, 17 and 09, and on Mehr (frame 23) the first row's top does, at 1,0 and 1,3, with the full B audit on every frame.
 
 **Before and after:** [`renders/compare_B2_before_after.webp`](renders/compare_B2_before_after.webp) shows frames 02, 12, 17 and 23 at 776 dp, font 1,0. "Before" is the frame of commit 7a03ec492c from git. Under each pair is the number element at twice the size. The whole B2 set was re-rendered in place under the same file names, with its contact sheets and `INDEX.md`. The old frames stay in the history of `renders/`.
 
@@ -1712,7 +1714,8 @@ The values are the same in frames 02, 12 and 09.
 - `cappedSp(base)` divides by the font scale as if sp grew linearly. Compose's font scaling at 1,3 is not linear: large sizes grow less.
 - So at 1,3 the numerals render smaller than at 1,0. Before this polish the digits were 40,5 dp at 1,0 and 36 dp at 1,3. The grams were 30 sp and became a 28 dp font at 1,3, where a linear 1,15 cap would give 34,5 dp.
 - This was already so before this polish, in A, B and C alike. It is the wizard's shared numeral rule, so this polish keeps it: fixing it would make the number bigger at 1,3, against this request.
-- **Open point** for the owner and the wiring step: should the cap target dp (base × min(font, 1,15)) through the density's own sp ↔ dp converter?
+- With T3 the digits are 36 dp at 1,0 and 32 dp at 1,3: at 1,3 the number is 21 % smaller than in the frame the owner liked (40,5 dp at 1,0).
+- **Open point** for the owner and the wiring step, now §23.26 item 11: is the 1,3 size fine, and should the cap target dp (base × min(font, 1,15)) through the density's own sp ↔ dp converter, with a render test that the digits at 1,3 are ≥ those at 1,0?
 
 **Code** (render-only, `kusi/calmhome/src/`):
 - `main/…/ui/wizard/SheetBType.kt` (new): the number element's sizes as one value, `SheetBType.CALM`, and `LocalSheetBType`. Only the render test swaps it, for the compare.
@@ -1726,3 +1729,23 @@ The values are the same in frames 02, 12 and 09.
 **Tests** (`:kusi:calmhome:testDebugUnitTest`, whole module, fresh):
 - 944 tests: 0 failures, 1 skipped. The skipped one is the README hero of `CalmRedesignRenderTest`, which needs `KUSI_SHOWCASE_OUT`; that skip is not new.
 - The B audits pass in every B frame and in every compare frame: clip, ≤ 5 elements and exactly 1 box in the calm state, two decimals and "IE", no line that starts or ends with "·", and the primary on one line.
+
+**Review fixes (1 Dec, after the panel and the safety and code review of the polish).** Both reviews said "show the owner", and nothing blocked. The panel's scores are in [`PERSONA_RESULTS.md`](PERSONA_RESULTS.md) §7 (simulated personas, AI). No pixel of any frame changed with these fixes, so no frame, contact sheet, compare sheet or `INDEX.md` was re-rendered.
+
+Applied:
+- **Open point §23.26 item 11:** the IE number at 1,3 (32 dp against 36 dp at 1,0), the frames to look at, and the recommended `cappedSp` fix before wiring.
+- **The glucose fact stays bright on purpose:** one sentence in the §23.4 "Quiet text" row and in "Why T3" above.
+- **Numerals at large font:** the §23.4 row and the `SheetBType` KDoc now say that they end up smaller at 1,3. The KDoc also names the settings that exist only for the compare (`unitAlpha`, `amountsQuiet`, `amountWeight`, `quietLineSp`, `LocalSheetBType`).
+- **`CalmWizardRenderTest.runTypeCompare`:** frame 23 (Mehr) joins the check, which compares the first Mehr row's top with "heute" (a frame with neither a bar nor a Mehr row is a finding), and it requires "heute" to be the first option. The compare sheet still shows frames 02, 12, 17 and 09.
+- **`typography_sheets.py`:** `git show` runs in the tool's own folder, so the tool works from any current directory.
+
+Not applied, and why:
+- **`cappedSp` as a dp target:** an owner decision (item 11), and it changes A, B and C and the 1,3 band. Before wiring.
+- **The glucose fact in text2 Medium:** only if the owner finds that it pops (then a B2 re-render).
+- **Weight-marking the totals after "=" ("= 6,24 IE", frame 06) and "(aktiv −0,40 IE)" (frame 10):** this was already so before the polish, and neither is a summand. The total before the cap is not the dose (the amber "gekappt auf 6,00 IE" says what is), and the parenthesis explains the term before it, whose amount is marked. They stay regular, so the eye stays on the summands and on the amber words.
+- **Reducing `SheetBType` to T3's constants:** at wiring time (said in the KDoc).
+
+**Tests and renders after the fixes** (`:kusi:calmhome:testDebugUnitTest`, whole module, fresh, with a render folder):
+- 944 tests: 0 failures, 1 skipped (the README hero of `CalmRedesignRenderTest`, as before). The wizard's: `CalmWizardRenderTest` 15, `CalmWizardGestureTest` 15, `SheetBTypeTest` 3, all passing.
+- Frame 23 in the compare: with T3 the first Mehr row stays where it was at 1,0 and 1,3 (the number element ends 3 dp lower, the 9 dp gap gives them back). T1 and T2 keep it too. The only finding of the compare is still T2's 1 dp move in frame 12 at 1,3.
+- `review_set.py` and `typography_sheets.py` (run from outside the repository) remade all 207 frames, the 13 contact sheets, `INDEX.md` and both compare sheets byte for byte the same as the committed ones.
