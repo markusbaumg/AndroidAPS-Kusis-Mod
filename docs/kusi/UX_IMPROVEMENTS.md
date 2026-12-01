@@ -330,7 +330,8 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   sheet opens in a low they sit before the keypad; their place does not change while it is open.
 - **Build panel:** six simulated personas (AI), not real people; not a clinical or usability study. No critical
   misreading, mean 8.0 out of 10
-  ([design record §15](insulin-flow/DESIGN_AND_PLAN.md#15-build-panel-and-dosing-re-check-30-nov-2026)).
+  ([the panel](personas/insulin-flow.md#build-panel-30-nov-2026),
+  [design record §15](insulin-flow/DESIGN_AND_PLAN.md#15-build-panel-and-dosing-re-check-30-nov-2026)).
 - **Setting:** Settings → Calm home → **Insulin opens**: Insulin sheet (the default from build 1611), Insulin menu,
   AAPS calculator or AAPS insulin dialog. A long press on Insulin opens the stock calculator.
 - **More:** [the insulin flow, screen by screen](calm-home/insulin-flow/README.md),

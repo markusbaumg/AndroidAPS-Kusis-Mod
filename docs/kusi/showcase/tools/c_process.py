@@ -9,8 +9,9 @@ Calm home's own images (calm-home-designs.webp, calm-home-lit.webp, calm-home-sa
 are made by calm_home_images.py from the renders of the real screens; the README hero is z_hero.py's. The two Calm home figures this script made from the HTML
 design mock-ups (C1, C2) are gone with them.
 
-Every figure in C3 to C5 comes from the Calm home design record (docs/kusi/calm-home/DESIGN_AND_PLAN.md, sections 3,
-8 and 9, summarised in docs/kusi/design-record.md) or from the widget audits in KUSI_PATCHES.md. Nothing is invented.
+Every figure in C3 to C5 comes from the Calm home design record (docs/kusi/calm-home/DESIGN_AND_PLAN.md, sections 3
+and 8, summarised in docs/kusi/design-record.md), from its persona panel (docs/kusi/personas/calm-home-mockups.md) or
+from the widget audits in docs/kusi/KUSI_PATCHES.md. Nothing is invented.
 """
 import argparse
 import os
@@ -230,8 +231,8 @@ def c3(raw, out):
 # ------------------------------------------------------------------------------------------------ C4: personas
 
 PERSONAS = [
-    # first name, age, role (design record section 9), looks for (beta-tester skill, shortened to 40 characters),
-    # confidence, ease, calm (1-10, Calm home panel, design record section 9)
+    # first name, age, role (docs/kusi/personas/calm-home-mockups.md), looks for (beta-tester skill, shortened to 40
+    # characters), confidence, ease, calm (1-10, Calm home mock-up panel, same page)
     ("Jonas", 38, "loop developer", "every number honest, stale handling", 7, 8, 7),
     ("Mira", 31, "data analyst", "TIR meters, HbA1c, comparability", 7, 8, 8),
     ("Brigitte", 54, "diabetes nurse", "lows, misreads that could hurt", 8, 8, 7),
@@ -248,7 +249,7 @@ PERSONAS = [
     ("Lena", 33, "minimalist designer", "what to remove, what is noise", 8, 9, 8),
     ("Marco", 50, "motivation seeker", "does it motivate higher TIR?", 8, 8, 9),
 ]
-MEANS = (7.2, 7.8, 7.3)   # design record section 9 (docs/kusi/design-record.md)
+MEANS = (7.2, 7.8, 7.3)   # docs/kusi/personas/calm-home-mockups.md
 
 
 def avatar(initial, i, n, d=56):
@@ -295,9 +296,8 @@ def c4(raw, out):
     H = int(head + rows * ch + (rows - 1) * gap + K.PAD + 6)
     img = K.stage(W, H)
 
-    K.label(img, (K.PAD, K.PAD + 4), "15 simulated testers (AI personas, not real people)", "ls")
-    K.text(img, (W - K.PAD, K.PAD + 4), "Calm home panel · scores 1–10 · means: confidence %.1f · ease %.1f · calm %.1f"
-           % MEANS, K.font(22), K.TXT3, "rs")
+    # the label every persona page carries, word for word (docs/kusi/personas/README.md)
+    K.label(img, (K.PAD, K.PAD + 4), "15 testers: simulated personas (AI), not real people; not a clinical or usability study", "ls")
 
     for i, (p, (role, look)) in enumerate(zip(PERSONAS, laid)):
         name, age, _, _, conf, ease, calm = p
@@ -332,7 +332,8 @@ def c4(raw, out):
             img.alpha_composite(aa((bw, 6), bar), (int(bx0), int(cy - 3)))
             K.text(img, (x0 + cw - pad, cy), str(v), f_val, K.TXT1, "rm")
 
-    K.footnote(img, FOOT_RECORD)
+    K.footnote(img, "Calm home mock-up panel · scores 1–10 · means: confidence %.1f · ease %.1f · calm %.1f · %s"
+               % (MEANS + (FOOT_RECORD.lower(),)))
     K.save_webp(img, os.path.join(out, "persona-panel.webp"))
 
 

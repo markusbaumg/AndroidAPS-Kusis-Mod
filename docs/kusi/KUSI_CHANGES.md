@@ -340,7 +340,7 @@ Step 2, the sheet (inside `:kusi:calmhome`, no core touch):
   from 9 min a fingerstick first (old glucose is never used), and the fingerstick reaches the calculator exactly as
   typed.
 - German uses AAPS's own "IE"; every amount uses Calm home's decimal comma, never split from its unit.
-- **Panel polish (build 1611, display only; the build panel is simulated personas (AI), not real people; not a clinical or usability study):** when the sheet opens in a low the quick row sits before the keypad, so
+- **Panel polish (build 1611, display only; the [build panel](personas/insulin-flow.md#build-panel-30-nov-2026) is simulated personas (AI), not real people; not a clinical or usability study):** when the sheet opens in a low the quick row sits before the keypad, so
   the pills are on screen without scrolling (the place stays while the sheet is open, so a new reading moves no key,
   dosing review R9-3); while the quick amounts are off one cell in their place says why (the line under the
   "more below" chevron is gone, the row keeps its height); above max bolus the pen screen's amber card carries the ⌫;

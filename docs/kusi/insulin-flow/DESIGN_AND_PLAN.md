@@ -19,7 +19,7 @@ wording as Calm home 1610 (`InsulinAvailability`, commit `3bd8c493b1` on `kusi/4
 stays (§6.8). The review round that followed is §14.
 
 > The panel that helped choose the design: **simulated personas (AI), not real people; not a clinical or usability study.**
-> Its scores are a structured design critique, not evidence.
+> Its scores are a structured design critique, not evidence ([the panel](../personas/insulin-flow.md)).
 
 <img src="../img/phone-insulin-flow.webp" width="100%"
      alt="Four phone screens of the insulin flow: the Insulin sheet with 45 g typed and AAPS suggesting 4.00 U, the confirm with AAPS's own lines, the hold button half filled, and the Sent sheet">
@@ -109,15 +109,10 @@ quick second tap, and "OK" was the same word for 0,5 U and 6 U, for the pod and 
 2. **Three directions**, each a full set of mocks with its own safety check: **meal-first** (the calculator is the
    entry), **one-screen** (pump, pen and amount on one screen) and **watch-family** (the watch's ask-then-confirm on
    the phone).
-3. **A panel of six personas**, simulated personas (AI), not real people; not a clinical or usability study: an AutoISF power user, a 72-year-old reading German at font 1,3, a newly
-   diagnosed teen, a red-green colour-blind engineer, a partner giving insulin to a child at 3 a.m., and a diabetes
-   nurse. Each walked five tasks (meal 45 g, correction at 11,8, pen dose 4 U, a bolus while low, a meal with
-   20-minute-old glucose) and scored speed, confidence, calm and error-proofness.
-
-   | | meal-first | one-screen | watch-family |
-   |---|---|---|---|
-   | Mean of the four scores (1–10) | **7,6** | 6,1 | 7,5 |
-   | Meal 45 g, taps from Calm home (today 7) | **5** | 7 | 6 |
+3. **A panel of six personas** (simulated personas (AI), not real people; not a clinical or usability study) walked
+   five tasks with each direction and scored speed, confidence, calm and error-proofness: meal-first 7,6,
+   watch-family 7,5, one-screen 6,1; a meal of 45 g took 5, 6 and 7 taps from Calm home (7 before). The personas,
+   their tasks and every score: [personas: insulin flow](../personas/insulin-flow.md).
 
 4. **The winner, meal-first, narrowly**, on the condition that watch-family's best pieces were grafted in: a real
    correction path at 0 g, the Sent sheet, the watch's warning chips, quick amounts off in every "check first" state,
@@ -506,23 +501,9 @@ commit "Insulin flow: dosing review and docs". The dosing review that sums up ev
 end of the hold; every round-1 finding (F1–F9) is closed. One new display finding (N1) and three nits (N2–N4).
 
 **Build panel (the same six personas as §4, role-plays over 30 renders;
-simulated personas (AI), not real people; not a clinical or usability study): gate passed.** No critical misreading in the product, mean 8,0 (the design panel's
-winner scored 7,6 before it was built), lowest persona mean 7,50, lowest single score 7.
-
-| Persona | Speed · Confidence · Calm · Error-proofness | Mean |
-|---|---|---|
-| P1 AutoISF power user | 9 · 9 · 8 · 8 | 8,50 |
-| P2 72, German, font 1,3, 745 dp | 7 · 8 · 8 · 8 | 7,75 |
-| P3 Newly diagnosed teen | 9 · 8 · 8 · 7 | 8,00 |
-| P4 Red-green colour-blind engineer | 8 · 8 · 8 · 8 | 8,00 |
-| P5 Partner bolusing at night | 8 · 9 · 8 · 8 | 8,25 |
-| P6 Diabetes nurse | 8 · 7 · 8 · 7 | 7,50 |
-| **Mean** | **8,2 · 8,2 · 8,0 · 7,7** | **8,0** |
-
-Taps from Calm home (protection off; +1 with the fingerprint): meal 45 g 5, correction at 11,8 3, quick 1,0 IE 3, pen
-4 IE 5, pen 8 IE above max bolus 6 (DE 1,3 on 745 dp one scroll more), trying while LOW 3 plus one scroll, glucose 20
-min old with a meal 9. The design panel's critical issues as built: C1, C3, C6, C7, C11 fixed; C2 cannot happen (the pen
-has its own entry); C12 gone (no lock in a low); C4 and C5 in place by the spec, not rendered.
+simulated personas (AI), not real people; not a clinical or usability study): gate passed.** No critical misreading in the product, mean 8,0 (the design
+panel's winner scored 7,6 before it was built). The score of each persona, the taps per task and the design panel's
+critical issues as built: [personas: insulin flow, build panel](../personas/insulin-flow.md#build-panel-30-nov-2026).
 
 Fixed (display only; no dose, limit or lock changed; all in `:kusi:calmhome`):
 
