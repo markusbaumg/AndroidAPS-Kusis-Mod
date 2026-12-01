@@ -25,5 +25,10 @@ equivalence check passed on 1612: `checkDosingEquivalence` finds the same dosing
 lists, and no file under the dosing paths differs from build 1611
 ([KUSI_CHANGES: Build 1612](../KUSI_CHANGES.md#build-1612)).
 
+Build 1613 (Calm home's insulin sheet shows active insulin with the calculator's minus sign; Glass setting name) is
+display only, inside `:kusi:calmhome`. The amount given is unchanged: it is still the calculator's result after
+constraints. An independent dosing review found no veto (SHIP). `checkDosingEquivalence` passed, and no file under
+the dosing paths differs from build 1612 or 1611 ([KUSI_CHANGES: Build 1613](../KUSI_CHANGES.md#build-1613)).
+
 Each review names its branch and commit. Install a build only at a quiet moment, with the phone and the watch as a
 matched pair, and check the loop runs and IOB afterwards.
