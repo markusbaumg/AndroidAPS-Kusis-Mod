@@ -37,6 +37,7 @@ pictures show.
 | | [One context row, with the verb that fixes it](#one-context-row-with-the-verb-that-fixes-it) ⚠️ | on with Calm home | yes |
 | | [Insulin button that ends in the stock dialogs](#insulin-button-that-ends-in-the-stock-dialogs) ⚠️ | Insulin sheet | yes |
 | | [Insulin sheet: type what you eat, then hold](#insulin-sheet-type-what-you-eat-then-hold) ⚠️ | Insulin sheet | yes |
+| | [Calm insulin sheet: Kohlenhydrate or Insulin, one number, one button](#calm-insulin-sheet-kohlenhydrate-or-insulin-one-number-one-button) ⚠️ (build 1614 candidate) | calm sheet | yes |
 | | [Target button with your presets](#target-button-with-your-presets) ⚠️ | on with Calm home | yes |
 | | [More: everything else, one level away](#more-everything-else-one-level-away) ⚠️ | on with Calm home | yes |
 | | [Glance: the last loop run, read back](#glance-the-last-loop-run-read-back) | on with Calm home | yes |
@@ -118,7 +119,7 @@ default. "Always" means it cannot be switched off. "Part of the widget" or "Part
 the widget or the face is in use.
 
 What the last builds added: [New in build 1613](#new-in-build-1613), [New in build 1612](#new-in-build-1612) and
-[New in build 1611](#new-in-build-1611).
+[New in build 1611](#new-in-build-1611). Next: [build 1614 (candidate)](#new-in-build-1614-candidate), not installed.
 
 ---
 
@@ -354,6 +355,34 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **More:** [the insulin flow, screen by screen](calm-home/insulin-flow/README.md),
   [design record](insulin-flow/DESIGN_AND_PLAN.md), [every render](insulin-flow/renders/INDEX.md),
   [README: insulin](../../README.md#insulin-flow), [dosing review](reviews/DOSING_REVIEW_R8_insulin_flow.md)
+
+### Calm insulin sheet: Kohlenhydrate or Insulin, one number, one button
+
+<img src="insulin-flow/calm-wizard/renders/contact_W_776_de_dark_f100.webp" width="100%"
+     alt="Contact sheet of 21 renders of the calm insulin sheet, German, dark, synthetic data: the sheet under Calm home's glucose 7,4 with two tabs Kohlenhydrate and Insulin; 45 g chosen with AAPS's answer 4,00 IE in blue, its reasons and the last bolus, a value bar with 15 g, 30 g and 45 g and one button 4,00 IE prüfen; a new reading where the number is three dots and Rechner wartet auf den neuen Wert; Mehr with So rechnet AAPS, Genau eingeben, Nur KH eintragen, Anpassen, Pen-Dosis and Ganzer AAPS-Rechner; the stock confirm with Bolus and a hold button; the Insulin tab with 1,00 IE and 1,05 IE; a low with a red card and the button Nur KH eintragen; an old reading with Fingerstich eingeben; and the keypad of build 1613 after the switch back">
+
+- **⚠️ Dosing:** a new first screen for the insulin sheet. Giving still goes only through today's prepare, today's
+  confirm with AAPS's own lines and the hold of about 1 s; AAPS's limits, constraints and protection are unchanged.
+- **Before:** the sheet opened on a keypad, "Carbs you eat", with the quick amounts, Own amount, Pen dose and Carbs
+  only in one row; holding Insulin opened the stock calculator.
+- **Now (build 1614 candidate, not installed):** one calm sheet under Calm home's glucose, with two tabs,
+  **Kohlenhydrate | Insulin**. On Kohlenhydrate you pick the grams (start words, a value bar with ± steps, or Genau on
+  keys), and AAPS's answer is the one big number in blue with "IE" and two decimals, the summing reasons with their
+  units, the active insulin and the last bolus. On Insulin the start words are today's quick amounts and the bar sets
+  an own amount on the pump's step, up to the max bolus. One button, "… IE prüfen", goes to the confirm; choosing a
+  number gives nothing. The number shows only while AAPS has answered for exactly the grams, settings and reading on
+  the screen; otherwise "…". "⌃ Mehr" has So rechnet AAPS, Genau eingeben, Nur KH eintragen, Anpassen, Pen-Dosis and
+  Ganzer AAPS-Rechner. A tap on Insulin opens Kohlenhydrate, holding it opens Insulin. A low shows a red card and
+  makes "Nur KH eintragen" the strong button; the insulin stays two taps away, never locked. Old glucose asks for a
+  fingerstick first. Hard walls have words ("Höchstens 48 g auf einmal", "dein Max-Bolus" or "die AAPS-Grenze"). At
+  font 1,3 the numbers are never smaller than at 1,0.
+- **Why:** the owner's choice of 1 Dec 2026 (variant B "Ein Blatt", "way calmer"). The design record is in the spec;
+  its panels are simulated personas (AI), not real people; not a clinical or usability study.
+- **Setting:** Settings → Calm home → **Insulin: first screen** ("Insulin: erster Bildschirm"): calm sheet (default)
+  or "Keypad (build 1613)", which brings back the screen above unchanged.
+- **More:** [calm wizard spec §24](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate),
+  [the renders](insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1614-candidate),
+  [KUSI_CHANGES: Build 1614](KUSI_CHANGES.md#build-1614-candidate); dosing review round 10 pending
 
 ### Target button with your presets
 
@@ -1217,6 +1246,13 @@ default design, Family.
 - **More:** [kusi/testapp/README.md](../../kusi/testapp/README.md)
 
 ---
+
+## New in build 1614 (candidate)
+
+Not built and not installed yet; it waits for dosing review round 10, the phone check and the owner's go:
+
+- [Calm insulin sheet: Kohlenhydrate or Insulin, one number, one button](#calm-insulin-sheet-kohlenhydrate-or-insulin-one-number-one-button)
+  ⚠️, the first screen of the insulin sheet, with the keypad of build 1613 one setting away.
 
 ## New in build 1613
 

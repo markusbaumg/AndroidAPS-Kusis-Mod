@@ -117,7 +117,9 @@ Every state and every rule: [Calm home's design and build plan](docs/kusi/calm-h
   calculator stays one long press away.
 
 Every screen: [the insulin flow, screen by screen](docs/kusi/calm-home/insulin-flow/README.md). Dosing review:
-[round 8](docs/kusi/reviews/DOSING_REVIEW_R8_insulin_flow.md).
+[round 8](docs/kusi/reviews/DOSING_REVIEW_R8_insulin_flow.md). Next (build 1614 candidate, not installed): a calm first
+sheet, Kohlenhydrate | Insulin, with the same confirm and hold
+([spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate)).
 
 ### Home widget "AAPS kusi"
 
@@ -203,6 +205,16 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
   1612 (Calm home's Glass with two glasses) and 1611: Calm home with its insulin flow, one low rule on every screen,
   the lock widget's loop age and the Nightscout carbs fix. Phone and watch are a matched pair
   ([what each build brought](docs/kusi/KUSI_CHANGES.md#builds)).
+- **Build 1614 is a candidate** (on a work branch; not built, not installed): the insulin sheet's first screen becomes
+  one calm sheet with two tabs, Kohlenhydrate | Insulin, one number with its reasons, a value bar and one button,
+  "… IE prüfen", which goes to the same confirm and hold as before. A tap on Insulin opens Kohlenhydrate, holding it
+  opens Insulin, and a setting brings back build 1613's keypad. The number shows only while AAPS's calculator has
+  answered for exactly the grams, settings and reading on the screen; for that, one display-only hook tags each
+  result of the stock calculator with its inputs and its reading. The numerals no longer shrink at font 1,3. Nothing
+  that is given changes. It waits for its dosing review (round 10, pending), a check on the phone and the owner's go
+  ([Build 1614](docs/kusi/KUSI_CHANGES.md#build-1614-candidate),
+  [spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate),
+  [renders](docs/kusi/insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1614-candidate)).
 
 <details>
 <summary><b>Known limitations</b></summary>

@@ -33,7 +33,7 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Watch confirm | Effect, timing and warnings shown before you confirm | | 4.x |
 | Widget bolus | Wizard pill on (a low warns, it does not lock); quick-bolus pills compiled in, switched off | ⚠️ | 4.x |
 | Calm home actions | Target and pause only through the stock AAPS dialogs and confirms; Insulin through the stock dialogs or the phone insulin flow | ⚠️ | 4.x |
-| Phone insulin flow | Calm home's insulin sheet (from build 1611): the stock calculator live, quick amounts, pen dose (record only), one confirm with AAPS's own lines and a hold, through the stock prepare and commit | ⚠️ | 4.x |
+| Phone insulin flow | Calm home's insulin sheet (from build 1611): the stock calculator live, quick amounts, pen dose (record only), one confirm with AAPS's own lines and a hold, through the stock prepare and commit; from the 1614 candidate a calm first sheet (Kohlenhydrate \| Insulin), the keypad one setting away | ⚠️ | 4.x (1614: in flight) |
 | Loop timing | Loop on every 1-minute reading; SMB interval tolerance in the trigger at intervals 2 to 4; loop interval default 1 | ⚠️ | 4.x |
 | Loop health | Loop-not-running alarm | | 4.x |
 | History | Cleanup keeps records still in force; retention setting | ⚠️ | 4.x |
@@ -47,7 +47,8 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Objectives | Switched off in this build | ⚠️ | 4.x |
 | Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses; What-If AutoISF, a desktop replay tool | | 4.x |
 
-What each build brought: [Builds](#builds). The latest is build 1613.
+What each build brought: [Builds](#builds). The latest is build 1613; build 1614 is a candidate (not built, not
+installed).
 
 ---
 
@@ -360,6 +361,13 @@ Step 2, the sheet (inside `:kusi:calmhome`, no core touch):
   dosing review R9-3); while the quick amounts are off one cell in their place says why (the line under the
   "more below" chevron is gone, the row keeps its height); above max bolus the pen screen's amber card carries the ⌫;
   a quick amount's confirm says "The calculator says no insulin now." when the calculator answers 0 U.
+- **The calm sheet** (build 1614 candidate, **in flight**: not built, not installed; dosing review
+  `DOSING_REVIEW_R10_calm_wizard.md` pending, written by the dosing reviewer): the sheet's first screen becomes one
+  calm sheet with two tabs, **Kohlenhydrate | Insulin**: one number, its reasons, a value bar, "⌃ Mehr" and one button
+  "… IE prüfen", which goes to the same confirm and hold. A tap on Insulin opens Kohlenhydrate, holding Insulin opens
+  Insulin. Settings → Calm home → **Insulin: first screen** switches back to build 1613's keypad. See
+  [Build 1614](#build-1614-candidate) and
+  [the calm wizard spec §24](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate).
 - **Active insulin with the calculator's sign** (fix, build 1613, display only): the counted line under the answer
   showed the active insulin with a plus ("+4,50 carbs · +1,25 active · +0,76 glucose"), as if it added to the dose.
   AAPS's calculator (`BolusWizard`) keeps the bolus and basal IOB as the positive active insulin and subtracts them (it
@@ -812,6 +820,40 @@ shows up. So this mod does not make the port identical to AutoISF 3.2.1.
 
 The 4.x builds that go onto the maintainer's phone and watch, newest first. Each one is a matched phone and watch pair
 with one versionCode. The sections above describe what this branch has now.
+
+### Build 1614 (candidate)
+
+**In flight:** on the branch `kusi/4.0.0-r19`, on top of 1613. Not built, not installed. Before it goes onto the phone
+it needs dosing review R10 of the wired code (`docs/kusi/reviews/DOSING_REVIEW_R10_calm_wizard.md`, pending, written by
+the dosing reviewer), the phone check G2 and the owner's go; phone and watch then go on as a matched pair (the watch
+code is unchanged).
+
+- **The calm sheet is the insulin sheet's first screen** (owner, 1 Dec 2026: variant B "Ein Blatt", "way calmer"):
+  two tabs, Kohlenhydrate | Insulin; on Kohlenhydrate the grams (start words 15/30/45 g, a value bar, ± steps, Genau
+  on keys) and the calculator's answer as the one big number with its summing reasons, the active insulin and the last
+  bolus; on Insulin today's quick amounts and an own amount on the pump's step up to the max bolus. One button, "… IE
+  prüfen", goes to today's prepare, today's confirm with AAPS's lines and the hold; choosing a number gives nothing.
+  "⌃ Mehr": So rechnet AAPS, Genau eingeben, Nur KH eintragen, Anpassen (today's settings page), Pen-Dosis, Ganzer
+  AAPS-Rechner.
+- **A tap on Insulin opens Kohlenhydrate, holding Insulin opens Insulin** (through the same protection gate). Until
+  1613 holding Insulin opened the stock calculator; it is now in Mehr ("Ganzer AAPS-Rechner").
+- **No number for older inputs:** the number shows only while the calculator's result is for exactly the grams,
+  settings and reading on the screen; with a newer reading on Calm home it says "…" and "Rechner wartet auf den neuen
+  Wert". Old glucose: "Fingerstich eingeben" opens 1613's fingerstick screen.
+- **A low warns, never locks:** the red card, "Nur KH eintragen" as the strong button, the calculator's insulin as the
+  first Mehr row.
+- **Font 1,3:** the sheet's numerals are never smaller than at 1,0 (the shared `cappedSp` rule now targets dp).
+- **Setting** "Insulin: first screen" / "Insulin: erster Bildschirm": calm sheet (default) or "Keypad (build 1613)".
+- **One core hook, display only:** H9 in the stock wizard's view model tags each result with the inputs and the reading
+  it was calculated from ([KUSI_PATCHES](KUSI_PATCHES.md), track calm-wizard). No dosing math, SMB or AutoISF logic,
+  limit, loop input or timing changed; the amount given is still the calculator's `insulinAfterConstraints`, the quick
+  amounts and own amounts go through today's checks. `checkDosingEquivalence` passes and no file under the dosing
+  paths differs from `origin/feature/kusi/4.0.0`.
+- Tests and renders: `:kusi:calmhome` 998 tests (0 failures, 1 skipped as before), `:kusi:widgets`, `:app`
+  (with the preference snapshot), the watch compiles; 84 renders of the wired sheet
+  ([`W_` frames](insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1614-candidate)).
+  Every veto item of the pre-code review and where it is met:
+  [spec §24.3](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#243-the-pre-code-veto-r10-r1-to-r6-and-where-each-is-met).
 
 ### Build 1613
 

@@ -1534,3 +1534,37 @@ After the merges, inside `:kusi:calmhome` and docs only (no core touch, display 
 Review: [DOSING_REVIEW_R9_r16_integration.md](reviews/DOSING_REVIEW_R9_r16_integration.md). Revert: revert the commits after
 the merges (newest first), then the four merge commits in reverse order; on the public branch, revert the build
 1611 commits named above, newest first.
+
+<!-- from track calm-wizard -->
+
+# KUSI patches: track calm-wizard (build 1614 candidate: B calm wired as Calm home's insulin sheet)
+
+Branch `kusi/4.0.0-r19` (from build 1613, `kusi/4.0.0-r18`, plus the render-only prototype of `kusi/4.0.0-calm-wizard`).
+Spec: [CALM_WIZARD_SPEC.md §24](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate). One core
+touch, display only, next to H8; every line is marked `// KUSI: calm wizard`. Nothing in `kusi/whatif/dosing-paths.txt`
+changes (`checkDosingEquivalence` passes).
+
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `ui/.../wizardDialog/WizardDialogUiState.kt` | 3 trailing fields with defaults: `resultInputs: MasterActionExecutor.WizardInputs?`, `resultReadingAt: Long?`, `readingAt: Long?` | H9, data class fields | the calm sheet must know which inputs and which sensor reading a result belongs to (`updateCarbs` writes `carbs` before its result, `StateFlow` conflates equal states, `followedReading` is private); without them its number could be stale or stay "…" | `WizardDialogViewModelTest` |
+| `ui/.../wizardDialog/WizardDialogViewModel.kt` | 3 marked lines: the result update tags `resultInputs = wizardInputs(state.copy(eCarbs = eCarbs, eCarbsDelayMinutes = …, eCarbsDurationHours = …))` with this calculation's eCarbs (dosing review R10, R1) and `resultReadingAt = state.readingAt`; `initialize` and `followNewReading` set `readingAt` | H9, display only | `wizardInputs` is H8's mapping, the object prepare sends: "result current" is `resultInputs == wizardInputs(shown state)`. No input, result field or calculation changes | `WizardDialogViewModelTest` (new: the tag equals `wizardInputs(state)` for bread, cake and pizza; a changed input does not match until its result; `readingAt` follows a new reading and stays when the BG field was edited) |
+| `app/src/testFull/resources/prefs-schema.txt` | `kusi_calm_home_insulin_entry\|CalmHomeStringKey\|true` | test resource | the new Calm home setting in the preference snapshot | `PreferenceKeySnapshotTest` |
+
+Inside kusi (no core touch, `kusi/calmhome`, each marked `KUSI: calm wizard`): `model/wizard/SheetBLive.kt` (new: the
+pure "result current" rule, the dock gate, the hard-limit wall words), `ui/wizard/CalmWizardHost.kt` (new: the session
+and the mapping from the sheet's actions to the controller), `ui/CalmSheetAnchors.kt` (new: where Calm home's blocks
+sit, for the sheet's top); additive methods in `ui/insulin/InsulinFlowController.kt` (`sheetOpen`, `setCarbs`,
+`resultCurrent`, `reviewCalculator`, `sheetAmountEnabled`, `reviewSheetAmount`, `quickNominal`; `reviewOwn` unchanged
+through a private `prepareOwn`) and `WizardPort.inputsOf` (`InsulinFlowBackend.kt`, `host/InsulinFlowDeps.kt`); the
+calm front in `ui/insulin/InsulinFlow.kt`; the setting "Insulin: first screen" (`CalmHomeKeys.kt`, `CalmHomePlugin.kt`,
+`host/CalmHomeHost.kt`, `nav/CalmActions.kt`); the long press (`ui/CalmHome.kt`, `ui/ThumbButtons.kt`); the anchors
+(`ui/CalmHomeScreen.kt`, `ui/Hero.kt`, `ui/CalmCurve.kt`); `cappedSp` as a dp target (`ui/wizard/CalmWizardKit.kt`).
+Tests: `CalmSheetLiveTest`, `CalmWizardWiredRenderTest`, `CappedSpTest` (new), `CalmActionsTest`, `SheetBRulesTest`,
+`CalmWizardGestureTest`.
+
+Dosing review: `docs/kusi/reviews/DOSING_REVIEW_R10_calm_wizard.md`, **pending** (written by the dosing reviewer; the
+pre-code review of the plan set R1 to R6, met as listed in the spec §24.3).
+
+Revert: set "Insulin: first screen" to "Keypad (build 1613)" (no code change), or revert the build 1614 commits newest
+first; H9 alone can stay (display only) or be dropped with the calm front. Port update: if upstream changes the wizard
+view model's result update, re-tag the result from the same calculation's locals (R1) and keep the 3 fields last.

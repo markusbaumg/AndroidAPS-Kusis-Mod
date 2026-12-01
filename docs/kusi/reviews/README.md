@@ -30,5 +30,10 @@ display only, inside `:kusi:calmhome`. The amount given is unchanged: it is stil
 constraints. An independent dosing review found no veto (SHIP). `checkDosingEquivalence` passed, and no file under
 the dosing paths differs from build 1612 or 1611 ([KUSI_CHANGES: Build 1613](../KUSI_CHANGES.md#build-1613)).
 
+Build 1614 (candidate: the calm sheet as the insulin sheet's first screen, hook H9) needs round 10 before it goes
+onto the phone: `DOSING_REVIEW_R10_calm_wizard.md` is **pending** and is written by the dosing reviewer. The pre-code
+review of the wiring plan ("go with changes") set R1 to R6; where each is met is in
+[the calm wizard spec §24.3](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#243-the-pre-code-veto-r10-r1-to-r6-and-where-each-is-met).
+
 Each review names its branch and commit. Install a build only at a quiet moment, with the phone and the watch as a
 matched pair, and check the loop runs and IOB afterwards.
