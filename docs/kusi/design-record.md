@@ -79,14 +79,9 @@ forecast fan was declined because it looks like a confidence interval that AAPS 
 <img src="img/judge-scores.webp" width="100%"
      alt="Judge scores of five competing Calm home designs for safety, UX and feasibility: one-thumb wins with a weighted 8.44 and becomes the base, ahead of calm-number 7.78, glass-halo 7.47, curve-first 6.51 and cards 6.30">
 
-**5 · Simulated testers.** A panel of 15 AI personas (simulated personas (AI), not real people; not a clinical or usability study),
-from a loop developer to a 67-year-old with reading glasses, a 19-year-old diagnosed four months ago, a night-shift
-paramedic and a tester with deuteranopia. Each one lives through a day with the design, from 07:00 through the night
-to a pod error, and scores confidence, ease and calm. For Calm home, 26 of their findings changed the design
-([the panel and its changes](personas/calm-home-mockups.md)). The builds went back to the panel too: one round failed
-because a tester misread a critical state; the fixed build passed at 7.57 out of 10. The four designs then passed
-with a mean confidence of 7.7 to 7.9 each and no critical misreading, and Orbit 8.2 in a five-persona round once it
-looked like the watch. Every persona and every panel: [personas](personas/README.md).
+**5 · Simulated testers.** AI personas live through a day with the design and score it; a critical misreading
+fails a round. Every panel: [personas](personas/README.md)
+(simulated personas (AI), not real people; not a clinical or usability study).
 
 **6 · Render audits.** The real code of the widgets and the watch faces is rendered off-device with
 Robolectric, which runs Android's framework code on a computer. For the widgets, a checker looks for
@@ -128,16 +123,17 @@ Orbit that was not yet like my watch. The next build answered all five
 ([what changed and why](calm-home/DESIGN_AND_PLAN.md#1121-build-1609-30-nov-from-the-phone-back-to-the-design)).
 
 <img src="img/watch-concept-to-final.webp" width="100%"
-     alt="First concept and shipped design of each face: Halo, size chosen from three variants; Glass, 8 rounds, final panel 8.5 out of 10; Orbit, redesigned, final panel about 8.5 out of 10">
+     alt="First concept and shipped design of each face: Halo, size chosen from three variants; Glass, 8 rounds, final panel 8.5 out of 10; Orbit, redesigned, final panel about 8.5 out of 10 (simulated personas (AI), not real people; not a clinical or usability study)">
 
 ## Honest about the method
 
 > [!NOTE]
-> This is AI-assisted design. The testers are simulated personas, not real people, and their panels
-> are not a clinical or usability study. The render audits prove that nothing is cut off or overlapping;
-> they do not prove that a design is safe. Changes that can affect dosing get their own written review
-> and tests (the [dosing reviews](reviews/README.md)), and each one is merged only on my decision. The numbers on
-> these pages are backed by the records below and by the [persona panels](personas/README.md).
+> This is AI-assisted design. The testers are
+> simulated personas (AI), not real people; not a clinical or usability study.
+> The render audits prove that nothing is cut off or overlapping; they do not prove that a design is safe. Changes
+> that can affect dosing get their own written review and tests (the [dosing reviews](reviews/README.md)), and each
+> one is merged only on my decision. The numbers on these pages are backed by the records below and by the
+> [persona panels](personas/README.md).
 
 ## Calm home
 
@@ -227,21 +223,9 @@ others:
 
 ### Fifteen simulated testers
 
-Three panels of five simulated personas lived through one day with the design in seven moments (07:00, 08:00, 11:00,
-14:00, 17:00, 03:00 and a pod error) and scored it from 1 to 10: mean confidence 7.2, ease 7.8, calm 7.3. Their
-findings led to 26 changes, from labelled status segments and one loop-age rule everywhere to "Dark at night" and
-plain words for IOB and COB. All three panels praised the same things, and they were kept: read at the top and act at
-the bottom, active insulin and the last bolus directly above Insulin, a big Stop, a filled block for an urgent low and
-an outlined tile for a low, strike-through for old data, Full AAPS always one tap away.
-
-The built screens went back to the panel later: one round failed because a tester misread a critical state; the
-fixed build passed at 7.57 out of 10. The four designs then passed with no critical misreading, and so did Orbit once
-it looked like the watch (build 1609).
-
-Every persona, their scores and findings, the 26 changes and the later rounds are in their own folder,
-[personas](personas/README.md): [the mock-up panel](personas/calm-home-mockups.md) and
-[the build rounds](personas/calm-home-builds.md). They are
-simulated personas (AI), not real people; not a clinical or usability study.
+The 15-tester panel on the mock-ups, its findings, the 26 changes and the later build rounds:
+[personas](personas/README.md)
+(simulated personas (AI), not real people; not a clinical or usability study).
 
 ## Home and lock-screen widget
 
@@ -266,9 +250,8 @@ Each change behind these numbers is listed with its test in [KUSI_PATCHES.md](KU
   can never disagree about what is happening.
 - **Native faces.** Each face is its own watch-face service drawn on the canvas, not a custom-watchface package: that
   format cannot do the bolus tap, a separate always-on design or the IOB arc.
-- **Panel rounds.** Halo's size was chosen from three variants. Glass went through eight rounds; the final panel gave
-  it 8.5 out of 10 three times. Orbit was redesigned and ended at 8.5, 8.6 and 8.5. The bolus confirm screen scored
-  8.6 three times ([the panel rounds](personas/watch-faces.md)).
+- **Panel rounds:** [watch faces](personas/watch-faces.md)
+  (simulated personas (AI), not real people; not a clinical or usability study).
 - **Render harness.** [`WatchfaceRenderHarness`](../../wear/src/test/kotlin/app/aaps/wear/watchfaces/render/WatchfaceRenderHarness.kt)
   draws the real face code in 112 states on each face, 47 of them always-on, plus 17 states of the bolus picker. It
   fails if anything comes within 14 px of the bezel, if the always-on look shows colour, or if it loses the time.

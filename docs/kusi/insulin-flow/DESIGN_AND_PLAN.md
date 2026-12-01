@@ -7,10 +7,10 @@ record covers only the Insulin button's flow.
 Status: **built, reviewed and verified off-device** on branch `kusi/4.0.0-insulin-flow` (30 Nov 2026), merged in
 build 1611 (r16). The dosing review is done
 ([`DOSING_REVIEW_R8_insulin_flow.md`](../reviews/DOSING_REVIEW_R8_insulin_flow.md): ship for the pair build, no veto) and
-the build panel passed its gate (§15). Insulin is dosed from this code, so it goes onto the phone only after **the
-owner's go**, at a quiet moment, with phone and watch installed as a matched pair. Every picture in this
-record is a render of the real Compose code with synthetic data (profile "Generic ABC"); none comes from a phone or an
-emulator.
+the build panel (simulated personas (AI), not real people; not a clinical or usability study) passed its gate
+(§15). Insulin is dosed from this code, so it goes onto the phone only after **the owner's go**, at a quiet moment,
+with phone and watch installed as a matched pair. Every picture in this record is a render of the real Compose code
+with synthetic data (profile "Generic ABC"); none comes from a phone or an emulator.
 
 **Owner change (30 Nov 2026):** "do not lock the insulin button when you're low. I don't want this
 restraint." Since then a LOW, an URGENT LOW, a stale low and a low fingerstick **warn and never lock**: a red line on
@@ -109,10 +109,9 @@ quick second tap, and "OK" was the same word for 0,5 U and 6 U, for the pod and 
 2. **Three directions**, each a full set of mocks with its own safety check: **meal-first** (the calculator is the
    entry), **one-screen** (pump, pen and amount on one screen) and **watch-family** (the watch's ask-then-confirm on
    the phone).
-3. **A panel of six personas** (simulated personas (AI), not real people; not a clinical or usability study) walked
-   five tasks with each direction and scored speed, confidence, calm and error-proofness: meal-first 7,6,
-   watch-family 7,5, one-screen 6,1; a meal of 45 g took 5, 6 and 7 taps from Calm home (7 before). The personas,
-   their tasks and every score: [personas: insulin flow](../personas/insulin-flow.md).
+3. **A panel of six personas** walked five tasks with each direction and scored them; the personas, their tasks,
+   every score and the taps: [personas: insulin flow](../personas/insulin-flow.md)
+   (simulated personas (AI), not real people; not a clinical or usability study).
 
 4. **The winner, meal-first, narrowly**, on the condition that watch-family's best pieces were grafted in: a real
    correction path at 0 g, the Sent sheet, the watch's warning chips, quick amounts off in every "check first" state,
@@ -500,10 +499,9 @@ commit "Insulin flow: dosing review and docs". The dosing review that sums up ev
 `3bd8c493b1`); no low lock is left in the flow; every other lock still locks at the tap, during "Checking" and at the
 end of the hold; every round-1 finding (F1–F9) is closed. One new display finding (N1) and three nits (N2–N4).
 
-**Build panel (the same six personas as §4, role-plays over 30 renders;
-simulated personas (AI), not real people; not a clinical or usability study): gate passed.** No critical misreading in the product, mean 8,0 (the design
-panel's winner scored 7,6 before it was built). The score of each persona, the taps per task and the design panel's
-critical issues as built: [personas: insulin flow, build panel](../personas/insulin-flow.md#build-panel-30-nov-2026).
+**Build panel (the same six personas as §4, on 30 renders): gate passed.** Its scores, the taps per task and the
+design panel's critical issues as built: [personas: insulin flow, build panel](../personas/insulin-flow.md#build-panel-30-nov-2026)
+(simulated personas (AI), not real people; not a clinical or usability study).
 
 Fixed (display only; no dose, limit or lock changed; all in `:kusi:calmhome`):
 

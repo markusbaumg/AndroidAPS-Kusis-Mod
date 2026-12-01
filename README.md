@@ -222,7 +222,7 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
 | Loop-not-running alarm | – | **on, 15 min** | New |
 | Calm home | – | **off** | Opt-in; the stock overview stays the start screen |
 | Watch-face bolus ball | – | **off** | Opt-in |
-| Home-widget quick bolus | – | **off** (build option) | The owner decided against it; doses from the widget go through the calculator |
+| Home-widget quick bolus | – | **off** (build option) | I decided against it; doses from the widget go through the calculator |
 
 Every change, grouped by area, with ⚠️ and its status: **[KUSI_CHANGES.md](docs/kusi/KUSI_CHANGES.md)**.
 
@@ -238,8 +238,6 @@ Every change, grouped by area, with ⚠️ and its status: **[KUSI_CHANGES.md](d
 - **Build 1611** brings Calm home with its insulin flow, one low rule on every screen, the lock widget's loop age and
   the Nightscout carbs fix, as a matched phone and watch pair
   ([what each build brought](docs/kusi/KUSI_CHANGES.md#builds)).
-- **Still in progress** (on a branch, not merged): running the loop right after the IOB/COB step ⚠️
-  ([in flight](docs/kusi/KUSI_CHANGES.md#in-flight)).
 - **Developed with AI assistance** (Claude). Changes to this mod's own dosing code, limits and loop timing are
   separate `DOSING:` commits with a written review and tests, merged only on the maintainer's decision. The Objectives
   switch, the history retention setting and the insulin-first watch input were decided by the maintainer without a

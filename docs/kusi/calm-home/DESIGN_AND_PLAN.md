@@ -379,11 +379,9 @@ Details are in `research/external.md`, `research/internal.md` and `research/need
 
 ## 9. Beta panel
 
-15 simulated testers in three panels of 5
-(simulated personas (AI), not real people; not a clinical or usability study)
-lived through a day with the **refined** mockups: mean confidence 7,2, ease 7,8, calm 7,3. The testers, their scores
-and main findings, and what all three panels praised are on their own page:
-[personas: Calm home, the mock-ups](../personas/calm-home-mockups.md).
+15 testers lived through a day with the **refined** mockups; the testers, their scores and findings, and what all
+three panels praised: [personas: Calm home, the mock-ups](../personas/calm-home-mockups.md)
+(simulated personas (AI), not real people; not a clinical or usability study).
 
 ### 9.1 What changed after the beta
 
@@ -718,8 +716,10 @@ passes the clip audit.
 ### 11.6 Fixer round (28 Nov): the review findings, what changed
 
 Input: the safety and code review (2 majors, 8 minors), the compliance check (C11, C13, C17, C19, C20, C30, C35,
-adoption 2, Q3/Q6/Q9/Q11/B partly) and three simulated beta panels (simulated personas, see [the build rounds](../personas/calm-home-builds.md); gate not passed: 1 critical misreading, mean
-confidence 7,0 / 7,0 / 7,1). Still all inside `:kusi:calmhome`: no core touch, no dosing, SMB/AutoISF, limit, loop
+adoption 2, Q3/Q6/Q9/Q11/B partly) and three simulated beta panels
+(simulated personas (AI), not real people; not a clinical or usability study)
+([the build rounds](../personas/calm-home-builds.md); gate not passed: 1 critical misreading, mean confidence
+7,0 / 7,0 / 7,1). Still all inside `:kusi:calmhome`: no core touch, no dosing, SMB/AutoISF, limit, loop
 timing, pump, constraint or global setting change; every control still opens a stock screen or the stock confirm.
 
 **Safety review**
@@ -795,8 +795,9 @@ timing, pump, constraint or global setting change; every control still opens a s
 
 ### 11.7 Re-panel of build 1603 (29 Nov): BG flat and pod not reached say what is true
 
-The re-panel (private design record) passed at 7,57 with two borderline must-fixes. Both are fixed, display
-only, inside `:kusi:calmhome`; no dosing, SMB/AutoISF, limit, loop timing, pump or global setting change.
+The re-panel (simulated personas (AI), not real people; not a clinical or usability study)
+passed at 7,57 with two borderline must-fixes ([the build rounds](../personas/calm-home-builds.md)). Both are fixed,
+display only, inside `:kusi:calmhome`; no dosing, SMB/AutoISF, limit, loop timing, pump or global setting change.
 
 - **SF1, BG flat** (AAPS's BgQualityCheck FLAT on a fresh value that is not low, `CalmStateMapper` `frozen`):
   - The number is grey at the stale size (96 dp), with no arrow and no "±0,0 in 5 min", and no strike: it is not old.
@@ -927,8 +928,8 @@ still display only inside `:kusi:calmhome`):
 - Not redone: the ship renders in `renders/ship/` are from the ship round and show its look (band, bars, 15/20 lines,
   the delta line); `renders/redesign/` is current.
 
-**Build panel fixes** (29 Nov, commit "Calm home redesign: panel fixes"; build panel on 78a621794a, gate failed on
-render coverage only):
+**Build panel fixes** (29 Nov, commit "Calm home redesign: panel fixes"; build panel on 78a621794a
+(simulated personas (AI), not real people; not a clinical or usability study), gate failed on render coverage only):
 - M1: `renders/redesign/` now holds BG frozen (`S11`), pod not reached (`S12`) and loop paused (`S13`) in the new look,
   English at 776 dp and German at 745 dp font 1,3, all unlit, plus the two frames asked for before a build:
   `S14` URGENT banner + LOW (pod not reached during a LOW, the zero temp runs on) and `S15` URGENT banner + running
@@ -1235,8 +1236,9 @@ dismissal with its own return rules; URGENT LOW none since build 1611, §11.22);
 - The light stays out and Glance keeps the number, so the request is still visible one tap away.
 - In memory only, nothing logged (no new log line), stored or sent.
 
-**The panel.** The four designs passed the panel with no critical misreading; its scores are with
-[the build rounds](../personas/calm-home-builds.md).
+**The panel.** The four designs passed the panel
+(simulated personas (AI), not real people; not a clinical or usability study)
+with no critical misreading; its scores are with [the build rounds](../personas/calm-home-builds.md).
 
 **Panel nits.**
 - **X1, fixed:** the banner's AAPS text drops a leading "<title>:" (also "–", "—", "·"), so "Loop läuft nicht" is not
@@ -1667,7 +1669,9 @@ IOB split, on BASAL the Loop sheet, on TARGET the Target button's action (the Ta
 purpose: the Loop stays in the status row (no LOOP ball), IOB and TARGET sit over the buttons they belong to, TARGET is
 always there, and there is no bolus ball. The arrow sits beside the number; the watch leads its delta row with it.
 
-**The panel.** Five personas judged the 1609 renders. The gate passed in every design: no critical misreading, no
+**The panel.** Five personas
+(simulated personas (AI), not real people; not a clinical or usability study)
+judged the 1609 renders. The gate passed in every design: no critical misreading, no
 must-fix, no score below 7. Their scores, picks and the open points they left for the owner are with
 [the build rounds](../personas/calm-home-builds.md#build-1609-orbit-like-the-watch).
 
