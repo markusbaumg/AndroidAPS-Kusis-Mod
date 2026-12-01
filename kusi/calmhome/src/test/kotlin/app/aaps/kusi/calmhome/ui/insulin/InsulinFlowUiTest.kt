@@ -93,8 +93,8 @@ class InsulinFlowUiTest {
         scope.cancel()
     }
 
-    private fun hooks(gate: (open: () -> Unit) -> Unit = { sent += "gate"; it() }) = InsulinFlowHooks(
-        backend = backend, scope = scope, gate = gate, penGate = { sent += "pen_gate"; it() }, ttAllowed = true,
+    private fun hooks(gate: (open: () -> Unit) -> Unit = { sent += "gate"; it() }, aaps: InsulinFlowBackend = backend) = InsulinFlowHooks(
+        backend = aaps, scope = scope, gate = gate, penGate = { sent += "pen_gate"; it() }, ttAllowed = true,
         monoMs = { compose.mainClock.currentTime }
     )
 
@@ -720,6 +720,34 @@ class InsulinFlowUiTest {
         advance(HoldGesture.LOCKOUT_MS + 100L)
         hold()
         assertThat(w.committed.map { it.first }).containsExactly(backend.nextId - 1)
+    }
+
+    // ---------------------------------------------------------------- active insulin with the calculator's sign (build 1613)
+
+    /**
+     * F-1: AAPS 4's BolusWizard keeps `insulinFromBolusIOB` / `insulinFromBasalIOB` positive and subtracts them
+     * (BolusWizard.kt:244-248); [RenderInsulinBackend] counts the same way. Line A must say "−1,25 aktiv" and the Why row
+     * must name AAPS's active insulin with the same minus as its amount (builds 1611 and 1612 showed "+1,25 aktiv").
+     */
+    @Test
+    @Config(qualifiers = "de-rCH-w384dp-h832dp-xhdpi")
+    fun `active insulin shows with the calculator's sign, line A and Why`() {
+        val aaps = RenderInsulinBackend(
+            context = compose.activity, clock = fixture.input.now, bgMmol = 7.4, bolusIob = 0.90, basalIob = 0.35, cob = 0.0,
+            lastBgAt = fixture.input.bgTimestamp, newestBolus = null
+        )
+        home(callbacks(hooks(aaps = aaps)), locale = Locale.forLanguageTag("de-CH"))
+        openFlow()
+        "45".forEach { compose.onNodeWithTag(FlowTags.KEY_PREFIX + it).performClick() }
+        compose.waitForIdle()
+        val lineA = text(FlowTags.COUNTED)
+        assertWithMessage(debug()).that(lineA).contains("−1,25 aktiv")
+        assertWithMessage(debug()).that(lineA).doesNotContain("+1,25")
+        // the number given is the calculator's own: 4,50 + 0,76 − 1,25 = 4,01, on the pod's step 4,00
+        assertWithMessage(debug()).that(aaps.wizardAnswer()).isWithin(1e-9).of(4.0)
+        compose.onNodeWithTag(FlowTags.COUNTED).performClick()
+        compose.waitForIdle()
+        assertWithMessage(debug()).that(text(FlowTags.SHEET)).contains("Aktives Insulin (Bolus 0,90\u00A0IE, Basal 0,35\u00A0IE) | −1,25")
     }
 
     // ---------------------------------------------------------------- units (Q1)

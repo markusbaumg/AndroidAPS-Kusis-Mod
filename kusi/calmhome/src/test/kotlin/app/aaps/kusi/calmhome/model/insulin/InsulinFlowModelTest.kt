@@ -114,10 +114,12 @@ class InsulinFlowModelTest {
 
     @Test
     fun `parts are the calculator's own, largest first`() {
-        val st = WizardDialogUiState(insulinFromCarbs = 4.5, insulinFromBG = 0.4, insulinFromBolusIOB = -0.6, insulinFromBasalIOB = -0.1, insulinFromTrend = 0.001)
+        // AAPS 4's BolusWizard (BolusWizard.kt:244-248): the IOB fields are the positive active insulin, the total subtracts them
+        val st = WizardDialogUiState(insulinFromCarbs = 4.5, insulinFromBG = 0.4, insulinFromBolusIOB = 0.6, insulinFromBasalIOB = 0.1, insulinFromTrend = 0.001)
         assertThat(InsulinFlowModel.parts(st).map { it.kind }).containsExactly(
             InsulinFlowModel.PartKind.CARBS, InsulinFlowModel.PartKind.ACTIVE, InsulinFlowModel.PartKind.GLUCOSE
         ).inOrder()
+        assertThat(InsulinFlowModel.parts(st).single { it.kind == InsulinFlowModel.PartKind.ACTIVE }.insulin).isWithin(1e-9).of(-0.7)
     }
 
     @Test

@@ -101,7 +101,7 @@ class RenderInsulinBackend(
         WizardDialogUiState(
             initialized = true, bg = bgMmol, maxCarbs = 48, maxBolus = maxBolusValue, bolusStep = step, units = GlucoseUnit.MMOL,
             isf = 2.5, ic = 10.0, useBg = true, useIOB = true, hasBgData = lastBgAt != null, targetBGLow = 5.5, targetBGHigh = 5.5,
-            currentCOB = cob, totalIOB = bolusIob + basalIob, useBolusAdvisor = advisor
+            currentCOB = cob, totalIOB = -(bolusIob + basalIob), useBolusAdvisor = advisor
         ),
         bolusIob, basalIob, advisor
     ).also { wizards += it }
@@ -146,7 +146,10 @@ class RenderInsulinBackend(
     override val isClient: Boolean get() = client
 }
 
-/** The stock calculator as a port, with a picture-only sum of BolusWizard's parts (carbs, glucose, active insulin) */
+/**
+ * The stock calculator as a port, with a picture-only sum of BolusWizard's parts (carbs, glucose, active insulin) in AAPS 4's
+ * convention: the IOB fields positive and subtracted, the percentage on the suggestions only (BolusWizard.doCalc)
+ */
 class RenderWizard(
     private val backend: RenderInsulinBackend,
     initial: WizardDialogUiState,
@@ -171,15 +174,21 @@ class RenderWizard(
             s.bg < s.targetBGLow    -> (s.bg - s.targetBGLow) / s.isf
             else                    -> 0.0
         }
-        val fromBolusIob = if (s.useIOB) -bolusIob else 0.0
-        val fromBasalIob = if (s.useIOB) -basalIob else 0.0
+        // AAPS 4's sign (BolusWizard.kt:244-248): the IOB fields are the positive active insulin, the total subtracts them
+        val fromBolusIob = if (s.useIOB) bolusIob else 0.0
+        val fromBasalIob = if (s.useIOB) basalIob else 0.0
         val fromCob = if (s.useCOB) s.currentCOB / s.ic else 0.0
-        val raw = (fromCarbs + fromBg + fromCob + fromBolusIob + fromBasalIob + s.directCorrection) * s.percentage / 100.0
+        // AAPS 4 (#2561): the percentage scales the suggestions (carbs, glucose, COB), never the active insulin or the correction
+        val scaled = fromCarbs + fromBg + fromCob
+        val unscaled = -(fromBolusIob + fromBasalIob) + s.directCorrection
+        val before = scaled + unscaled
+        val raw = scaled * s.percentage / 100.0 + unscaled
         val total = if (raw <= 0.0) 0.0 else (raw / s.bolusStep).roundToLong() * s.bolusStep
         val after = min(total, s.maxBolus)
         return s.copy(
             insulinFromCarbs = fromCarbs, insulinFromBG = fromBg, insulinFromCOB = fromCob, insulinFromBolusIOB = fromBolusIob,
-            insulinFromBasalIOB = fromBasalIob, insulinFromCorrection = s.directCorrection, totalInsulin = total, totalBeforePercentage = raw,
+            insulinFromBasalIOB = fromBasalIob, insulinFromCorrection = s.directCorrection, totalInsulin = total, totalBeforePercentage = before,
+            totalIOB = -(fromBolusIob + fromBasalIob),
             insulinAfterConstraints = after, constraintApplied = total > s.maxBolus + 0.0005, carbsEquivalent = if (raw < 0.0) -raw * s.ic else 0.0,
             hasResult = true, okVisible = s.carbs > 0 || after > 0.0
         )

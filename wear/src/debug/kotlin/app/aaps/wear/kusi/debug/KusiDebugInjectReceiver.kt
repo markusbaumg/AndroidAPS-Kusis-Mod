@@ -67,9 +67,10 @@ class KusiDebugInjectReceiver : BroadcastReceiver() {
                     iobNow = d("iob", 1.25), cobNow = d("cobG", 12.0), secondsPerUnit = 40.0, insulinPeakMin = 55,
                     lastBolusAt = now - 25 * 60_000L, lastBolusAmount = 1.0, maxBolus = 10.0
                 )
+                // the IOB terms as AAPS 4's BolusWizard sends them: the positive active insulin (BolusWizard.kt:244-248)
                 val wd = if (!wizard) null else EventData.WizardDetail(
                     totalInsulin = insulin, unclampedInsulin = insulin, carbs = carbs, insulinFromBG = 0.4, insulinFromTrend = 0.1,
-                    insulinFromCOB = 0.0, insulinFromCarbs = carbs / 13.0, insulinFromBolusIOB = -0.3, insulinFromBasalIOB = -0.1,
+                    insulinFromCOB = 0.0, insulinFromCarbs = carbs / 13.0, insulinFromBolusIOB = 0.3, insulinFromBasalIOB = 0.1,
                     includeBolusIOB = true, includeBasalIOB = true, percentageCorrection = 100, cob = 12.0, tempTargetLabel = null,
                     ic = 13.0, sens = 2.5, maxBolus = 10.0, bolusStep = 0.05
                 )

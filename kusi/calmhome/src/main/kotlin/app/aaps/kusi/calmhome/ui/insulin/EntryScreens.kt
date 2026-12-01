@@ -533,6 +533,8 @@ private fun CountedCard(state: CalmHomeState, wiz: WizardDialogUiState, answer: 
         answer.kind == InsulinFlowModel.AnswerKind.ZERO_NO_CARBS && answer.carbsEquivalent > 0 && wiz.useBg && wiz.insulinFromBG < 0.0 ->
             stringResource(R.string.kusi_ins_zero_low_line, zeroLineGlucose(state, wiz, fingerstick), answer.carbsEquivalent)
 
+        // these two sentences name the active insulin itself, so they keep the home's IOB (positive, the stock IOB chip's two
+        // reads), never the calculator's part with its minus (build 1613, F-1 checked)
         answer.kind == InsulinFlowModel.AnswerKind.ZERO_NO_CARBS && answer.carbsEquivalent > 0 && wiz.useBg ->
             stringResource(
                 R.string.kusi_ins_zero_line, units(state.facts.iob), zeroLineGlucose(state, wiz, fingerstick),
@@ -856,7 +858,8 @@ private fun WhyPanel(wiz: WizardDialogUiState, onAdjust: () -> Unit, onCalculato
         if (wiz.useBg) WhyRow(stringResource(R.string.kusi_ins_why_glucose, f.number(wiz.isf, 1)), wiz.insulinFromBG)
         if (wiz.useTrend) WhyRow(stringResource(R.string.kusi_ins_why_trend), wiz.insulinFromTrend)
         if (wiz.useCOB) WhyRow(stringResource(R.string.kusi_ins_why_cob, wiz.currentCOB.toInt()), wiz.insulinFromCOB)
-        if (wiz.useIOB) WhyRow(stringResource(R.string.kusi_ins_why_active, units(-wiz.insulinFromBolusIOB), units(-wiz.insulinFromBasalIOB)), wiz.insulinFromBolusIOB + wiz.insulinFromBasalIOB)
+        // AAPS's active insulin in the label, what the calculator does with it (−) as the amount (build 1613, F-1)
+        InsulinFlowModel.whyActive(wiz)?.let { a -> WhyRow(stringResource(R.string.kusi_ins_why_active, units(a.bolus), units(a.basal)), a.part) }
         if (abs(wiz.insulinFromCorrection) >= 0.005) WhyRow(stringResource(R.string.kusi_ins_why_correction), wiz.insulinFromCorrection)
         if (wiz.percentage != 100) WhyRow(stringResource(R.string.kusi_ins_why_percent, wiz.percentage), null)
         WhyRow(stringResource(R.string.kusi_ins_why_total, units(wiz.totalInsulin), units(wiz.insulinAfterConstraints)), null)

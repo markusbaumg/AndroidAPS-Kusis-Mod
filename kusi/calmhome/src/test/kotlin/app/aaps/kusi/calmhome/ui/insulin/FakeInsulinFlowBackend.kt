@@ -128,10 +128,12 @@ class FakeWizard(private val backend: FakeInsulinFlowBackend, initial: WizardDia
     private fun recalc(s: WizardDialogUiState): WizardDialogUiState {
         val fromCarbs = s.carbs / 10.0
         val fromBg = if (s.useBg) (s.bg - 5.5) / 2.5 else 0.0
-        val total = (fromCarbs + fromBg + s.directCorrection) * s.percentage / 100.0
+        // as AAPS 4's BolusWizard (#2561): the percentage scales the suggestions, never the correction
+        val total = (fromCarbs + fromBg) * s.percentage / 100.0 + s.directCorrection
         val capped = max(0.0, min(total, s.maxBolus))
         return s.copy(
-            insulinFromCarbs = fromCarbs, insulinFromBG = fromBg, totalInsulin = total, insulinAfterConstraints = capped,
+            insulinFromCarbs = fromCarbs, insulinFromBG = fromBg, insulinFromCorrection = s.directCorrection, totalInsulin = total,
+            totalBeforePercentage = fromCarbs + fromBg + s.directCorrection, insulinAfterConstraints = capped,
             constraintApplied = total > s.maxBolus, carbsEquivalent = if (total < 0) -total * 10.0 else 0.0
         )
     }

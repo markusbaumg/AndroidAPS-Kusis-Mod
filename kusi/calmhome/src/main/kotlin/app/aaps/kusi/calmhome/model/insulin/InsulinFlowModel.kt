@@ -152,15 +152,34 @@ object InsulinFlowModel {
 
     data class Part(val kind: PartKind, val insulin: Double)
 
-    /** The calculator's own non-zero parts, largest first; the UI shows 3 and "+n more" */
+    /**
+     * The calculator's own non-zero parts, each with the sign it has in the calculator's total, largest first; the UI
+     * shows 3 and "+n more". They add up to the total before the percentage and the limits (`totalBeforePercentage`).
+     */
     fun parts(s: WizardDialogUiState): List<Part> = listOf(
         Part(PartKind.CARBS, s.insulinFromCarbs),
         Part(PartKind.GLUCOSE, s.insulinFromBG),
         Part(PartKind.TREND, s.insulinFromTrend),
         Part(PartKind.COB, s.insulinFromCOB),
-        Part(PartKind.ACTIVE, s.insulinFromBolusIOB + s.insulinFromBasalIOB),
+        Part(PartKind.ACTIVE, activePart(s)),
         Part(PartKind.CORRECTION, s.insulinFromCorrection)
     ).filter { abs(it.insulin) >= 0.005 }.sortedByDescending { abs(it.insulin) }
+
+    /**
+     * Build 1613 (F-1): what the active insulin does to the calculator's total, with the calculator's sign. AAPS 4's
+     * BolusWizard keeps `insulinFromBolusIOB` / `insulinFromBasalIOB` as the positive active insulin and subtracts them
+     * (BolusWizard.doCalc: `calculatedTotalIOB = ... else -calculatedTotalIOB`); WizardDialogViewModel copies them
+     * unchanged and never sets `positiveIOBOnly`, so the part is exactly −(bolus + basal). Builds 1611 and 1612 showed
+     * the sum itself ("+1,25 active"): the 3.x calculator had these fields negative. Display only.
+     */
+    fun activePart(s: WizardDialogUiState): Double = -(s.insulinFromBolusIOB + s.insulinFromBasalIOB)
+
+    /** The Why row of the active insulin: AAPS's active insulin (bolus, basal) in the label, [part] as the row's amount */
+    data class WhyActive(val bolus: Double, val basal: Double, val part: Double)
+
+    /** null when the calculator does not count the active insulin (no row) */
+    fun whyActive(s: WizardDialogUiState): WhyActive? =
+        if (s.useIOB) WhyActive(bolus = s.insulinFromBolusIOB, basal = s.insulinFromBasalIOB, part = activePart(s)) else null
 
     /** Line A shows at most this many parts */
     const val PARTS_SHOWN = 3
