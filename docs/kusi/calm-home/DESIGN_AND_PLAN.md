@@ -1767,7 +1767,7 @@ banner):
   contrast over the brightest aurora pixel. The tiles keep `Frost.card`.
 
 This is display only, inside `:kusi:calmhome` (`GlassHero.kt`, `CalmLayout.kt`, `CalmCurve.kt`, `CalmStyle.kt`,
-`CalmHomeScreen.kt`, `Hero.kt`, `OrbitRing.kt`, two unit strings). The insulin flow, the low rule, the dismiss rules,
+`CalmHomeScreen.kt`, `Hero.kt`, `HeroDevice.kt`, `OrbitRing.kt`, two unit strings). The insulin flow, the low rule, the dismiss rules,
 the locks and the warnings are unchanged. Family, Halo and Orbit render byte-identical. Renders and the file list:
 [renders/redesign/B/INDEX.md](renders/redesign/B/INDEX.md). The contact sheet `renders/redesign/COMPARE.png` still shows
 the one-card Glass.

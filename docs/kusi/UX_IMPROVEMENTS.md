@@ -157,7 +157,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   there. The lower glass holds the 3-hour curve and, under it, a scale row: the range chip "3 h" (lit for a moment
   after a double tap) and the full clock hours. The upper glass changes its form with the alarm, never its colour
   alone: darker with a red edge for LOW, filled deep red for URGENT LOW, a dashed grey edge for an old reading or no
-  data. A taller screen gives its extra room to the upper glass first (up to 32 dp), then to the curve; on a tight
+  data. A taller screen gives its extra room to the upper glass first (up to 32 dp), then some air above it, then the curve; on a tight
   screen the scale row goes before the curve does.
 - **Setting:** Settings → Calm home → **Design**. Default: Family. The setting names Orbit "a ring with satellites,
   like the watch" (German "ein Ring mit Satelliten, wie auf der Uhr"; until build 1610 "a lit lens rim", from its

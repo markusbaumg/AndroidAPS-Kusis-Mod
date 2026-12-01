@@ -190,7 +190,7 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
 ## Status
 
 - **Public, not released.** There is no release, no APK and no tag. The version name is still the port's
-  `4.0.0-aisf3.2.1`, and the versionCode is 1600.
+  `4.0.0-aisf3.2.1`; the versionCode is the build number (1612 now), and each build raises it.
 - **Tested with:** Omnipod DASH; FreeStyle Libre 3 through Juggluco (1-minute readings); a Samsung phone with One UI
   and Good Lock LockStar; a Samsung Galaxy Watch (3.4 line) and a Wear OS 4 emulator (4.x faces). Nothing else has
   been tried.
