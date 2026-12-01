@@ -750,6 +750,28 @@ class InsulinFlowUiTest {
         assertWithMessage(debug()).that(text(FlowTags.SHEET)).contains("Aktives Insulin (Bolus 0,90\u00A0IE, Basal 0,35\u00A0IE) | −1,25")
     }
 
+    /** A low temp: the basal IOB is negative, the calculator adds it back; the Why label writes it with the real minus */
+    @Test
+    @Config(qualifiers = "de-rCH-w384dp-h832dp-xhdpi")
+    fun `a negative basal IOB adds, and Why names it with the real minus`() {
+        val aaps = RenderInsulinBackend(
+            context = compose.activity, clock = fixture.input.now, bgMmol = 7.4, bolusIob = 0.20, basalIob = -0.45, cob = 0.0,
+            lastBgAt = fixture.input.bgTimestamp, newestBolus = null
+        )
+        home(callbacks(hooks(aaps = aaps)), locale = Locale.forLanguageTag("de-CH"))
+        openFlow()
+        "45".forEach { compose.onNodeWithTag(FlowTags.KEY_PREFIX + it).performClick() }
+        compose.waitForIdle()
+        assertWithMessage(debug()).that(text(FlowTags.COUNTED)).contains("+0,25 aktiv")
+        // the number given is the calculator's own: 4,50 + 0,76 + 0,25 = 5,51, on the pod's step 5,50
+        assertWithMessage(debug()).that(aaps.wizardAnswer()).isWithin(1e-9).of(5.5)
+        compose.onNodeWithTag(FlowTags.COUNTED).performClick()
+        compose.waitForIdle()
+        val sheet = text(FlowTags.SHEET)
+        assertWithMessage(debug()).that(sheet).contains("Aktives Insulin (Bolus 0,20\u00A0IE, Basal −0,45\u00A0IE) | +0,25")
+        assertWithMessage(debug()).that(sheet).doesNotContain("-0,45")
+    }
+
     // ---------------------------------------------------------------- units (Q1)
 
     @Test

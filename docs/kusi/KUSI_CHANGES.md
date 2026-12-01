@@ -362,19 +362,22 @@ Step 2, the sheet (inside `:kusi:calmhome`, no core touch):
   a quick amount's confirm says "The calculator says no insulin now." when the calculator answers 0 U.
 - **Active insulin with the calculator's sign** (fix, build 1613, display only): the counted line under the answer
   showed the active insulin with a plus ("+4,50 carbs · +1,25 active · +0,76 glucose"), as if it added to the dose.
-  AAPS 4's calculator (`BolusWizard`) keeps the bolus and basal IOB as the positive active insulin and subtracts them;
-  the 3.x calculator had them negative, and the sheet, its render double and its test values still counted on that.
-  The line now says "−1,25 active", and the Why row names AAPS's active insulin ("bolus 0,90 U, basal 0,35 U") with
-  "−1,25" as its amount (it showed "bolus -0,90 U, basal -0,35 U" with "+1,25"). One function gives both
-  (`InsulinFlowModel.activePart` / `whyActive`: −(bolus + basal), as the calculator counts it; a negative basal IOB
-  from a low temp adds), and the parts shown add up to the calculator's total before its percentage and limits. The
+  AAPS's calculator (`BolusWizard`) keeps the bolus and basal IOB as the positive active insulin and subtracts them (it
+  has done so since AAPS 3.3, the 3.4 line too); the sheet, its render double and its test values took them as
+  negative. The line now says "−1,25 active", and the Why row names AAPS's active insulin ("bolus 0,90 U, basal
+  0,35 U") with "−1,25" as its amount (it showed "bolus -0,90 U, basal -0,35 U" with "+1,25"). One function gives
+  both (`InsulinFlowModel.activePart` / `whyActive`: −(bolus + basal), as the calculator counts it; a negative basal
+  IOB from a low temp adds), and the parts shown add up to the calculator's total before its percentage and limits.
+  The label writes a negative basal IOB with the same minus as every amount ("basal −0,45 U", not the hyphen), and an
+  amount that rounds to 0 shows "+0,00", never "−0,00". The
   zero and "already covers" lines name the active insulin itself and keep the home's positive IOB. The number offered,
   the confirm, the hold, the locks, the warnings and the low rule are unchanged: the amount is still the calculator's
   `insulinAfterConstraints`. The render double (`RenderInsulinBackend`) and the test values now count as AAPS 4 does
   (positive IOB, subtracted; the percentage on the suggestions only, never on the active insulin or the correction,
   AAPS #2561); the renders came out the same, because the old double's minus and the sheet's missing one cancelled.
   Tests: `ActiveInsulinSignTest` drives the real `BolusWizard` (it failed on the old code with "+1,25"), and
-  `InsulinFlowUiTest` checks "−1,25 aktiv" and the Why row in German. The watch, the widgets and the confirm screens
+  `InsulinFlowUiTest` checks "−1,25 aktiv" and the Why row in German, also with a negative basal IOB ("Basal −0,45
+  IE", "+0,25"). The watch, the widgets and the confirm screens
   read AAPS's IOB directly or show the stock watch page, which already counts it positive: nothing else on a screen
   had this sign (only the watch's debug-only data injector, now positive too).
 
@@ -816,9 +819,9 @@ The pair after 1612. Display only: one fix on Calm home's insulin sheet and one 
 code is the same as in 1611, and phone and watch stay a matched pair.
 
 - **Active insulin with the calculator's sign** (fix): the sheet's counted line says "−1,25 active" (it said "+1,25
-  active" in builds 1611 and 1612), and the Why row names AAPS's active insulin (bolus, basal) with "−1,25" as its
-  amount. The amount offered and given was always the calculator's own and does not change. See
-  [the insulin flow](#insulin-flow).
+  active" in builds 1611 and 1612), and the Why row names AAPS's active insulin (bolus, basal; a negative basal IOB
+  with the real minus, "−0,45") with "−1,25" as its amount. The amount offered and given was always the calculator's
+  own and does not change. See [the insulin flow](#insulin-flow).
 - **Glass in the Design setting:** "Glass (two frosted glasses)", German "Glass (zwei Gläser)" (until build 1612 "a
   frosted card" / "eine Glaskarte"); the designs image of the README was rebuilt from the committed renders with
   `calm_home_images.py`.

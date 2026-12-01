@@ -341,8 +341,8 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   sheet opens in a low they sit before the keypad; their place does not change while it is open.
 - **Active insulin with its minus** (fix, build 1613): the line under the answer lists the calculator's parts with the
   sign they have in its sum, "+4,50 carbs · −1,25 active · +0,76 glucose": the active insulin is taken off the dose.
-  Builds 1611 and 1612 showed "+1,25 active", as if it were added (AAPS 4's calculator keeps active insulin positive
-  and subtracts it; the sheet still expected the 3.x sign). Why names AAPS's active insulin, "Active insulin (bolus
+  Builds 1611 and 1612 showed "+1,25 active", as if it were added (AAPS's calculator keeps active insulin positive
+  and subtracts it; the sheet took it as negative). Why names AAPS's active insulin, "Active insulin (bolus
   0,90 U, basal 0,35 U)", with "−1,25" as its amount. The amount AAPS offers and gives was always right and is
   unchanged.
 - **Build panel:** six simulated personas (AI), not real people; not a clinical or usability study. No critical

@@ -987,8 +987,9 @@ Stop is the only command. Commits: "Calm home: design setting + Halo", "Calm hom
 design".
 
 **The setting.** Calm home settings → **Design** (`kusi_calm_home_design`), right under the Calm home switch: Family
-(the lit number, the default), Halo (the watch ring), Glass (a frosted card), Orbit (a lit lens rim; since build 1611
-"a ring with satellites, like the watch", §11.15 and §11.23); EN and DE. The
+(the lit number, the default), Halo (the watch ring), Glass (a frosted card; since build 1613 "two frosted glasses",
+German "zwei Gläser", §11.25), Orbit (a lit lens rim; since build 1611 "a ring with satellites, like the watch", §11.15
+and §11.23); EN and DE. The
 host observes it like every Calm home setting, so a change shows on the next frame, without a restart
 (`CalmDesignSettingTest`). An unknown stored value (an older or newer export) is Family. The value is a `HeroDevice`
 (`ui/HeroDevice.kt`): `D_LIT` "family", `A_HALO` "halo", `B_CARD` "glass", `C_ORBIT` "orbit".
@@ -1771,3 +1772,8 @@ This is display only, inside `:kusi:calmhome` (`GlassHero.kt`, `CalmLayout.kt`, 
 the locks and the warnings are unchanged. Family, Halo and Orbit render byte-identical. Renders and the file list:
 [renders/redesign/B/INDEX.md](renders/redesign/B/INDEX.md). The contact sheet `renders/redesign/COMPARE.png` still shows
 the one-card Glass.
+
+Build 1613 gave the Design setting the new name: **"Glass (two frosted glasses)"**, German **"Glass (zwei Gläser)"**
+(`kusi_calm_home_pref_design_glass`; until build 1612 "a frosted card" / "eine Glaskarte"). The stored value (`glass`)
+is unchanged, so a chosen design stays chosen. The README's designs image takes its captions from this setting and was
+rebuilt with `docs/kusi/showcase/tools/calm_home_images.py`.

@@ -17,6 +17,7 @@ import app.aaps.core.objects.constraints.ConstraintObject
 import app.aaps.core.objects.runningMode.RunningModeGuard
 import app.aaps.core.objects.wizard.BolusWizard
 import app.aaps.kusi.calmhome.model.insulin.InsulinFlowModel.PartKind
+import app.aaps.kusi.calmhome.ui.insulin.minusNumber
 import app.aaps.kusi.calmhome.ui.insulin.signed
 import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.ui.compose.wizardDialog.WizardDialogUiState
@@ -40,7 +41,8 @@ import org.mockito.kotlin.whenever
  * `insulinFromBasalIOB` are the POSITIVE active insulin (`bolusIob.iob`, `basalIob.basaliob`) and the calculator
  * subtracts them (`calculatedTotalIOB = -calculatedTotalIOB`). WizardDialogViewModel copies them into its state
  * unchanged ([fromWizard]). The sheet must therefore show "−1,25 aktiv", never "+1,25 aktiv" (builds 1611 and 1612
- * did: the 3.x calculator had these fields negative, and the test fixtures kept that). The dose is not touched here:
+ * did: the sheet and its test fixtures took these fields as negative, which AAPS's calculator has not had since AAPS
+ * 3.3, the 3.4 line included). The dose is not touched here:
  * it stays `insulinAfterConstraints`.
  */
 class ActiveInsulinSignTest : TestBaseWithProfile() {
@@ -159,6 +161,22 @@ class ActiveInsulinSignTest : TestBaseWithProfile() {
         assertThat(active(s)).isWithin(1e-9).of(0.25)
         assertThat(signed(active(s))).isEqualTo("+0,25")
         assertThat(InsulinFlowModel.parts(s).sumOf { it.insulin }).isWithin(1e-9).of(s.totalBeforePercentage)
+        // the Why label names the negative basal IOB with the real minus of every amount, never the hyphen
+        val why = InsulinFlowModel.whyActive(s)!!
+        assertThat(minusNumber(why.bolus)).isEqualTo("0,20")
+        assertThat(minusNumber(why.basal)).isEqualTo("−0,45")
+    }
+
+    @Test
+    fun `an amount that rounds to 0 has no minus - Why amount and label`() {
+        // a tiny positive IOB: the part is −0,003, shown as "+0,00" as an exact 0 is, never "−0,00"
+        assertThat(signed(-0.003)).isEqualTo("+0,00")
+        assertThat(signed(0.0)).isEqualTo("+0,00")
+        assertThat(signed(-0.006)).isEqualTo("−0,01")
+        assertThat(minusNumber(-0.003)).isEqualTo("0,00")
+        assertThat(minusNumber(0.0)).isEqualTo("0,00")
+        assertThat(minusNumber(-1.25)).isEqualTo("−1,25")
+        assertThat(minusNumber(0.9)).isEqualTo("0,90")
     }
 
     @Test

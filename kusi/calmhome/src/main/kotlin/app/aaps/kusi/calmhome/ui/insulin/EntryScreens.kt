@@ -140,8 +140,21 @@ internal fun flowLastBolus(state: CalmHomeState): StripCell = StripCells.lastBol
     )
 }
 
-/** A signed amount with the decimal comma of every Calm home number ("+4,50", "−1,25") */
-internal fun signed(u: Double): String = (if (u < 0.0) "−" else "+") + WidgetLogic.decimal(abs(u), 2)
+/** A signed amount with the decimal comma of every Calm home number ("+4,50", "−1,25"); one that rounds to 0 is "+0,00", never "−0,00" */
+internal fun signed(u: Double): String = (if (isMinus(u)) "−" else "+") + WidgetLogic.decimal(abs(u), 2)
+
+/**
+ * A label's amount that can be negative, with the same real minus as [signed] ("−0,45", never the hyphen of
+ * `String.format`); a positive one and one that rounds to 0 have no sign ("0,90", "0,00"). Display only (build 1613).
+ */
+internal fun minusNumber(u: Double): String = (if (isMinus(u)) "−" else "") + WidgetLogic.decimal(abs(u), 2)
+
+/** [minusNumber] with AAPS's unit word: "−0,45 IE" (the Why row's active insulin label) */
+@Composable
+internal fun minusUnits(u: Double): String = minusNumber(u) + NBSP + unitWord()
+
+/** Negative and still not 0 with two decimals */
+private fun isMinus(u: Double): Boolean = u < 0.0 && WidgetLogic.decimal(abs(u), 2).any { it in '1'..'9' }
 
 @Composable
 internal fun noticeText(n: FlowNotice): String = when (n) {
@@ -859,7 +872,8 @@ private fun WhyPanel(wiz: WizardDialogUiState, onAdjust: () -> Unit, onCalculato
         if (wiz.useTrend) WhyRow(stringResource(R.string.kusi_ins_why_trend), wiz.insulinFromTrend)
         if (wiz.useCOB) WhyRow(stringResource(R.string.kusi_ins_why_cob, wiz.currentCOB.toInt()), wiz.insulinFromCOB)
         // AAPS's active insulin in the label, what the calculator does with it (−) as the amount (build 1613, F-1)
-        InsulinFlowModel.whyActive(wiz)?.let { a -> WhyRow(stringResource(R.string.kusi_ins_why_active, units(a.bolus), units(a.basal)), a.part) }
+        // (a negative basal IOB, a low temp, with the real minus of every amount: "Basal −0,45 IE")
+        InsulinFlowModel.whyActive(wiz)?.let { a -> WhyRow(stringResource(R.string.kusi_ins_why_active, minusUnits(a.bolus), minusUnits(a.basal)), a.part) }
         if (abs(wiz.insulinFromCorrection) >= 0.005) WhyRow(stringResource(R.string.kusi_ins_why_correction), wiz.insulinFromCorrection)
         if (wiz.percentage != 100) WhyRow(stringResource(R.string.kusi_ins_why_percent, wiz.percentage), null)
         WhyRow(stringResource(R.string.kusi_ins_why_total, units(wiz.totalInsulin), units(wiz.insulinAfterConstraints)), null)

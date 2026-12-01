@@ -170,7 +170,8 @@ object InsulinFlowModel {
      * BolusWizard keeps `insulinFromBolusIOB` / `insulinFromBasalIOB` as the positive active insulin and subtracts them
      * (BolusWizard.doCalc: `calculatedTotalIOB = ... else -calculatedTotalIOB`); WizardDialogViewModel copies them
      * unchanged and never sets `positiveIOBOnly`, so the part is exactly −(bolus + basal). Builds 1611 and 1612 showed
-     * the sum itself ("+1,25 active"): the 3.x calculator had these fields negative. Display only.
+     * the sum itself ("+1,25 active"): the sheet took these fields as negative, which AAPS's calculator has not had
+     * since AAPS 3.3 (the 3.4 line keeps them positive too). Display only.
      */
     fun activePart(s: WizardDialogUiState): Double = -(s.insulinFromBolusIOB + s.insulinFromBasalIOB)
 
