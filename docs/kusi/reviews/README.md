@@ -18,6 +18,7 @@ area and for users, are in [KUSI_CHANGES.md](../KUSI_CHANGES.md); every core fil
 | 8 | [DOSING_REVIEW_R8_no_low_lock.md](DOSING_REVIEW_R8_no_low_lock.md) | No insulin lock in a low on the home widget, the lock widget and the watch picker; every other lock stays | Ship, no veto. In build 1611 |
 | 8 | [DOSING_REVIEW_R8_ns_carbs.md](DOSING_REVIEW_R8_ns_carbs.md) | The round 6 Nightscout carbs fix on the 4.x tip | Ship, no veto. In build 1611 |
 | 9 | [DOSING_REVIEW_R9_r16_integration.md](DOSING_REVIEW_R9_r16_integration.md) | Integration of build 1611: every dosing path equals its reviewed branch, the same low rule on every screen, no other lock weaker | Ship 1611 as the matched phone and watch pair, no veto |
+| 10 | [DOSING_REVIEW_R10_calm_wizard.md](DOSING_REVIEW_R10_calm_wizard.md) | Build 1614 candidate: calm wizard B wired as Calm home's insulin sheet (hook H9, the sheet's hand-offs, the long press, the switch back to 1613's keypad) | Fix first, no veto: R10-1 (Anpassen live during a prepare) before the phone build; R10-2 to R10-4 display and test fixes |
 
 Build 1612 (Calm home's Glass design with two glasses) has no review of its own: it is UI only, inside
 `:kusi:calmhome`, and changes no dosing path, insulin flow, low rule, lock, warning or dismiss rule. The dosing
@@ -30,10 +31,15 @@ display only, inside `:kusi:calmhome`. The amount given is unchanged: it is stil
 constraints. An independent dosing review found no veto (SHIP). `checkDosingEquivalence` passed, and no file under
 the dosing paths differs from build 1612 or 1611 ([KUSI_CHANGES: Build 1613](../KUSI_CHANGES.md#build-1613)).
 
-Build 1614 (candidate: the calm sheet as the insulin sheet's first screen, hook H9) needs round 10 before it goes
-onto the phone: `DOSING_REVIEW_R10_calm_wizard.md` is **pending** and is written by the dosing reviewer. The pre-code
-review of the wiring plan ("go with changes") set R1 to R6; where each is met is in
-[the calm wizard spec §24.3](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#243-the-pre-code-veto-r10-r1-to-r6-and-where-each-is-met).
+Build 1614 (candidate: the calm sheet as the insulin sheet's first screen, hook H9) had round 10 at `a73c334a7f`:
+[DOSING_REVIEW_R10_calm_wizard.md](DOSING_REVIEW_R10_calm_wizard.md), **fix first, no veto**. No dosing code changed
+(`checkDosingEquivalence` passes, no file under the dosing paths differs from build 1612 or 1613), and every amount
+goes through today's prepare, confirm, hold and commit. Before the phone build, R10-1 must be fixed: the Anpassen page
+stays live while AAPS prepares a dose, so the confirm can offer a dose for inputs the user has just changed. A short
+re-check of that fix follows. The pre-code review of the wiring plan ("go with changes") set R1 to R6; where each is
+met is in
+[the calm wizard spec §24.3](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#243-the-pre-code-veto-r10-r1-to-r6-and-where-each-is-met)
+and in section 4 of the review.
 
 Each review names its branch and commit. Install a build only at a quiet moment, with the phone and the watch as a
 matched pair, and check the loop runs and IOB afterwards.
