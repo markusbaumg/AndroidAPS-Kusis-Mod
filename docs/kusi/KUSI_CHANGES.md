@@ -47,7 +47,7 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Objectives | Switched off in this build | ⚠️ | 4.x |
 | Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses; What-If AutoISF, a desktop replay tool | | 4.x |
 
-What each build brought: [Builds](#builds). The latest is build 1612.
+What each build brought: [Builds](#builds). The latest is build 1613.
 
 ---
 
@@ -360,6 +360,23 @@ Step 2, the sheet (inside `:kusi:calmhome`, no core touch):
   dosing review R9-3); while the quick amounts are off one cell in their place says why (the line under the
   "more below" chevron is gone, the row keeps its height); above max bolus the pen screen's amber card carries the ⌫;
   a quick amount's confirm says "The calculator says no insulin now." when the calculator answers 0 U.
+- **Active insulin with the calculator's sign** (fix, build 1613, display only): the counted line under the answer
+  showed the active insulin with a plus ("+4,50 carbs · +1,25 active · +0,76 glucose"), as if it added to the dose.
+  AAPS 4's calculator (`BolusWizard`) keeps the bolus and basal IOB as the positive active insulin and subtracts them;
+  the 3.x calculator had them negative, and the sheet, its render double and its test values still counted on that.
+  The line now says "−1,25 active", and the Why row names AAPS's active insulin ("bolus 0,90 U, basal 0,35 U") with
+  "−1,25" as its amount (it showed "bolus -0,90 U, basal -0,35 U" with "+1,25"). One function gives both
+  (`InsulinFlowModel.activePart` / `whyActive`: −(bolus + basal), as the calculator counts it; a negative basal IOB
+  from a low temp adds), and the parts shown add up to the calculator's total before its percentage and limits. The
+  zero and "already covers" lines name the active insulin itself and keep the home's positive IOB. The number offered,
+  the confirm, the hold, the locks, the warnings and the low rule are unchanged: the amount is still the calculator's
+  `insulinAfterConstraints`. The render double (`RenderInsulinBackend`) and the test values now count as AAPS 4 does
+  (positive IOB, subtracted; the percentage on the suggestions only, never on the active insulin or the correction,
+  AAPS #2561); the renders came out the same, because the old double's minus and the sheet's missing one cancelled.
+  Tests: `ActiveInsulinSignTest` drives the real `BolusWizard` (it failed on the old code with "+1,25"), and
+  `InsulinFlowUiTest` checks "−1,25 aktiv" and the Why row in German. The watch, the widgets and the confirm screens
+  read AAPS's IOB directly or show the stock watch page, which already counts it positive: nothing else on a screen
+  had this sign (only the watch's debug-only data injector, now positive too).
 
 The first step changed nothing on screen and nothing that is given:
 
@@ -793,6 +810,27 @@ shows up. So this mod does not make the port identical to AutoISF 3.2.1.
 The 4.x builds that go onto the maintainer's phone and watch, newest first. Each one is a matched phone and watch pair
 with one versionCode. The sections above describe what this branch has now.
 
+### Build 1613
+
+The pair after 1612. Display only: one fix on Calm home's insulin sheet and one setting name. The watch app's release
+code is the same as in 1611, and phone and watch stay a matched pair.
+
+- **Active insulin with the calculator's sign** (fix): the sheet's counted line says "−1,25 active" (it said "+1,25
+  active" in builds 1611 and 1612), and the Why row names AAPS's active insulin (bolus, basal) with "−1,25" as its
+  amount. The amount offered and given was always the calculator's own and does not change. See
+  [the insulin flow](#insulin-flow).
+- **Glass in the Design setting:** "Glass (two frosted glasses)", German "Glass (zwei Gläser)" (until build 1612 "a
+  frosted card" / "eine Glaskarte"); the designs image of the README was rebuilt from the committed renders with
+  `calm_home_images.py`.
+- The code is inside `:kusi:calmhome` (`InsulinFlowModel.kt`, `EntryScreens.kt`, `strings_calm_home.xml` in English
+  and German) and adds no setting and no core hook. Tests: `ActiveInsulinSignTest` (new, with the real `BolusWizard`),
+  `InsulinFlowUiTest`, `InsulinFlowModelTest`; the render and test doubles count as AAPS 4's calculator; the watch's
+  debug-only data injector sends the IOB terms positive, as the phone does. No render changed: a fresh run gives 185
+  of the 190 insulin flow frames and all 232 Calm home redesign renders byte for byte; the other 5 (frame 04, Adjust,
+  in each set) differ only in a click ripple on the counted card, as they do between two runs of the unchanged code.
+- No dosing math, SMB or AutoISF logic, limit or loop timing changed. The dosing equivalence check passed on 1613:
+  `checkDosingEquivalence` finds the same dosing code as the installed builds it lists.
+
 ### Build 1612
 
 The pair after 1611. Only Calm home's Glass design changed; the watch app is the same code as in 1611, and phone and
@@ -846,7 +884,7 @@ veto; installed only with the owner's go).
 
 ### Build 1609 and before
 
-Everything above that builds 1612 and 1611 did not add: Calm home from its first build to Orbit with satellites and
+Everything above that builds 1613, 1612 and 1611 did not add: Calm home from its first build to Orbit with satellites and
 the fixes from the phone (1609), the widgets, the watch faces, the loop timing and the other sections. The Calm home
 steps are in its [design and build plan](calm-home/DESIGN_AND_PLAN.md), §11.
 

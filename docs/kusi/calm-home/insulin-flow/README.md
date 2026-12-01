@@ -55,7 +55,8 @@ the old menu and both stock dialogs stay selectable in the settings.
 | **S9** The lock cleared while the view was open: "This has ended. Nothing was given.", back to the calculator | <img src="renders/s9_lock_cleared_en_dark.webp" width="260"> | |
 
 S2 (Why: the calculator's own parts) and S3 (Adjust: the rare inputs) open in place of the keypad from the counted line
-on S1. Renders of all three palettes (light, dark, night) in German at font 1,3 are in [renders/](renders/).
+on S1. The counted line and Why give each part the sign it has in the calculator's sum: active insulin is taken off,
+"−1,25 active" (build 1613; builds 1611 and 1612 showed "+1,25 active", the amount was right). Renders of all three palettes (light, dark, night) in German at font 1,3 are in [renders/](renders/).
 
 ## Every UI/UX improvement: before, after, why
 
@@ -214,6 +215,7 @@ The words are `res/values/strings_calm_insulin.xml` and `res/values-de/strings_c
 | `KeypadRulesTest`, `FingerstickRulesTest`, `PenAmountRuleTest`, `QuickAmountRulesTest`, `CalmBatchActionsTest`, `ConfirmFrameTest`, `HoldGestureTest`, `HoldEndCheckTest`, `FlowHomeEventsTest`, `InsulinFlowModelTest`, `PenLocksTest`, `FlowGlucoseTest`, `ConfirmChipsTest`, `FlowLowWarningTest` | the pure rules above (`FlowLowWarningTest`: which glucose the red line names, and "counted" only when the prepared glucose was low) |
 | `InsulinFlowControllerTest` | the state machine against a synthetic AAPS: every exit discards exactly once, a late prepare is discarded, the hold commits once, a record-only is never pumped, refusals at the end of the hold; a new reading on S1 changes the answer and an edited glucose does not; the Review notes the glucose it prepared with |
 | `InsulinFlowUiTest` (Robolectric, 384 × 832 dp) | the real screens in Calm home: routing and the long press, the protection gate, quick → confirm → hold, a tap does nothing, Cancel / Back / dimmed home / viewing only discard, a low warns and still doses through confirm + hold, the low line says "counted" only when it is true (a low after the prepare, no glucose), the zero answer below the target, the live lock view, the pen's second hold, the hard limit, TalkBack's action, "IE" in de-CH and de-DE and "U" in English, German at font 1,3 in three palettes |
+| `ActiveInsulinSignTest` (build 1613) | the real AAPS 4 `BolusWizard`: its IOB fields are the positive active insulin and it subtracts them; the counted line's active part is −(bolus + basal) ("−1,25"), a negative basal IOB adds, the parts add up to the calculator's total before its percentage, the Why row's label and amount come from one place, the answer is still `insulinAfterConstraints`; `InsulinFlowUiTest` checks "−1,25 aktiv" and the Why row in German |
 | `InsulinFlowRenderTest` (Robolectric, 776 and 745 dp) | every screen and state in five sets (English 776 dp, German 745 and 776 dp at font 1,3, light, night), each frame through the clip audit, S1's quick row and primary button checked fully on screen; with a render folder it writes the [design record's renders](../../insulin-flow/renders/INDEX.md) |
 | `CalmActionsTest`, `CalmHomeKeysTest` | the sheet as the default of "Insulin opens", the old choices kept |
 | `WidgetLogicTest` (`:kusi:widgets`) | `bolusBlocks` lists every block, its first is always `bolusBlock` |

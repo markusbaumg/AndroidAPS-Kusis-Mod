@@ -117,7 +117,8 @@ pictures show.
 default. "Always" means it cannot be switched off. "Part of the widget" or "Part of the faces" means: on whenever
 the widget or the face is in use.
 
-What the last builds added: [New in build 1612](#new-in-build-1612) and [New in build 1611](#new-in-build-1611).
+What the last builds added: [New in build 1613](#new-in-build-1613), [New in build 1612](#new-in-build-1612) and
+[New in build 1611](#new-in-build-1611).
 
 ---
 
@@ -127,7 +128,7 @@ An optional start screen for the phone. It shows what you need in one second, an
 your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AAPS shows exactly the stock overview.
 
 <img src="img/calm-home-designs.webp" width="100%"
-     alt="Calm home on four phones, one per design, all at the same synthetic moment, 14:32: glucose 7,1, steady and in range, the number lit in pale mint. Family, the lit number: a bare number on black. Halo, the watch ring: the number inside a teal-to-blue ring. Glass, a frosted card: two frosted glasses on a soft aurora, the upper one with the number, its round trend chip and +0,1 mmol/L · 1 min, the lower one with the 3-hour curve and a scale row with 3 h, 13:00 and 14:00. Orbit, a ring with satellites, like the watch: one ring like the Orbit watch face, the number with +0,1 · 1 min and the 3-hour curve inside it, and four balls on the ring, COB 0 and BASAL 0,85 at the top, IOB 1,25 lit blue over Insulin and TARGET 5,5 over Target. Every screen has the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, the curve, a small pill 1,25 U active (Orbit: IOB 1,25 U) above Insulin and the quiet Target 5,5 above Target (Orbit: on its ball), the Insulin and Target buttons, and Full AAPS and More at the bottom">
+     alt="Calm home on four phones, one per design, all at the same synthetic moment, 14:32: glucose 7,1, steady and in range, the number lit in pale mint. Family, the lit number: a bare number on black. Halo, the watch ring: the number inside a teal-to-blue ring. Glass, two frosted glasses: two glasses on a soft aurora, the upper one with the number, its round trend chip and +0,1 mmol/L · 1 min, the lower one with the 3-hour curve and a scale row with 3 h, 13:00 and 14:00. Orbit, a ring with satellites, like the watch: one ring like the Orbit watch face, the number with +0,1 · 1 min and the 3-hour curve inside it, and four balls on the ring, COB 0 and BASAL 0,85 at the top, IOB 1,25 lit blue over Insulin and TARGET 5,5 over Target. Every screen has the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, the curve, a small pill 1,25 U active (Orbit: IOB 1,25 U) above Insulin and the quiet Target 5,5 above Target (Orbit: on its ball), the Insulin and Target buttons, and Full AAPS and More at the bottom">
 
 ### Calm home, an optional start screen
 
@@ -161,7 +162,8 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   screen the scale row goes before the curve does.
 - **Setting:** Settings → Calm home → **Design**. Default: Family. The setting names Orbit "a ring with satellites,
   like the watch" (German "ein Ring mit Satelliten, wie auf der Uhr"; until build 1610 "a lit lens rim", from its
-  first look).
+  first look) and Glass "two frosted glasses" (German "zwei Gläser"; until build 1612 "a frosted card", "eine
+  Glaskarte").
 - **More:** [design plan §11.10](calm-home/DESIGN_AND_PLAN.md#1110-designs-selectable-29-nov-family-halo-glass-orbit),
   [Orbit with satellites §11.15](calm-home/DESIGN_AND_PLAN.md#1115-orbit-with-satellites-30-nov-closer-to-the-watch),
   [Orbit renders](calm-home/renders/redesign/C/INDEX.md),
@@ -337,6 +339,12 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   never used: a fingerstick first. Every lock shows in words inside the sheet and updates live. A low only warns
   ([one rule on every screen](#a-low-warns-on-every-screen-it-never-locks)): the quick amounts stay, and when the
   sheet opens in a low they sit before the keypad; their place does not change while it is open.
+- **Active insulin with its minus** (fix, build 1613): the line under the answer lists the calculator's parts with the
+  sign they have in its sum, "+4,50 carbs · −1,25 active · +0,76 glucose": the active insulin is taken off the dose.
+  Builds 1611 and 1612 showed "+1,25 active", as if it were added (AAPS 4's calculator keeps active insulin positive
+  and subtracts it; the sheet still expected the 3.x sign). Why names AAPS's active insulin, "Active insulin (bolus
+  0,90 U, basal 0,35 U)", with "−1,25" as its amount. The amount AAPS offers and gives was always right and is
+  unchanged.
 - **Build panel:** six simulated personas (AI), not real people; not a clinical or usability study. No critical
   misreading, mean 8.0 out of 10
   ([the panel](personas/insulin-flow.md#build-panel-30-nov-2026),
@@ -1209,6 +1217,15 @@ default design, Family.
 - **More:** [kusi/testapp/README.md](../../kusi/testapp/README.md)
 
 ---
+
+## New in build 1613
+
+Build 1613 fixes one line of the insulin sheet and one setting name; everything else is as in build 1612:
+
+- [Active insulin with its minus](#insulin-sheet-type-what-you-eat-then-hold): the counted line and Why show the
+  active insulin as the calculator counts it, "−1,25 active" (it showed "+1,25 active"). Display only: the amount, the
+  confirm, the hold, the locks, the warnings and the low rule are unchanged.
+- [Glass](#four-designs-family-halo-glass-and-orbit) in the Design setting: "two frosted glasses" ("zwei Gläser").
 
 ## New in build 1612
 

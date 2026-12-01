@@ -27,7 +27,7 @@ My personal take on how AAPS could look.</p>
 <p align="center">
 An unofficial mod of AndroidAPS 4.0.0 with AutoISF 3.2.1. It changes what you meet when you open the app, on the
 home screen, under the lock-screen clock and on your wrist, and keeps everything AAPS and AutoISF do. This page shows
-build 1612.
+build 1613.
 </p>
 
 <p align="center">
@@ -74,7 +74,7 @@ with its default and where to switch it: **[UI/UX changes](docs/kusi/UX_IMPROVEM
 ### Calm home
 
 <img src="docs/kusi/img/calm-home-designs.webp" width="100%"
-     alt="Calm home on four phones, one per design, all at the same synthetic moment, 14:32: glucose 7,1, steady and in range, the number lit in pale mint. Family, the lit number: a bare number on black. Halo, the watch ring: the number inside a teal-to-blue ring. Glass, a frosted card: two frosted glasses on a soft aurora, the upper one with the number, its round trend chip and +0,1 mmol/L · 1 min, the lower one with the 3-hour curve and a scale row with 3 h, 13:00 and 14:00. Orbit, a ring with satellites, like the watch: one ring like the Orbit watch face, the number with +0,1 · 1 min and the 3-hour curve inside it, and four balls on the ring, COB 0 and BASAL 0,85 at the top, IOB 1,25 lit blue over Insulin and TARGET 5,5 over Target. Every screen has the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, the curve, a small pill 1,25 U active (Orbit: IOB 1,25 U) above Insulin and the quiet Target 5,5 above Target (Orbit: on its ball), the Insulin and Target buttons, and Full AAPS and More at the bottom">
+     alt="Calm home on four phones, one per design, all at the same synthetic moment, 14:32: glucose 7,1, steady and in range, the number lit in pale mint. Family, the lit number: a bare number on black. Halo, the watch ring: the number inside a teal-to-blue ring. Glass, two frosted glasses: two glasses on a soft aurora, the upper one with the number, its round trend chip and +0,1 mmol/L · 1 min, the lower one with the 3-hour curve and a scale row with 3 h, 13:00 and 14:00. Orbit, a ring with satellites, like the watch: one ring like the Orbit watch face, the number with +0,1 · 1 min and the 3-hour curve inside it, and four balls on the ring, COB 0 and BASAL 0,85 at the top, IOB 1,25 lit blue over Insulin and TARGET 5,5 over Target. Every screen has the status row with Loop 1 min, Pod 1d 4h left and Sensor 9d left, the curve, a small pill 1,25 U active (Orbit: IOB 1,25 U) above Insulin and the quiet Target 5,5 above Target (Orbit: on its ball), the Insulin and Target buttons, and Full AAPS and More at the bottom">
 
 An optional start screen for the phone, for the moments when you only want to know that all is well, or give
 insulin without hunting for it. Settings → Calm home → **Show Calm home** (off by default), then **Design**: Family
@@ -190,15 +190,18 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
 ## Status
 
 - **Public, not released.** There is no release, no APK and no tag. The version name is still the port's
-  `4.0.0-aisf3.2.1`; the versionCode is the build number (1612 now), and each build raises it.
+  `4.0.0-aisf3.2.1`; the versionCode is the build number (1613 now), and each build raises it.
 - **Tested with:** Omnipod DASH; FreeStyle Libre 3 through Juggluco (1-minute readings); a Samsung phone with One UI
   and Good Lock LockStar; a Samsung Galaxy Watch (3.4 line) and a Wear OS 4 emulator (4.x faces). Nothing else has
   been tried.
 - **The 4.x line is new.** It replaces the 3.4 line on the maintainer's own setup from late November 2026. Nobody else
   has run it yet.
-- **Build 1612** brings Calm home's Glass design with two glasses, one for the glucose and one for the curve (display
-  only; the watch app is the same code as in 1611). It builds on 1611: Calm home with its insulin flow, one low rule on
-  every screen, the lock widget's loop age and the Nightscout carbs fix. Phone and watch are a matched pair
+- **Build 1613** fixes a display error of Calm home's insulin sheet: it shows the active insulin with the
+  calculator's minus ("−1,25 active"), because the calculator subtracts it; builds 1611 and 1612 showed "+1,25
+  active". The amount offered and given was always the calculator's own and does not change. The Design setting now
+  calls Glass "two frosted glasses". Display only; the watch app's release code is the same as in 1611. It builds on
+  1612 (Calm home's Glass with two glasses) and 1611: Calm home with its insulin flow, one low rule on every screen,
+  the lock widget's loop age and the Nightscout carbs fix. Phone and watch are a matched pair
   ([what each build brought](docs/kusi/KUSI_CHANGES.md#builds)).
 
 <details>
