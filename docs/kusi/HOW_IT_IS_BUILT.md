@@ -110,10 +110,48 @@ No ready-made APK is provided. You build and sign it yourself.
    the maintainer's machine and will be made generic before a release. Its `install-phone` and
    `install-watch` targets check the device type and the device's real serial before they install:
    the phone and the watch APK share the package name and the certificate, so Android would take
-   either APK on either device.
+   either APK on either device. The serial comes from a private file, see
+   [Private device file and push guard](#private-device-file-and-push-guard).
 3. **Test app (optional):** `kusi/testapp` builds "AAPS 4 Test", a separate package that runs next
    to your real AAPS. It allows only the virtual pump and switches off Nightscout, SMS, cloud and
    watch. See [kusi/testapp/README.md](../../kusi/testapp/README.md).
+
+### Private device file and push guard
+
+The `Makefile` holds no device serial. The install targets read the loop phone's serial from a
+private device file outside the repository, and a pre-push hook refuses a push that would publish a
+serial, a key or a password.
+
+1. **Keep the private values in a private repository of your own,** in a folder named like this
+   repository (`AndroidAPS-Kusis-Mod/`), with two files: `devices.mk` with
+   `LOOP_SERIAL := <the loop phone's serial>` (`adb shell getprop ro.serialno`; a `WATCH_SERIAL`
+   line is optional) and `deny.txt` with the strings that must never be pushed, one per line (the
+   serials). The maintainer keeps them in a private vault repository; clone yours to
+   `~/dev/env-vault`, or pass `ENV_VAULT=/path/to/vault`.
+2. **`make secrets-setup`** links both files into `~/.config/kusi/`. It prints paths, never
+   contents, and refuses to overwrite a different file that is already there. Instead of the link,
+   a gitignored `local.mk` in the work tree with `LOOP_SERIAL := …` works too, and
+   `KUSI_DEVICES=/path/devices.mk` points to another file.
+3. **`make hooks`** installs the pre-push hook into the clone's common git dir, so it guards every
+   branch and every worktree, and copies the guard
+   ([kusi/tools/prepush-guard.sh](../../kusi/tools/prepush-guard.sh)) to `~/.config/kusi/`, so it
+   also runs when a branch without the script is pushed. Run it again after the guard changes.
+
+- **Fail-safe:** without the device file (`LOOP_SERIAL` empty), `make install-phone` and
+  `make install-test` treat every phone as the loop phone, refuse without `LOOP_PHONE=yes` and print
+  how to set up the file. `make install-watch` still checks the hardware type, so it never installs
+  on a phone.
+- **What the guard refuses:** for every pushed branch it scans the commits the remote does not have
+  yet (added lines, file names and commit messages) for a term of `~/.config/kusi/deny.txt` (and of
+  the What-If deny list when it exists; case-insensitive, and the term is never printed); a key or
+  secret file (`*.jks`, `*.keystore`, `*.p12`, `*.pem`, `keystore.properties`, `.env`, `*.env`,
+  `google-services.json`, except the upstream `_docs/demo_keystore.jks` and
+  `app/google-services.json` and the test app's dummy `kusi/testapp/google-services.json`); a
+  password or token assignment with a literal value; and `adb -s` followed by a literal device id.
+  Without `deny.txt` it warns and still runs the pattern checks. Without the guard copy the hook
+  refuses the push. Dry run: `bash kusi/tools/prepush-guard.sh --dry-run origin <branch>[:<remote branch>]`.
+- **Escape hatch:** `KUSI_PUSH_GUARD=off git push …` skips the guard for that one push and says so
+  loudly. Use it only for a deliberate exception.
 
 > ⚠️ **Do not install this on a live system.** It is an unofficial personal build that can dose insulin; read the [safety notice](../../README.md#safety-notice) first.
 
