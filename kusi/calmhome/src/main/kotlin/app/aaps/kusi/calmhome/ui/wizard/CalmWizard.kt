@@ -141,7 +141,14 @@ internal data class CalmWizardView(
      * reading on screen, in the render prototype only: the wired host must pass the view model's followed reading
      * (§23.29 W2), since the rules treat an unknown reading as pending
      */
-    val resultGlucoseAt: Long? = null
+    val resultGlucoseAt: Long? = null,
+    /**
+     * KUSI: calm wizard (build 1615, R11-5): bumped when the code (not the user) set the value (a start value applied or
+     * taken back): the dock's and Mehr's role lock then counts the change as not the user's
+     */
+    val autoSeq: Int = 0,
+    /** KUSI: calm wizard (build 1615): the value is the untouched start value from the settings (TalkBack says so) */
+    val startShown: Boolean = false
 )
 
 /** What a tap would do. The prototype only reports it; nothing is wired */

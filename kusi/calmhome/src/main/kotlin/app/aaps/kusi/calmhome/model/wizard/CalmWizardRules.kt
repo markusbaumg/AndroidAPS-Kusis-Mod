@@ -334,6 +334,14 @@ sealed interface WizardHandOff {
     data class Own(val amount: Double) : WizardHandOff
 
     /**
+     * KUSI: calm wizard (build 1615, dosing review R11-4). The untouched insulin start value (the setting "Startwert
+     * Insulin"): a fixed amount the user did not pick on this screen. It goes the quick amounts' way (FlowIntent.Quick,
+     * the identical batch an own amount builds, S6 "feste Menge, ohne Rechner", the quick checks at the end of the hold),
+     * only while the start value's own rules still allow exactly this [amount] at the tap
+     */
+    data class Start(val amount: Double) : WizardHandOff
+
+    /**
      * B calm (§23.19): "Nur 15 g KH eintragen" in a low, or Mehr "Nur KH eintragen · 45 g": today's carbs route (the
      * flow's onCarbs), no insulin. Whether the grams are carried into the carbs dialog is open (§23.26-3).
      */

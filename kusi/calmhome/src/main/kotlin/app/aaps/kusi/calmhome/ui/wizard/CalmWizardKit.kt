@@ -160,6 +160,10 @@ internal object WizardTags {
     const val QUIET = "calm_wiz_quiet"
     const val GAUGE = "calm_wiz_gauge"
     const val HELPER = "calm_wiz_helper"
+
+    /** KUSI: calm wizard (build 1615): the helper line's start words ("Kein Startwert: …") and its provenance line */
+    const val START_OFF = "calm_wiz_start_off"
+    const val START_SHOWN = "calm_wiz_start_shown"
     const val WORD_PREFIX = "calm_wiz_word_"
     const val MEHR_ROW_PREFIX = "calm_wiz_mehr_"
 

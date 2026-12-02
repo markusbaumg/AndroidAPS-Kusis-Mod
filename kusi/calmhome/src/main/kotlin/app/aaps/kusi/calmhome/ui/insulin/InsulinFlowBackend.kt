@@ -103,5 +103,11 @@ interface InsulinFlowBackend {
 
     val isClient: Boolean
 
+    /**
+     * KUSI: calm wizard (build 1615, dosing review R11, recommended): one line in AAPS's log (UI tag): a start value
+     * applied, withheld or taken back, with its reason, for a read-only review of the thresholds. Log only
+     */
+    fun log(message: String) = Unit
+
     data class HoldSnapshot(val input: WidgetLogic.BolusInput, val newestBolus: Pair<Long, Long>?)
 }

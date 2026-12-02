@@ -124,6 +124,7 @@ import app.aaps.kusi.calmhome.model.wizard.SheetBLive
 import app.aaps.kusi.calmhome.model.wizard.SheetBMehr
 import app.aaps.kusi.calmhome.model.wizard.SheetBOpening
 import app.aaps.kusi.calmhome.model.wizard.SheetBPage
+import app.aaps.kusi.calmhome.model.wizard.StartValueRules
 import app.aaps.kusi.calmhome.model.wizard.ValueBar
 import app.aaps.kusi.calmhome.model.wizard.ValueBarRules
 import app.aaps.kusi.calmhome.model.wizard.Wall
@@ -261,14 +262,19 @@ internal fun CalmSheetBFrame(
  * [view] (the wired host takes them from Calm home's screen, the render test measures them).
  */
 @Composable
-internal fun sheetBPlacement(screenH: Float, view: CalmWizardView, needs: Map<SheetBPage, Float>): SheetBGeometry.Placement {
+internal fun sheetBPlacement(
+    screenH: Float, view: CalmWizardView, needs: Map<SheetBPage, Float>,
+    /** KUSI: calm wizard (build 1615, §25.2 decision 5): the wired sheet passes [SheetBGeometry.AIR_MAX_WIRED] */
+    airMax: Float = SheetBGeometry.AIR_MAX
+): SheetBGeometry.Placement {
     val bands = SheetBGeometry.bands(LocalDensity.current.fontScale)
     // the home behind it is an input: when its hero moves (a low arrives), the sheet is placed anew with the same needs
     val home = listOf(screenH, bands, view.heroBottom, view.capsuleBottom, view.belowHeroTop, view.heroTop)
     var placed by remember(view.session, home) { mutableStateOf<SheetBGeometry.Placement?>(null) }
     var lastPage by remember(view.session) { mutableStateOf(view.page) }
     val wanted = SheetBGeometry.place(
-        screenH, view.heroBottom, view.capsuleBottom, bands, needed = needs[view.page] ?: 0f, page = view.page, belowHeroTop = view.belowHeroTop, heroTop = view.heroTop
+        screenH, view.heroBottom, view.capsuleBottom, bands, needed = needs[view.page] ?: 0f, page = view.page, belowHeroTop = view.belowHeroTop, heroTop = view.heroTop,
+        airMax = airMax
     )
     val leaving = lastPage != view.page && view.page == SheetBPage.MAIN
     val placement = placed?.let { SheetBGeometry.next(it, wanted, leavingPage = leaving) } ?: wanted
@@ -339,7 +345,11 @@ internal data class SheetBWired(
      * dosing review R10-3: what keeps Mehr's calculator rows ("Insulin … prüfen", "Korrektur … prüfen") off, from 1613's
      * primary ([SheetBLive.calcRowGate]); a gate draws them off with its words, null leaves them out
      */
-    val calcRows: SheetBLive.Gate? = SheetBLive.Gate.Open
+    val calcRows: SheetBLive.Gate? = SheetBLive.Gate.Open,
+    /** KUSI: calm wizard (build 1615, R11-7): a withheld start value's reason, while the value is the untouched 0 */
+    val startWhy: StartValueRules.Why? = null,
+    /** the value is the untouched start value ("Startwert aus den Einstellungen", the hand-off [WizardHandOff.Start]) */
+    val startShown: Boolean = false
 )
 
 // ---------------------------------------------------------------- the sheet
@@ -397,7 +407,12 @@ private fun CalmSheetB(
     val words = if (mode == WizardMode.CARBS) QuickWords.carbs(scale) else QuickWords.insulin(quick, scale)
     // wired: the word the session recorded (R3), only while it is offered at this value; else none (an own amount)
     val word = if (wired != null && mode == WizardMode.INSULIN) wired.word?.takeIf { it.index == index } else QuickWords.chosen(words, index)
-    val dock = SheetBDock.of(mode, scale, index, touching, settled, slot, lowDock, glucoseMissing, word, wired?.gate ?: SheetBLive.Gate.Open)
+    // wired (build 1615): §25.2 decision 2 ("Nur KH eintragen" leads in a low, also at 0 g); R11-4 (the untouched start
+    // value hands off as Start, never as an own amount)
+    val dock = SheetBDock.of(
+        mode, scale, index, touching, settled, slot, lowDock, glucoseMissing, word, wired?.gate ?: SheetBLive.Gate.Open,
+        lowAtZero = wired != null, start = wired?.startShown == true && mode == WizardMode.INSULIN && !touching
+    )
     val line = WizardReasons.of(wiz, state.facts.iob)
     val quiet = if (mode == WizardMode.CARBS) QuietText.carbs(slot ?: IeSlot.Pending, line, state.facts.lastBolus != null, coversHero)
     else QuietText.insulin(calcNow ?: QuietText.CalcNow.Pending, state.facts.lastBolus != null, coversHero)
@@ -430,9 +445,12 @@ private fun CalmSheetB(
     val rowLock = remember { SheetBDock.RoleLock() }
     val userKey = Triple(mode, index, view.page)
     var lastRowKey by remember { mutableStateOf(userKey) }
+    // R11-5: a value the code set (a start value applied or taken back) is never the user's change
+    var lastRowAuto by remember { mutableIntStateOf(view.autoSeq) }
     SideEffect {
-        rowLock.update(mehrRows, userCaused = userKey != lastRowKey, now = nowMs())
+        rowLock.update(mehrRows, userCaused = userKey != lastRowKey && view.autoSeq == lastRowAuto, now = nowMs())
         lastRowKey = userKey
+        lastRowAuto = view.autoSeq
     }
     val onRow: (WizardAction) -> Unit = { a -> if (a !is WizardAction.Review || rowLock.accepts(nowMs())) onAction(a) }
     val plain = wired != null
@@ -440,9 +458,13 @@ private fun CalmSheetB(
         NumberElement(mode, scale, index, slot, quiet, state, exact = view.page == SheetBPage.EXACT, exactText = view.exactText, touching = touching, low = low)
     }
     val dockRow: @Composable () -> Unit = {
-        SheetDock(view.page, mode, index, dock, mehrRows, onAction, plain)
+        SheetDock(view.page, mode, index, dock, mehrRows, onAction, plain, autoSeq = view.autoSeq)
     }
     val large = LocalDensity.current.fontScale >= 1.15f
+    // wired (build 1615, §25.2 decision 10): at font 1,15 and up falling fast is said in the helper line only (amber, one
+    // line, no extra height), not as a cue on the insulin tab
+    val fallingFast = SheetBCues.insulinFallingFast(state.meta.deltaMgdl, low)
+    val fallingLarge = wired != null && large && fallingFast
     val d = LocalDensity.current
     val type = LocalSheetBType.current
     var headerH by remember { mutableIntStateOf(0) }
@@ -457,18 +479,24 @@ private fun CalmSheetB(
                 var cueH by remember(view.page) { mutableIntStateOf(0) }
                 var otherH by remember(view.page) { mutableIntStateOf(0) }
                 var lowerH by remember(view.page) { mutableIntStateOf(0) }
-                val fallingCue = mode == WizardMode.INSULIN && SheetBCues.insulinFallingFast(state.meta.deltaMgdl, low)
+                val fallingCue = mode == WizardMode.INSULIN && fallingFast && !fallingLarge
                 val cues = cueList(state, wiz, mode, slot, low, glucoseMissing, view.page, fallingCue, wired?.lines.orEmpty()) { onAction(WizardAction.Choose(WizardMode.CARBS)) }
                 // §23.29 F3: the other tab's cues, measured only (never drawn, never read): both tabs size the air for
                 // the larger stack, so a tab switch in a low never changes the sheet's height
                 val other = if (mode == WizardMode.CARBS) WizardMode.INSULIN else WizardMode.CARBS
                 val otherCues = if (view.page == SheetBPage.MAIN) cueList(
                     state, wiz, other, if (other == WizardMode.CARBS) IeSlot.NoneNeeded else null, low, glucoseMissing, SheetBPage.MAIN,
-                    other == WizardMode.INSULIN && SheetBCues.insulinFallingFast(state.meta.deltaMgdl, low), wired?.lines.orEmpty(), onLowCarbs = null
+                    other == WizardMode.INSULIN && fallingFast && !fallingLarge, wired?.lines.orEmpty(), onLowCarbs = null
                 ) else emptyList()
                 // calm: the cues sit on the number; when the sheet covers the hero and has room to spare (its top cannot
                 // go into the hero), they stand in the middle of the air, not under a band of empty sheet (§23.29 F6)
-                val cueAlign = if (coversHero) Alignment.Center else Alignment.BottomCenter
+                // wired (build 1615, §25.2 decision 9): the warning card right under the tabs, in every state (one
+                // predictable place; TalkBack reads the warnings before the number)
+                val cueAlign = when {
+                    wired != null -> Alignment.TopCenter
+                    coversHero    -> Alignment.Center
+                    else          -> Alignment.BottomCenter
+                }
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     if (otherCues.isNotEmpty()) CueStack(otherCues, Modifier.align(cueAlign).alpha(0f).clearAndSetSemantics { }) { otherH = it }
                     if (cues.isNotEmpty()) CueStack(cues, Modifier.align(cueAlign).testTag(WizardTags.CUE)) { cueH = it }
@@ -480,7 +508,7 @@ private fun CalmSheetB(
                     if (view.page == SheetBPage.EXACT) {
                         CalmKeypad(separator = mode == WizardMode.INSULIN, onKey = { onAction(WizardAction.Key(it)) }, modifier = Modifier.wizShape("keypad").testTag(WizardTags.EL_CONTROL))
                     } else {
-                        BareValueBar(scale, index, touching, words, word, onStep, onWord, bar, haptic, hardLimit = wired?.hardLimit == true) {
+                        BareValueBar(scale, index, touching, words, word, onStep, onWord, bar, haptic, hardLimit = wired?.hardLimit == true, startShown = view.startShown && !touching) {
                             bar?.let {
                                 liveIndex = it.index
                                 liveTouching = it.touching
@@ -490,8 +518,11 @@ private fun CalmSheetB(
                         }
                     }
                     HelperSlot(
-                        SheetBHelper.of(scale, index, quick, view.page, carbsAnswer = (slot as? IeSlot.Number)?.insulin, maxBolus = wired?.maxBolus ?: wiz.maxBolus, fallingCue = fallingCue),
-                        scale, large, hardLimit = wired?.hardLimit == true
+                        SheetBHelper.of(
+                            scale, index, quick, view.page, carbsAnswer = (slot as? IeSlot.Number)?.insulin, maxBolus = wired?.maxBolus ?: wiz.maxBolus, fallingCue = fallingCue,
+                            fallingLarge = fallingLarge, startWhy = wired?.startWhy?.takeIf { !touching }, startShown = wired?.startShown == true && !touching
+                        ),
+                        scale, large, hardLimit = wired?.hardLimit == true, mmol = state.hero.mmol
                     )
                     Spacer(Modifier.height(16.dp))
                     dockRow()
@@ -1061,6 +1092,8 @@ private fun BareValueBar(
     bar: ValueBar?,
     haptic: HapticFeedback,
     hardLimit: Boolean = false,
+    /** KUSI: calm wizard (build 1615): the value is the untouched start value (TalkBack: ", Startwert") */
+    startShown: Boolean = false,
     onChange: () -> Unit
 ) {
     val c = LocalCalmColors.current
@@ -1080,7 +1113,8 @@ private fun BareValueBar(
         val range = if (insulin) stringResource(if (hardLimit) R.string.kusi_wizb_range_hard else R.string.kusi_wiz_range_insulin, units(scale.maxValue))
         else stringResource(R.string.kusi_wiz_range_carbs, scale.maxIndex)
         val now = if (insulin) units(scale.value(index)) else stringResource(R.string.kusi_wiz_grams_a11y, index)
-        val stateText = stringResource(R.string.kusi_wiz_bar_state_a11y, now, range)
+        val stateText = stringResource(R.string.kusi_wiz_bar_state_a11y, now, range) +
+            (if (startShown) ", " + stringResource(R.string.kusi_wizb_start_a11y) else "")
         Box(
             Modifier
                 .weight(1f)
@@ -1250,20 +1284,70 @@ private fun EndZone(label: String, enabled: Boolean, tag: String, a11y: String, 
 
 // ---------------------------------------------------------------- helper slot (§23.11)
 
+/**
+ * KUSI: calm wizard (build 1615, R11-7): a withheld start value's words, one line ("Kein Startwert: Bolus vor 12 Min.").
+ * Only reasons with their own words come here; a low, old glucose and the quick-off reasons are said by the sheet's own
+ * cue or line (one message, never two).
+ */
 @Composable
-private fun HelperSlot(helper: SheetBHelper?, scale: WizardScale, large: Boolean, hardLimit: Boolean = false) {
+private fun startWhyText(why: StartValueRules.Why, mmol: Boolean): String {
+    val f = LocalCalmFormat.current
+    val part: String = when (why) {
+        StartValueRules.Why.Night            -> return stringResource(R.string.kusi_wizb_start_off_night)
+        is StartValueRules.Why.LowBefore     -> stringResource(R.string.kusi_wizb_start_low_before, why.minutes.toInt())
+        StartValueRules.Why.Below            -> stringResource(R.string.kusi_wizb_start_below, f.glucose(StartValueRules.BELOW_MGDL, mmol))
+        StartValueRules.Why.Falling          -> stringResource(R.string.kusi_wizb_start_falling)
+        StartValueRules.Why.IobUnknown       -> stringResource(R.string.kusi_wizb_start_iob_unknown)
+        is StartValueRules.Why.Active        -> stringResource(R.string.kusi_wizb_start_iob, units(why.iob))
+        StartValueRules.Why.BolusOpen        -> stringResource(R.string.kusi_wizb_start_bolus_open)
+        is StartValueRules.Why.RecentBolus   -> if (why.minutes < 1) stringResource(R.string.kusi_wizb_start_bolus_now) else stringResource(R.string.kusi_wizb_start_bolus, why.minutes.toInt())
+        is StartValueRules.Why.RecentCarbs   -> if (why.minutes < 1) stringResource(R.string.kusi_wizb_start_carbs_now) else stringResource(R.string.kusi_wizb_start_carbs, why.minutes.toInt())
+        StartValueRules.Why.CarbsActive      -> stringResource(R.string.kusi_wizb_start_carbs_active)
+        StartValueRules.Why.ZeroTemp         -> stringResource(R.string.kusi_wizb_start_zero_temp)
+        StartValueRules.Why.Target           -> stringResource(R.string.kusi_wizb_start_target)
+        StartValueRules.Why.Profile          -> stringResource(R.string.kusi_wizb_start_profile)
+        is StartValueRules.Why.NearMax       -> stringResource(if (why.hard) R.string.kusi_wizb_start_near_hard else R.string.kusi_wizb_start_near_max)
+        is StartValueRules.Why.NotOnStep     -> stringResource(R.string.kusi_wizb_start_step)
+        is StartValueRules.Why.AboveMaxCarbs -> stringResource(R.string.kusi_wizb_start_carbs_max, why.max)
+        StartValueRules.Why.Late             -> stringResource(R.string.kusi_wizb_start_late)
+        // said by the sheet's own cue or line (ownWords = false): never shown here
+        StartValueRules.Why.Low, StartValueRules.Why.GlucoseNotFresh, is StartValueRules.Why.Quick, StartValueRules.Why.Dialogs,
+        StartValueRules.Why.FallingFast      -> return ""
+    }
+    return stringResource(R.string.kusi_wizb_start_off, part)
+}
+
+@Composable
+private fun HelperSlot(helper: SheetBHelper?, scale: WizardScale, large: Boolean, hardLimit: Boolean = false, mmol: Boolean = true) {
     val c = LocalCalmColors.current
     val (text, amber) = when (helper) {
         null                     -> "" to false
+        // KUSI: calm wizard (build 1615, R11-7): one line each (they shrink a little before they would wrap: no extra height)
+        is SheetBHelper.StartOff -> startWhyText(helper.why, mmol) to false
+        SheetBHelper.StartShown  -> stringResource(R.string.kusi_wizb_start_shown) to false
         is SheetBHelper.Wall     -> (if (helper.mode == WizardMode.CARBS) stringResource(R.string.kusi_wiz_wall_carbs, scale.maxIndex)
         else stringResource(if (hardLimit) R.string.kusi_wizb_wall_hard else R.string.kusi_wiz_wall_insulin, units(scale.maxValue))) to true
         is SheetBHelper.NearMax  -> stringResource(if (hardLimit) R.string.kusi_wizb_near_hard else R.string.kusi_wizb_near_max, units(helper.maxBolus)) to true
-        is SheetBHelper.QuickOff -> (if (helper.short) stringResource(R.string.kusi_wizb_quick_off_short) else stringResource(R.string.kusi_wiz_chips_off, quickOffText(helper.off))) to false
+        is SheetBHelper.QuickOff -> when {
+            helper.amber -> stringResource(R.string.kusi_wizb_falling_fast_quick_off) to true
+            helper.short -> stringResource(R.string.kusi_wizb_quick_off_short) to false
+            else         -> stringResource(R.string.kusi_wiz_chips_off, quickOffText(helper.off)) to false
+        }
         is SheetBHelper.Range    -> (if (helper.mode == WizardMode.CARBS) stringResource(R.string.kusi_wiz_range_carbs, scale.maxIndex)
         else stringResource(if (hardLimit) R.string.kusi_wizb_range_hard else R.string.kusi_wiz_range_insulin, units(scale.maxValue))) to false
     }
+    val oneLine = helper is SheetBHelper.StartOff || helper is SheetBHelper.StartShown || (helper as? SheetBHelper.QuickOff)?.amber == true
+    val tag = when (helper) {
+        is SheetBHelper.Wall     -> WizardTags.WALL
+        is SheetBHelper.StartOff -> WizardTags.START_OFF
+        SheetBHelper.StartShown  -> WizardTags.START_SHOWN
+        else                     -> WizardTags.HELPER
+    }
     Box(Modifier.fillMaxWidth().heightIn(min = if (large) SheetBMetrics.HELPER_LARGE else SheetBMetrics.HELPER), contentAlignment = Alignment.Center) {
-        if (text.isNotEmpty()) Text(
+        if (text.isNotEmpty() && oneLine) FitText(
+            wholeTerms(text).replace(": ", ": "), if (amber) c.amber else c.text2, 13.sp, minSize = 10.sp, fontWeight = if (amber) FontWeight.SemiBold else null,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag(tag)
+        ) else if (text.isNotEmpty()) Text(
             wholeTerms(text).replace(": ", ": "), color = if (amber) c.amber else c.text2, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = if (amber) FontWeight.SemiBold else null,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag(if (helper is SheetBHelper.Wall) WizardTags.WALL else WizardTags.HELPER)
         )
@@ -1273,15 +1357,21 @@ private fun HelperSlot(helper: SheetBHelper?, scale: WizardScale, large: Boolean
 // ---------------------------------------------------------------- dock (§23.13)
 
 @Composable
-private fun SheetDock(page: SheetBPage, mode: WizardMode, index: Int, dock: SheetBDock.Dock, rows: List<SheetBMehr.Row>, onAction: (WizardAction) -> Unit, plain: Boolean = false) {
+private fun SheetDock(
+    page: SheetBPage, mode: WizardMode, index: Int, dock: SheetBDock.Dock, rows: List<SheetBMehr.Row>, onAction: (WizardAction) -> Unit, plain: Boolean = false,
+    /** KUSI: calm wizard (build 1615, R11-5): a changed value with a new [autoSeq] was set by the code, not the user */
+    autoSeq: Int = 0
+) {
     val c = LocalCalmColors.current
     val lock = remember { SheetBDock.RoleLock() }
     val userKey = Triple(mode, index, page)
     var lastUserKey by remember { mutableStateOf(userKey) }
-    val userCaused = userKey != lastUserKey
+    var lastAuto by remember { mutableIntStateOf(autoSeq) }
+    val userCaused = userKey != lastUserKey && autoSeq == lastAuto
     SideEffect {
         lock.update(dock, userCaused, nowMs())
         lastUserKey = userKey
+        lastAuto = autoSeq
     }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 6.dp),

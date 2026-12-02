@@ -3,6 +3,9 @@ package app.aaps.kusi.calmhome.model.wizard
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import app.aaps.kusi.calmhome.model.GlucoseRange
+import app.aaps.kusi.calmhome.model.InsulinAvailability
+import app.aaps.kusi.calmhome.model.insulin.InsulinFlowFacts
 import app.aaps.kusi.calmhome.model.insulin.QuickAmountRules
 import app.aaps.kusi.calmhome.ui.CalmColors
 import app.aaps.kusi.calmhome.ui.CalmPalette
@@ -461,5 +464,106 @@ class SheetBRulesTest {
         assertThat(switched.mode).isEqualTo(WizardMode.INSULIN)
         assertThat(switched.index).isEqualTo(0)
         assertThat(SheetBHost.open(SheetBEntry.LONG_PRESS).mode).isEqualTo(WizardMode.INSULIN)
+    }
+
+    // ---- build 1615: the first tab (§25.1), "Nur KH eintragen" at 0 g in a low (§25.2-2), the air cap (§25.2-5),
+    // the helper's start words and their order (R11-7), the start value's hand-off (R11-4)
+
+    @Test
+    fun `build 1615 the first tab, the hold the other one, Kohlenhydrate in a low or with old glucose`() {
+        for (first in WizardMode.entries) {
+            assertThat(SheetBOpening.tab(SheetBEntry.TAP, first)).isEqualTo(first)
+            assertThat(SheetBOpening.tab(SheetBEntry.LONG_PRESS, first)).isEqualTo(SheetBOpening.other(first))
+            assertThat(SheetBOpening.tab(SheetBEntry.TAP, first, carbsFirst = true)).isEqualTo(WizardMode.CARBS)
+            assertThat(SheetBOpening.tab(SheetBEntry.LONG_PRESS, first, carbsFirst = true)).isEqualTo(WizardMode.CARBS)
+        }
+        val now = 1_800_000_000_000L
+        val fresh = InsulinFlowFacts(bgMgdl = 126.0, bgTimestamp = now - 60_000L, deltaMgdl = 0.0)
+        assertThat(SheetBOpening.carbsFirst(GlucoseRange.IN_RANGE, fresh, InsulinAvailability.Normal, now)).isFalse()
+        assertThat(SheetBOpening.carbsFirst(GlucoseRange.LOW, fresh, InsulinAvailability.Normal, now)).isTrue()
+        assertThat(SheetBOpening.carbsFirst(GlucoseRange.URGENT_LOW, fresh, InsulinAvailability.Normal, now)).isTrue()
+        // old (9 min, the flow's rule) or missing glucose
+        assertThat(SheetBOpening.carbsFirst(GlucoseRange.IN_RANGE, fresh.copy(bgTimestamp = now - 9 * 60_000L), InsulinAvailability.Normal, now)).isTrue()
+        assertThat(SheetBOpening.carbsFirst(null, fresh.copy(bgMgdl = null), InsulinAvailability.Normal, now)).isTrue()
+    }
+
+    @Test
+    fun `build 1615 in a low the carbs tab leads with Nur KH eintragen also at 0 g, wired only, the fingerstick first`() {
+        val wired = SheetBDock.of(WizardMode.CARBS, carbs, 0, touching = false, settled = true, slot = null, low = true, glucoseMissing = false, lowAtZero = true)
+        assertThat(wired.label).isEqualTo(SheetBDock.Label.LowCarbsOnly(0))
+        assertThat(wired.style).isEqualTo(SheetBDock.Style.NEUTRAL)
+        assertThat(wired.handOff).isEqualTo(WizardHandOff.CarbsOnly(0))
+        // the prototype keeps "Wähle eine Menge" at 0 g; without a low, wired too
+        assertThat(SheetBDock.of(WizardMode.CARBS, carbs, 0, touching = false, settled = true, slot = null, low = true, glucoseMissing = false).label)
+            .isEqualTo(SheetBDock.Label.Choose)
+        assertThat(SheetBDock.of(WizardMode.CARBS, carbs, 0, touching = false, settled = true, slot = null, low = false, glucoseMissing = false, lowAtZero = true).label)
+            .isEqualTo(SheetBDock.Label.Choose)
+        // old glucose comes first, the insulin tab never
+        assertThat(SheetBDock.of(WizardMode.CARBS, carbs, 0, touching = false, settled = true, slot = null, low = true, glucoseMissing = true, lowAtZero = true).label)
+            .isEqualTo(SheetBDock.Label.Fingerstick)
+        assertThat(SheetBDock.of(WizardMode.INSULIN, insulin, 0, touching = false, settled = true, slot = null, low = true, glucoseMissing = false, lowAtZero = true).label)
+            .isEqualTo(SheetBDock.Label.Choose)
+    }
+
+    @Test
+    fun `build 1615 the wired air cap 96 dp, the prototype keeps 136`() {
+        val b = SheetBGeometry.bands(1f)
+        assertThat(SheetBGeometry.AIR_MAX).isEqualTo(136f)
+        assertThat(SheetBGeometry.AIR_MAX_WIRED).isEqualTo(96f)
+        assertThat(SheetBGeometry.calmTop(836f, 251f, b)).isEqualTo(307f)
+        assertThat(SheetBGeometry.calmTop(836f, 251f, b, airMax = SheetBGeometry.AIR_MAX_WIRED)).isEqualTo(347f)
+        assertThat(SheetBGeometry.air(836f, SheetBGeometry.calmTop(836f, 251f, b, airMax = SheetBGeometry.AIR_MAX_WIRED), b)).isEqualTo(96f)
+        // 776 dp at font 1,0: 119 dp of air became 96 (the sheet's top 264 → 287); where the air is already under 96 dp
+        // (745 dp, font 1,3) the top under the hero decides and nothing changes
+        assertThat(SheetBGeometry.calmTop(776f, 251f, b)).isEqualTo(264f)
+        assertThat(SheetBGeometry.calmTop(776f, 251f, b, airMax = SheetBGeometry.AIR_MAX_WIRED)).isEqualTo(287f)
+        assertThat(SheetBGeometry.calmTop(745f, 251f, b, airMax = SheetBGeometry.AIR_MAX_WIRED)).isEqualTo(SheetBGeometry.calmTop(745f, 251f, b))
+        val l = SheetBGeometry.bands(1.3f)
+        assertThat(SheetBGeometry.calmTop(776f, 275f, l, airMax = SheetBGeometry.AIR_MAX_WIRED)).isEqualTo(SheetBGeometry.calmTop(776f, 275f, l))
+        assertThat(SheetBGeometry.calmTop(745f, 274.5f, l, airMax = SheetBGeometry.AIR_MAX_WIRED)).isEqualTo(SheetBGeometry.calmTop(745f, 274.5f, l))
+    }
+
+    @Test
+    fun `build 1615 the helper order, wall, falling fast large, start words, quick off, provenance`() {
+        val off = QuickAmountRules.State.Disabled(QuickAmountRules.Off.FallingFast)
+        val bolus = StartValueRules.Why.RecentBolus(12)
+        // the wall wins
+        assertThat(SheetBHelper.of(insulin, 120, off, SheetBPage.MAIN, fallingLarge = true, startWhy = bolus, startShown = true)).isEqualTo(SheetBHelper.Wall(WizardMode.INSULIN))
+        // falling fast at a large font: amber, one line, before the start words
+        assertThat(SheetBHelper.of(insulin, 0, off, SheetBPage.MAIN, fallingLarge = true, startWhy = bolus))
+            .isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast, amber = true))
+        // never on the carbs tab
+        assertThat(SheetBHelper.of(carbs, 0, offered, SheetBPage.MAIN, fallingLarge = true)).isNull()
+        // the start words before the quick-off words
+        assertThat(SheetBHelper.of(insulin, 0, off, SheetBPage.MAIN, startWhy = bolus)).isEqualTo(SheetBHelper.StartOff(bolus))
+        // reasons the sheet already says in its own words never show twice
+        for (own in listOf(StartValueRules.Why.Low, StartValueRules.Why.GlucoseNotFresh, StartValueRules.Why.FallingFast, StartValueRules.Why.Quick(QuickAmountRules.Off.FallingFast))) {
+            assertThat(SheetBHelper.of(insulin, 0, off, SheetBPage.MAIN, startWhy = own)).isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast))
+            assertThat(SheetBHelper.of(carbs, 0, offered, SheetBPage.MAIN, startWhy = own)).isNull()
+        }
+        // the provenance line is the lowest
+        assertThat(SheetBHelper.of(insulin, 40, offered, SheetBPage.MAIN, startShown = true)).isEqualTo(SheetBHelper.StartShown)
+        assertThat(SheetBHelper.of(carbs, 20, offered, SheetBPage.MAIN, startShown = true)).isEqualTo(SheetBHelper.StartShown)
+        assertThat(SheetBHelper.of(insulin, 40, off, SheetBPage.MAIN, startShown = true)).isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast))
+        assertThat(SheetBHelper.of(insulin, 100, offered, SheetBPage.MAIN, startShown = true)).isEqualTo(SheetBHelper.NearMax(6.0))
+    }
+
+    @Test
+    fun `build 1615 the untouched insulin start value hands off as Start, a word as Quick, a moved value as Own`() {
+        val i = insulin.indexOf(2.0)
+        val start = SheetBDock.of(WizardMode.INSULIN, insulin, i, touching = false, settled = true, slot = null, low = false, glucoseMissing = false, start = true)
+        assertThat(start.label).isEqualTo(SheetBDock.Label.Review(2.0))
+        assertThat(start.handOff).isEqualTo(WizardHandOff.Start(2.0))
+        val own = SheetBDock.of(WizardMode.INSULIN, insulin, i, touching = false, settled = true, slot = null, low = false, glucoseMissing = false)
+        assertThat(own.handOff).isEqualTo(WizardHandOff.Own(2.0))
+        val word = QuickWords.Word(insulin.indexOf(1.0), 1.0, 1.0)
+        val quick = SheetBDock.of(WizardMode.INSULIN, insulin, word.index, touching = false, settled = true, slot = null, low = false, glucoseMissing = false, word = word, start = true)
+        assertThat(quick.handOff).isEqualTo(WizardHandOff.Quick(1.0, 1.0))
+        // not settled or touching: nothing, as always
+        assertThat(SheetBDock.of(WizardMode.INSULIN, insulin, i, touching = true, settled = false, slot = null, low = false, glucoseMissing = false, start = true).handOff)
+            .isEqualTo(WizardHandOff.Nothing)
+        // the start flag never changes the carbs tab
+        assertThat(SheetBDock.of(WizardMode.CARBS, carbs, 20, touching = false, settled = true, slot = IeSlot.Number(2.0), low = false, glucoseMissing = false, start = true).handOff)
+            .isEqualTo(WizardHandOff.Calculator(20, 2.0))
     }
 }

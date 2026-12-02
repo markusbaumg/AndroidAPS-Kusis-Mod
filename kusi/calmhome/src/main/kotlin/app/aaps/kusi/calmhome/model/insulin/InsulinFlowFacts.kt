@@ -19,7 +19,21 @@ data class InsulinFlowFacts(
     val mmol: Boolean = true,
     val bgQuality: BgQuality = BgQuality.OK,
     /** what a pen record may do: [InsulinAvailability] without the five "the pump cannot deliver" locks ([PenLocks]) */
-    val penAvailability: InsulinAvailability = InsulinAvailability.Normal
+    val penAvailability: InsulinAvailability = InsulinAvailability.Normal,
+    // ---- KUSI: calm wizard (build 1615, dosing review R11-8). Read from what the mapper already has; only ever used to
+    // withhold a start value of the calm sheet ([app.aaps.kusi.calmhome.model.wizard.StartValueRules]), never to allow one
+    /** the newest valid carbs entry (grams > 0, not more than 1 min in the future), null = none */
+    val lastCarbsAt: Long? = null,
+    /** a valid carbs entry more than 1 min in the future (pending eCarbs parts) */
+    val carbsPending: Boolean = false,
+    /** the newest reading below LOW in the host's 3 h of readings, null = none */
+    val lastLowAt: Long? = null,
+    /** a zero temp runs: a temp basal below 0,05 U/h while the profile basal is at least that */
+    val zeroTemp: Boolean = false,
+    /** a temp target above the profile target runs (Activity, Hypo, or any higher one; an unknown profile target counts) */
+    val ttAboveProfile: Boolean = false,
+    /** AAPS's flag marks the profile modified (Calm home shows its name then) */
+    val profileModified: Boolean = false
 )
 
 /** The flow's glucose rule (FINAL_SPEC S1-F): a fingerstick first from 9 min, stricter than Calm home's 12 min */

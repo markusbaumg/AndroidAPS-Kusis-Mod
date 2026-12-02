@@ -27,6 +27,8 @@ import app.aaps.kusi.calmhome.model.TargetAvailability
 import app.aaps.kusi.calmhome.model.TargetLock
 import app.aaps.kusi.calmhome.nav.CalmActions
 import app.aaps.kusi.calmhome.model.wizard.SheetBEntry
+import app.aaps.kusi.calmhome.model.wizard.SheetBOpening
+import app.aaps.kusi.calmhome.model.wizard.WizardMode
 import app.aaps.kusi.calmhome.nav.RunningModeCommand
 import app.aaps.kusi.calmhome.ui.insulin.InsulinFlow
 import app.aaps.kusi.calmhome.ui.sheets.GlanceSheet
@@ -99,7 +101,7 @@ fun CalmHome(
 ) {
     // remember, not rememberSaveable: after a restart (or a recreate) Calm home always shows the screen, never a sheet
     var sheet by remember { mutableStateOf(initialSheet) }
-    // KUSI: calm wizard: how the insulin sheet was opened (a tap: Kohlenhydrate; the hold: Insulin)
+    // KUSI: calm wizard: how the insulin sheet was opened (a tap: the setting's first tab; the hold: the other one)
     var openOn by remember { mutableStateOf(SheetBEntry.TAP) }
     // C34: 3 h again after the app was away, and after 2 min without a touch
     var range by remember { mutableStateOf(initialRange) }
@@ -228,10 +230,16 @@ fun CalmHome(
     val hold = CalmActions.insulinHold(
         state.insulin, cb.insulinOpens, cb.onCalculator != null, cb.onAnyAmount != null, cb.insulinFlow != null, cb.insulinEntry, low = lowWarningShown(state.hero)
     )
+    // KUSI: calm wizard (build 1615): the tab the hold opens, from the same pure rule the sheet uses at its open, so
+    // TalkBack's label always says what the hold does (the other tab than a tap's; Kohlenhydrate in a low or with old glucose)
+    val firstTab = if (cb.insulinFirstTab == CalmActions.InsulinFirstTab.INSULIN) WizardMode.INSULIN else WizardMode.CARBS
+    val holdTab = if (hold == CalmActions.InsulinHold.SHEET) {
+        SheetBOpening.tab(SheetBEntry.LONG_PRESS, firstTab, SheetBOpening.carbsFirst(state.hero.range, state.flow, state.insulin, state.now))
+    } else null
     val onInsulinHold: (() -> Unit)? = when {
         state.viewingOnly || state.insulin == InsulinAvailability.ViewingOnly -> null
         hold == CalmActions.InsulinHold.LOCK_SHEET                            -> ({ sheet = CalmSheet.INSULIN_LOCK })
-        hold == CalmActions.InsulinHold.SHEET_INSULIN                         -> ({
+        hold == CalmActions.InsulinHold.SHEET                                 -> ({
             if (sheet != CalmSheet.INSULIN_FLOW) cb.insulinFlow?.gate?.invoke {
                 openOn = SheetBEntry.LONG_PRESS
                 sheet = CalmSheet.INSULIN_FLOW
@@ -266,7 +274,7 @@ fun CalmHome(
         onInsulin = onInsulin,
         onTarget = onTarget,
         onInsulinHold = onInsulinHold,
-        insulinHoldDirect = hold == CalmActions.InsulinHold.SHEET_INSULIN,
+        insulinHoldTab = holdTab,
         onTargetHold = onTargetHold,
         onMore = { sheet = CalmSheet.MORE },
         onGlance = { sheet = CalmSheet.GLANCE },
@@ -300,7 +308,9 @@ fun CalmHome(
                         state, hooks, onClose = close, onCarbs = callbacks.onCarbs?.let { go -> { once(go) } }, onCalculator = callbacks.onCalculator?.let { go -> { once(go) } },
                         anyAmountAllowed = cb.onAnyAmount != null,
                         // KUSI: calm wizard: the first screen (read once by the sheet) and the tab it opens on
-                        front = cb.insulinEntry, openOn = openOn
+                        front = cb.insulinEntry, openOn = openOn,
+                        // build 1615: the first tab and the start values (read once by the sheet when it opens)
+                        firstTab = firstTab, start = cb.insulinStart
                     )
                 }
             }

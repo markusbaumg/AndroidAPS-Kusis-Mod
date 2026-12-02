@@ -49,7 +49,8 @@ class RenderInsulinBackend(
     private val client: Boolean = false
 ) : InsulinFlowBackend {
 
-    val maxBolusValue = 6.0
+    /** build 1615: settable, a lower max bolus withholds an insulin start value (frame "start_near_max") */
+    var maxBolusValue = 6.0
     val hardLimitValue = 17.0
     val step = 0.05
     private var nextId = 500L

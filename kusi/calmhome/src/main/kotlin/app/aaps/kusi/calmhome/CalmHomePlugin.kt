@@ -79,6 +79,10 @@ class CalmHomePlugin @Inject constructor(
             CalmHomeBooleanKey.RememberFull,
             CalmHomeStringKey.InsulinOpens,
             CalmHomeStringKey.InsulinEntry,
+            // KUSI: calm wizard (build 1615): the first tab and the two start values, right under the first screen
+            CalmHomeStringKey.InsulinFirstTab,
+            CalmHomeIntKey.StartCarbs,
+            CalmHomeStringKey.StartInsulin,
             CalmHomeBooleanKey.DarkAtNight,
             CalmHomeBooleanKey.Forecast,
             CalmHomeBooleanKey.TodayInRange,

@@ -4,6 +4,7 @@ import app.aaps.core.keys.PreferenceType
 import app.aaps.core.keys.interfaces.NonPreferenceKey
 import app.aaps.kusi.calmhome.model.CurveModel
 import app.aaps.kusi.calmhome.model.CurvePoint
+import app.aaps.kusi.calmhome.model.wizard.StartValueRules
 import app.aaps.kusi.calmhome.nav.CalmActions
 import app.aaps.kusi.calmhome.ui.CalmPalette
 import app.aaps.kusi.calmhome.ui.HeroDevice
@@ -70,6 +71,51 @@ class CalmHomeKeysTest {
         (CalmHomeBooleanKey.entries + CalmHomeIntKey.entries + CalmHomeStringKey.entries).forEach { key ->
             assertThat(items.count { it === key }).isEqualTo(1)
         }
+    }
+
+    @Test
+    fun `build 1615 - the first tab and the two start values, off by default, on Calm home's screen after Insulin entry`() {
+        val first = CalmHomeStringKey.InsulinFirstTab
+        assertThat(first.key).isEqualTo("kusi_calm_home_insulin_first_tab")
+        assertThat(first.defaultValue).isEqualTo("carbs")
+        assertThat(first.preferenceType).isEqualTo(PreferenceType.LIST)
+        assertThat(first.entries.keys).containsExactly("carbs", "insulin").inOrder()
+        assertThat(CalmActions.InsulinFirstTab.entries.map { it.value }).containsExactlyElementsIn(first.entries.keys)
+        assertThat(CalmActions.InsulinFirstTab.of("insulin")).isEqualTo(CalmActions.InsulinFirstTab.INSULIN)
+        assertThat(CalmActions.InsulinFirstTab.of("carbs")).isEqualTo(CalmActions.InsulinFirstTab.CARBS)
+        assertThat(CalmActions.InsulinFirstTab.of("Insulin")).isEqualTo(CalmActions.InsulinFirstTab.CARBS)
+        assertThat(CalmActions.InsulinFirstTab.of(null)).isEqualTo(CalmActions.InsulinFirstTab.CARBS)
+
+        val carbs = CalmHomeIntKey.StartCarbs
+        assertThat(carbs.key).isEqualTo("kusi_calm_home_start_carbs")
+        assertThat(carbs.defaultValue).isEqualTo(0)
+        assertThat(carbs.min).isEqualTo(0)
+        assertThat(carbs.max).isEqualTo(60)
+
+        val insulin = CalmHomeStringKey.StartInsulin
+        assertThat(insulin.key).isEqualTo("kusi_calm_home_start_insulin")
+        assertThat(insulin.defaultValue).isEqualTo("0")
+        // a list, never a number field: the stored value is one of these strings or off
+        assertThat(insulin.preferenceType).isEqualTo(PreferenceType.LIST)
+        assertThat(insulin.entries.keys).containsExactly("0", "0.50", "1.00", "1.50", "2.00", "2.50", "3.00").inOrder()
+        assertThat(insulin.entries.keys.toList()).isEqualTo(StartValueRules.INSULIN_CHOICES)
+        // every value is drawn with two decimals and the unit ("%1$.2f IE"), "0" says off
+        insulin.entries.forEach { (v, label) ->
+            val res = label as app.aaps.core.keys.interfaces.TextRef.AndroidRes
+            if (v == "0") assertThat(res.id).isEqualTo(R.string.kusi_calm_home_pref_start_insulin_off)
+            else {
+                assertThat(res.id).isEqualTo(R.string.kusi_calm_home_pref_start_insulin_entry)
+                assertThat(res.args).containsExactly(v.toDouble())
+            }
+        }
+
+        for (k in listOf(first, carbs, insulin)) {
+            assertThat(k.dependency).isEqualTo(CalmHomeBooleanKey.Enabled)
+            assertThat(k.exportable).isTrue()
+        }
+        val items = CalmHomePlugin.SCREEN_ITEMS
+        val entry = items.indexOf(CalmHomeStringKey.InsulinEntry)
+        assertThat(items.subList(entry + 1, entry + 4)).containsExactly(first, carbs, insulin).inOrder()
     }
 
     @Test

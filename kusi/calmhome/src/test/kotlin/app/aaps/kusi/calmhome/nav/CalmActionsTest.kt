@@ -205,11 +205,11 @@ class CalmActionsTest {
         val n = InsulinAvailability.Normal
         val calm = CalmActions.InsulinEntry.CALM
         val keypad = CalmActions.InsulinEntry.KEYPAD
-        assertThat(CalmActions.insulinHold(n, InsulinOpens.SHEET, true, true, true, calm)).isEqualTo(CalmActions.InsulinHold.SHEET_INSULIN)
+        assertThat(CalmActions.insulinHold(n, InsulinOpens.SHEET, true, true, true, calm)).isEqualTo(CalmActions.InsulinHold.SHEET)
         // in a low too: the sheet warns in red, it never locks (owner, 30 Nov 2026)
-        assertThat(CalmActions.insulinHold(n, InsulinOpens.SHEET, true, true, true, calm, low = true)).isEqualTo(CalmActions.InsulinHold.SHEET_INSULIN)
+        assertThat(CalmActions.insulinHold(n, InsulinOpens.SHEET, true, true, true, calm, low = true)).isEqualTo(CalmActions.InsulinHold.SHEET)
         assertThat(CalmActions.insulinHold(InsulinAvailability.DialogsOnly(DialogsOnlyReason.CLIENT), InsulinOpens.SHEET, true, true, true, calm))
-            .isEqualTo(CalmActions.InsulinHold.SHEET_INSULIN)
+            .isEqualTo(CalmActions.InsulinHold.SHEET)
         // the switch back to 1613's keypad, another "Insulin opens", no flow, or a missing stock element: today's calculator shortcut
         assertThat(CalmActions.insulinHold(n, InsulinOpens.SHEET, true, true, true, keypad)).isEqualTo(CalmActions.InsulinHold.CALCULATOR)
         assertThat(CalmActions.insulinHold(n, InsulinOpens.MENU, true, true, true, calm)).isEqualTo(CalmActions.InsulinHold.CALCULATOR)

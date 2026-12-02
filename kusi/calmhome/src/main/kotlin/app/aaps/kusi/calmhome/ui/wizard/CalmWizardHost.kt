@@ -24,6 +24,8 @@ import app.aaps.kusi.calmhome.model.wizard.SheetBEntry
 import app.aaps.kusi.calmhome.model.wizard.SheetBLive
 import app.aaps.kusi.calmhome.model.wizard.SheetBOpening
 import app.aaps.kusi.calmhome.model.wizard.SheetBPage
+import app.aaps.kusi.calmhome.model.wizard.SheetBStart
+import app.aaps.kusi.calmhome.model.wizard.StartValueRules
 import app.aaps.kusi.calmhome.model.wizard.ValueBar
 import app.aaps.kusi.calmhome.model.wizard.ValueBarRules
 import app.aaps.kusi.calmhome.model.wizard.WizardHandOff
@@ -49,14 +51,55 @@ import kotlinx.coroutines.delay
  */
 
 /**
+ * KUSI: calm wizard (build 1615, dosing review R11-3). Where the start value of one open sheet stands. It is applied at
+ * most once per open, on the tab the sheet opens on, and it only ever goes down to 0.
+ */
+internal sealed interface StartState {
+
+    /** set in the settings, not applied yet: it may still be applied on the first open frame (within 2 s, before any action) */
+    data object Due : StartState
+
+    /**
+     * On screen and untouched (the provenance flag): [value] grams or IE on [mode] at [index], set at [at] (host clock).
+     * The rules run on every frame; the first "no" takes it back to 0
+     */
+    data class Applied(val mode: WizardMode, val value: Double, val index: Int, val at: Long) : StartState
+
+    /** withheld at the open or taken back ([withdrawn]): 0, and [why] while the value is untouched */
+    data class Withheld(val why: StartValueRules.Why, val withdrawn: Boolean) : StartState
+
+    /** no start value for this open any more: none set, or the user acted (the value is the user's own) */
+    data object Spent : StartState
+}
+
+/**
  * One open calm sheet (one per open of the insulin sheet). The carbs value is not kept here: it is the flow's carbs
  * field (R5, one source); the insulin value is the sheet's own until "… IE prüfen" hands it to the own-amount path.
+ *
+ * KUSI: calm wizard (build 1615): [initialMode] is the tab it opens on (the setting "Insulin-Blatt öffnet mit", and
+ * Kohlenhydrate in a low or with old glucose, [SheetBOpening]); [start] the two start values read at the open;
+ * [openedAt] the host clock at the open (the start value's 2 s window and its 1,42 s tap lock, R11-3, R11-5).
  */
 @Stable
-internal class CalmWizardSession(val entry: SheetBEntry, val id: Int) {
+internal class CalmWizardSession(
+    val entry: SheetBEntry,
+    val id: Int,
+    initialMode: WizardMode = SheetBOpening.tab(entry),
+    val start: SheetBStart = SheetBStart(),
+    val openedAt: Long = 0L
+) {
 
-    var mode by mutableStateOf(SheetBOpening.tab(entry))
+    var mode by mutableStateOf(initialMode)
     var page by mutableStateOf(SheetBPage.MAIN)
+
+    /** the start value of the opening tab ([start]); none set = spent at once */
+    var startState by mutableStateOf<StartState>(if (start.of(initialMode) > 0.0) StartState.Due else StartState.Spent)
+
+    /**
+     * Bumped whenever the code (not the user) changes the value: a start value applied or taken back. The dock and the
+     * rows of Mehr then start their role lock ([app.aaps.kusi.calmhome.model.wizard.SheetBDock.RoleLock], R11-5)
+     */
+    var autoSeq by mutableIntStateOf(0)
 
     /** the insulin tab's value on its scale (bolus steps) */
     var insulinIndex by mutableIntStateOf(0)
@@ -133,6 +176,8 @@ internal class CalmWizardHost(
     }
 
     fun act(a: WizardAction) {
+        // R11-3: a start value not applied yet is applied only before any action of this open (Mehr and the pages too)
+        if (session.startState == StartState.Due) session.startState = StartState.Spent
         when (a) {
             WizardAction.Close, WizardAction.Cancel  -> onClose()
             WizardAction.BackPage, WizardAction.Back -> session.page = SheetBPage.MAIN
@@ -145,30 +190,50 @@ internal class CalmWizardHost(
                 // goes to the flow only while the sheet is open (the bar's lift grace has run: one input, not one per step)
                 !a.touching          -> {
                     session.touching = false
-                    if (controller.sheetOpen) set(a.index, word = null, settle = true)
+                    if (controller.sheetOpen) {
+                        userActed()
+                        set(a.index, word = null, settle = true)
+                    }
                 }
 
-                controller.sheetOpen -> session.touching = true
+                controller.sheetOpen -> {
+                    // R11-3: any bar touch makes the value the user's own
+                    userActed()
+                    session.touching = true
+                }
+
                 else                 -> Unit
             }
 
-            is WizardAction.Nudge                    -> if (controller.sheetOpen) set(index() + a.direction.coerceIn(-1, 1), word = null, settle = false)
-            is WizardAction.QuickWord                -> if (controller.sheetOpen) quickWord(a)
+            is WizardAction.Nudge                    -> if (controller.sheetOpen) {
+                userActed()
+                set(index() + a.direction.coerceIn(-1, 1), word = null, settle = false)
+            }
+
+            is WizardAction.QuickWord                -> if (controller.sheetOpen) {
+                userActed()
+                quickWord(a)
+            }
 
             WizardAction.Exact                       -> if (controller.sheetOpen) {
+                userActed()
                 // R4: carbs on the sheet's keys (the flow's own carbs field); insulin is today's own amount screen (S4)
                 if (session.mode == WizardMode.CARBS) session.page = SheetBPage.EXACT else controller.openOwn()
             }
 
-            is WizardAction.Key                      -> if (session.mode == WizardMode.CARBS && session.page == SheetBPage.EXACT) controller.keyCarbs(a.key)
+            // build 1615 (dosing review R10's hardening): keys, "Ohne Glukose" and Pen-Dosis count only on the entry screen
+            is WizardAction.Key                      -> if (controller.sheetOpen && session.mode == WizardMode.CARBS && session.page == SheetBPage.EXACT) {
+                userActed()
+                controller.keyCarbs(a.key)
+            }
 
-            WizardAction.WithoutGlucose              -> {
+            WizardAction.WithoutGlucose              -> if (controller.sheetOpen) {
                 controller.withoutGlucose()
                 session.page = SheetBPage.MAIN
             }
 
             WizardAction.Fingerstick                 -> if (controller.sheetOpen) session.fingerstick = true
-            WizardAction.Pen                         -> controller.openPen()
+            WizardAction.Pen                         -> if (controller.sheetOpen) controller.openPen()
             WizardAction.FullCalculator              -> onCalculator?.invoke()
             WizardAction.CarbsOnly                   -> onCarbs?.invoke()
             is WizardAction.Review                   -> review(a.handOff)
@@ -181,11 +246,24 @@ internal class CalmWizardHost(
      * @return whether a prepare started (or the carbs dialog opened)
      */
     fun review(h: WizardHandOff): Boolean {
+        if (session.startState == StartState.Due) session.startState = StartState.Spent
+        val applied = session.startState as? StartState.Applied
         val started = when (h) {
             is WizardHandOff.CarbsOnly  -> return onCarbs?.let { it(); true } ?: false
-            is WizardHandOff.Calculator -> h.insulin?.let { controller.reviewCalculator(it, h.carbs) } ?: false
-            is WizardHandOff.Quick      -> h.amount?.let { controller.quickNominal(h.nominal, it) } ?: false
-            is WizardHandOff.Own        -> controller.reviewSheetAmount(h.amount)
+            is WizardHandOff.Calculator -> when {
+                h.insulin == null                                                -> false
+                // R11-4: an untouched carbs start value: exactly its grams, the tap lock (R11-5) and its rules again at the tap,
+                // then today's review with all its checks (H9 tag, current result, the drawn grams and IE, the role)
+                applied != null && applied.mode == WizardMode.CARBS ->
+                    session.mode == WizardMode.CARBS && h.carbs == applied.index && startTapOpen(applied) && startAllows(applied) &&
+                        controller.reviewCalculator(h.insulin, h.carbs)
+                else                                                             -> controller.reviewCalculator(h.insulin, h.carbs)
+            }
+
+            is WizardHandOff.Quick      -> applied == null && h.amount?.let { controller.quickNominal(h.nominal, it) } ?: false
+            // R11-4: an untouched insulin start value never goes the own amount's way
+            is WizardHandOff.Own        -> applied == null && controller.reviewSheetAmount(h.amount)
+            is WizardHandOff.Start      -> reviewStart(h.amount)
             WizardHandOff.Nothing       -> false
         }
         // dosing review R10-1 (b): while AAPS checks, the sheet is on its main page (the number and its reasons, nothing
@@ -209,10 +287,169 @@ internal class CalmWizardHost(
         set(a.index, word = w, settle = false)
     }
 
+    /**
+     * R11-4: "… IE prüfen" on the untouched insulin start value. Refused (nothing prepared) unless the value on the sheet
+     * is exactly the applied start value, the tap lock has passed (R11-5), its rules still allow exactly this amount now,
+     * and the flow's own checks hold ([InsulinFlowController.reviewStartAmount]: the quick amounts offered now, the pump
+     * step, the max bolus, the entry screen)
+     */
+    private fun reviewStart(amount: Double): Boolean {
+        val s = session.startState as? StartState.Applied ?: return false
+        if (s.mode != WizardMode.INSULIN || session.mode != WizardMode.INSULIN || session.insulinIndex != s.index) return false
+        if (kotlin.math.abs(s.value - amount) >= InsulinFlowController.SHEET_EPS || kotlin.math.abs(insulinScale().value(s.index) - amount) >= InsulinFlowController.SHEET_EPS) return false
+        if (!startTapOpen(s) || !startAllows(s)) return false
+        return controller.reviewStartAmount(amount)
+    }
+
+    /** R11-5: no tap on an untouched start value before 1 420 ms after the open nor 800 ms after it was set */
+    private fun startTapOpen(s: StartState.Applied): Boolean {
+        val now = clock()
+        return now - session.openedAt >= StartValueRules.TAP_AFTER_OPEN_MS && now - s.at >= StartValueRules.TAP_AFTER_SHOWN_MS
+    }
+
+    /** The start value's rules allow exactly [s] now (the newest frame's home facts, the flow's live values) */
+    private fun startAllows(s: StartState.Applied): Boolean {
+        val home = lastHome ?: return false
+        return StartValueRules.of(s.mode, session.start, startFacts(home)) == StartValueRules.Result.Apply(s.value)
+    }
+
+    // ---- KUSI: calm wizard (build 1615, dosing review R11-3): the start value
+
+    /** the newest frame's home facts ([startTick]) */
+    private var lastHome: StartValueRules.Home? = null
+
+    /**
+     * Calm home's facts for the start rules this frame: the sheet's own low rule (Calm home's low, or a typed fingerstick
+     * below LOW, as the red card: [fingerstickMgdl] from [flowFingerstickMgdl]) and what the mapper built
+     */
+    fun startHome(state: CalmHomeState, fingerstickMgdl: Double?, hourOfDay: Int = StartValueRules.hourOf(state.now)): StartValueRules.Home {
+        val low = FlowLowWarning.source(state.hero.range, fingerstickMgdl) != null
+        return StartValueRules.home(state, low, hourOfDay)
+    }
+
+    /** The rules' facts: Calm home's [home] and the flow's live values (quick amounts, glucose, max bolus, step, max carbs) */
+    fun startFacts(home: StartValueRules.Home): StartValueRules.Facts {
+        val max = controller.maxBolusEffective()
+        return StartValueRules.Facts(
+            home = home,
+            glucoseNotFresh = controller.home.needsFingerstick || controller.needsFingerstickNow(),
+            quick = controller.quickState(),
+            maxBolus = max,
+            hardLimitTop = SheetBLive.wallIsHardLimit(controller.backendMaxBolus(), controller.backendHardLimit()),
+            step = controller.bolusStep(session.start.insulinU.takeIf { it > 0.0 } ?: max),
+            maxCarbs = controller.wizard.state.value.maxCarbs
+        )
+    }
+
+    /**
+     * Every frame of the calm sheet (a SideEffect of the flow; tests call it directly). Due: applied on the first frame the
+     * sheet is open (the calculator ready, the entry screen, nothing preparing), within [StartValueRules.APPLY_WINDOW_MS]
+     * of the open, if its rules allow it; else withheld with the reason. Applied and untouched: the rules again, and the
+     * first "no" takes the value back to 0 with the reason (never while a prepare runs or the finger is on the bar).
+     */
+    fun startTick(home: StartValueRules.Home) {
+        lastHome = home
+        when (val s = session.startState) {
+            StartState.Due        -> {
+                if (clock() - session.openedAt > StartValueRules.APPLY_WINDOW_MS) {
+                    session.startState = StartState.Withheld(StartValueRules.Why.Late, withdrawn = false)
+                    logStart("withheld", StartValueRules.Why.Late)
+                    return
+                }
+                if (!controller.sheetOpen) return
+                when (val r = StartValueRules.of(session.mode, session.start, startFacts(home))) {
+                    StartValueRules.Result.None        -> session.startState = StartState.Spent
+                    is StartValueRules.Result.Withheld -> {
+                        session.startState = StartState.Withheld(r.why, withdrawn = false)
+                        logStart("withheld", r.why)
+                    }
+
+                    is StartValueRules.Result.Apply    -> applyStart(r.value)
+                }
+            }
+
+            is StartState.Applied -> {
+                if (!controller.sheetOpen || session.touching) return
+                val r = StartValueRules.of(s.mode, session.start, startFacts(home))
+                if (r != StartValueRules.Result.Apply(s.value)) withdrawStart((r as? StartValueRules.Result.Withheld)?.why ?: StartValueRules.Why.Late)
+            }
+
+            else                  -> Unit
+        }
+    }
+
+    /** The start value onto the opening tab: the same field and call as the bar (carbs), the session's steps (insulin) */
+    private fun applyStart(value: Double) {
+        val now = clock()
+        when (session.mode) {
+            WizardMode.CARBS   -> {
+                val g = value.toInt()
+                if (!controller.setCarbs(g)) {
+                    session.startState = StartState.Spent
+                    return
+                }
+                session.startState = StartState.Applied(WizardMode.CARBS, value, g, now)
+            }
+
+            WizardMode.INSULIN -> {
+                val scale = insulinScale()
+                val i = scale.indexOf(value)
+                // never floored silently (R2): a value off the scale's grid is withheld with words
+                if (i <= 0 || kotlin.math.abs(scale.value(i) - value) >= InsulinFlowController.SHEET_EPS) {
+                    session.startState = StartState.Withheld(StartValueRules.Why.NotOnStep(value), withdrawn = false)
+                    logStart("withheld", StartValueRules.Why.NotOnStep(value))
+                    return
+                }
+                session.insulinIndex = i
+                session.wordNominal = null
+                controller.clearNotice()
+                session.startState = StartState.Applied(WizardMode.INSULIN, value, i, now)
+            }
+        }
+        // a value at open is settled at once, drawn exactly like a chosen one
+        session.changedAt = Long.MIN_VALUE
+        session.autoSeq++
+        logStart("applied", null)
+    }
+
+    /** The untouched start value back to 0, with [why]; it is never applied again in this open */
+    private fun withdrawStart(why: StartValueRules.Why) {
+        when (session.mode) {
+            WizardMode.CARBS   -> controller.setCarbs(0)
+            WizardMode.INSULIN -> {
+                session.insulinIndex = 0
+                session.wordNominal = null
+            }
+        }
+        session.changedAt = Long.MIN_VALUE
+        session.startState = StartState.Withheld(why, withdrawn = true)
+        session.autoSeq++
+        logStart("taken back", why)
+    }
+
+    /** dosing review R11 (recommended): one log line per start value applied, withheld or taken back, with its reason */
+    private fun logStart(what: String, why: StartValueRules.Why?) {
+        val unit = if (session.mode == WizardMode.CARBS) "g" else "U"
+        controller.log("start value ${session.start.of(session.mode)} $unit on ${session.mode} $what" + (why?.let { ": $it" } ?: ""))
+    }
+
+    /** R11-3: a bar touch, ±, a start word, Genau, a key or a tab switch: the value is the user's own from now on */
+    private fun userActed() {
+        if (session.startState != StartState.Spent) session.startState = StartState.Spent
+    }
+
+    /** The reason a withheld start value shows (only while the value is untouched), null = none */
+    fun startWhy(): StartValueRules.Why? = (session.startState as? StartState.Withheld)?.why
+
+    /** The value on screen is the untouched start value */
+    fun startShown(): Boolean = session.startState is StartState.Applied
+
     /** A tab switch clears the value of the tab you leave (I6): the carbs field goes to 0 g, the insulin value to 0 */
     private fun choose(mode: WizardMode) {
         // R5: the tabs are inert like the bar while the calculator is not ready, a prepare runs or the flow is closed
         if (mode == session.mode || !controller.sheetOpen) return
+        // R11-3: a tab switch starts at 0, never at that tab's start value
+        userActed()
         if (session.mode == WizardMode.CARBS) {
             val s = controller.wizard.state.value
             // the calculator must not keep grams the sheet no longer shows (R5); refused while the keys are closed
@@ -266,7 +503,9 @@ internal fun CalmWizardHost.view(anchors: CalmSheetAnchors?, now: Long, exactTex
     capsuleBottom = anchors?.capsuleBottom,
     belowHeroTop = anchors?.belowHeroTop,
     heroTop = anchors?.heroTop,
-    session = session.id
+    session = session.id,
+    autoSeq = session.autoSeq,
+    startShown = startShown()
 )
 
 /**
@@ -319,7 +558,9 @@ internal fun CalmWizardHost.wired(
         fullCalculator = hasCalculator,
         pen = anyAmountAllowed,
         open = controller.sheetOpen,
-        calcRows = SheetBLive.calcRowGate(controller.primary(), controller.busy)
+        calcRows = SheetBLive.calcRowGate(controller.primary(), controller.busy),
+        startWhy = startWhy(),
+        startShown = startShown()
     )
 }
 

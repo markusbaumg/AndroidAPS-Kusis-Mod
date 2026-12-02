@@ -29,7 +29,10 @@ import app.aaps.kusi.calmhome.model.insulin.FlowLowWarning
 import app.aaps.kusi.calmhome.model.insulin.FlowScreen
 import app.aaps.kusi.calmhome.model.insulin.PenLocks
 import app.aaps.kusi.calmhome.model.wizard.SheetBEntry
+import app.aaps.kusi.calmhome.model.wizard.SheetBGeometry
+import app.aaps.kusi.calmhome.model.wizard.SheetBOpening
 import app.aaps.kusi.calmhome.model.wizard.SheetBPage
+import app.aaps.kusi.calmhome.model.wizard.SheetBStart
 import app.aaps.kusi.calmhome.model.wizard.WizardMode
 import app.aaps.kusi.calmhome.nav.CalmActions
 import app.aaps.kusi.calmhome.ui.LocalCalmColors
@@ -57,7 +60,13 @@ import kotlinx.coroutines.Dispatchers
  * @param front KUSI: calm wizard (build 1614). The first screen: the calm sheet B "Ein Blatt" or 1613's keypad (the
  *   setting "Insulin: first screen", read once when the sheet opens). Every other screen (own amount, pen, confirm, hold,
  *   outcome, lock view) is the same in both
- * @param openOn KUSI: calm wizard. A tap opens the calm sheet on Kohlenhydrate, the hold on Insulin
+ * @param openOn KUSI: calm wizard. How the calm sheet was opened: a tap opens it on [firstTab], the hold on the other tab
+ * @param firstTab KUSI: calm wizard (build 1615). The setting "Insulin-Blatt öffnet mit" (Kohlenhydrate by default); in a
+ *   low or with old or missing glucose the sheet opens on Kohlenhydrate whatever it says ([SheetBOpening.carbsFirst]).
+ *   Decided once when the sheet opens
+ * @param start KUSI: calm wizard (build 1615). The two start values (settings "Startwert …"), read once when the sheet
+ *   opens; the calm sheet applies the opening tab's one only while its rules allow it (dosing review R11). 1613's keypad
+ *   uses neither
  */
 @Composable
 fun InsulinFlow(
@@ -68,7 +77,9 @@ fun InsulinFlow(
     onCalculator: (() -> Unit)?,
     anyAmountAllowed: Boolean = true,
     front: CalmActions.InsulinEntry = CalmActions.InsulinEntry.KEYPAD,
-    openOn: SheetBEntry = SheetBEntry.TAP
+    openOn: SheetBEntry = SheetBEntry.TAP,
+    firstTab: WizardMode = WizardMode.CARBS,
+    start: SheetBStart = SheetBStart()
 ) {
     val controller = remember { InsulinFlowController(hooks.backend, hooks.scope, Dispatchers.Main.immediate, hooks.monoMs) }
     // KUSI: calm wizard: the first screen is fixed for the open sheet (a changed setting never swaps an open screen)
@@ -138,7 +149,16 @@ fun InsulinFlow(
     val carbsNav: (() -> Unit)? = onCarbs?.let { go -> { onClose(); go() } }
     val calcNav: (() -> Unit)? = onCalculator?.let { go -> { onClose(); go() } }
     // ---- KUSI: calm wizard B, wired: one session per open sheet; its host maps the sheet's actions to this controller
-    val session = remember { CalmWizardSession(openOn, nextCalmSession()) }
+    // build 1615: the tab it opens on and the start values are decided once, at the open (a changed setting or reading
+    // never moves an open sheet to another tab)
+    val session = remember {
+        CalmWizardSession(
+            openOn, nextCalmSession(),
+            initialMode = SheetBOpening.tab(openOn, firstTab, SheetBOpening.carbsFirst(state.hero.range, state.flow, state.insulin, now)),
+            start = if (calmFront) start else SheetBStart(),
+            openedAt = hooks.monoMs()
+        )
+    }
     val host = remember(controller, session) { CalmWizardHost(controller, session, onClose, carbsNav, calcNav, hooks.monoMs) }
     // code review F5: the host keeps this composition's newest callbacks (the wired rows use the same ones)
     SideEffect { host.update(onClose, carbsNav, calcNav) }
@@ -213,10 +233,13 @@ fun InsulinFlow(
     val quick = controller.quickState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val needs = remember(session.id, anchors != null) { mutableStateMapOf<SheetBPage, Float>() }
-        val placement = sheetBPlacement(maxHeight.value, view, needs)
+        val placement = sheetBPlacement(maxHeight.value, view, needs, airMax = SheetBGeometry.AIR_MAX_WIRED)
         val top by animateDpAsState(placement.top.dp, tween(200), label = "calm_wiz_b_live_top")
         FlowFrame(onBack = back, edge = edge, sheetTop = if (onCalmSheet) top else null, scrim = if (onCalmSheet) SheetBColors.scrim(c) else null) {
             if (onCalmSheet) {
+                // build 1615 (R11-3): the start value's rules on every frame of the calm sheet (applied once, taken back on a "no")
+                val startFs = flowFingerstickMgdl(state, controller, wiz, controller.fingerstickResult())
+                SideEffect { host.startTick(host.startHome(state, startFs)) }
                 val wired = host.wired(state, screen, wiz, anyAmountAllowed, hasCarbs = carbsNav != null, hasCalculator = calcNav != null)
                 val scale = if (session.mode == WizardMode.CARBS) host.carbsScale(wiz) else host.insulinScale()
                 val bar = if (wired.open) session.bar(scale) else null

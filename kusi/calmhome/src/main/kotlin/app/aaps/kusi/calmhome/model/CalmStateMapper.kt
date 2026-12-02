@@ -1,6 +1,7 @@
 package app.aaps.kusi.calmhome.model
 
 import app.aaps.core.data.model.RM
+import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TTPreset
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -164,6 +165,9 @@ object CalmStateMapper {
 
     /** Loop adoption 6: the carbs trace under "Last bolus" stays this long */
     const val CARBS_TRACE_MS = 15 * 60_000L
+
+    /** KUSI: calm wizard (build 1615): a temp target more than this above the profile target counts as raised (the Target sheet's 1 mg/dL) */
+    const val TT_ABOVE_MGDL = 1.0
 
     fun freshness(i: CalmInput): Freshness =
         if (i.bgMgdl == null) Freshness.NO_DATA else WidgetLogic.freshness(i.bgTimestamp, i.now)
@@ -394,7 +398,17 @@ object CalmStateMapper {
                 deltaMgdl = i.deltaMgdl,
                 mmol = i.mmol,
                 bgQuality = i.bgQuality,
-                penAvailability = PenLocks.availability(i, range, loopAge)
+                penAvailability = PenLocks.availability(i, range, loopAge),
+                // KUSI: calm wizard (build 1615, R11-8): facts that only ever withhold a start value of the calm sheet
+                lastCarbsAt = i.lastCarbs?.takeIf { it.grams > 0 && it.at <= i.now + WidgetLogic.FUTURE_TOLERANCE_MS }?.at,
+                carbsPending = i.carbsEntries?.any { it > i.now + WidgetLogic.FUTURE_TOLERANCE_MS } == true,
+                lastLowAt = i.lastLowAt,
+                zeroTemp = i.tempBasal != null && i.tempBasal.rate < WidgetLogic.ZERO_RATE && (i.profileBasal ?: 0.0) >= WidgetLogic.ZERO_RATE,
+                ttAboveProfile = runningTt != null && (
+                    runningTt.reason == TT.Reason.HYPOGLYCEMIA || runningTt.reason == TT.Reason.ACTIVITY ||
+                        i.profileTargetMgdl == null || runningTt.targetMgdl > i.profileTargetMgdl + TT_ABOVE_MGDL
+                    ),
+                profileModified = !i.profileText.isNullOrBlank()
             ),
             loopAgeMin = loopAge,
             target = TargetState(

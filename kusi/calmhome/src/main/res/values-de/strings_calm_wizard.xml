@@ -157,4 +157,40 @@
     <string name="kusi_wizb_pending_a11y">AAPS rechnet</string>
     <string name="kusi_wizb_quick_off_short">Schnellmengen aus.</string>
     <string name="kusi_wizb_own_label">Feste Menge, ohne Rechner</string>
+    <!-- KUSI: calm wizard (build 1615): ein Startwert, der nicht gesetzt wird, und warum (Spec §25.3, Dosing-Review R11-7); eine Zeile in der Hilfezeile unter der Leiste -->
+    <string name="kusi_wizb_start_off">Kein Startwert: %1$s</string>
+    <string name="kusi_wizb_start_off_night">Kein Startwert in der Nacht</string>
+    <string name="kusi_wizb_start_low_before">Tief vor %1$d\u00A0Min.</string>
+    <string name="kusi_wizb_start_below">Glukose unter %1$s</string>
+    <string name="kusi_wizb_start_falling">Glukose fällt</string>
+    <string name="kusi_wizb_start_iob_unknown">aktives Insulin unbekannt</string>
+    <string name="kusi_wizb_start_iob">%1$s aktiv</string>
+    <string name="kusi_wizb_start_bolus">Bolus vor %1$d\u00A0Min.</string>
+    <string name="kusi_wizb_start_bolus_now">Bolus eben erst</string>
+    <string name="kusi_wizb_start_bolus_open">Bolus noch nicht bestätigt</string>
+    <string name="kusi_wizb_start_carbs">KH vor %1$d\u00A0Min.</string>
+    <string name="kusi_wizb_start_carbs_now">KH eben erst</string>
+    <string name="kusi_wizb_start_carbs_active">KH aktiv</string>
+    <string name="kusi_wizb_start_zero_temp">AAPS gibt gerade kein Basal</string>
+    <string name="kusi_wizb_start_target">Ziel erhöht</string>
+    <string name="kusi_wizb_start_profile">Profil angepasst</string>
+    <string name="kusi_wizb_start_near_max">nahe an deinem Max-Bolus</string>
+    <string name="kusi_wizb_start_near_hard">nahe an der AAPS-Grenze</string>
+    <string name="kusi_wizb_start_carbs_max">höchstens %1$d\u00A0g auf einmal</string>
+    <string name="kusi_wizb_start_step">nicht im Pumpenschritt</string>
+    <string name="kusi_wizb_start_late">AAPS war nicht bereit</string>
+    <!-- ein gesetzter Startwert: eine ruhige Zeile, woher die Zahl kommt (nicht amber, keine Extrahöhe) -->
+    <string name="kusi_wizb_start_shown">Startwert aus den Einstellungen</string>
+    <string name="kusi_wizb_start_a11y">Startwert</string>
+    <!-- §25.2 Entscheid 10: ab Schrift 1,15 sagt es der Insulin-Tab hier, nicht als Hinweis (keine Extrahöhe) -->
+    <string name="kusi_wizb_falling_fast_quick_off">Glukose fällt schnell: Schnellmengen aus.</string>
+    <!-- KUSI: calm wizard (build 1615): die Einstellungen des ruhigen Blatts, erster Tab und Startwerte (Spec §25). Hier, nicht in strings_calm_home.xml: das Blatt zeigt Insulin wie AAPS („IE“) -->
+    <string name="kusi_calm_home_pref_insulin_first_tab">Insulin-Blatt öffnet mit</string>
+    <string name="kusi_calm_home_pref_insulin_first_tab_summary">Tippen auf Insulin öffnet diesen Tab, Halten den anderen. Im Tief oder ohne frische Glukose öffnet es immer mit Kohlenhydrate; Insulin bleibt einen Tab entfernt. Nur beim ruhigen Blatt.</string>
+    <string name="kusi_calm_home_pref_start_carbs">Startwert Kohlenhydrate (g)</string>
+    <string name="kusi_calm_home_pref_start_carbs_summary">Der Kohlenhydrate-Tab öffnet mit diesem Wert und der Antwort des Rechners dafür (0 = aus, bis 60 g). Eingetragen wird nichts ohne „… prüfen“, Bestätigen und Halten. Kein Startwert im Tief, ohne frische Glukose, bei schnell fallender Glukose, bis 2 h nach einem Bolus oder KH und nachts (23 bis 6 Uhr): dann 0 g und warum. Nur beim ruhigen Blatt.</string>
+    <string name="kusi_calm_home_pref_start_insulin">Startwert Insulin (IE)</string>
+    <string name="kusi_calm_home_pref_start_insulin_summary">Der Insulin-Tab öffnet mit dieser Menge (0,00 = aus). Gegeben wird nichts ohne „… prüfen“, Bestätigen und Halten. Kein Startwert bis 2 h nach einem Bolus oder KH, ab 1,00 IE aktiv, im Tief und bis 2 h danach, unter 5,0 oder bei fallender Glukose, nachts (23 bis 6 Uhr), mit erhöhtem Ziel oder angepasstem Profil und nahe am Max-Bolus: dann 0,00 IE und warum. Nur beim ruhigen Blatt.</string>
+    <string name="kusi_calm_home_pref_start_insulin_entry">%1$.2f IE</string>
+    <string name="kusi_calm_home_pref_start_insulin_off">0,00 IE (aus)</string>
 </resources>

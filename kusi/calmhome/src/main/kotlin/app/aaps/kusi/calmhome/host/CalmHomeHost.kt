@@ -38,6 +38,7 @@ import app.aaps.core.ui.compose.pump.PumpActivityFab
 import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
 import app.aaps.kusi.calmhome.CalmHomeBooleanKey
 import app.aaps.kusi.calmhome.CalmHomeBooleanNonKey
+import app.aaps.kusi.calmhome.CalmHomeIntKey
 import app.aaps.kusi.calmhome.CalmHomePlugin
 import app.aaps.kusi.calmhome.CalmHomeStringKey
 import app.aaps.kusi.calmhome.model.CalmInput
@@ -57,6 +58,8 @@ import app.aaps.kusi.calmhome.model.Last24hRules
 import app.aaps.kusi.calmhome.model.Note
 import app.aaps.kusi.calmhome.model.RunningBolus
 import app.aaps.kusi.calmhome.model.SheetGuard
+import app.aaps.kusi.calmhome.model.wizard.SheetBStart
+import app.aaps.kusi.calmhome.model.wizard.StartValueRules
 import app.aaps.kusi.calmhome.nav.CalmActions
 import app.aaps.kusi.calmhome.nav.LoopPump
 import app.aaps.kusi.calmhome.ui.CalmCallbacks
@@ -189,6 +192,10 @@ internal fun CalmHomeHost(
     val insulinOpens by source.preferences.observe(CalmHomeStringKey.InsulinOpens).collectAsStateWithLifecycle()
     // KUSI: calm wizard: the insulin sheet's first screen (the sheet reads it once when it opens)
     val insulinEntry by source.preferences.observe(CalmHomeStringKey.InsulinEntry).collectAsStateWithLifecycle()
+    // KUSI: calm wizard (build 1615): the sheet's first tab and its two start values (read once by the sheet when it opens)
+    val insulinFirstTab by source.preferences.observe(CalmHomeStringKey.InsulinFirstTab).collectAsStateWithLifecycle()
+    val startCarbs by source.preferences.observe(CalmHomeIntKey.StartCarbs).collectAsStateWithLifecycle()
+    val startInsulin by source.preferences.observe(CalmHomeStringKey.StartInsulin).collectAsStateWithLifecycle()
     val design = calmDesign(source.preferences)
     val ttPresetsJson by source.preferences.observe(StringNonKey.TempTargetPresets).collectAsStateWithLifecycle()
     val ttPresets = remember(ttPresetsJson) { ttPresetsJson.toTTPresetsWithDisplayName(source.rh) }
@@ -454,6 +461,9 @@ internal fun CalmHomeHost(
         onShowHidden = { kind -> plugin.rowDismiss.undo(kind) },
         insulinOpens = CalmActions.InsulinOpens.of(insulinOpens),
         insulinEntry = CalmActions.InsulinEntry.of(insulinEntry),
+        insulinFirstTab = CalmActions.InsulinFirstTab.of(insulinFirstTab),
+        // R11-6: an exact match of the stored values only (an unknown or out-of-range value is off)
+        insulinStart = SheetBStart(StartValueRules.carbsStart(startCarbs), StartValueRules.insulinStart(startInsulin)),
         onTtManagement = router.ttManagement.takeUnless { viewingOnly },
         onTtPreset = router.ttPreset.takeUnless { viewingOnly },
         onModes = router.modes.takeUnless { viewingOnly },

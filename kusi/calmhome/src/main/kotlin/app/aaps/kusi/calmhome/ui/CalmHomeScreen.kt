@@ -137,6 +137,13 @@ data class CalmCallbacks(
      */
     val insulinEntry: CalmActions.InsulinEntry = CalmActions.InsulinEntry.KEYPAD,
     /**
+     * KUSI: calm wizard (build 1615). The setting "Insulin-Blatt öffnet mit": the tab a tap opens the calm sheet on (the
+     * hold opens the other one; Kohlenhydrate in a low or with old glucose). Read once by the sheet when it opens.
+     */
+    val insulinFirstTab: CalmActions.InsulinFirstTab = CalmActions.InsulinFirstTab.CARBS,
+    /** KUSI: calm wizard (build 1615). The settings "Startwert Kohlenhydrate (g)" and "Startwert Insulin (IE)", 0 = off */
+    val insulinStart: app.aaps.kusi.calmhome.model.wizard.SheetBStart = app.aaps.kusi.calmhome.model.wizard.SheetBStart(),
+    /**
      * KUSI: insulin flow. Calm home's insulin sheet: its AAPS paths and the BOLUS protection gate (the host); null = not
      * wired, the Insulin button then opens the menu for the setting "sheet"
      */
@@ -309,8 +316,11 @@ fun CalmHomeScreen(
     overlay: (@Composable () -> Unit)? = null,
     // ---- step 4
     onInsulinHold: (() -> Unit)? = null,
-    /** KUSI: calm wizard: the hold opens the calm sheet's Insulin tab (TalkBack's hold label says so) */
-    insulinHoldDirect: Boolean = false,
+    /**
+     * KUSI: calm wizard: the tab the hold opens the calm sheet on (TalkBack's hold label names it; build 1615: the other
+     * tab than a tap's, Kohlenhydrate in a low or with old glucose); null = the hold opens the calculator
+     */
+    insulinHoldTab: app.aaps.kusi.calmhome.model.wizard.WizardMode? = null,
     onTargetHold: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
     onGlance: (() -> Unit)? = null,
@@ -739,7 +749,7 @@ fun CalmHomeScreen(
                     target = state.target.availability,
                     onTarget = onTarget,
                     onInsulinHold = onInsulinHold,
-                    insulinHoldDirect = insulinHoldDirect,
+                    insulinHoldTab = insulinHoldTab,
                     onTargetHold = onTargetHold,
                     modifier = coveredZone,
                     patchPump = state.capsule.pod?.patchPump ?: true,

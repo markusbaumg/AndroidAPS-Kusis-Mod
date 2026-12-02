@@ -148,7 +148,7 @@
     <string name="kusi_calm_home_pref_insulin_opens_dialog">AAPS insulin dialog</string>
     <!-- KUSI: calm wizard (build 1614): the insulin sheet's first screen -->
     <string name="kusi_calm_home_pref_insulin_entry">Insulin: first screen</string>
-    <string name="kusi_calm_home_pref_insulin_entry_summary">The first screen of the insulin sheet. Both hand every amount to the same AAPS check, confirm and hold. A tap opens Carbs, holding Insulin opens Insulin.</string>
+    <string name="kusi_calm_home_pref_insulin_entry_summary">The first screen of the insulin sheet. Both hand every amount to the same AAPS check, confirm and hold. Which tab a tap and a hold open: \"Insulin sheet opens on\".</string>
     <string name="kusi_calm_home_pref_insulin_entry_calm">Calm sheet (Carbs | Insulin)</string>
     <string name="kusi_calm_home_pref_insulin_entry_keypad">Keypad (build 1613)</string>
     <!-- redesign: setting "Design" (the owner: all four directions, selectable) -->
@@ -307,6 +307,7 @@
     <string name="kusi_calm_a11y_glance">Last loop run details</string>
     <string name="kusi_calm_a11y_hold_insulin">open the calculator</string>
     <string name="kusi_calm_a11y_hold_insulin_direct">open the Insulin tab</string>
+    <string name="kusi_calm_a11y_hold_carbs_direct">open the Carbs tab</string>
     <string name="kusi_calm_a11y_hold_target">open the temp-target screen</string>
     <string name="kusi_calm_curve_range_hours">%1$d\u00A0h</string>
     <string name="kusi_calm_a11y_curve_range">Curve, %1$d hours</string>

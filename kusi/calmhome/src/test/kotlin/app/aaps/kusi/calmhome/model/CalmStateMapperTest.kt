@@ -1,6 +1,7 @@
 package app.aaps.kusi.calmhome.model
 
 import app.aaps.core.data.model.RM
+import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
@@ -305,5 +306,49 @@ class CalmStateMapperTest {
     @Test
     fun `viewing only is passed through`() {
         assertThat(CalmStateMapper.map(input().copy(viewingOnly = true)).viewingOnly).isTrue()
+    }
+
+    /**
+     * KUSI: calm wizard (build 1615, dosing review R11-8): the facts that only ever withhold a start value of the calm
+     * sheet, read from what the mapper already has (synthetic values)
+     */
+    @Test
+    fun `build 1615 - the start values' withhold-only facts`() {
+        val quiet = CalmStateMapper.map(input()).flow
+        assertThat(quiet.lastCarbsAt).isNull()
+        assertThat(quiet.carbsPending).isFalse()
+        assertThat(quiet.lastLowAt).isNull()
+        assertThat(quiet.zeroTemp).isFalse()
+        assertThat(quiet.ttAboveProfile).isFalse()
+        assertThat(quiet.profileModified).isFalse()
+
+        // carbs: the newest valid entry; one more than 1 min in the future is pending, not "last"
+        val carbs = CalmStateMapper.map(input().copy(lastCarbs = CarbsRecord(20.0, now - 30 * min), carbsEntries = setOf(now - 30 * min, now + 45 * min))).flow
+        assertThat(carbs.lastCarbsAt).isEqualTo(now - 30 * min)
+        assertThat(carbs.carbsPending).isTrue()
+        assertThat(CalmStateMapper.map(input().copy(lastCarbs = CarbsRecord(0.0, now - 30 * min))).flow.lastCarbsAt).isNull()
+        assertThat(CalmStateMapper.map(input().copy(carbsEntries = setOf(now + 30_000L))).flow.carbsPending).isFalse()
+
+        // a low reading in the host's 3 h
+        assertThat(CalmStateMapper.map(input().copy(lastLowAt = now - 50 * min)).flow.lastLowAt).isEqualTo(now - 50 * min)
+
+        // a zero temp: below 0,05 U/h while the profile gives at least that
+        assertThat(CalmStateMapper.map(input().copy(tempBasal = TempBasalNow(0.0, now + 20 * min), profileBasal = 0.8)).flow.zeroTemp).isTrue()
+        assertThat(CalmStateMapper.map(input().copy(tempBasal = TempBasalNow(0.05, now + 20 * min), profileBasal = 0.8)).flow.zeroTemp).isFalse()
+        assertThat(CalmStateMapper.map(input().copy(tempBasal = TempBasalNow(0.0, now + 20 * min), profileBasal = 0.0)).flow.zeroTemp).isFalse()
+
+        // a temp target above the profile target: Activity, Hypo or any higher one; an unknown profile target counts
+        fun tt(low: Double, reason: TT.Reason, profile: Double? = 100.0) =
+            CalmStateMapper.map(input().copy(tt = TtNow(1, now - 10 * min, 60 * min, low, low, reason), profileTargetMgdl = profile)).flow.ttAboveProfile
+        assertThat(tt(140.0, TT.Reason.ACTIVITY)).isTrue()
+        assertThat(tt(120.0, TT.Reason.HYPOGLYCEMIA)).isTrue()
+        assertThat(tt(110.0, TT.Reason.CUSTOM)).isTrue()
+        assertThat(tt(101.0, TT.Reason.CUSTOM)).isFalse()
+        assertThat(tt(80.0, TT.Reason.EATING_SOON)).isFalse()
+        assertThat(tt(80.0, TT.Reason.CUSTOM, profile = null)).isTrue()
+
+        // AAPS's "profile modified" flag (Calm home shows the profile's name only then)
+        assertThat(CalmStateMapper.map(input().copy(profileText = "Default (130%)")).flow.profileModified).isTrue()
+        assertThat(CalmStateMapper.map(input().copy(profileText = " ")).flow.profileModified).isFalse()
     }
 }

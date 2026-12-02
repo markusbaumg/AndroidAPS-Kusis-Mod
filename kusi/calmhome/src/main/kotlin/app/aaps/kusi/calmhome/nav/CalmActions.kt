@@ -139,13 +139,32 @@ object CalmActions {
         }
     }
 
+    /**
+     * KUSI: calm wizard (build 1615). The calm sheet's first tab (setting "Insulin sheet opens on"): a tap opens it, the
+     * hold the other one. Kohlenhydrate by default; in a low or with old or missing glucose the sheet always opens on
+     * Kohlenhydrate ([app.aaps.kusi.calmhome.model.wizard.SheetBOpening.tab])
+     */
+    enum class InsulinFirstTab(val value: String) {
+        CARBS("carbs"),
+        INSULIN("insulin");
+
+        companion object {
+
+            /** An unknown stored value is the default, Kohlenhydrate */
+            fun of(value: String?): InsulinFirstTab = entries.firstOrNull { it.value == value } ?: CARBS
+        }
+    }
+
     /** What a hold on the Insulin button does (KUSI: calm wizard) */
     enum class InsulinHold {
         /** the lock sheet: a locked button always explains first */
         LOCK_SHEET,
 
-        /** the calm sheet on its Insulin tab (your own amount): owner, 1 Dec 2026 */
-        SHEET_INSULIN,
+        /**
+         * the calm sheet on the other tab than a tap's (owner, 1 Dec 2026: the Insulin tab; build 1615: the tab that is
+         * not "Insulin sheet opens on", and Kohlenhydrate in a low or with old glucose)
+         */
+        SHEET,
 
         /** the stock calculator (the hold's job before 1614, and with the keypad first screen) */
         CALCULATOR,
@@ -153,7 +172,7 @@ object CalmActions {
     }
 
     /**
-     * KUSI: calm wizard. The hold opens the calm sheet on its Insulin tab exactly where a tap would open the sheet
+     * KUSI: calm wizard. The hold opens the calm sheet (on the other tab than a tap) exactly where a tap would open the sheet
      * ([insulinTap] = SHEET) and the first screen is the calm sheet; else it is today's shortcut to the calculator.
      * Locked explains first; viewing only does nothing.
      */
@@ -164,7 +183,7 @@ object CalmActions {
         InsulinAvailability.ViewingOnly -> InsulinHold.NONE
         is InsulinAvailability.Locked   -> InsulinHold.LOCK_SHEET
         else                            -> when {
-            entry == InsulinEntry.CALM && insulinTap(availability, opens, calculatorAllowed, anyAmountAllowed, flowAvailable, low) == InsulinTap.SHEET -> InsulinHold.SHEET_INSULIN
+            entry == InsulinEntry.CALM && insulinTap(availability, opens, calculatorAllowed, anyAmountAllowed, flowAvailable, low) == InsulinTap.SHEET -> InsulinHold.SHEET
             calculatorAllowed -> InsulinHold.CALCULATOR
             else              -> InsulinHold.NONE
         }

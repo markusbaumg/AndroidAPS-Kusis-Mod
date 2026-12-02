@@ -133,6 +133,9 @@ class InsulinFlowDeps(
 
     override val isClient: Boolean get() = config.AAPSCLIENT
 
+    // KUSI: calm wizard (build 1615, R11): the start values' log lines
+    override fun log(message: String) = aapsLogger.info(LTag.UI, "KUSI calm wizard: $message")
+
     /** The stock calculator view model, alone in its own store; [close] clears the store (D8) */
     private inner class VmWizard(factory: WizardDialogViewModel.Factory) : WizardPort {
 

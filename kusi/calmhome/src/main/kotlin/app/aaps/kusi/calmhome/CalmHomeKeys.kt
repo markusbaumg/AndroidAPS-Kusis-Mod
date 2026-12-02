@@ -7,8 +7,10 @@ import app.aaps.core.keys.interfaces.BooleanPreferenceKey
 import app.aaps.core.keys.interfaces.IntPreferenceKey
 import app.aaps.core.keys.interfaces.StringPreferenceKey
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.kusi.calmhome.model.wizard.StartValueRules
 import app.aaps.kusi.calmhome.ui.HeroDevice
 import app.aaps.kusi.calmhome.nav.CalmActions.InsulinEntry as CalmActionsInsulinEntry
+import app.aaps.kusi.calmhome.nav.CalmActions.InsulinFirstTab as CalmActionsInsulinFirstTab
 import app.aaps.kusi.calmhome.nav.CalmActions.InsulinOpens as CalmActionsInsulinOpens
 
 /**
@@ -105,6 +107,23 @@ enum class CalmHomeIntKey(
         summary = TextRef.AndroidRes(R.string.kusi_calm_home_pref_sensor_life_summary),
         dependency = CalmHomeBooleanKey.Enabled,
         unitType = UnitType.HOURS
+    ),
+
+    /**
+     * KUSI: calm wizard (build 1615, owner 2 Dec 2026: "I usually don't start at zero"). The grams the calm sheet's
+     * Kohlenhydrate tab opens at, in the bar's 1 g steps; 0 (the default) = off, a stored value outside 0 to 60 is off
+     * ([StartValueRules.carbsStart]). The sheet sets the carbs field to it (the same call as the bar, nothing recorded)
+     * only when [StartValueRules.carbs] allows it, else 0 g with the reason. Read once when the sheet opens.
+     */
+    StartCarbs(
+        key = "kusi_calm_home_start_carbs",
+        defaultValue = 0,
+        min = 0,
+        max = StartValueRules.CARBS_MAX_G,
+        title = TextRef.AndroidRes(R.string.kusi_calm_home_pref_start_carbs),
+        summary = TextRef.AndroidRes(R.string.kusi_calm_home_pref_start_carbs_summary),
+        dependency = CalmHomeBooleanKey.Enabled,
+        unitType = UnitType.GRAMS
     )
 }
 
@@ -156,6 +175,43 @@ enum class CalmHomeStringKey(
             CalmActionsInsulinEntry.CALM.value to TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_entry_calm),
             CalmActionsInsulinEntry.KEYPAD.value to TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_entry_keypad)
         ),
+        dependency = CalmHomeBooleanKey.Enabled
+    ),
+
+    /**
+     * KUSI: calm wizard (build 1615, owner 2 Dec 2026: "I want insulin as default for my things"). The tab a tap on the
+     * Insulin button opens the calm sheet on; the hold opens the other one. Kohlenhydrate by default. In a low or with
+     * old or missing glucose the sheet always opens on Kohlenhydrate ([app.aaps.kusi.calmhome.model.wizard.SheetBOpening]);
+     * Insulin stays one tab away, never locked. Read when the sheet opens.
+     */
+    InsulinFirstTab(
+        key = "kusi_calm_home_insulin_first_tab",
+        defaultValue = CalmActionsInsulinFirstTab.CARBS.value,
+        title = TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_first_tab),
+        summary = TextRef.AndroidRes(R.string.kusi_calm_home_pref_insulin_first_tab_summary),
+        entries = mapOf(
+            CalmActionsInsulinFirstTab.CARBS.value to TextRef.AndroidRes(R.string.kusi_wiz_tab_carbs),
+            CalmActionsInsulinFirstTab.INSULIN.value to TextRef.AndroidRes(R.string.kusi_wiz_tab_insulin)
+        ),
+        dependency = CalmHomeBooleanKey.Enabled
+    ),
+
+    /**
+     * KUSI: calm wizard (build 1615, dosing review R11-6). The amount the calm sheet's Insulin tab opens at: a list of
+     * 0,50 to 3,00 IE in 0,50 steps ([StartValueRules.INSULIN_CHOICES], drawn with two decimals and the unit), "0" (the
+     * default) = off. A list, not a number field: the stored value is read by an exact match only, anything else is off
+     * ([StartValueRules.insulinStart]). The sheet shows it only when [StartValueRules.insulin] allows it, else 0,00 IE
+     * with the reason; it is never given without "… prüfen", the confirm and the hold. Read once when the sheet opens.
+     */
+    StartInsulin(
+        key = "kusi_calm_home_start_insulin",
+        defaultValue = StartValueRules.INSULIN_OFF,
+        title = TextRef.AndroidRes(R.string.kusi_calm_home_pref_start_insulin),
+        summary = TextRef.AndroidRes(R.string.kusi_calm_home_pref_start_insulin_summary),
+        entries = StartValueRules.INSULIN_CHOICES.associateWith { v ->
+            if (v == StartValueRules.INSULIN_OFF) TextRef.AndroidRes(R.string.kusi_calm_home_pref_start_insulin_off)
+            else TextRef.AndroidRes(R.string.kusi_calm_home_pref_start_insulin_entry, listOf(v.toDouble()))
+        },
         dependency = CalmHomeBooleanKey.Enabled
     ),
 

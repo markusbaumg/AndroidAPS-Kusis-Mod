@@ -107,6 +107,12 @@ class FakeInsulinFlowBackend(var clock: Long = 1_800_000_000_000L) : InsulinFlow
     override fun now(): Long = clock
     override val isClient: Boolean get() = client
 
+    /** build 1615: the log lines (start values applied, withheld, taken back) */
+    val logs = mutableListOf<String>()
+    override fun log(message: String) {
+        logs += message
+    }
+
     /** The master's lines: a BOLUS line exactly as `format_insulin_units` writes it (en), carbs, the record-only warning */
     fun linesFor(insulin: Double, carbs: Int, recordOnly: Boolean): List<ConfirmationLine> = buildList {
         if (insulin > 0.0) add(ConfirmationLine(ConfirmationRole.BOLUS, "Bolus: " + String.format(Locale.US, "%.2f U", insulin)))

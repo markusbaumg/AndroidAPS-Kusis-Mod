@@ -211,6 +211,9 @@ class InsulinFlowController(
 
     fun bolusStep(amount: Double): Double = backend.bolusStep(amount)
 
+    /** KUSI: calm wizard (build 1615, R11): a log line (start values applied, withheld, taken back); log only */
+    fun log(message: String) = runCatching { backend.log(message) }.let { }
+
     // ---- keys ----
 
     /**
@@ -410,8 +413,12 @@ class InsulinFlowController(
     // ---- KUSI: calm wizard (build 1614). The calm sheet's entry points: each checks that what the sheet drew is what
     // goes in, then calls today's review / quick / own path unchanged; nothing here computes a dose ----
 
-    /** The calm sheet's bar, words, tabs and keys count (the same rule as the keypad's keys: [keysOpen]) */
-    val sheetOpen: Boolean get() = keysOpen
+    /**
+     * The calm sheet's bar, words, tabs and keys count: the keypad's rule ([keysOpen]) and the entry screen on top
+     * (build 1615, dosing review R10's optional hardening): while the confirm, the hold or an outcome shows, or in the one
+     * frame between the switch to the confirm and the sheet leaving the screen, no tap on the sheet changes anything
+     */
+    val sheetOpen: Boolean get() = keysOpen && _screen.value is FlowScreen.Entry
 
     /**
      * The calm sheet's carbs value (bar, start word, tab switch to 0 g): the same field and the same view model call as a
@@ -419,7 +426,7 @@ class InsulinFlowController(
      * bar then goes back to the field's value.
      */
     fun setCarbs(g: Int): Boolean {
-        if (!keysOpen || g < 0) return false
+        if (!sheetOpen || g < 0) return false
         val max = wizard.state.value.maxCarbs
         if (max > 0 && g > max) return false
         carbsText.value = if (g == 0) "" else g.toString()
@@ -458,6 +465,26 @@ class InsulinFlowController(
         if (!sheetAmountEnabled(x)) return false
         prepareOwn(app.aaps.core.interfaces.utils.Round.floorTo(x, backend.bolusStep(x)), null, FlowScreen.Entry())
         return true
+    }
+
+    /**
+     * KUSI: calm wizard (build 1615, spec §25.3). "… IE prüfen" on an untouched insulin start value: a fixed amount the
+     * user did not pick on this screen, so it goes the quick amounts' way, never the own amount's: only while the quick
+     * amounts are offered now (fresh sensor glucose, a known trend, not falling fast, no AAPS-dialogs-only state, no SMB
+     * running, the calculator ready), on the pump step and at most the max bolus ([sheetAmountEnabled], never floored),
+     * on the entry screen. Then the identical batch [quick] and [prepareOwn] build, as [FlowIntent.Quick]: S6 says
+     * "feste Menge, ohne Rechner" (and "Der Rechner sagt: jetzt kein Insulin." when it does), and the end of the hold
+     * runs the quick checks again ([app.aaps.kusi.calmhome.model.insulin.HoldEndCheck.Kind.QUICK]). Nothing is given here
+     */
+    fun reviewStartAmount(x: Double): Boolean {
+        if (!sheetOpen || !sheetAmountEnabled(x)) return false
+        if (quickState() !is QuickAmountRules.State.Offered) return false
+        val actions = CalmBatchActions.pump(x, backend.bolusStep(x), null, backend.now())
+        if (actions.isEmpty()) return false
+        val before = generation
+        startPrepare(FlowIntent.Quick(x), FlowScreen.Entry()) { backend.prepareBatch(actions) }
+        // a prepare started (a lock at the tap shows the lock view instead and prepares nothing)
+        return generation != before
     }
 
     /** A start word's value: today's [quick] for the pill of that nominal, only while it is offered and gives [drawn] (R2, R3) */

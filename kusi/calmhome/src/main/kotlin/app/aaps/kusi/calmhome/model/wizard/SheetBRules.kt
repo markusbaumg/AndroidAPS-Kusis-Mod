@@ -1,5 +1,10 @@
 package app.aaps.kusi.calmhome.model.wizard
 
+import app.aaps.kusi.calmhome.model.GlucoseRange
+import app.aaps.kusi.calmhome.model.InsulinAvailability
+import app.aaps.kusi.calmhome.model.insulin.FlowGlucose
+import app.aaps.kusi.calmhome.model.insulin.FlowLowWarning
+import app.aaps.kusi.calmhome.model.insulin.InsulinFlowFacts
 import app.aaps.kusi.calmhome.model.insulin.QuickAmountRules
 import app.aaps.kusi.confirmcore.KusiConfirmBuilder
 import kotlin.math.ceil
@@ -21,16 +26,30 @@ import kotlin.math.min
 enum class SheetBEntry { TAP, LONG_PRESS }
 
 /**
- * §23.1: a tap opens the calculator (Kohlenhydrate), the long press your own amount (Insulin, owner 1 Dec 2026). One
- * gesture, one result; the safer default (the calculator counts active insulin and a low) stays behind the plain tap.
- * Switching to "the last used tab" is a change of this one function (open point 23.26-1).
+ * §23.1, §25.2 decision 1 (build 1615, owner 2 Dec 2026): a tap opens the tab of the setting "Insulin-Blatt öffnet mit"
+ * ([first], Kohlenhydrate by default), the long press the other one. One gesture, one result.
+ *
+ * In a low (the red card) or with old or missing glucose ([carbsFirst]) the sheet always opens on Kohlenhydrate, by tap
+ * and by hold: the calculator counts the low and the active insulin, and the carbs tab leads with "Nur KH eintragen".
+ * Insulin stays one tab tap away, never locked (owner, 30 Nov 2026: a low warns, it never locks).
  */
 object SheetBOpening {
 
-    fun tab(entry: SheetBEntry): WizardMode = when (entry) {
-        SheetBEntry.TAP        -> WizardMode.CARBS
-        SheetBEntry.LONG_PRESS -> WizardMode.INSULIN
+    fun tab(entry: SheetBEntry, first: WizardMode = WizardMode.CARBS, carbsFirst: Boolean = false): WizardMode = when {
+        carbsFirst               -> WizardMode.CARBS
+        entry == SheetBEntry.TAP -> first
+        else                     -> other(first)
     }
+
+    fun other(mode: WizardMode): WizardMode = if (mode == WizardMode.CARBS) WizardMode.INSULIN else WizardMode.CARBS
+
+    /**
+     * The sheet opens on Kohlenhydrate whatever the setting: Calm home's low rule says low (the red card, also a stale
+     * low: [FlowLowWarning]), or the flow's glucose rule wants a fingerstick (old, missing, frozen or flagged, 9 min:
+     * [FlowGlucose.needsFingerstick])
+     */
+    fun carbsFirst(heroRange: GlucoseRange?, flow: InsulinFlowFacts, availability: InsulinAvailability, now: Long): Boolean =
+        FlowLowWarning.source(heroRange, null) != null || FlowGlucose.needsFingerstick(flow, availability, now)
 }
 
 /**
@@ -49,7 +68,16 @@ enum class SheetBPage { MAIN, MEHR, DETAILS, EXACT, ADJUST }
 object SheetBGeometry {
 
     const val HERO_GAP = 12f
+
+    /** the render-only prototype's air cap (B2's frames, kept byte for byte) */
     const val AIR_MAX = 136f
+
+    /**
+     * KUSI: calm wizard (build 1615, §25.2 decision 5): the wired sheet's air cap. It changes the sheet only where the
+     * air was above 96 dp: 412 × 836 dp at font 1,0 (136 → 96 dp) and 776 dp at font 1,0 (119 → 96 dp); at 745 dp and
+     * at font 1,3 the top under the hero decides as before
+     */
+    const val AIR_MAX_WIRED = 96f
     const val AIR_MIN = 20f
     const val CAPSULE_GAP = 8f
     const val GRID = 4f
@@ -98,9 +126,9 @@ object SheetBGeometry {
      * half-sliced behind it: the air cap then gives way (more air, never a cut), and the 12 dp under the hero shrinks
      * to what is free above the block. The hero itself is never covered.
      */
-    fun calmTop(screenH: Float, heroBottom: Float?, b: Bands, belowHeroTop: Float? = null): Float {
+    fun calmTop(screenH: Float, heroBottom: Float?, b: Bands, belowHeroTop: Float? = null, airMax: Float = AIR_MAX): Float {
         val under = heroBottom?.let { snap(it + HERO_GAP) } ?: 0f
-        val capped = max(under, screenH - (b.topStack + b.bottomStack + AIR_MAX))
+        val capped = max(under, screenH - (b.topStack + b.bottomStack + airMax))
         if (belowHeroTop == null || belowHeroTop >= capped - 0.5f) return capped
         val block = floor(belowHeroTop / GRID + 1e-4f) * GRID
         return max(min(under, block), heroBottom?.let { snap(it) } ?: 0f)
@@ -131,11 +159,11 @@ object SheetBGeometry {
      */
     fun place(
         screenH: Float, heroBottom: Float?, capsuleBottom: Float?, b: Bands, needed: Float, page: SheetBPage = SheetBPage.MAIN, belowHeroTop: Float? = null,
-        heroTop: Float? = null
+        heroTop: Float? = null, airMax: Float = AIR_MAX
     ): Placement {
         val full = fullTop(capsuleBottom)
         if (page == SheetBPage.MEHR || page == SheetBPage.DETAILS || page == SheetBPage.ADJUST) return Placement(full, Kind.FULL)
-        val calm = calmTop(screenH, heroBottom, b, belowHeroTop)
+        val calm = calmTop(screenH, heroBottom, b, belowHeroTop, airMax)
         if (needed <= screenH - calm + 0.5f) return Placement(calm, Kind.CALM)
         if (heroTop == null) return Placement(full, Kind.FULL)
         val top = min(floor4(screenH - needed), floor4(heroTop))
@@ -364,9 +392,17 @@ sealed interface SheetBHelper {
 
     /**
      * "Schnellmengen aus: Glukose fällt schnell." (text2); "Schnellmengen aus." when the cue zone already says why
-     * ([short], the insulin tab's amber "Glukose fällt schnell", §23.29 F7)
+     * ([short], the insulin tab's amber "Glukose fällt schnell", §23.29 F7). [amber]: KUSI: calm wizard (build 1615,
+     * §25.2 decision 10), at font 1,15 and up the wired insulin tab says falling fast here in amber, one line, in place
+     * of the cue ("Glukose fällt schnell: Schnellmengen aus.")
      */
-    data class QuickOff(val off: QuickAmountRules.Off, val short: Boolean = false) : SheetBHelper
+    data class QuickOff(val off: QuickAmountRules.Off, val short: Boolean = false, val amber: Boolean = false) : SheetBHelper
+
+    /** KUSI: calm wizard (build 1615, R11-7): a start value withheld, and why ("Kein Startwert: Bolus vor 12 Min.") */
+    data class StartOff(val why: StartValueRules.Why) : SheetBHelper
+
+    /** KUSI: calm wizard (build 1615, R11-7): the untouched start value: "Startwert aus den Einstellungen" (quiet, text2) */
+    data object StartShown : SheetBHelper
 
     /** Genau only: "0 bis 48 g" / "0 bis 6,00 IE (dein Max-Bolus)" */
     data class Range(val mode: WizardMode) : SheetBHelper
@@ -378,10 +414,19 @@ sealed interface SheetBHelper {
          *   digits (§23.29 F2); null on the insulin tab and while there is no number
          * @param maxBolus the max bolus (the insulin scale's max; the carbs scale's max is grams)
          * @param fallingCue the cue zone says "Glukose fällt schnell" (the helper then only says that quick is off)
+         * @param fallingLarge KUSI: calm wizard (build 1615, §25.2 decision 10): the wired insulin tab at font 1,15 and up,
+         *   glucose falling fast: no cue, the helper says it in amber (one line, no extra height)
+         * @param startWhy KUSI: calm wizard (build 1615, R11-7): a withheld start value's reason, while the value is the
+         *   untouched 0; only reasons with their own words ([StartValueRules.Why.ownWords]) show here
+         * @param startShown the value is the untouched start value: the quiet provenance line, lowest priority
+         *
+         * Order (R11-7): the wall (and the near-max and Genau's range words), then falling fast at a large font, then the
+         * start words, then the quick-off words, then the provenance line.
          */
         fun of(
             scale: WizardScale, index: Int, quick: QuickAmountRules.State, page: SheetBPage, carbsAnswer: Double? = null,
-            maxBolus: Double = scale.maxValue, fallingCue: Boolean = false
+            maxBolus: Double = scale.maxValue, fallingCue: Boolean = false, fallingLarge: Boolean = false,
+            startWhy: StartValueRules.Why? = null, startShown: Boolean = false
         ): SheetBHelper? {
             val atMax = scale.maxIndex > 0 && index >= scale.maxIndex
             val off = if (scale.mode == WizardMode.INSULIN) QuickWords.insulinOff(quick) else null
@@ -390,7 +435,10 @@ sealed interface SheetBHelper {
                 scale.mode == WizardMode.INSULIN && MagnitudePips.nearMax(scale.value(index), scale.maxValue)  -> NearMax(scale.maxValue)
                 scale.mode == WizardMode.CARBS && carbsAnswer != null && MagnitudePips.nearMax(carbsAnswer, maxBolus) -> NearMax(maxBolus)
                 page == SheetBPage.EXACT                                                                       -> Range(scale.mode)
+                scale.mode == WizardMode.INSULIN && fallingLarge                                               -> QuickOff(QuickAmountRules.Off.FallingFast, amber = true)
+                startWhy != null && startWhy.ownWords                                                          -> StartOff(startWhy)
                 off != null                                                                                    -> QuickOff(off, short = fallingCue && off == QuickAmountRules.Off.FallingFast)
+                startShown                                                                                     -> StartShown
                 else                                                                                           -> null
             }
         }
@@ -452,14 +500,20 @@ object SheetBDock {
      *   prototype's renders keep [SheetBLive.Gate.Open]. Only the two navigations of the carbs tab (the fingerstick, the
      *   carbs-only route in a low) pass a gate other than "not ready" and "checking": neither gives insulin
      *
+     * @param lowAtZero KUSI: calm wizard (build 1615, §25.2 decision 2, wired only): in a low the carbs tab leads with
+     *   "Nur KH eintragen" also at 0 g (the sheet opens on Kohlenhydrate at 0 g in a low), as the neutral primary that
+     *   opens the stock carbs dialog: no insulin. The order stays: "Fingerstich eingeben" (old glucose) comes first
+     * @param start KUSI: calm wizard (build 1615, R11-4): the insulin value is the untouched start value: its hand-off is
+     *   [WizardHandOff.Start] (the fixed-amount path with the quick amounts' checks), never an own amount
+     *
      * Every hand-off carries the insulin the sheet drew (dosing review R10, R2), so the flow can refuse a tap whose value
      * changed under the thumb instead of taking the live one.
      */
     fun of(
         mode: WizardMode, scale: WizardScale, index: Int, touching: Boolean, settled: Boolean, slot: IeSlot?, low: Boolean, glucoseMissing: Boolean,
-        word: QuickWords.Word? = null, gate: SheetBLive.Gate = SheetBLive.Gate.Open
+        word: QuickWords.Word? = null, gate: SheetBLive.Gate = SheetBLive.Gate.Open, lowAtZero: Boolean = false, start: Boolean = false
     ): Dock {
-        if (index <= 0) return Dock(Label.Choose, Style.DISABLED, WizardHandOff.Nothing)
+        if (index <= 0 && !(lowAtZero && low && mode == WizardMode.CARBS)) return Dock(Label.Choose, Style.DISABLED, WizardHandOff.Nothing)
         if (touching) return Dock(Label.LetGo, Style.DISABLED, WizardHandOff.Nothing)
         if (gate == SheetBLive.Gate.NotReady || gate == SheetBLive.Gate.Checking) return Dock(Label.Gated(gate), Style.DISABLED, WizardHandOff.Nothing)
         return when (mode) {
@@ -475,7 +529,11 @@ object SheetBDock {
 
             WizardMode.INSULIN -> {
                 val value = scale.value(index)
-                val handOff = if (word != null && word.index == index) WizardHandOff.Quick(word.nominal ?: word.amount, value) else WizardHandOff.Own(value)
+                val handOff = when {
+                    word != null && word.index == index -> WizardHandOff.Quick(word.nominal ?: word.amount, value)
+                    start                               -> WizardHandOff.Start(value)
+                    else                                -> WizardHandOff.Own(value)
+                }
                 when {
                     !gate.open -> Dock(Label.Gated(gate), Style.DISABLED, WizardHandOff.Nothing)
                     settled    -> Dock(Label.Review(value), Style.PRIMARY, handOff)
