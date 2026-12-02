@@ -7,8 +7,9 @@ the wired code gave **fix first, no veto**; its findings and those of the UX and
 tests it on his phone. **Build 1615 candidate (§25)** on the branch `kusi/4.0.0-r20`: a faster bar (7 dp a step), the
 first tab and two start values as settings, the open points of §23.26 decided, and R10's optional hardening. Dosing
 review R11 of the code gave **fix first, no veto**; its findings and those of the UX and code reviews are fixed in the
-commit "Calm sheet preferences: review fixes" (§25.11). It waits for the reviewer's short re-check of R11-F1, the phone
-check and the owner's go.
+commit "Calm sheet preferences: review fixes" (§25.11); the reviewer's re-check at that commit says **ship**. Built as
+a signed phone and watch pair at versionCode 1615 (from `72f2246f2b`), not installed. It waits for the phone check and
+the owner's go.
 
 §0 to §23 are the design spec with the render-only prototype as it was before the wiring. **Their statements that
 nothing in the app opens it and that no core file changes describe that prototype, not build 1614** (wired: §24, with
@@ -2024,12 +2025,14 @@ near-white carbs-only fill in dark · 9 the covering card in the middle of the a
 
 ## 25. Build 1615 candidate: faster bar, first tab, start values
 
-Status (2 Dec 2026): **on the branch `kusi/4.0.0-r20`** (on top of build 1614, `kusi/4.0.0-r19`). Not built as an APK
-and not installed. The pre-code review of the plan said "go with changes" and set R11-1 to R11-9 (met below). **Dosing
-review R11 of the code**
+Status (2 Dec 2026): **on the branch `kusi/4.0.0-r20`** (on top of build 1614, `kusi/4.0.0-r19`). **Built as a
+signed phone and watch pair at versionCode 1615** (from `72f2246f2b`, the code of `3b1eef07b8`; the certificate
+checked with `make verify`) and **not installed**. The pre-code review of the plan said "go with changes" and set
+R11-1 to R11-9 (met below). **Dosing review R11 of the code**
 ([`DOSING_REVIEW_R11_sheet_prefs.md`](../../reviews/DOSING_REVIEW_R11_sheet_prefs.md), at `9dc854e66a`) gave **fix
 first, no veto**: R11-F1 to R11-F3 are fixed with the UX and code reviews' findings in the commit "Calm sheet
-preferences: review fixes" (§25.11); **a short re-check of R11-F1 by the reviewer** follows. Then the phone check G2
+preferences: review fixes" (§25.11). Done: the reviewer's re-check at `3b1eef07b8` says **ship**
+([re-check](../../reviews/DOSING_REVIEW_R11_sheet_prefs.md#re-check-commit-3b1eef07b8)). Then the phone check G2
 with the additions of §25.8 and **the owner's go**; phone and watch go on as a matched pair (the watch code is
 unchanged).
 
@@ -2310,6 +2313,13 @@ After the review fixes (§25.11), fresh (`--rerun`, 2 Dec): `:kusi:calmhome:test
 with 259 frames), `:app` `PreferenceKeySnapshotTest` 2, 0 failed (no key changed), `:kusi:whatif:checkDosingEquivalence`
 passes, and `git diff origin/feature/kusi/4.0.0 -- <kusi/whatif/dosing-paths.txt>` is empty.
 
+With the signed pair at versionCode 1615 (from `72f2246f2b`), the full test list of build 1614, fresh (`--rerun`,
+2 Dec): **7 166 tests, 2 failed, 14 skipped**. The 2 failures are the known `:ui` `OverviewScreenVariantsTest` ones
+(as in 1614); every other task has 0 failures: `:app` 222, `:wear` 874, `:kusi:calmhome` 1 072, `:kusi:confirmcore`
+17, `:kusi:widgets` 238, `:kusi:safety` 58, `:kusi:replay` 30, `:kusi:whatif` 112, `:plugins:sync` 1 312,
+`:plugins:aps` 409, `:core:nssdk` 239, `:workflow` 81, `:implementation` 1 540, `:ui` 962.
+`:kusi:whatif:checkDosingEquivalence` passes ("same dosing code as HEAD" for every reference).
+
 ### 25.8 Gate G2 additions for 1615 (only with the owner's go)
 
 Install at a quiet moment (BG flowing, no bolus running), phone and watch as a matched pair; check the loop runs and
@@ -2426,7 +2436,8 @@ commit unchanged. Every change below only narrows what a tap can do, or changes 
   own plan and dosing review. Owner note.
 - **UX F2's optional "Startwert zurückgenommen"** (frame 34): the red card already says why (all personas understood).
 
-**What the dosing reviewer re-checks (R11-F1, short):** the flag is cleared only in `userActed()`, now called from a
+**What the dosing reviewer re-checks (R11-F1, short; done at `3b1eef07b8`: ship,
+[re-check](../../reviews/DOSING_REVIEW_R11_sheet_prefs.md#re-check-commit-3b1eef07b8)):** the flag is cleared only in `userActed()`, now called from a
 lift that changed the value, a ± step that moved, a start word, a key and a tab switch; never from the touch or Genau
 (`CalmWizardHost.act`); `set` returns whether the value changed; the four R11-F1 tests. Also new since the review and
 inside `:kusi:calmhome`, each stricter or display only: `review` refuses every insulin hand-off off the entry screen

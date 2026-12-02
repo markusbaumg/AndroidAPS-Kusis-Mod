@@ -223,7 +223,8 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
   ([re-check](docs/kusi/reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6))
   ([Build 1614](docs/kusi/KUSI_CHANGES.md#build-1614-candidate),
   [spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate)).
-- **Build 1615 is a candidate** (on a work branch, on top of 1614; not built, not installed), from the owner's test of
+- **Build 1615 is a candidate** (on a work branch, on top of 1614; built as a signed phone and watch pair at
+  versionCode 1615, not installed), from the owner's test of
   1614: the value bar is faster (7 dp of finger travel a step instead of 12, one tick per step, no acceleration, no
   fling); a setting picks the tab a tap on Insulin opens (Kohlenhydrate or Insulin; a hold opens the other one, and a
   low or old glucose always opens Kohlenhydrate); two settings give start values (for example 20 g and 2,00 IE), so
@@ -235,8 +236,10 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
   that is given changes. Its dosing review (round 11) said fix first, no veto: the start value now stays under its
   rules until the owner changes the number (a touch that ends on it or Genau and back no longer make it his own
   amount); with the UX and code reviews' fixes (old glucose offers "Fingerstich eingeben" also at 0 g, the words say
-  "kein Startwert" when the quick amounts are off, "Startwert, ohne Rechner" under the number). It waits for the
-  reviewer's short re-check, a check on the phone and the owner's go
+  "kein Startwert" when the quick amounts are off, "Startwert, ohne Rechner" under the number). The reviewer's
+  re-check of those fixes says ship
+  ([re-check](docs/kusi/reviews/DOSING_REVIEW_R11_sheet_prefs.md#re-check-commit-3b1eef07b8)). It waits for a check
+  on the phone and the owner's go
   ([Build 1615](docs/kusi/KUSI_CHANGES.md#build-1615-candidate),
   [spec §25](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values),
   [renders](docs/kusi/insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate)).

@@ -120,7 +120,8 @@ the widget or the face is in use.
 
 What the last builds added: [New in build 1613](#new-in-build-1613), [New in build 1612](#new-in-build-1612) and
 [New in build 1611](#new-in-build-1611). Next: [build 1614 (candidate)](#new-in-build-1614-candidate), on the maintainer's
-phone for testing, and [build 1615 (candidate)](#new-in-build-1615-candidate), not built yet.
+phone for testing, and [build 1615 (candidate)](#new-in-build-1615-candidate), built as a signed pair, not installed
+yet.
 
 ---
 
@@ -1264,7 +1265,8 @@ default design, Family.
 
 ## New in build 1615 (candidate)
 
-Not built and not installed yet; it waits for dosing review round 11, the phone check and the owner's go:
+Built as a signed pair, not installed yet (dosing review round 11: ship after its re-check); it waits for the phone
+check and the owner's go:
 
 - [Calm insulin sheet](#calm-insulin-sheet-kohlenhydrate-or-insulin-one-number-one-button) ⚠️: a faster value bar
   (7 dp a step), the setting "Insulin sheet opens on", start values for carbs and insulin (off by default, withheld

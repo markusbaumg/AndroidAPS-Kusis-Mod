@@ -48,7 +48,7 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses; What-If AutoISF, a desktop replay tool | | 4.x |
 
 What each build brought: [Builds](#builds). The latest is build 1613; build 1614 (built as a signed pair) is on the
-maintainer's phone for testing; build 1615 is a candidate on top of it (not built, not installed).
+maintainer's phone for testing; build 1615 is a candidate on top of it (built as a signed pair, not installed).
 
 ---
 
@@ -369,7 +369,7 @@ Step 2, the sheet (inside `:kusi:calmhome`, no core touch):
   Insulin. Settings → Calm home → **Insulin: first screen** switches back to build 1613's keypad. See
   [Build 1614](#build-1614-candidate) and
   [the calm wizard spec §24](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate).
-  Build 1615 (candidate, **in flight**) makes the bar faster (7 dp a step), adds the settings "Insulin sheet opens on"
+  Build 1615 (candidate, **in flight**: built as a signed pair, not installed) makes the bar faster (7 dp a step), adds the settings "Insulin sheet opens on"
   and the start values for carbs and insulin, and decides the sheet's open points: see
   [Build 1615](#build-1615-candidate) and
   [the calm wizard spec §25](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values).
@@ -828,14 +828,17 @@ with one versionCode. The sections above describe what this branch has now.
 
 ### Build 1615 (candidate)
 
-**In flight:** on the branch `kusi/4.0.0-r20`, on top of 1614. Not built and not installed. The pre-code dosing review
+**In flight:** on the branch `kusi/4.0.0-r20`, on top of 1614. Built as a signed phone and watch pair at versionCode
+1615 (from `72f2246f2b`, the code of `3b1eef07b8` plus the review's docs), not installed. The pre-code dosing review
 of the plan (R11) said **go with changes**; every required change is in the code
 ([spec §25.5](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#255-where-each-pre-code-requirement-is-met-r11)). Dosing
 review R11 of the code ([`DOSING_REVIEW_R11_sheet_prefs.md`](reviews/DOSING_REVIEW_R11_sheet_prefs.md)) gave **fix
 first, no veto**; its findings and those of the UX and code reviews are fixed in the commit "Calm sheet preferences:
 review fixes"
 ([spec §25.11](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#2511-review-fixes-dosing-review-r11-ux-review-code-review)).
-Before it goes onto the phone it needs the reviewer's short re-check of R11-F1, the phone check G2 with the additions
+The reviewer's re-check of the fixes at `3b1eef07b8` says **ship**
+([re-check](reviews/DOSING_REVIEW_R11_sheet_prefs.md#re-check-commit-3b1eef07b8)). Before it goes onto the phone it
+needs the phone check G2 with the additions
 of [§25.8](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#258-gate-g2-additions-for-1615-only-with-the-owners-go) and the
 owner's go; phone and watch then go on as a matched pair (the watch code is unchanged).
 
