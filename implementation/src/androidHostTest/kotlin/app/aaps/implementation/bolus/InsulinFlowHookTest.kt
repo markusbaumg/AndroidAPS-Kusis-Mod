@@ -319,8 +319,9 @@ class InsulinFlowHookTest : TestBaseWithProfile() {
         }
 
     /**
-     * The insulin the pump was asked for on commit. At most one command carries insulin; a wizard with eCarbs adds a
-     * second command for the extended carbs (insulin 0), and carbs only send a single command with insulin 0.
+     * The insulin the pump was asked for on commit. At most one command carries insulin; a wizard with eCarbs sends them
+     * with that bolus (KUSI: ecarbs-failed-bolus) or, without insulin, as a second command with insulin 0, and carbs
+     * only send a single command with insulin 0.
      */
     private suspend fun deliveredByPump(): Double {
         val dbi = argumentCaptor<DetailedBolusInfo>()
