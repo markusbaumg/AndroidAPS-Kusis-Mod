@@ -1600,8 +1600,9 @@ Runtime dependency: the engine opens the database with `BundledSQLiteDriver` (co
 brings it at run time), the same native SQLite as Room. The unit tests swap the Android artifact for
 `sqlite-bundled-jvm` of the same version.
 
-Revert: drop the include and the dependency (the plugin and its screen disappear; Calm home's row disappears with
-`CalmActions.DB_COPY`), or revert the track's commits newest first. Port update: if upstream renames
+Revert: revert the track's commits newest first (docs, then Calm home's row, then the module). Dropping only the
+include and the `:app` dependency does not build: Calm home's row names the plugin class, so `CalmActions.DB_COPY`,
+`Router.dbCopy`, `onDbCopy` and Calm home's dependency on `:kusi:dbexport` go with it. Port update: if upstream renames
 `NavigationRequest.Plugin`, `ElementType.MAINTENANCE`, `BooleanNonKey.VacuumInProgress`,
 `CommandQueue.bolusInQueue`, `FileListProvider.ensureExportDirExists` or `DatabaseConfig.fileName`, follow the
 rename in `:kusi:dbexport` and `CalmActions`. On a Room schema bump, the export follows `DATABASE_VERSION` by itself.
