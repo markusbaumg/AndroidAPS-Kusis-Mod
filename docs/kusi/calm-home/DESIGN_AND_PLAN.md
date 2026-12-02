@@ -1804,13 +1804,26 @@ row puts Full AAPS on the left gutter and More on the right one in every design,
 **Unchanged.** Each column is still its pill's whole touch target (the zone above the button, full column width) and
 keeps its place in TalkBack's order. The bottom row, the buttons, the pills' size, fit and words, their 12 dp above and
 8 dp below are the same. The open column card still spans its column and grows from its pill's bottom; its own lit pill
-with the fold chevron spans the column too, so it covers the resting pill on both edges. One fix comes with it: a card
-that floats above a context row points its caret at its pill's centre, no longer at the column's centre (with a pill on
-the outer edge the column's centre can miss a short pill; at 776 dp it missed the left pill already).
+with the fold chevron spans the column too, so it covers the resting pill on both edges.
+
+**The card's own pill keeps the words in place.** That lit pill is the column card's bottom row. In the left column it
+is as before: the icon and words at the column's left edge, the fold chevron at its right. In the right column it is
+mirrored: the chevron on the column's inner (left) edge, the icon and words on its outer (right) edge, where the
+resting pill shows them. So the TT or profile words stay put when the card opens and folds. Without this they would
+jump to the column's left and back on every tap (about 40 dp for a TT at 384 dp, about 250 dp at 776 dp). Where the
+card's pill is narrower than the words need (the chevron takes 20 dp), it takes the next fit step as before (the icon
+drops, the text gets smaller); the words still end on the right edge. Mirrored in RTL.
+
+**The caret.** A card that floats above a context row points its caret at its pill's centre, no longer at the column's
+centre (with a pill on the outer edge the column's centre can miss a short pill; at 776 dp it missed the left pill
+already). Known, not changed here: on a wide screen (776 dp) the wide panel (two lines or one) stays centred, and its
+caret, kept clear of the panel's corners, can miss a pill on the outer edge. At 384 and 412 dp the panel spans the
+content and the caret meets the pill.
 
 Display only, inside `:kusi:calmhome` (`FactsPills.kt`, `FactsCard.kt`): no setting, no core hook, no dosing, loop,
 limit or timing change. Test: `PillColumnsTest` (the shared edges within 1 px in every design and state, font 1,0 and
 1,3, dark and light, English and German, RTL, 360, 384 (S24 at 450 dpi and 776 / 745 dp tall), 412 and 776 dp wide,
-the columns as touch targets, the lit pill, the card's anchor, its own pill and the caret). Compare sheets before |
+the columns as touch targets and their order in the semantics tree, the lit pill, the card's anchor, its own pill with
+its words on the outer edge and the caret). Compare sheets before |
 after, one per design: [renders/pill-columns/](renders/pill-columns/INDEX.md). The redesign sets in
 `renders/redesign/` were not rendered again and still show the pills as before.

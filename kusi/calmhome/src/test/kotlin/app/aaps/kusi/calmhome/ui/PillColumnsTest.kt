@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -52,8 +53,9 @@ import kotlin.math.abs
  *
  * Also: each column stays its pill's whole touch target and keeps its place in the tree (TalkBack's order); a pill sits
  * inside its column, [FactsZone.GAP_ABOVE] under its top; a lit pill does not move; the open column card spans its
- * column and ends on its pill's bottom, its own pill (with the fold chevron) spans the column too; a floating card's
- * caret points at its pill.
+ * column and ends on its pill's bottom, its own pill (with the fold chevron on the inner edge) spans the column too and
+ * keeps the words on the column's outer edge, where the resting pill shows them (no jump when the card opens or folds);
+ * a floating card's caret points at its pill.
  *
  * With `-Pkusi.calmhome.renderDir=<dir>` the named frames are written to `<dir>/pill-columns/<design>/<name>.png`, each
  * with `<name>.json` (the measured edges, px), for the before/after compare sheets (docs/kusi/calm-home/renders/pill-columns/).
@@ -128,6 +130,21 @@ class PillColumnsTest {
     private fun pillUnder(n: SemanticsNode): SemanticsNode? =
         if (n.config.getOrNull(FactsPillFitKey) != null) n else n.children.firstNotNullOfOrNull { pillUnder(it) }
 
+    /** The pill's words under [n] (its text node) */
+    private fun textUnder(n: SemanticsNode): SemanticsNode? =
+        if (n.config.getOrNull(SemanticsProperties.Text) != null) n else n.children.firstNotNullOfOrNull { textUnder(it) }
+
+    /** The places of the nodes tagged [tags] in the semantics tree's order (the order TalkBack gets them in), -1 = none */
+    private fun treeOrder(vararg tags: String): List<Int> {
+        val all = mutableListOf<SemanticsNode>()
+        fun walk(n: SemanticsNode) {
+            all += n
+            n.children.forEach { walk(it) }
+        }
+        walk(compose.onRoot(useUnmergedTree = true).fetchSemanticsNode())
+        return tags.map { t -> all.indexOfFirst { it.config.getOrNull(SemanticsProperties.TestTag) == t && it.layoutInfo.isPlaced } }
+    }
+
     private fun tap(tag: String) {
         compose.onNodeWithTag(tag).performClick()
         settle(400L)
@@ -178,6 +195,14 @@ class PillColumnsTest {
         var rightPills = 0
         var cards = 0
         var carets = 0
+
+        /**
+         * column cards whose own pill was checked for its words on the outer edge, of them with another fit step than the
+         * resting pill (the end column), and start-column cards skipped as their fit differs
+         */
+        var words = 0
+        var wordsOtherFit = 0
+        var wordsSkipped = 0
     }
 
     /** [state] in [design]: the shared edges, the columns, a card when [card], a render when [render] names it */
@@ -194,9 +219,9 @@ class PillColumnsTest {
         check(where, e, rtl, r)
         render?.let { write(design, it, e) }
         if (card) {
-            cardCheck(where, CalmTags.FACTS_IOB, CalmTags.FACTS_CARD_IOB, r, openIob?.let { it to design })
+            cardCheck(where, CalmTags.FACTS_IOB, CalmTags.FACTS_CARD_IOB, rtl, r, openIob?.let { it to design })
             // only a pill with chrome has a card: the quiet label's tap is Target's
-            if (e.targetPill != null && state in CHROME_RIGHT) cardCheck(where, CalmTags.FACTS_TARGET, CalmTags.FACTS_CARD_TARGET, r, openTarget?.let { it to design })
+            if (e.targetPill != null && state in CHROME_RIGHT) cardCheck(where, CalmTags.FACTS_TARGET, CalmTags.FACTS_CARD_TARGET, rtl, r, openTarget?.let { it to design })
         }
     }
 
@@ -246,8 +271,13 @@ class PillColumnsTest {
             same("target column left = Target left", it.left, e.target.left)
             same("target column right = Target right", it.right, e.target.right)
         }
-        // TalkBack's order: the IOB column before the target column in reading order (left to right, mirrored in RTL)
+        // TalkBack's order: the IOB column before the target column in reading order (left to right, mirrored in RTL) and
+        // in the semantics tree
         e.targetZone?.let { if ((e.iobZone.center.x < it.center.x) == rtl) r.bad += "$where: the columns' order changed" }
+        if (e.targetZone != null) {
+            val (iobAt, targetAt) = treeOrder(CalmTags.FACTS_IOB, CalmTags.FACTS_TARGET)
+            if (iobAt < 0 || targetAt < 0 || iobAt > targetAt) r.bad += "$where: the columns' order in the semantics tree changed (IOB $iobAt, target $targetAt)"
+        }
         // a pill inside its column, GAP_ABOVE under the column's top
         val gap = FactsZone.GAP_ABOVE.value * compose.density.density
         listOfNotNull(e.iobPill to e.iobZone, e.targetPill?.let { p -> e.targetZone?.let { z -> p to z } }).forEach { (p, z) ->
@@ -257,12 +287,15 @@ class PillColumnsTest {
     }
 
     /** Opens the card of [pillTag] and checks its anchor; renders it when [render] names a frame; folds it again */
-    private fun cardCheck(where: String, pillTag: String, cardTag: String, r: Report, render: Pair<String, HeroDevice>?) {
+    private fun cardCheck(where: String, pillTag: String, cardTag: String, rtl: Boolean, r: Report, render: Pair<String, HeroDevice>?) {
         fun same(what: String, a: Float, b: Float) {
             if (abs(a - b) > 1f) r.bad += "$where $cardTag: $what (${"%.1f".format(a)} vs ${"%.1f".format(b)} px)"
         }
         val zone = node(pillTag)?.boundsInRoot ?: return
-        val rest = node(pillTag)?.let { pillUnder(it) }?.boundsInRoot ?: return
+        val restNode = node(pillTag)?.let { pillUnder(it) } ?: return
+        val rest = restNode.boundsInRoot
+        val restFit = restNode.config.getOrNull(FactsPillFitKey)
+        val restWords = textUnder(restNode)?.boundsInRoot
         tap(pillTag)
         val card = node(cardTag)
         if (card == null) {
@@ -281,12 +314,31 @@ class PillColumnsTest {
             same("card right = column right", c.right, zone.right)
             if (caret == null) {
                 same("card bottom = pill bottom", c.bottom, rest.bottom)
-                // its own pill, with the fold chevron at its end, spans the column
-                val own = pillUnder(card)?.boundsInRoot
+                // its own pill, with the fold chevron on the column's inner edge, spans the column
+                val ownNode = pillUnder(card)
+                val own = ownNode?.boundsInRoot
                 if (own == null) r.bad += "$where $cardTag: no lit pill in the card"
                 else {
                     same("the card's pill left = column left", own.left, zone.left)
                     same("the card's pill right = column right", own.right, zone.right)
+                    // the card's own pill covers the resting one: its words stay on the column's outer edge, where the
+                    // resting pill shows them, so nothing jumps when the card opens or folds (right edge in the end
+                    // column, left edge in the start column, mirrored in RTL). In the end column the words are the
+                    // pill's last item, so their outer edge holds whatever fit step the narrower card pill took (the
+                    // icon dropped, a smaller size). In the start column they follow the icon: checked with the same
+                    // fit only, skipped when the card pill took another step
+                    val ownWords = textUnder(ownNode)?.boundsInRoot
+                    val endColumn = pillTag == CalmTags.FACTS_TARGET
+                    val sameFit = ownNode.config.getOrNull(FactsPillFitKey) == restFit
+                    if (ownWords == null || restWords == null) r.bad += "$where $cardTag: no words in the pill (card ${ownWords != null}, resting ${restWords != null})"
+                    else if (!endColumn && !sameFit) r.wordsSkipped++
+                    else {
+                        r.words++
+                        if (!sameFit) r.wordsOtherFit++
+                        val outerRight = endColumn != rtl
+                        if (outerRight) same("the card's pill words right = the resting pill's words right", ownWords.right, restWords.right)
+                        else same("the card's pill words left = the resting pill's words left", ownWords.left, restWords.left)
+                    }
                 }
             }
         }
@@ -311,10 +363,11 @@ class PillColumnsTest {
         )
     }
 
-    private fun done(r: Report, minFrames: Int) {
-        println("PillColumns: ${r.frames} frames, ${r.rightPills} with a right pill, ${r.cards} cards, ${r.carets} carets")
+    private fun done(r: Report, minFrames: Int, minWords: Int) {
+        println("PillColumns: ${r.frames} frames, ${r.rightPills} with a right pill, ${r.cards} cards, ${r.carets} carets, ${r.words} card pills with their words on the outer edge (${r.wordsOtherFit} with another fit), ${r.wordsSkipped} skipped")
         assertWithMessage("pill columns").that(r.bad).isEmpty()
         assertWithMessage("frames checked").that(r.frames).isAtLeast(minFrames)
+        assertWithMessage("column cards whose own pill's words were checked").that(r.words).isAtLeast(minWords)
     }
 
     // ---------------------------------------------------------------- the frames
@@ -337,7 +390,7 @@ class PillColumnsTest {
             frame(d, State.TT, r, font = 1.3f, render = "10_f130_tt", card = true)
             State.entries.filter { it != State.TT }.forEach { s -> frame(d, s, r, font = 1.3f) }
         }
-        done(r, minFrames = 4 * 18)
+        done(r, minFrames = 4 * 18, minWords = 4 * 12)
     }
 
     @Test
@@ -356,7 +409,7 @@ class PillColumnsTest {
             State.entries.forEach { s -> frame(d, s, r, de, 1f) }
             frame(d, State.TT, r, de, 1.3f, colors = CalmPalette.Light)
         }
-        done(r, minFrames = 4 * 15)
+        done(r, minFrames = 4 * 15, minWords = 3 * 2)
     }
 
     @Test
@@ -369,7 +422,7 @@ class PillColumnsTest {
             frame(d, State.PROFILE, r, phone = true)
             frame(d, State.TT_RANGE, r, phone = true, font = 1.3f)
         }
-        done(r, minFrames = 4 * 4)
+        done(r, minFrames = 4 * 4, minWords = 4 * 2)
     }
 
     @Test
@@ -381,7 +434,7 @@ class PillColumnsTest {
             frame(d, State.QUIET, r)
             frame(d, State.PROFILE, r, font = 1.3f)
         }
-        done(r, minFrames = 4 * 3)
+        done(r, minFrames = 4 * 3, minWords = 4 * 2)
     }
 
     @Test
@@ -393,7 +446,7 @@ class PillColumnsTest {
             frame(d, State.QUIET, r)
             frame(d, State.LOW_TT, r, card = true)
         }
-        done(r, minFrames = 4 * 3)
+        done(r, minFrames = 4 * 3, minWords = 4 * 2)
     }
 
     @Test
@@ -405,6 +458,6 @@ class PillColumnsTest {
             frame(d, State.TT_RANGE, r)
             frame(d, State.QUIET, r, font = 1.3f)
         }
-        done(r, minFrames = 4 * 3)
+        done(r, minFrames = 4 * 3, minWords = 4 * 2)
     }
 }

@@ -108,8 +108,10 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   edge, the edge it shares with its button and the bottom row's chip (`pillAlignment`). The active-insulin pill,
   Insulin and Full AAPS share the left edge; the target pill (a running TT, a modified profile or the quiet target),
   Target and More share the right edge, in all four designs and mirrored in RTL. Until then Family and Glass put the
-  right pill at its column's start and Halo and Orbit centred both pills. A card that floats above a row points its
-  caret at its pill. [Design §11.26](calm-home/DESIGN_AND_PLAN.md#1126-pill-columns-owner-2-dec-2026-each-column-lines-up-on-its-outer-edge),
+  right pill at its column's start and Halo and Orbit centred both pills. The open TT or profile card's own lit pill
+  is mirrored (the fold chevron on the column's inner edge, the icon and words on the outer edge), so the words stay
+  where the resting pill shows them when the card opens or folds. A card that floats above a row points its caret at
+  its pill. [Design §11.26](calm-home/DESIGN_AND_PLAN.md#1126-pill-columns-owner-2-dec-2026-each-column-lines-up-on-its-outer-edge),
   [compare sheets](calm-home/renders/pill-columns/INDEX.md).
 - **The light rule:** the number is lit (pale-mint digits, a small glow) only while the reading is under 6 minutes
   old, in range, and nothing about glucose, the loop or the pump needs attention; reminders such as an amber

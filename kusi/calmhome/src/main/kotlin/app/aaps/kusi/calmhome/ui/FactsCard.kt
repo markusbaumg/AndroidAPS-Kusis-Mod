@@ -249,6 +249,8 @@ private fun CardHost(
     val targetContent = if (kind != CardKind.IOB) targetPill(facts, now, mmol, style == FactsStyle.FOOT, c, f) else null
     val pillContent = iobContent ?: targetContent
     val accent = pillAccent(if (kind == CardKind.IOB) PillAccent.IOB else PillAccent.VIOLET, c)
+    // the target pill sits on the end column's outer edge ([pillAlignment]); the card's own pill keeps its icon and text there
+    val end = reveal == FactsReveal.TARGET
     val floating = row && rowBox != null && rowBox.bottom <= pill.top + 1f
     // the column card's title: a word wider than the column (a scene's long name at DE 1,3) would break inside it; the
     // card then takes the wide panel (§3.4: the TT source is never cut)
@@ -300,7 +302,7 @@ private fun CardHost(
             else {
                 val w = if (level <= 2) columnW else panelW
                 // measured only, never placed; out of TalkBack's and the tests' tree
-                subcompose("$slot$level") { Box(Modifier.clearAndSetSemantics { }) { CardContent(kind, level, facts, now, mmol, accent, pillContent, style, chips, float) } }
+                subcompose("$slot$level") { Box(Modifier.clearAndSetSemantics { }) { CardContent(kind, level, facts, now, mmol, accent, pillContent, style, chips, float, end) } }
                     .first().measure(Constraints(minWidth = w, maxWidth = w)).height.toFloat()
             }
         }
@@ -388,7 +390,7 @@ private fun CardHost(
                             }
                             // the pill's words say it all: the card is not read twice (§7)
                             .clearAndSetSemantics { }
-                    ) { CardContent(kind, level, facts, now, mmol, accent, pillContent, style, chips, floating || onDisc) }
+                    ) { CardContent(kind, level, facts, now, mmol, accent, pillContent, style, chips, floating || onDisc, end) }
                 }
             }
         }.map { it.measure(Constraints(minWidth = w, maxWidth = w, minHeight = fullH, maxHeight = fullH)) }
@@ -490,7 +492,8 @@ private fun CardContent(
     pill: PillContent?,
     style: FactsStyle,
     chips: ControlStyle,
-    floating: Boolean
+    floating: Boolean,
+    end: Boolean
 ) {
     if (level >= 3) {
         Column(
@@ -517,7 +520,8 @@ private fun CardContent(
                 CardKind.PROFILE -> ProfileCardLines(level, facts)
             }
         }
-        if (!floating && pill != null) Pill(pill, style, chips, lit = true, fill = true, chevron = true)
+        // [end]: the end column's pill keeps its icon and text on the column's outer edge, the chevron on the inner one
+        if (!floating && pill != null) Pill(pill, style, chips, lit = true, fill = true, chevron = true, end = end)
     }
 }
 

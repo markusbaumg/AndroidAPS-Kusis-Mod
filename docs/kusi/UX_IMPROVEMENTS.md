@@ -231,7 +231,9 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Pill columns (next build after 1614, owner 2 Dec 2026):** each pill sits on its column's outer edge, so each
   column reads as one line: the active-insulin pill, Insulin and Full AAPS share the left edge; the target pill, Target
   and More share the right edge, in all four designs. Until then the right pill started under Target's left edge
-  (Family, Glass) and Halo and Orbit centred both pills. The columns stay the pills' touch targets.
+  (Family, Glass) and Halo and Orbit centred both pills. The columns stay the pills' touch targets. An open TT or
+  profile card keeps the pill's words on the right edge (its fold chevron sits on the inner edge), so they do not jump
+  when you tap.
 - **Setting:** Part of Calm home. Default: on with Calm home.
 - **More:** [design plan §11.18](calm-home/DESIGN_AND_PLAN.md#1118-facts-compact-30-nov-2026-quiet-pills-that-light-up-on-tap),
   [§11.26 pill columns](calm-home/DESIGN_AND_PLAN.md#1126-pill-columns-owner-2-dec-2026-each-column-lines-up-on-its-outer-edge),

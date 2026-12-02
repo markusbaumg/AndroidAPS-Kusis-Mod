@@ -25,14 +25,14 @@ The frames, in every sheet:
 | 02 | IOB and a running TT | 384 × 776 dp |
 | 03 | IOB and a modified profile | 384 × 776 dp |
 | 04 | IOB and the quiet target label (Orbit: none) | 384 × 776 dp |
-| 05 | the TT card open | 384 × 776 dp |
+| 05 | the TT card open: its own lit pill keeps the words on the right edge, the fold chevron on the inner edge | 384 × 776 dp |
 | 06 | the IOB card open | 384 × 776 dp |
 | 07 | the TT card floating above a LOW row, its caret on the pill | 384 × 776 dp |
 | 08 | IOB and TT, light palette | 384 × 776 dp |
 | 09 | IOB and TT, right to left (the columns mirror; the bottom row keeps Full AAPS left and More right) | 384 × 776 dp |
 | 10 | IOB and TT, font 1,3 | 384 × 776 dp |
 | 11, 12 | IOB and TT; the quiet label; font 1,3 | 384 × 745 dp, German |
-| 13 | the TT card open, font 1,3 | 384 × 745 dp, German |
+| 13 | the TT card open, font 1,3 (Orbit: the wide panel with its caret) | 384 × 745 dp, German |
 | 14 | IOB and TT in the app's text style | 384 × 747 dp at 450 dpi (the S24) |
 | 15 | IOB and TT | 412 × 836 dp |
 | 16 | IOB and TT | 776 dp wide |

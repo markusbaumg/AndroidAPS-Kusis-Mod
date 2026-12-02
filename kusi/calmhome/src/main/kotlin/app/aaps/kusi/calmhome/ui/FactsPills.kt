@@ -471,7 +471,10 @@ private fun RowScope.PillColumn(
  * The pill itself (§2.2): [FactsZone.pillHeight] tall, radius half its height, 12 dp at its ends, the icon and the text
  * fitted ([PillFit]). Its material: the design's chip material for the IOB pill, a violet tint and rim for the TT and
  * profile pills, none for the quiet label; lit (the card is open) it takes the accent's tint and a 60 % rim (120 ms).
- * [chevron]: the card's fold chevron at its end (the card's bottom row).
+ * [chevron]: the card's fold chevron at its end (the card's bottom row). [end]: the pill of the end column's card
+ * (pill columns, review 2 Dec 2026): mirrored, the chevron at its start (the column's inner edge) and the icon and text
+ * at its end, on the column's outer edge where the resting pill shows them, so they do not jump when the card opens
+ * or folds (Start and End follow the layout direction).
  */
 @Composable
 internal fun Pill(
@@ -482,7 +485,8 @@ internal fun Pill(
     modifier: Modifier = Modifier,
     focused: Boolean = false,
     fill: Boolean = false,
-    chevron: Boolean = false
+    chevron: Boolean = false,
+    end: Boolean = false
 ) {
     val c = LocalCalmColors.current
     val d = LocalDensity.current
@@ -542,6 +546,16 @@ internal fun Pill(
                 .padding(horizontal = if (chrome) padH else 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val mirrored = chevron && end
+            if (mirrored) {
+                // the end column's card: the chevron on the inner edge, the free room before the icon and text
+                Icon(
+                    Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = c.text2,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.weight(1f))
+            }
             if (fit.icon && p.icon != null) {
                 PillGlyph(p.icon, accent, iconDp)
                 Spacer(Modifier.width(FactsZone.ICON_GAP))
@@ -549,9 +563,9 @@ internal fun Pill(
             Text(
                 if (fit.short) p.short else p.full, style = base.merge(TextStyle(fontSize = fit.sizeSp.sp, lineHeight = CalmType.BODY_LINE)),
                 maxLines = 1, softWrap = false,
-                modifier = if (chevron) Modifier.weight(1f, fill = true) else Modifier
+                modifier = if (chevron && !mirrored) Modifier.weight(1f, fill = true) else Modifier
             )
-            if (chevron) {
+            if (chevron && !mirrored) {
                 Spacer(Modifier.width(4.dp))
                 Icon(
                     Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = c.text2,
