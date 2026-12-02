@@ -1,0 +1,17 @@
+#!/bin/sh
+# KUSI push guard hook. Installed by `make hooks` into the common git dir, so it runs for every branch and worktree of
+# this clone. It runs the guard copy outside the work tree, so branches without kusi/tools/prepush-guard.sh are
+# guarded too. Fails closed: without the guard copy the push is refused. One-push escape hatch: KUSI_PUSH_GUARD=off
+guard="${KUSI_PREPUSH_GUARD:-@GUARD@}"
+: "${KUSI_DENY_FILE:=@DENY@}"
+export KUSI_DENY_FILE
+if [ ! -f "$guard" ]; then
+	if [ "${KUSI_PUSH_GUARD:-}" = off ]; then
+		echo "KUSI PUSH GUARD IS OFF FOR THIS PUSH (KUSI_PUSH_GUARD=off); the guard copy $guard is missing too." >&2
+		exit 0
+	fi
+	echo "KUSI push guard: $guard is missing. Push refused. Run make hooks in a worktree that has" >&2
+	echo "kusi/tools/prepush-guard.sh, or KUSI_PUSH_GUARD=off for one push." >&2
+	exit 1
+fi
+exec bash "$guard" "$@"

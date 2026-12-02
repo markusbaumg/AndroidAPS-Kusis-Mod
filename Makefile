@@ -1,5 +1,13 @@
 # KUSI: build and install helper for the AAPS 4 + AutoISF line. Additive: no core build file is edited.
 # Signing and version code are injected on the command line; the keystore stays in ~/dev/androidkey.
+# Device serials are private: they come from a device file outside the repository (`make secrets-setup`), never from
+# this file. `make hooks` installs the push guard that refuses a push carrying a serial, key or password.
+KUSI_ROOT    := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+KUSI_CONFIG  ?= $(HOME)/.config/kusi
+KUSI_DEVICES ?= $(KUSI_CONFIG)/devices.mk
+-include $(KUSI_DEVICES)
+# Alternative to the linked file: a gitignored local.mk in the work tree, e.g. LOOP_SERIAL := <serial>
+-include $(KUSI_ROOT)local.mk
 
 SDK       := $(shell sed -n 's/^sdk.dir=//p' local.properties 2>/dev/null)
 ADB       ?= $(or $(shell command -v adb),$(SDK)/platform-tools/adb)
@@ -15,8 +23,9 @@ CERT      := 6ff302f5638b25502a0434554b64099ff735380d914a279857dfd2bbcd4b166b
 # (that install would wipe the database with the loop closed). Raise it for each build that is installed.
 VERSION_CODE ?= 1600
 
-# The loop phone. Install targets refuse it unless LOOP_PHONE=yes is given.
-LOOP_SERIAL := RFCX20K8E0N
+# The loop phone (its ro.serialno), from the private device file. Install targets refuse it unless LOOP_PHONE=yes is
+# given. Fail-safe: without the file (LOOP_SERIAL empty) every phone counts as the loop phone.
+LOOP_SERIAL ?=
 # DEVICE=<adb serial> of the test phone or watch (see `adb devices`).
 DEVICE ?=
 
@@ -83,6 +92,11 @@ verify:
 # like adb-<serial>-xxxx._adb-tls-connect._tcp never equal LOOP_SERIAL).
 define guarded_install
 	@test -n "$(DEVICE)" || { echo "Give DEVICE=<adb serial>"; exit 1; }
+	@if [ "$(2)" = phone ] && [ -z "$(LOOP_SERIAL)" ] && [ "$(LOOP_PHONE)" != "yes" ]; then \
+		echo "No LOOP_SERIAL: the private device file $(KUSI_DEVICES) is missing or empty, so every phone counts as"; \
+		echo "the loop phone. Refused without LOOP_PHONE=yes (owner go-ahead)."; \
+		echo "Set it up: make secrets-setup (see docs/kusi/HOW_IT_IS_BUILT.md) or put LOOP_SERIAL := <serial> in local.mk."; \
+		exit 1; fi
 	@serial=$$($(ADB) -s "$(DEVICE)" shell getprop ro.serialno 2>/dev/null | tr -d '\r'); \
 		test -n "$$serial" || { echo "$(DEVICE) is not reachable"; exit 1; }; \
 		if [ "$$serial" = "$(LOOP_SERIAL)" ] && [ "$(LOOP_PHONE)" != "yes" ]; then \
@@ -170,9 +184,15 @@ verify-test:
 
 # The test app goes next to the real AAPS (own package, nothing replaced). A phone that is the loop phone (its serial,
 # however adb names it: USB serial, ip:port or adb-<serial>-xxxx._adb-tls-connect._tcp) or that has the real AAPS
-# installed needs LOOP_PHONE=yes. Fails closed: a device whose serial cannot be read is refused.
+# installed needs LOOP_PHONE=yes. Fails closed: a device whose serial cannot be read is refused, and without the private
+# device file (LOOP_SERIAL empty) every phone counts as the loop phone.
 install-test:
 	@test -n "$(DEVICE)" || { echo "Give DEVICE=<adb serial>"; exit 1; }
+	@if [ -z "$(LOOP_SERIAL)" ] && [ "$(LOOP_PHONE)" != "yes" ]; then \
+		echo "No LOOP_SERIAL: the private device file $(KUSI_DEVICES) is missing or empty, so every phone counts as"; \
+		echo "the loop phone. Refused without LOOP_PHONE=yes (owner go-ahead)."; \
+		echo "Set it up: make secrets-setup (see docs/kusi/HOW_IT_IS_BUILT.md) or put LOOP_SERIAL := <serial> in local.mk."; \
+		exit 1; fi
 	@if [ "$(DEVICE)" = "$(LOOP_SERIAL)" ] && [ "$(LOOP_PHONE)" != "yes" ]; then \
 		echo "$(DEVICE) is the loop phone. Refused without LOOP_PHONE=yes (owner go-ahead)."; exit 1; fi
 	@s=$$($(ADB) -s $(DEVICE) shell getprop ro.serialno 2>/dev/null | tr -d '\r'); \
@@ -198,3 +218,48 @@ upstream-status:
 	@git ls-remote --tags https://github.com/nightscout/AndroidAPS.git | awk '{print $$2}' | sed 's|refs/tags/||' | grep -E '^4\.' | grep -v '\^{}' | sort -V | tail -5
 	@echo "AutoISF fork (T-o-b-i-a-s) branches on 4.x:"
 	@git ls-remote --heads https://github.com/T-o-b-i-a-s/AndroidAPS.git | awk '{print $$2}' | sed 's|refs/heads/||' | grep -E '^4\.' || echo "  none"
+
+# ---------------------------------------------------------------------------------------------------------------
+# KUSI: private device file and push guard. See docs/kusi/HOW_IT_IS_BUILT.md, "Private device file and push guard".
+# The private values (devices.mk with LOOP_SERIAL, deny.txt with the serials) live in a private vault repository, in
+# a folder named like this repository. secrets-setup links them into $(KUSI_CONFIG); it prints paths, never contents.
+ENV_VAULT  ?= $(firstword $(wildcard $(HOME)/dev/env-vault $(HOME)/env-vault))
+VAULT_DIR   = $(ENV_VAULT)/AndroidAPS-Kusis-Mod
+GUARD_SRC  := $(KUSI_ROOT)kusi/tools/prepush-guard.sh
+HOOK_SRC   := $(KUSI_ROOT)kusi/tools/pre-push.hook
+GUARD_COPY  = $(KUSI_CONFIG)/prepush-guard.sh
+
+.PHONY: secrets-setup hooks
+
+secrets-setup:
+	@test -n "$(ENV_VAULT)" && test -d "$(VAULT_DIR)" || { \
+		echo "No vault folder '$(VAULT_DIR)'. Clone the private vault repository to ~/dev/env-vault"; \
+		echo "or give ENV_VAULT=/path/to/vault (it needs AndroidAPS-Kusis-Mod/devices.mk and deny.txt)."; exit 1; }
+	@mkdir -p "$(KUSI_CONFIG)" && chmod 700 "$(KUSI_CONFIG)"
+	@for f in devices.mk deny.txt; do \
+		src="$(VAULT_DIR)/$$f"; dst="$(KUSI_CONFIG)/$$f"; \
+		test -f "$$src" || { echo "Missing $$src in the vault."; exit 1; }; \
+		if [ -L "$$dst" ] && [ "$$(readlink "$$dst")" = "$$src" ]; then echo "already linked: $$dst -> $$src"; continue; fi; \
+		if [ -e "$$dst" ] || [ -L "$$dst" ]; then \
+			if [ -f "$$dst" ] && cmp -s "$$dst" "$$src"; then rm -f "$$dst"; \
+			else echo "Refused: $$dst exists and is not the vault file $$src. Move it away first."; exit 1; fi; \
+		fi; \
+		ln -s "$$src" "$$dst" && echo "linked: $$dst -> $$src"; \
+	done
+
+# One pre-push hook in the common git dir guards every branch and worktree of this clone. It runs the guard copy in
+# $(KUSI_CONFIG), so a branch without kusi/tools/prepush-guard.sh is guarded too. Run it again after the guard changes.
+hooks:
+	@test -f "$(GUARD_SRC)" && test -f "$(HOOK_SRC)" || { echo "Missing $(GUARD_SRC) or $(HOOK_SRC)"; exit 1; }
+	@d=$$(git -C "$(KUSI_ROOT)" rev-parse --path-format=absolute --git-common-dir) || exit 1; \
+		hp=$$(git -C "$(KUSI_ROOT)" config --get core.hooksPath); \
+		[ -z "$$hp" ] || { echo "core.hooksPath is set ($$hp): git would not run $$d/hooks/pre-push. Refused."; exit 1; }; \
+		h="$$d/hooks/pre-push"; \
+		if [ -e "$$h" ] && ! grep -q 'KUSI push guard hook' "$$h"; then \
+			echo "Refused: $$h exists and is not the KUSI hook. Merge it by hand."; exit 1; fi; \
+		{ mkdir -p "$(KUSI_CONFIG)" "$$d/hooks" && chmod 700 "$(KUSI_CONFIG)" && \
+		cp "$(GUARD_SRC)" "$(GUARD_COPY).tmp" && chmod 700 "$(GUARD_COPY).tmp" && mv -f "$(GUARD_COPY).tmp" "$(GUARD_COPY)" && \
+		sed -e 's|@GUARD@|$(GUARD_COPY)|' -e 's|@DENY@|$(KUSI_CONFIG)/deny.txt|' "$(HOOK_SRC)" > "$$h.tmp" && \
+		chmod 755 "$$h.tmp" && mv -f "$$h.tmp" "$$h"; } || { echo "Installing the hook failed."; exit 1; }; \
+		echo "pre-push hook: $$h"; echo "guard copy:    $(GUARD_COPY)"; \
+		test -e "$(KUSI_CONFIG)/deny.txt" || echo "No $(KUSI_CONFIG)/deny.txt yet: run make secrets-setup (the guard warns until then)."

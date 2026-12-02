@@ -49,3 +49,6 @@ ios/app/Version.xcconfig
 # Office owner/lock files (~$foo.xlsx). They are transient, machine-local and must never
 # reach history - one was staged for commit alongside _docs/import.xlsx.
 ~$*
+
+# KUSI: private device values stay out of the repository (see docs/kusi/HOW_IT_IS_BUILT.md)
+/local.mk
