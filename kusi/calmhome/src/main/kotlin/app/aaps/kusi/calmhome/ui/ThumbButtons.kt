@@ -94,6 +94,13 @@ object ThumbMetrics {
     val SPHERE_GLYPH = 16.dp
 }
 
+/** KUSI: calm wizard: TalkBack's hold label for the tab the hold opens (build 1615: either tab), or the calculator */
+internal fun holdLabelRes(tab: app.aaps.kusi.calmhome.model.wizard.WizardMode?): Int = when (tab) {
+    app.aaps.kusi.calmhome.model.wizard.WizardMode.INSULIN -> R.string.kusi_calm_a11y_hold_insulin_direct
+    app.aaps.kusi.calmhome.model.wizard.WizardMode.CARBS   -> R.string.kusi_calm_a11y_hold_carbs_direct
+    null                                                   -> R.string.kusi_calm_a11y_hold_insulin
+}
+
 /**
  * The two big buttons, **Insulin** and **Target** (design §4.1, §4.6). On a client without a paired master both are
  * replaced by "Viewing only" (Full AAPS stays in the bottom row).
@@ -107,13 +114,6 @@ object ThumbMetrics {
  * purple only while a TT runs), label 15 sp / 600, sub-line 11 sp / 500. D "Family": glass ([calmGlass]); a locked
  * button keeps the glass edge without the fill; a running TT stays the outlined purple button.
  */
-/** KUSI: calm wizard: TalkBack's hold label for the tab the hold opens (build 1615: either tab), or the calculator */
-internal fun holdLabelRes(tab: app.aaps.kusi.calmhome.model.wizard.WizardMode?): Int = when (tab) {
-    app.aaps.kusi.calmhome.model.wizard.WizardMode.INSULIN -> R.string.kusi_calm_a11y_hold_insulin_direct
-    app.aaps.kusi.calmhome.model.wizard.WizardMode.CARBS   -> R.string.kusi_calm_a11y_hold_carbs_direct
-    null                                                   -> R.string.kusi_calm_a11y_hold_insulin
-}
-
 @Composable
 internal fun ThumbButtons(
     viewingOnly: Boolean,
@@ -174,7 +174,8 @@ internal fun ThumbButtons(
                     icon = Icons.Outlined.Lock, iconTint = c.text3, title = insulinTitle, titleColor = c.text3,
                     sub = reason, subColor = c.text3, fill = null, edge = c.hair, glass = Glass.EDGE, style = style, tag = CalmTags.BTN_INSULIN,
                     a11y = stringResource(R.string.kusi_calm_a11y_locked, insulinTitle, reason), onClick = onInsulin,
-                    onHold = onInsulinHold, holdLabel = stringResource(holdLabelRes(insulinHoldTab))
+                    // code review F6 (build 1615): a locked button's hold explains the lock, as its tap does
+                    onHold = onInsulinHold, holdLabel = stringResource(R.string.kusi_calm_a11y_hold_lock)
                 )
             }
 

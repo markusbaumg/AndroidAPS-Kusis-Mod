@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -169,7 +170,8 @@ class CalmWizardWiredRenderTest {
     private var hooks by mutableStateOf<InsulinFlowHooks?>(null)
     private var generation by mutableIntStateOf(0)
     private lateinit var backend: RenderInsulinBackend
-    private val now = CalmFixtures.at(14, 32)
+    /** the story's clock: 14:32 (build 1615 review fixes: 23:40 for the night rule's frame, then back) */
+    private var now = CalmFixtures.at(14, 32)
 
     private fun format(locale: Locale) = CalmFormat(locale) { t -> SimpleDateFormat("HH:mm", locale).apply { timeZone = CalmFixtures.ZONE }.format(Date(t)) }
 
@@ -326,6 +328,12 @@ class CalmWizardWiredRenderTest {
         roleLockPassed()
     }
 
+    /** Code review F6 (build 1615): TalkBack's label for the hold on Calm home's Insulin says what the hold opens */
+    private fun holdLabel(): String? =
+        compose.onNodeWithTag(CalmTags.BTN_INSULIN, useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsActions.OnLongClick)?.label
+
+    private fun str(id: Int): String = compose.activity.getString(id)
+
     /** §25.2 decision 3: the wired carbs-only words never carry grams */
     private fun carbsOnlyHasNoDigits() {
         val t = text(WizardTags.PRIMARY_TEXT)
@@ -352,7 +360,9 @@ class CalmWizardWiredRenderTest {
         open()
         assertWithMessage("a tap opens the setting's tab at its start value").that(text(WizardTags.PRIMARY_TEXT)).contains(amountText(2.0))
         assertWithMessage("the provenance line").that(exists(WizardTags.START_SHOWN)).isTrue()
-        frame("first_insulin_tap_2_00", "\"Insulin-Blatt öffnet mit: Insulin\" and \"Startwert Insulin: 2,00 IE\": a tap opens Insulin at 2,00 IE, the quiet line \"$ie\"; nothing is prepared (choosing never gives)")
+        // UX review F4: right under the number the label says where the amount comes from
+        assertWithMessage("Startwert, ohne Rechner").that(shown(str(app.aaps.kusi.calmhome.R.string.kusi_wizb_start_label).replace(" ", app.aaps.kusi.calmhome.model.wizard.WizardReasons.NBSP))).isTrue()
+        frame("first_insulin_tap_2_00", "\"Insulin-Blatt öffnet mit: Insulin\" and \"Startwert Insulin: 2,00 IE\": a tap opens Insulin at 2,00 IE, under the number \"Startwert, ohne Rechner\" (UX review F4), under the bar the quiet line \"$ie\"; nothing is prepared (choosing never gives)")
         noPrepare("start applied")
         // R11-5: "tap Insulin, tap again in the same place" reaches nothing (1 420 ms after the open, 800 ms after it showed)
         tap(WizardTags.EL_PRIMARY)
@@ -371,6 +381,7 @@ class CalmWizardWiredRenderTest {
         close()
 
         // ---- the hold: the other tab, its own start value
+        assertWithMessage("TalkBack: the hold opens Kohlenhydrate").that(holdLabel()).isEqualTo(str(app.aaps.kusi.calmhome.R.string.kusi_calm_a11y_hold_carbs_direct))
         openByHold()
         assertWithMessage("the hold opens Kohlenhydrate at 20 g").that(backend.wizardState()!!.carbs).isEqualTo(20)
         frame("first_insulin_hold_carbs_20g", "holding Insulin with the first tab Insulin: Kohlenhydrate at 20 g (\"Startwert Kohlenhydrate: 20 g\") with the calculator's answer for exactly 20 g and the line \"$ie\"")
@@ -380,6 +391,7 @@ class CalmWizardWiredRenderTest {
         // ---- the default first tab (Kohlenhydrate): a tap at 20 g
         firstTab = CalmActions.InsulinFirstTab.CARBS
         start(quiet)
+        assertWithMessage("TalkBack: the hold opens Insulin").that(holdLabel()).isEqualTo(str(app.aaps.kusi.calmhome.R.string.kusi_calm_a11y_hold_insulin_direct))
         open()
         assertThat(backend.wizardState()!!.carbs).isEqualTo(20)
         frame("start_carbs_20g_default_tap", "the default first tab Kohlenhydrate with \"Startwert Kohlenhydrate: 20 g\": a tap opens 20 g and the calculator's answer for it; a touch of the bar, ± or a word makes it your own value")
@@ -389,6 +401,7 @@ class CalmWizardWiredRenderTest {
         // ---- a low: Kohlenhydrate whatever the setting, at 0 g, "Nur KH eintragen" leads
         firstTab = CalmActions.InsulinFirstTab.INSULIN
         start(low)
+        assertWithMessage("TalkBack: in a low the hold opens Kohlenhydrate too").that(holdLabel()).isEqualTo(str(app.aaps.kusi.calmhome.R.string.kusi_calm_a11y_hold_carbs_direct))
         open()
         assertWithMessage("a low opens Kohlenhydrate").that(backend.wizardState()!!.carbs).isEqualTo(0)
         carbsOnlyHasNoDigits()
@@ -406,7 +419,9 @@ class CalmWizardWiredRenderTest {
         start(falling)
         open()
         assertWithMessage("falling fast: 0,00 IE").that(text(WizardTags.PRIMARY_TEXT)).doesNotContain(amountText(2.0))
-        frame("start_falling_insulin_0", "6,8 ⇊ with \"Startwert Insulin: 2,00 IE\": the Insulin tab at 0,00 IE, the reason in the sheet's own words (at font 1,3 one amber line \"Glukose fällt schnell: Schnellmengen aus.\", §25.2 decision 10)")
+        // UX review F2: the quick-off words say that the start value is not there
+        assertWithMessage("the helper names the start value").that(text(WizardTags.HELPER)).contains("Startwert")
+        frame("start_falling_insulin_0", "6,8 ⇊ with \"Startwert Insulin: 2,00 IE\": the Insulin tab at 0,00 IE, the helper line \"Kein Startwert · Schnellmengen aus.\" under the amber cue (at font 1,3 one amber line \"Glukose fällt schnell: kein Startwert\", §25.2 decision 10, UX review F2)")
         noPrepare("falling start")
         close()
 
@@ -415,7 +430,16 @@ class CalmWizardWiredRenderTest {
         open()
         assertWithMessage("old glucose opens Kohlenhydrate at 0 g").that(backend.wizardState()!!.carbs).isEqualTo(0)
         cueUnderHeader("old glucose")
-        frame("start_old_glucose_carbs", "the reading is 14 min old, first tab Insulin: the sheet opens on Kohlenhydrate at 0 g, the amber card under the tabs, \"Fingerstich eingeben\"")
+        // UX review F1: the fingerstick also at 0 g (it only opens build 1613's S1-F)
+        assertWithMessage("Fingerstich eingeben at 0 g").that(text(WizardTags.PRIMARY_TEXT)).isEqualTo(str(app.aaps.kusi.calmhome.R.string.kusi_wizb_fs_enter))
+        frame("start_old_glucose_carbs", "the reading is 14 min old, first tab Insulin: the sheet opens on Kohlenhydrate at 0 g, the amber card under the tabs, \"Fingerstich eingeben\" also at 0 g (UX review F1; it opens build 1613's S1-F, nothing is given or recorded)")
+        roleLockPassed()
+        tap(WizardTags.EL_PRIMARY)
+        assertWithMessage("1613's fingerstick field").that(exists(FlowTags.FS_FIELD)).isTrue()
+        noPrepare("old glucose fingerstick")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertWithMessage("Back returns to the calm sheet").that(exists(WizardTags.B_SHEET)).isTrue()
         noPrepare("old glucose start")
         close()
 
@@ -454,6 +478,26 @@ class CalmWizardWiredRenderTest {
         assertWithMessage("the reason").that(exists(WizardTags.START_OFF)).isTrue()
         frame("start_near_max_2_40", "max bolus 2,40 IE: 2,00 IE is 80 % of it, so the Insulin tab opens at 0,00 IE, \"Kein Startwert: nahe an deinem Max-Bolus\" (never the amber near-max zone, never clamped)")
         noPrepare("near max")
+        close()
+
+        // ---- UX review F3: the night rule (23:00 to 05:59): 0,00 IE with "Kein Startwert in der Nacht"
+        now = CalmFixtures.at(23, 40)
+        start(quiet)
+        open()
+        assertWithMessage("no start value at night").that(text(WizardTags.PRIMARY_TEXT)).doesNotContain(amountText(2.0))
+        assertWithMessage("the night words").that(text(WizardTags.START_OFF).replace(app.aaps.kusi.calmhome.model.wizard.WizardReasons.NBSP, " ")).isEqualTo(str(app.aaps.kusi.calmhome.R.string.kusi_wizb_start_off_night))
+        frame("start_night_insulin_0", "23:40, a quiet evening, \"Startwert Insulin: 2,00 IE\": the Insulin tab at 0,00 IE, \"Kein Startwert in der Nacht\" (23:00 to 05:59; the night palette's frames 24, 26 and 27 stand for 22:00 to 22:59 and 06:00 to 06:59)")
+        noPrepare("night")
+        close()
+        now = CalmFixtures.at(14, 32)
+
+        // ---- UX review F3: a withheld carbs start value: the hold 12 min after a bolus opens Kohlenhydrate at 0 g
+        start(Story(bolusIob = 0.85, basalIob = 0.10, cob = 0.0, lastBolusAgeMin = 12))
+        openByHold()
+        assertWithMessage("the hold opens Kohlenhydrate at 0 g").that(backend.wizardState()!!.carbs).isEqualTo(0)
+        assertWithMessage("the reason").that(text(WizardTags.START_OFF)).contains("12")
+        frame("start_carbs_withheld_bolus_12min", "holding Insulin 12 min after a bolus (first tab Insulin, \"Startwert Kohlenhydrate: 20 g\"): Kohlenhydrate at 0 g, \"Kein Startwert: Bolus vor 12 Min.\" in the helper line; the bar, the words and Genau work as always")
+        noPrepare("carbs withheld")
         close()
 
         firstTab = CalmActions.InsulinFirstTab.CARBS

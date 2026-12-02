@@ -408,14 +408,15 @@ private fun CalmSheetB(
     // wired: the word the session recorded (R3), only while it is offered at this value; else none (an own amount)
     val word = if (wired != null && mode == WizardMode.INSULIN) wired.word?.takeIf { it.index == index } else QuickWords.chosen(words, index)
     // wired (build 1615): §25.2 decision 2 ("Nur KH eintragen" leads in a low, also at 0 g); R11-4 (the untouched start
-    // value hands off as Start, never as an own amount)
+    // value hands off as Start, never as an own amount); UX review F1 ("Fingerstich eingeben" with old glucose, also at 0 g)
     val dock = SheetBDock.of(
         mode, scale, index, touching, settled, slot, lowDock, glucoseMissing, word, wired?.gate ?: SheetBLive.Gate.Open,
-        lowAtZero = wired != null, start = wired?.startShown == true && mode == WizardMode.INSULIN && !touching
+        lowAtZero = wired != null, start = wired?.startShown == true && mode == WizardMode.INSULIN && !touching,
+        fingerstickAtZero = wired != null
     )
     val line = WizardReasons.of(wiz, state.facts.iob)
     val quiet = if (mode == WizardMode.CARBS) QuietText.carbs(slot ?: IeSlot.Pending, line, state.facts.lastBolus != null, coversHero)
-    else QuietText.insulin(calcNow ?: QuietText.CalcNow.Pending, state.facts.lastBolus != null, coversHero)
+    else QuietText.insulin(calcNow ?: QuietText.CalcNow.Pending, state.facts.lastBolus != null, coversHero, start = wired?.startShown == true && !touching)
     val haptic = LocalHapticFeedback.current
     val onStep: (Int) -> Unit = { d ->
         onAction(WizardAction.Nudge(d))
@@ -1026,7 +1027,8 @@ private fun QuietTextView(model: QuietText.Model, state: CalmHomeState) {
                 QuietText.CalcNow.NeedGlucose -> stringResource(R.string.kusi_wizb_calc_now_no_bg)
                 QuietText.CalcNow.Pending     -> stringResource(R.string.kusi_wizb_calc_now_wait)
             }
-            listOf(AnnotatedString(glued(stringResource(R.string.kusi_wizb_own_label))), AnnotatedString(glued(calc)))
+            // UX review F4 (build 1615): the untouched start value says where it comes from, the amount stays as drawn
+            listOf(AnnotatedString(glued(stringResource(if (r.start) R.string.kusi_wizb_start_label else R.string.kusi_wizb_own_label))), AnnotatedString(glued(calc)))
         }
     }
     val sumLine = model.reasons is QuietText.Reasons.Sum
@@ -1328,15 +1330,20 @@ private fun HelperSlot(helper: SheetBHelper?, scale: WizardScale, large: Boolean
         is SheetBHelper.Wall     -> (if (helper.mode == WizardMode.CARBS) stringResource(R.string.kusi_wiz_wall_carbs, scale.maxIndex)
         else stringResource(if (hardLimit) R.string.kusi_wizb_wall_hard else R.string.kusi_wiz_wall_insulin, units(scale.maxValue))) to true
         is SheetBHelper.NearMax  -> stringResource(if (hardLimit) R.string.kusi_wizb_near_hard else R.string.kusi_wizb_near_max, units(helper.maxBolus)) to true
+        // UX review F2 (build 1615): a set start value that is withheld says so, in the same one line
         is SheetBHelper.QuickOff -> when {
-            helper.amber -> stringResource(R.string.kusi_wizb_falling_fast_quick_off) to true
-            helper.short -> stringResource(R.string.kusi_wizb_quick_off_short) to false
-            else         -> stringResource(R.string.kusi_wiz_chips_off, quickOffText(helper.off)) to false
+            helper.amber && helper.noStart -> stringResource(R.string.kusi_wizb_falling_fast_no_start) to true
+            helper.amber                   -> stringResource(R.string.kusi_wizb_falling_fast_quick_off) to true
+            helper.short && helper.noStart -> stringResource(R.string.kusi_wizb_quick_off_short_start) to false
+            helper.short                   -> stringResource(R.string.kusi_wizb_quick_off_short) to false
+            helper.noStart                 -> stringResource(R.string.kusi_wizb_quick_off_start, quickOffText(helper.off)) to false
+            else                           -> stringResource(R.string.kusi_wiz_chips_off, quickOffText(helper.off)) to false
         }
         is SheetBHelper.Range    -> (if (helper.mode == WizardMode.CARBS) stringResource(R.string.kusi_wiz_range_carbs, scale.maxIndex)
         else stringResource(if (hardLimit) R.string.kusi_wizb_range_hard else R.string.kusi_wiz_range_insulin, units(scale.maxValue))) to false
     }
-    val oneLine = helper is SheetBHelper.StartOff || helper is SheetBHelper.StartShown || (helper as? SheetBHelper.QuickOff)?.amber == true
+    val oneLine = helper is SheetBHelper.StartOff || helper is SheetBHelper.StartShown ||
+        (helper as? SheetBHelper.QuickOff)?.let { it.amber || (it.short && it.noStart) } == true
     val tag = when (helper) {
         is SheetBHelper.Wall     -> WizardTags.WALL
         is SheetBHelper.StartOff -> WizardTags.START_OFF

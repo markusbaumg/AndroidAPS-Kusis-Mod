@@ -304,8 +304,12 @@ object QuietText {
         /** the summing line (carbs tab) */
         data class Sum(val line: WizardReasons.Line) : Reasons
 
-        /** insulin tab: "Feste Menge, ohne Rechner" · "Rechner jetzt: …" */
-        data class Own(val calcNow: CalcNow) : Reasons
+        /**
+         * insulin tab: "Feste Menge, ohne Rechner" · "Rechner jetzt: …". [start]: KUSI: calm wizard (build 1615, UX review
+         * F4): the value is the untouched start value, so the label says where it comes from right under the number
+         * ("Startwert, ohne Rechner"): never read as the app's advice next to "Rechner jetzt"
+         */
+        data class Own(val calcNow: CalcNow, val start: Boolean = false) : Reasons
     }
 
     sealed interface CalcNow {
@@ -358,9 +362,12 @@ object QuietText {
         return Model(Reasons.Sum(line), glucose + facts)
     }
 
-    /** The insulin tab: your amount's label and the calculator now (V5), then the anti-stacking facts, worded as on the carbs tab */
-    fun insulin(calcNow: CalcNow, hasLastBolus: Boolean, coversHero: Boolean): Model =
-        Model(Reasons.Own(calcNow), (if (coversHero) listOf(Fact.GLUCOSE) else emptyList()) + Fact.IOB + bolus(hasLastBolus))
+    /**
+     * The insulin tab: your amount's label and the calculator now (V5), then the anti-stacking facts, worded as on the
+     * carbs tab. [start]: the untouched start value (build 1615, UX review F4: "Startwert, ohne Rechner")
+     */
+    fun insulin(calcNow: CalcNow, hasLastBolus: Boolean, coversHero: Boolean, start: Boolean = false): Model =
+        Model(Reasons.Own(calcNow, start), (if (coversHero) listOf(Fact.GLUCOSE) else emptyList()) + Fact.IOB + bolus(hasLastBolus))
 
     /**
      * §23.29 F5: packs the facts into lines: as many as fit on a line, joined by " · ", a new line for the next. No line
@@ -394,9 +401,11 @@ sealed interface SheetBHelper {
      * "Schnellmengen aus: Glukose fällt schnell." (text2); "Schnellmengen aus." when the cue zone already says why
      * ([short], the insulin tab's amber "Glukose fällt schnell", §23.29 F7). [amber]: KUSI: calm wizard (build 1615,
      * §25.2 decision 10), at font 1,15 and up the wired insulin tab says falling fast here in amber, one line, in place
-     * of the cue ("Glukose fällt schnell: Schnellmengen aus.")
+     * of the cue ("Glukose fällt schnell: Schnellmengen aus."). [noStart]: KUSI: calm wizard (build 1615, UX review F2):
+     * a start value is set for this tab and withheld, so the words say that too ("Kein Startwert · Schnellmengen aus.",
+     * at a large font "Glukose fällt schnell: kein Startwert")
      */
-    data class QuickOff(val off: QuickAmountRules.Off, val short: Boolean = false, val amber: Boolean = false) : SheetBHelper
+    data class QuickOff(val off: QuickAmountRules.Off, val short: Boolean = false, val amber: Boolean = false, val noStart: Boolean = false) : SheetBHelper
 
     /** KUSI: calm wizard (build 1615, R11-7): a start value withheld, and why ("Kein Startwert: Bolus vor 12 Min.") */
     data class StartOff(val why: StartValueRules.Why) : SheetBHelper
@@ -420,8 +429,11 @@ sealed interface SheetBHelper {
          *   untouched 0; only reasons with their own words ([StartValueRules.Why.ownWords]) show here
          * @param startShown the value is the untouched start value: the quiet provenance line, lowest priority
          *
-         * Order (R11-7): the wall (and the near-max and Genau's range words), then falling fast at a large font, then the
-         * start words, then the quick-off words, then the provenance line.
+         * Order (R11-7; build 1615 review fixes: code review F3, UX review F2): the wall (and the near-max and Genau's
+         * range words), then falling fast at a large font, then the quick-off words, then a withheld start value's own
+         * words, then the provenance line. The quick amounts' state is the live one, so when they go off later in the
+         * open the line says why the words are off; a start value that is set and withheld adds "kein Startwert" to the
+         * quick-off words ([QuickOff.noStart]), so its 0 is never left without words while the quick amounts are off.
          */
         fun of(
             scale: WizardScale, index: Int, quick: QuickAmountRules.State, page: SheetBPage, carbsAnswer: Double? = null,
@@ -435,9 +447,9 @@ sealed interface SheetBHelper {
                 scale.mode == WizardMode.INSULIN && MagnitudePips.nearMax(scale.value(index), scale.maxValue)  -> NearMax(scale.maxValue)
                 scale.mode == WizardMode.CARBS && carbsAnswer != null && MagnitudePips.nearMax(carbsAnswer, maxBolus) -> NearMax(maxBolus)
                 page == SheetBPage.EXACT                                                                       -> Range(scale.mode)
-                scale.mode == WizardMode.INSULIN && fallingLarge                                               -> QuickOff(QuickAmountRules.Off.FallingFast, amber = true)
+                scale.mode == WizardMode.INSULIN && fallingLarge                                               -> QuickOff(QuickAmountRules.Off.FallingFast, amber = true, noStart = startWhy != null)
+                off != null                                                                                    -> QuickOff(off, short = fallingCue && off == QuickAmountRules.Off.FallingFast, noStart = startWhy != null)
                 startWhy != null && startWhy.ownWords                                                          -> StartOff(startWhy)
-                off != null                                                                                    -> QuickOff(off, short = fallingCue && off == QuickAmountRules.Off.FallingFast)
                 startShown                                                                                     -> StartShown
                 else                                                                                           -> null
             }
@@ -505,15 +517,21 @@ object SheetBDock {
      *   opens the stock carbs dialog: no insulin. The order stays: "Fingerstich eingeben" (old glucose) comes first
      * @param start KUSI: calm wizard (build 1615, R11-4): the insulin value is the untouched start value: its hand-off is
      *   [WizardHandOff.Start] (the fixed-amount path with the quick amounts' checks), never an own amount
+     * @param fingerstickAtZero KUSI: calm wizard (build 1615, UX review F1, wired only): with old or missing glucose the
+     *   carbs tab offers "Fingerstich eingeben" also at 0 g (the sheet opens on Kohlenhydrate at 0 g then). It only
+     *   navigates to build 1613's fingerstick field: no insulin, no carbs. The prototype keeps "Menge wählen" at 0 g
      *
      * Every hand-off carries the insulin the sheet drew (dosing review R10, R2), so the flow can refuse a tap whose value
      * changed under the thumb instead of taking the live one.
      */
     fun of(
         mode: WizardMode, scale: WizardScale, index: Int, touching: Boolean, settled: Boolean, slot: IeSlot?, low: Boolean, glucoseMissing: Boolean,
-        word: QuickWords.Word? = null, gate: SheetBLive.Gate = SheetBLive.Gate.Open, lowAtZero: Boolean = false, start: Boolean = false
+        word: QuickWords.Word? = null, gate: SheetBLive.Gate = SheetBLive.Gate.Open, lowAtZero: Boolean = false, start: Boolean = false,
+        fingerstickAtZero: Boolean = false
     ): Dock {
-        if (index <= 0 && !(lowAtZero && low && mode == WizardMode.CARBS)) return Dock(Label.Choose, Style.DISABLED, WizardHandOff.Nothing)
+        // at 0 g only the two navigations of the carbs tab (neither gives insulin): the carbs-only route in a low, the fingerstick
+        val atZero = mode == WizardMode.CARBS && ((lowAtZero && low) || (fingerstickAtZero && glucoseMissing))
+        if (index <= 0 && !atZero) return Dock(Label.Choose, Style.DISABLED, WizardHandOff.Nothing)
         if (touching) return Dock(Label.LetGo, Style.DISABLED, WizardHandOff.Nothing)
         if (gate == SheetBLive.Gate.NotReady || gate == SheetBLive.Gate.Checking) return Dock(Label.Gated(gate), Style.DISABLED, WizardHandOff.Nothing)
         return when (mode) {

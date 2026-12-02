@@ -232,7 +232,11 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
   is no start value, with the reason, in a low or within 2 h of one, with old or falling glucose, below 5,0, with
   1,00 IE or more active, within 2 h of a bolus or carbs, at night, near the max bolus and in a few more cases. The
   sheet's open design points are decided (in a low Insulin stays a tab; the warning card sits under the tabs). Nothing
-  that is given changes; it waits for its dosing review (round 11), a check on the phone and the owner's go
+  that is given changes. Its dosing review (round 11) said fix first, no veto: the start value now stays under its
+  rules until the owner changes the number (a touch that ends on it or Genau and back no longer make it his own
+  amount); with the UX and code reviews' fixes (old glucose offers "Fingerstich eingeben" also at 0 g, the words say
+  "kein Startwert" when the quick amounts are off, "Startwert, ohne Rechner" under the number). It waits for the
+  reviewer's short re-check, a check on the phone and the owner's go
   ([Build 1615](docs/kusi/KUSI_CHANGES.md#build-1615-candidate),
   [spec §25](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values),
   [renders](docs/kusi/insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate)).

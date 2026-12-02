@@ -13,6 +13,7 @@ import app.aaps.kusi.calmhome.model.wizard.SheetBOpening
 import app.aaps.kusi.calmhome.model.wizard.SheetBPage
 import app.aaps.kusi.calmhome.model.wizard.SheetBStart
 import app.aaps.kusi.calmhome.model.wizard.StartValueRules
+import app.aaps.kusi.calmhome.model.wizard.ValueBar
 import app.aaps.kusi.calmhome.model.wizard.WizardHandOff
 import app.aaps.kusi.calmhome.model.wizard.WizardMode
 import app.aaps.kusi.calmhome.ui.wizard.CalmWizardHost
@@ -234,19 +235,181 @@ class CalmSheetStartTest {
     }
 
     @Test
-    fun `never taken back under the finger or while a prepare runs - a touched value is the user's own`() = runTest {
+    fun `never taken back under the finger - a lift on another value is the user's own`() = runTest {
         val c = flow()
         val h = host(c, WizardMode.INSULIN)
         h.startTick(home())
         val i = h.session.insulinIndex
         h.act(WizardAction.Bar(i + 2, touching = true))
-        assertThat(h.session.startState).isEqualTo(StartState.Spent)
+        // dosing review R11-F1: the touch alone changes no value; under the finger the rules pause
+        assertThat(h.session.startState).isInstanceOf(StartState.Applied::class.java)
         h.startTick(home(iob = 3.0))
+        assertThat(h.session.insulinIndex).isEqualTo(i)
         h.act(WizardAction.Bar(i + 2, touching = false))
+        assertThat(h.session.startState).isEqualTo(StartState.Spent)
         h.startTick(home(iob = 3.0))
         // the user's value stays: the rules only ever withdraw an untouched start value
         assertThat(h.session.insulinIndex).isEqualTo(i + 2)
         c.close()
+    }
+
+    @Test
+    fun `never taken back while AAPS checks or the confirm shows - the next frame on the sheet does (code review F2)`() = runTest {
+        backend.gate = kotlinx.coroutines.CompletableDeferred()
+        val c = flow()
+        val h = host(c, WizardMode.INSULIN)
+        h.startTick(home())
+        val i = h.session.insulinIndex
+        mono = 2_000
+        assertThat(h.review(WizardHandOff.Start(2.0))).isTrue()
+        assertThat(c.screen.value).isInstanceOf(FlowScreen.Preparing::class.java)
+        // AAPS still checks: a "no" (3,00 IE active) changes nothing under the running prepare
+        h.startTick(home(iob = 3.0))
+        assertThat(h.session.startState).isInstanceOf(StartState.Applied::class.java)
+        assertThat(h.session.insulinIndex).isEqualTo(i)
+        backend.gate!!.complete(Unit)
+        advanceUntilIdle()
+        assertThat(c.screen.value).isInstanceOf(FlowScreen.Confirm::class.java)
+        // on the confirm neither
+        h.startTick(home(iob = 3.0))
+        assertThat(h.session.startState).isInstanceOf(StartState.Applied::class.java)
+        assertThat(h.session.insulinIndex).isEqualTo(i)
+        // Abbrechen: back on the sheet, the next frame takes it back to 0 with its reason
+        c.cancelConfirm()
+        h.startTick(home(iob = 3.0))
+        assertThat(h.session.insulinIndex).isEqualTo(0)
+        assertThat(h.session.startState).isEqualTo(StartState.Withheld(StartValueRules.Why.Active(3.0), withdrawn = true))
+        assertThat(c.committed).isEmpty()
+        c.close()
+    }
+
+    // ---------------------------------------------------------------- dosing review R11-F1: only a changed value spends it
+
+    @Test
+    fun `R11-F1 a touch and lift on the start value keeps it untouched - Own refused, Start goes the quick way`() = runTest {
+        val c = flow()
+        val h = host(c, WizardMode.INSULIN)
+        mono = 100
+        h.startTick(home())
+        val applied = h.session.startState as StartState.Applied
+        val i = h.session.insulinIndex
+        // a sideways move past the touch slop but under the first step: the bar sends the touch and a lift on the same index
+        mono = 1_000
+        h.act(WizardAction.Bar(i, touching = true))
+        h.act(WizardAction.Bar(i, touching = false))
+        // the same flag, the same time, no code change (no autoSeq bump), the line still shows
+        assertThat(h.session.startState).isEqualTo(applied)
+        assertThat(h.session.autoSeq).isEqualTo(1)
+        assertThat(h.startShown()).isTrue()
+        assertThat(h.session.settled(mono)).isTrue()
+        mono = 2_000
+        h.startTick(home())
+        assertThat(h.review(WizardHandOff.Own(2.0))).isFalse()
+        nothingPrepared(c)
+        assertThat(h.review(WizardHandOff.Start(2.0))).isTrue()
+        advanceUntilIdle()
+        assertThat((c.screen.value as FlowScreen.Confirm).intent).isEqualTo(FlowIntent.Quick(2.0))
+        c.close()
+    }
+
+    @Test
+    fun `R11-F1 a flick the lift undoes keeps it untouched - a later no takes it back`() = runTest {
+        val c = flow()
+        val h = host(c, WizardMode.INSULIN)
+        h.startTick(home())
+        val i = h.session.insulinIndex
+        // the real bar: two quick steps (10 dp, then 7 dp) and a lift within 100 ms undo both (X3)
+        val bar = ValueBar(h.insulinScale(), i)
+        bar.down(1_000)
+        h.act(WizardAction.Bar(bar.index, touching = true))
+        bar.drag(10f, 1_010)
+        h.act(WizardAction.Bar(bar.index, touching = true))
+        bar.drag(7f, 1_030)
+        h.act(WizardAction.Bar(bar.index, touching = true))
+        assertThat(bar.index).isEqualTo(i + 2)
+        val lifted = bar.up(1_060)
+        assertThat(lifted).isEqualTo(i)
+        h.act(WizardAction.Bar(lifted, touching = false))
+        assertThat(h.session.startState).isInstanceOf(StartState.Applied::class.java)
+        // 1,50 IE active and falling −6 (both withhold a start value; falling is the first rule): back to 0, never again
+        mono = 3_000
+        h.startTick(home(iob = 1.5, delta = -6.0))
+        assertThat(h.session.insulinIndex).isEqualTo(0)
+        assertThat(h.session.startState).isEqualTo(StartState.Withheld(StartValueRules.Why.Falling, withdrawn = true))
+        assertThat(h.review(WizardHandOff.Start(2.0))).isFalse()
+        nothingPrepared(c)
+        c.close()
+    }
+
+    @Test
+    fun `R11-F1 Genau on the Insulin tab, S4 and back keeps it untouched under its rules`() = runTest {
+        val c = flow()
+        val h = host(c, WizardMode.INSULIN)
+        h.startTick(home())
+        val applied = h.session.startState as StartState.Applied
+        h.act(WizardAction.Exact)
+        assertThat(c.screen.value).isInstanceOf(FlowScreen.Own::class.java)
+        // on S4 the sheet is not open: no frame changes anything
+        h.startTick(home(iob = 1.5))
+        assertThat(h.session.startState).isEqualTo(applied)
+        c.backToEntry()
+        assertThat(h.session.startState).isEqualTo(applied)
+        assertThat(h.session.insulinIndex).isEqualTo(applied.index)
+        mono = 2_000
+        h.startTick(home())
+        assertThat(h.review(WizardHandOff.Own(2.0))).isFalse()
+        nothingPrepared(c)
+        // a "no" takes it back to 0
+        h.startTick(home(iob = 1.5))
+        assertThat(h.session.insulinIndex).isEqualTo(0)
+        assertThat(h.session.startState).isEqualTo(StartState.Withheld(StartValueRules.Why.Active(1.5), withdrawn = true))
+        c.close()
+
+        // and Start goes the quick way after S4 and back
+        backend.prepared.clear()
+        val d = flow()
+        val k = host(d, WizardMode.INSULIN)
+        mono = 0
+        k.startTick(home())
+        k.act(WizardAction.Exact)
+        d.backToEntry()
+        mono = 2_000
+        k.startTick(home())
+        assertThat(k.review(WizardHandOff.Start(2.0))).isTrue()
+        advanceUntilIdle()
+        assertThat((d.screen.value as FlowScreen.Confirm).intent).isEqualTo(FlowIntent.Quick(2.0))
+        d.close()
+    }
+
+    @Test
+    fun `R11-F1 on the carbs tab Genau keeps it, the first key makes it the user's own, a step against the wall changes nothing`() = runTest {
+        val c = flow()
+        val h = host(c, WizardMode.CARBS)
+        h.startTick(home())
+        val applied = h.session.startState as StartState.Applied
+        h.act(WizardAction.Exact)
+        assertThat(h.session.page).isEqualTo(SheetBPage.EXACT)
+        assertThat(h.session.startState).isEqualTo(applied)
+        h.act(WizardAction.BackPage)
+        assertThat(h.session.startState).isEqualTo(applied)
+        h.act(WizardAction.Exact)
+        h.act(WizardAction.Key(KeypadRules.Key.Back))
+        assertThat(h.session.startState).isEqualTo(StartState.Spent)
+        assertThat(c.carbsText.value).isEqualTo("2")
+        c.close()
+
+        // withheld (0 g, its words): − at the wall changes nothing and keeps the words; + is the user's value
+        val d = flow()
+        val k = host(d, WizardMode.CARBS)
+        k.startTick(home(lastCarbsAt = backend.clock - 30 * 60_000L))
+        val withheld = k.session.startState
+        assertThat(withheld).isEqualTo(StartState.Withheld(StartValueRules.Why.RecentCarbs(30), withdrawn = false))
+        k.act(WizardAction.Nudge(-1))
+        assertThat(k.session.startState).isEqualTo(withheld)
+        k.act(WizardAction.Nudge(+1))
+        assertThat(k.session.startState).isEqualTo(StartState.Spent)
+        assertThat(d.carbsText.value).isEqualTo("1")
+        d.close()
     }
 
     @Test
@@ -434,13 +597,13 @@ class CalmSheetStartTest {
         h.session.fingerstick = false
         h.startTick(home())
         assertThat(h.session.insulinIndex).isEqualTo(0)
-        // S4 (Genau on the Insulin tab) and back: the value is the user's from now on, still 0
+        // S4 (Genau on the Insulin tab) and back: still 0, still withheld with its words (R11-F1: Genau changes no value)
         h.act(WizardAction.Exact)
         assertThat(c.screen.value).isInstanceOf(FlowScreen.Own::class.java)
         c.backToEntry()
         h.startTick(home())
         assertThat(h.session.insulinIndex).isEqualTo(0)
-        assertThat(h.session.startState).isEqualTo(StartState.Spent)
+        assertThat(h.session.startState).isEqualTo(StartState.Withheld(StartValueRules.Why.Active(1.5), withdrawn = true))
         // an own amount and a cancelled confirm: back to the user's value, no start value
         h.act(WizardAction.Nudge(+1))
         mono = 3_000
@@ -545,6 +708,73 @@ class CalmSheetStartTest {
         assertThat(c.setCarbs(30)).isFalse()
         c.backToEntry()
         assertThat(c.carbsText.value).isEqualTo("10")
+        c.close()
+    }
+
+    @Test
+    fun `the controller refuses a start amount while the quick amounts are off on the controller only (R11-F2)`() = runTest {
+        val c = flow()
+        // the host is not asked (its rule 4 would refuse first): the controller's own check, defence in depth
+        assertThat(c.quickState()).isInstanceOf(QuickAmountRules.State.Offered::class.java)
+        // an SMB being delivered
+        c.wiz.set { it.copy(smbBeingDelivered = true) }
+        assertThat(c.reviewStartAmount(2.0)).isFalse()
+        c.wiz.set { it.copy(smbBeingDelivered = false) }
+        // falling fast
+        c.home = c.home.copy(deltaMgdl = -15.0)
+        assertThat(c.reviewStartAmount(2.0)).isFalse()
+        nothingPrepared(c)
+        // the same amount with the quick amounts offered again: the quick path
+        c.home = c.home.copy(deltaMgdl = 1.0)
+        assertThat(c.reviewStartAmount(2.0)).isTrue()
+        advanceUntilIdle()
+        assertThat((c.screen.value as FlowScreen.Confirm).intent).isEqualTo(FlowIntent.Quick(2.0))
+        c.close()
+    }
+
+    @Test
+    fun `Pen-Dosis opens S5 while the calculator is not ready, never on the confirm (code review F1)`() = runTest {
+        backend.initial = backend.initial.copy(initialized = false)
+        val c = flow()
+        val h = host(c, WizardMode.CARBS, SheetBStart())
+        assertThat(c.sheetOpen).isFalse()
+        assertThat(c.onEntry).isTrue()
+        h.act(WizardAction.Pen)
+        assertThat(c.screen.value).isInstanceOf(FlowScreen.Pen::class.java)
+        c.close()
+
+        backend.initial = backend.initial.copy(initialized = true)
+        val d = flow()
+        val k = host(d, WizardMode.INSULIN, SheetBStart())
+        assertThat(d.reviewSheetAmount(1.0)).isTrue()
+        advanceUntilIdle()
+        assertThat(d.screen.value).isInstanceOf(FlowScreen.Confirm::class.java)
+        assertThat(d.onEntry).isFalse()
+        k.act(WizardAction.Pen)
+        assertThat(d.screen.value).isInstanceOf(FlowScreen.Confirm::class.java)
+        d.close()
+    }
+
+    @Test
+    fun `every insulin hand-off counts only on the entry screen (code review F8), Nur KH always`() = runTest {
+        val c = flow()
+        val h = host(c, WizardMode.INSULIN, SheetBStart())
+        h.act(WizardAction.Nudge(+1))
+        // S4 (own amount) is open: the sheet's hand-offs reach nothing
+        c.openOwn()
+        assertThat(h.review(WizardHandOff.Own(0.05))).isFalse()
+        assertThat(h.review(WizardHandOff.Quick(1.0, 1.0))).isFalse()
+        assertThat(h.review(WizardHandOff.Calculator(0, 0.5))).isFalse()
+        assertThat(backend.prepared).isEmpty()
+        assertThat(c.wiz.prepares).isEqualTo(0)
+        assertThat(c.screen.value).isInstanceOf(FlowScreen.Own::class.java)
+        // "Nur KH eintragen" gives no insulin and never waits
+        assertThat(h.review(WizardHandOff.CarbsOnly(0))).isTrue()
+        assertThat(closed).containsExactly("carbs")
+        c.backToEntry()
+        assertThat(h.review(WizardHandOff.Own(0.05))).isTrue()
+        advanceUntilIdle()
+        assertThat((c.screen.value as FlowScreen.Confirm).intent).isEqualTo(FlowIntent.Own(0.05, null))
         c.close()
     }
 

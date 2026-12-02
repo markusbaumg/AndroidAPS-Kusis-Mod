@@ -60,6 +60,13 @@ hold on Kohlenhydrate at 20 g, the default first tab at 20 g, and every case wit
 glucose open Kohlenhydrate at 0 g, falling fast, a bolus 12 min ago, 2,40 IE active, a low arriving while the start
 value shows, a max bolus of 2,40 IE), each at 0 with its reason. Choosing or pre-filling never prepared anything.
 
+Build 1615 review fixes (spec §25.11): the untouched start value says "Startwert, ohne Rechner" right under the number
+(frame 24, UX F4); falling fast with a start value set says "Kein Startwert · Schnellmengen aus." (at font 1,3 "Glukose
+fällt schnell: kein Startwert", frame 30, UX F2); old glucose offers "Fingerstich eingeben" also at 0 g (frame 31, UX
+F1). Two new frames: 36, the night rule at 23:40 ("Kein Startwert in der Nacht"; the night palette's frames 24, 26 and
+27 stand for 22:00 to 22:59 and 06:00 to 06:59), and 37, a withheld carbs start value (the hold 12 min after a bolus,
+"Kein Startwert: Bolus vor 12 Min."). TalkBack's hold labels are asserted on frames 26 to 28.
+
 ```
 ./gradle-locked.sh :kusi:calmhome:testDebugUnitTest --tests 'app.aaps.kusi.calmhome.ui.insulin.CalmWizardWiredRenderTest' -Pkusi.calmhome.renderDir=$RAW
 python3 -I docs/kusi/insulin-flow/calm-wizard/tools/wired_set.py $RAW docs/kusi/insulin-flow/calm-wizard/renders

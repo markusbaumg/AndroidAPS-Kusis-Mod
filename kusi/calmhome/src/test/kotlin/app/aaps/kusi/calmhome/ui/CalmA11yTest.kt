@@ -179,6 +179,9 @@ class CalmA11yTest {
     fun `a locked button announces its reason, a hold has its own label`() {
         show("05_pod_fault")
         compose.onNodeWithContentDescription("Insulin, locked", substring = true).assertIsDisplayed()
+        // code review F6 (build 1615): the locked button's hold explains the lock, as its tap does
+        val locked = compose.onNodeWithTag(CalmTags.BTN_INSULIN).fetchSemanticsNode()
+        assertThat(locked.config.getOrNull(SemanticsActions.OnLongClick)?.label).isEqualTo("show why it is locked")
         // owner, 30 Nov 2026: in a low Insulin is not locked and says only "Insulin"
         next("03_urgent_low_night")
         compose.onNodeWithContentDescription("Insulin, locked", substring = true).assertDoesNotExist()

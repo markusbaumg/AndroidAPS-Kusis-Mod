@@ -272,7 +272,9 @@ object StartValueRules {
 
     /**
      * R11-2: the carbs start value [start] (g) for the Kohlenhydrate tab, first match wins. It goes through the calculator
-     * (which counts the glucose, the trend and the active insulin), so it needs fewer rules; it never records carbs.
+     * (which counts the glucose, the active insulin and the target; the trend only when "Trend" is ticked,
+     * `wizard_include_trend_bg`, off by default: dosing review R11-F3), so it needs fewer rules; falling fast withholds
+     * it (rule 5), and a slower fall is S6's amber falling line. It never records carbs.
      */
     fun carbs(start: Int, f: Facts): Result {
         if (start <= 0) return Result.None

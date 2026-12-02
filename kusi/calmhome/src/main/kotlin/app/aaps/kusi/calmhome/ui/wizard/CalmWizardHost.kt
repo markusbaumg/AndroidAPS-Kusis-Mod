@@ -190,25 +190,20 @@ internal class CalmWizardHost(
                 // goes to the flow only while the sheet is open (the bar's lift grace has run: one input, not one per step)
                 !a.touching          -> {
                     session.touching = false
-                    if (controller.sheetOpen) {
-                        userActed()
-                        set(a.index, word = null, settle = true)
-                    }
+                    // dosing review R11-F1: only a lift on another value makes it the user's own. A touch that ends on
+                    // the untouched start value (a move under the first step, a flick the lift undid) keeps its flag, its
+                    // time and its rules (no autoSeq bump: the code changed nothing)
+                    if (controller.sheetOpen && set(a.index, word = null, settle = true)) userActed()
                 }
 
-                controller.sheetOpen -> {
-                    // R11-3: any bar touch makes the value the user's own
-                    userActed()
-                    session.touching = true
-                }
+                // R11-3, R11-F1: the touch itself changes no value (the rules pause under the finger, the dock says "Loslassen")
+                controller.sheetOpen -> session.touching = true
 
                 else                 -> Unit
             }
 
-            is WizardAction.Nudge                    -> if (controller.sheetOpen) {
-                userActed()
-                set(index() + a.direction.coerceIn(-1, 1), word = null, settle = false)
-            }
+            // R11-F1: a step that changes the value makes it the user's own (a step against a wall changes nothing)
+            is WizardAction.Nudge                    -> if (controller.sheetOpen && set(index() + a.direction.coerceIn(-1, 1), word = null, settle = false)) userActed()
 
             is WizardAction.QuickWord                -> if (controller.sheetOpen) {
                 userActed()
@@ -216,8 +211,10 @@ internal class CalmWizardHost(
             }
 
             WizardAction.Exact                       -> if (controller.sheetOpen) {
-                userActed()
-                // R4: carbs on the sheet's keys (the flow's own carbs field); insulin is today's own amount screen (S4)
+                // R4: carbs on the sheet's keys (the flow's own carbs field); insulin is today's own amount screen (S4).
+                // Dosing review R11-F1: opening Genau changes no value, so an untouched start value keeps its flag and its
+                // rules: on the carbs tab the first key makes it the user's own; S4 starts empty and is its own path, and
+                // Back returns to the untouched start value under its rules
                 if (session.mode == WizardMode.CARBS) session.page = SheetBPage.EXACT else controller.openOwn()
             }
 
@@ -233,7 +230,9 @@ internal class CalmWizardHost(
             }
 
             WizardAction.Fingerstick                 -> if (controller.sheetOpen) session.fingerstick = true
-            WizardAction.Pen                         -> if (controller.sheetOpen) controller.openPen()
+            // code review F1 (1615): Pen-Dosis is S5's own path and never waited for the calculator (§23.14 "always"):
+            // only the entry screen and a free flow, as in 1614 plus the hardening's entry screen
+            WizardAction.Pen                         -> if (controller.onEntry) controller.openPen()
             WizardAction.FullCalculator              -> onCalculator?.invoke()
             WizardAction.CarbsOnly                   -> onCarbs?.invoke()
             is WizardAction.Review                   -> review(a.handOff)
@@ -247,6 +246,9 @@ internal class CalmWizardHost(
      */
     fun review(h: WizardHandOff): Boolean {
         if (session.startState == StartState.Due) session.startState = StartState.Spent
+        // code review F8 (build 1615, stricter only): every insulin hand-off counts only while the sheet is open on the
+        // entry screen, as the start value's already does; "Nur KH eintragen" (no insulin) never waits
+        if (h !is WizardHandOff.CarbsOnly && !controller.sheetOpen) return false
         val applied = session.startState as? StartState.Applied
         val started = when (h) {
             is WizardHandOff.CarbsOnly  -> return onCarbs?.let { it(); true } ?: false
@@ -433,7 +435,11 @@ internal class CalmWizardHost(
         controller.log("start value ${session.start.of(session.mode)} $unit on ${session.mode} $what" + (why?.let { ": $it" } ?: ""))
     }
 
-    /** R11-3: a bar touch, ±, a start word, Genau, a key or a tab switch: the value is the user's own from now on */
+    /**
+     * R11-3: a changed value (a lift on another value, a ± step that moved), a start word, a key or a tab switch: the
+     * value is the user's own from now on. Dosing review R11-F1: a touch that ends on the same value and Genau are not
+     * changes, so they keep an untouched start value under its rules
+     */
     private fun userActed() {
         if (session.startState != StartState.Spent) session.startState = StartState.Spent
     }
@@ -465,9 +471,10 @@ internal class CalmWizardHost(
 
     /**
      * Sets the tab's value. [settle]: a drag's value waits [ValueBarRules.SETTLE_MS] with the finger up before "… prüfen"
-     * (I5); a start word, a step and a key are deliberate taps and count at once, as in the prototype
+     * (I5); a start word, a step and a key are deliberate taps and count at once, as in the prototype.
+     * @return whether the value changed (build 1615, dosing review R11-F1: only a changed value spends a start value)
      */
-    private fun set(newIndex: Int, word: QuickWords.Word?, settle: Boolean) {
+    private fun set(newIndex: Int, word: QuickWords.Word?, settle: Boolean): Boolean {
         val changed = when (session.mode) {
             WizardMode.CARBS   -> {
                 val g = newIndex.coerceIn(0, carbsScale().maxIndex)
@@ -486,6 +493,7 @@ internal class CalmWizardHost(
             }
         }
         if (changed) session.changedAt = if (settle) clock() else Long.MIN_VALUE
+        return changed
     }
 }
 

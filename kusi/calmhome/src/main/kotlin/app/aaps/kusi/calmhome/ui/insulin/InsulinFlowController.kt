@@ -421,6 +421,13 @@ class InsulinFlowController(
     val sheetOpen: Boolean get() = keysOpen && _screen.value is FlowScreen.Entry
 
     /**
+     * KUSI: calm wizard (build 1615, code review F1). The flow is on its entry screen and free (not preparing or
+     * committing, not closed). Unlike [sheetOpen] it does not wait for the calculator: the sheet's Pen-Dosis opens S5,
+     * which never needed the calculator (spec §23.14 "Pen-Dosis always")
+     */
+    val onEntry: Boolean get() = !busy && !closed && _screen.value is FlowScreen.Entry
+
+    /**
      * The calm sheet's carbs value (bar, start word, tab switch to 0 g): the same field and the same view model call as a
      * key on S1 ([keyCarbs]). Refused (false, nothing changes) while the keys are closed or above the max carbs: the
      * bar then goes back to the field's value.

@@ -157,6 +157,8 @@
     <string name="kusi_wizb_pending_a11y">AAPS is calculating</string>
     <string name="kusi_wizb_quick_off_short">Quick amounts off.</string>
     <string name="kusi_wizb_own_label">Fixed amount, no calculator</string>
+    <!-- KUSI: calm wizard (build 1615, UX review F4): the same place while the number is the untouched start value -->
+    <string name="kusi_wizb_start_label">Start value, no calculator</string>
     <!-- KUSI: calm wizard (build 1615): a start value that is not set, and why (spec §25.3, dosing review R11-7); one line in the helper slot under the bar -->
     <string name="kusi_wizb_start_off">No start value: %1$s</string>
     <string name="kusi_wizb_start_off_night">No start value at night</string>
@@ -167,11 +169,11 @@
     <string name="kusi_wizb_start_iob">%1$s active</string>
     <string name="kusi_wizb_start_bolus">bolus %1$d\u00A0min ago</string>
     <string name="kusi_wizb_start_bolus_now">bolus just now</string>
-    <string name="kusi_wizb_start_bolus_open">bolus not confirmed yet</string>
+    <string name="kusi_wizb_start_bolus_open">bolus open</string>
     <string name="kusi_wizb_start_carbs">carbs %1$d\u00A0min ago</string>
     <string name="kusi_wizb_start_carbs_now">carbs just now</string>
     <string name="kusi_wizb_start_carbs_active">carbs active</string>
-    <string name="kusi_wizb_start_zero_temp">AAPS gives no basal right now</string>
+    <string name="kusi_wizb_start_zero_temp">basal at 0</string>
     <string name="kusi_wizb_start_target">target raised</string>
     <string name="kusi_wizb_start_profile">profile changed</string>
     <string name="kusi_wizb_start_near_max">close to your max bolus</string>
@@ -184,13 +186,17 @@
     <string name="kusi_wizb_start_a11y">start value</string>
     <!-- §25.2 decision 10: at font 1,15 and up the insulin tab says it here, not as a cue (no extra height) -->
     <string name="kusi_wizb_falling_fast_quick_off">Glucose falling fast: quick amounts off.</string>
+    <!-- KUSI: calm wizard (build 1615, UX review F2, code review F3): a start value withheld while the quick amounts are off says so too -->
+    <string name="kusi_wizb_falling_fast_no_start">Glucose falling fast: no start value</string>
+    <string name="kusi_wizb_quick_off_short_start">No start value · quick amounts off.</string>
+    <string name="kusi_wizb_quick_off_start">No start value · quick amounts off: %1$s</string>
     <!-- KUSI: calm wizard (build 1615): the settings for the calm sheet, the first tab and the start values (spec §25). Here, not in strings_calm_home.xml: the sheet shows insulin as AAPS does ("IE" in German) -->
     <string name="kusi_calm_home_pref_insulin_first_tab">Insulin sheet opens on</string>
     <string name="kusi_calm_home_pref_insulin_first_tab_summary">A tap on Insulin opens this tab, holding it the other one. In a low or without fresh glucose it always opens on Carbs; Insulin stays one tab away. Calm sheet only.</string>
     <string name="kusi_calm_home_pref_start_carbs">Carbs start value (g)</string>
     <string name="kusi_calm_home_pref_start_carbs_summary">The Carbs tab opens at this value, with the calculator\'s answer for it (0 = off, up to 60 g). Nothing is recorded without \"Review …\", confirm and hold. No start value in a low, without fresh glucose, while glucose falls fast, within 2 h of a bolus or carbs, or at night (23 to 6 h): then 0 g and why. Calm sheet only.</string>
     <string name="kusi_calm_home_pref_start_insulin">Insulin start value (U)</string>
-    <string name="kusi_calm_home_pref_start_insulin_summary">The Insulin tab opens at this amount (0.00 = off). Nothing is given without \"Review …\", confirm and hold. No start value within 2 h of a bolus or carbs, with 1.00 U or more active, in a low or within 2 h of one, below 5.0 or while glucose falls, at night (23 to 6 h), with a raised target or a changed profile, or near your max bolus: then 0.00 U and why. Calm sheet only.</string>
+    <string name="kusi_calm_home_pref_start_insulin_summary">The Insulin tab opens at this amount (0.00 = off). Nothing is given without \"Review …\", confirm and hold. No start value within 2 h of a bolus or carbs, with 1.00 U or more active, in a low or within 2 h of one, below 5.0 mmol/L (90 mg/dL) or while glucose falls, at night (23 to 6 h), with a raised target or a changed profile, or near your max bolus: then 0.00 U and why. Calm sheet only.</string>
     <string name="kusi_calm_home_pref_start_insulin_entry">%1$.2f U</string>
     <string name="kusi_calm_home_pref_start_insulin_off">0.00 U (off)</string>
 </resources>

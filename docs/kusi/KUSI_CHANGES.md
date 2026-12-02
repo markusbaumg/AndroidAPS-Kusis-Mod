@@ -830,9 +830,13 @@ with one versionCode. The sections above describe what this branch has now.
 
 **In flight:** on the branch `kusi/4.0.0-r20`, on top of 1614. Not built and not installed. The pre-code dosing review
 of the plan (R11) said **go with changes**; every required change is in the code
-([spec §25.5](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#255-where-each-pre-code-requirement-is-met-r11)). Before it
-goes onto the phone it needs dosing review R11 of the code, the phone check G2 with the additions of
-[§25.8](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#258-gate-g2-additions-for-1615-only-with-the-owners-go) and the
+([spec §25.5](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#255-where-each-pre-code-requirement-is-met-r11)). Dosing
+review R11 of the code ([`DOSING_REVIEW_R11_sheet_prefs.md`](reviews/DOSING_REVIEW_R11_sheet_prefs.md)) gave **fix
+first, no veto**; its findings and those of the UX and code reviews are fixed in the commit "Calm sheet preferences:
+review fixes"
+([spec §25.11](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#2511-review-fixes-dosing-review-r11-ux-review-code-review)).
+Before it goes onto the phone it needs the reviewer's short re-check of R11-F1, the phone check G2 with the additions
+of [§25.8](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#258-gate-g2-additions-for-1615-only-with-the-owners-go) and the
 owner's go; phone and watch then go on as a matched pair (the watch code is unchanged).
 
 - **A faster bar** (owner, 2 Dec 2026: "dragging the bar is a bit slow"): 7 dp of finger travel a step instead of
@@ -844,29 +848,37 @@ owner's go; phone and watch then go on as a matched pair (the watch code is unch
   always opens on Kohlenhydrate; Insulin stays one tab away, never locked.
 - **Start values** ("Startwert Kohlenhydrate (g)" 0 to 60, "Startwert Insulin (IE)" 0,50 to 3,00 in 0,50 steps; both
   off by default; only the calm sheet): the tab opens at that value, with the calculator's answer on the carbs tab and
-  the quiet line "Startwert aus den Einstellungen". A start value gives and records nothing by itself; "… prüfen",
+  the quiet line "Startwert aus den Einstellungen" (and "Startwert, ohne Rechner" under the number). It stays a start
+  value until he changes the number: a touch that ends on it or Genau and back keep it under its rules (dosing review
+  R11-F1). A start value gives and records nothing by itself; "… prüfen",
   the confirm and the hold stay the only way. The untouched insulin start value goes the quick amounts' way (S6 "feste
   Menge, ohne Rechner", the quick checks at the end of the hold), and the button takes no tap in the first 1,4 s.
   **No start value** (0 with the reason, never a lock) in a low or within 2 h of one, with old glucose, below 5,0 or
   while glucose falls, with 1,00 IE or more active, within 2 h of a bolus or carbs, with active or pending carbs, a zero
   temp, a raised target or a changed profile, at night (23 to 6 h), near the max bolus, and whenever the quick amounts
-  are off; the carbs start value has fewer rules (it goes through the calculator). On the first "no" while the sheet is
-  open an untouched start value goes back to 0 and never comes back in that open. Every start value applied, withheld
-  or taken back is one line in AAPS's log.
+  are off ("Kein Startwert · Schnellmengen aus."); the carbs start value has fewer rules (it goes through the
+  calculator). On the first "no" while the sheet is open an untouched start value goes back to 0 and never comes back in
+  that open. Every start value applied, withheld or taken back is one line in AAPS's log. In his quasi full closed loop
+  expect "Kein Startwert" often (1,00 IE active, a bolus or carbs within 2 h, the night): that is the rules working.
 - **The sheet's open points decided** (owner: "it is up to you"): in a low Insulin stays a tab and the carbs tab leads
   with "Nur KH eintragen" also at 0 g; "Nur KH eintragen" stays without grams (carrying them needs a core change);
   the air above the number is at most 96 dp; the warning card sits right under the tabs; falling fast at a large font
   is one amber helper line instead of a card; "gerundet", the falling-fast hint, the header count and the near-white
   carbs-only button stay.
 - **R10's optional hardening:** the sheet's actions count only on the entry screen; on the confirm, the own-amount
-  and pen screens no tap on the sheet changes anything.
+  and pen screens no tap on the sheet changes anything. Pen-Dosis opens even while the calculator is not ready, as in
+  1614.
+- **Review fixes:** old glucose offers "Fingerstich eingeben" also at 0 g; the quick-off words come before a start
+  value's words and say "kein Startwert"; TalkBack says "Grund der Sperre zeigen" for the hold on a locked Insulin
+  button; the settings' "unter 5,0" names its unit; two shorter reasons ("Basal auf 0", "Bolus offen").
 - No core file, no new hook; no dosing math, SMB or AutoISF logic, limit, loop input or timing changed. Today's
   prepare, confirm, hold, end-of-hold check and commit are unchanged. `checkDosingEquivalence` passes and no file
   under the dosing paths differs from `origin/feature/kusi/4.0.0`.
 - Tests and renders: fresh runs on 2 Dec: `:kusi:calmhome:testDebugUnitTest` 1 062 tests, 0 failed
   (new `StartValueRulesTest`, `CalmSheetStartTest`); `:kusi:widgets` 238, 0 failed; `:app:testFullDebugUnitTest` 222,
   0 failed; `:ui:testAndroidHostTest` 962 with the 2 known `OverviewScreenVariantsTest` failures; `:wear` compiles;
-  `checkDosingEquivalence` passes. Frames 24 to 35 in each of the seven `W_` sets
+  `checkDosingEquivalence` passes. After the review fixes: `:kusi:calmhome` 1 072, 0 failed, 1 skipped as before;
+  `PreferenceKeySnapshotTest` passes; `checkDosingEquivalence` passes. Frames 24 to 37 in each of the seven `W_` sets
   ([renders](insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate)).
 
 ### Build 1614 (candidate)
@@ -877,9 +889,9 @@ code ([`DOSING_REVIEW_R10_calm_wizard.md`](reviews/DOSING_REVIEW_R10_calm_wizard
 findings and those of the UX and code reviews are fixed in the commit "Calm wizard B wiring: review fixes"
 ([spec §24.9](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#249-review-fixes-2-dec-commit-calm-wizard-b-wiring-review-fixes)).
 The reviewer's re-check of R10-1 at that commit says **ship**
-([re-check](reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6)). Before it goes onto the
-phone it needs the phone check G2 and the owner's go; phone and watch then go on as a matched pair (the watch code is
-unchanged).
+([re-check](reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6)). Since 2 Dec it is on the
+maintainer's phone for the phone check G2 (the watch code is unchanged; phone and watch go as a matched pair); build
+1615 answers his feedback from that test.
 
 - **The calm sheet is the insulin sheet's first screen** (owner, 1 Dec 2026: variant B "Ein Blatt", "way calmer"):
   two tabs, Kohlenhydrate | Insulin; on Kohlenhydrate the grams (start words 15/30/45 g, a value bar, ± steps, Genau

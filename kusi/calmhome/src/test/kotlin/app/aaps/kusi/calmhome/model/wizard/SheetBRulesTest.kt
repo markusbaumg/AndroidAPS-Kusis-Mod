@@ -506,6 +506,38 @@ class SheetBRulesTest {
     }
 
     @Test
+    fun `build 1615 UX F1 old glucose offers Fingerstich eingeben also at 0 g, wired only, navigation only`() {
+        val wired = SheetBDock.of(WizardMode.CARBS, carbs, 0, touching = false, settled = true, slot = null, low = false, glucoseMissing = true, fingerstickAtZero = true)
+        assertThat(wired.label).isEqualTo(SheetBDock.Label.Fingerstick)
+        assertThat(wired.style).isEqualTo(SheetBDock.Style.NEUTRAL)
+        assertThat(wired.fingerstick).isTrue()
+        // it gives nothing: no insulin, no carbs
+        assertThat(wired.handOff).isEqualTo(WizardHandOff.Nothing)
+        // the prototype keeps "Menge wählen"; fresh glucose too; the insulin tab never
+        assertThat(SheetBDock.of(WizardMode.CARBS, carbs, 0, touching = false, settled = true, slot = null, low = false, glucoseMissing = true).label)
+            .isEqualTo(SheetBDock.Label.Choose)
+        assertThat(SheetBDock.of(WizardMode.CARBS, carbs, 0, touching = false, settled = true, slot = null, low = false, glucoseMissing = false, fingerstickAtZero = true).label)
+            .isEqualTo(SheetBDock.Label.Choose)
+        assertThat(SheetBDock.of(WizardMode.INSULIN, insulin, 0, touching = false, settled = true, slot = null, low = false, glucoseMissing = true, fingerstickAtZero = true).label)
+            .isEqualTo(SheetBDock.Label.Choose)
+        // under the finger "Loslassen", while AAPS is not ready its words
+        assertThat(SheetBDock.of(WizardMode.CARBS, carbs, 0, touching = true, settled = false, slot = null, low = false, glucoseMissing = true, fingerstickAtZero = true).label)
+            .isEqualTo(SheetBDock.Label.LetGo)
+        assertThat(SheetBDock.of(WizardMode.CARBS, carbs, 0, touching = false, settled = true, slot = null, low = false, glucoseMissing = true, gate = SheetBLive.Gate.NotReady, fingerstickAtZero = true).label)
+            .isEqualTo(SheetBDock.Label.Gated(SheetBLive.Gate.NotReady))
+    }
+
+    @Test
+    fun `build 1615 UX F4 the untouched start value says Startwert next to the number, a chosen one Feste Menge`() {
+        val calc = QuietText.CalcNow.Amount(0.35)
+        assertThat(QuietText.insulin(calc, hasLastBolus = true, coversHero = false, start = true).reasons).isEqualTo(QuietText.Reasons.Own(calc, start = true))
+        assertThat(QuietText.insulin(calc, hasLastBolus = true, coversHero = false).reasons).isEqualTo(QuietText.Reasons.Own(calc))
+        // the facts are the same (active insulin once, the last bolus)
+        assertThat(QuietText.insulin(calc, hasLastBolus = true, coversHero = false, start = true).facts)
+            .isEqualTo(QuietText.insulin(calc, hasLastBolus = true, coversHero = false).facts)
+    }
+
+    @Test
     fun `build 1615 the wired air cap 96 dp, the prototype keeps 136`() {
         val b = SheetBGeometry.bands(1f)
         assertThat(SheetBGeometry.AIR_MAX).isEqualTo(136f)
@@ -524,21 +556,31 @@ class SheetBRulesTest {
     }
 
     @Test
-    fun `build 1615 the helper order, wall, falling fast large, start words, quick off, provenance`() {
+    fun `build 1615 the helper order, wall, falling fast large, quick off, start words, provenance`() {
         val off = QuickAmountRules.State.Disabled(QuickAmountRules.Off.FallingFast)
         val bolus = StartValueRules.Why.RecentBolus(12)
         // the wall wins
         assertThat(SheetBHelper.of(insulin, 120, off, SheetBPage.MAIN, fallingLarge = true, startWhy = bolus, startShown = true)).isEqualTo(SheetBHelper.Wall(WizardMode.INSULIN))
-        // falling fast at a large font: amber, one line, before the start words
+        // falling fast at a large font: amber, one line; with a withheld start value "Glukose fällt schnell: kein Startwert" (UX F2)
         assertThat(SheetBHelper.of(insulin, 0, off, SheetBPage.MAIN, fallingLarge = true, startWhy = bolus))
+            .isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast, amber = true, noStart = true))
+        assertThat(SheetBHelper.of(insulin, 0, off, SheetBPage.MAIN, fallingLarge = true))
             .isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast, amber = true))
         // never on the carbs tab
         assertThat(SheetBHelper.of(carbs, 0, offered, SheetBPage.MAIN, fallingLarge = true)).isNull()
-        // the start words before the quick-off words
-        assertThat(SheetBHelper.of(insulin, 0, off, SheetBPage.MAIN, startWhy = bolus)).isEqualTo(SheetBHelper.StartOff(bolus))
-        // reasons the sheet already says in its own words never show twice
+        // code review F3: the live quick-off words before a start value's past words, which add "kein Startwert" (UX F2)
+        assertThat(SheetBHelper.of(insulin, 0, off, SheetBPage.MAIN, startWhy = bolus)).isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast, noStart = true))
+        assertThat(SheetBHelper.of(insulin, 0, off, SheetBPage.MAIN, fallingCue = true, startWhy = bolus))
+            .isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast, short = true, noStart = true))
+        val trend = QuickAmountRules.State.Disabled(QuickAmountRules.Off.TrendUnknown)
+        assertThat(SheetBHelper.of(insulin, 0, trend, SheetBPage.MAIN, startWhy = bolus)).isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.TrendUnknown, noStart = true))
+        // with the quick amounts offered the start value's own words
+        assertThat(SheetBHelper.of(insulin, 0, offered, SheetBPage.MAIN, startWhy = bolus)).isEqualTo(SheetBHelper.StartOff(bolus))
+        assertThat(SheetBHelper.of(carbs, 0, offered, SheetBPage.MAIN, startWhy = bolus)).isEqualTo(SheetBHelper.StartOff(bolus))
+        // reasons the sheet already says in its own words never show twice: the quick-off words say "kein Startwert"
         for (own in listOf(StartValueRules.Why.Low, StartValueRules.Why.GlucoseNotFresh, StartValueRules.Why.FallingFast, StartValueRules.Why.Quick(QuickAmountRules.Off.FallingFast))) {
-            assertThat(SheetBHelper.of(insulin, 0, off, SheetBPage.MAIN, startWhy = own)).isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast))
+            assertThat(SheetBHelper.of(insulin, 0, off, SheetBPage.MAIN, startWhy = own)).isEqualTo(SheetBHelper.QuickOff(QuickAmountRules.Off.FallingFast, noStart = true))
+            assertThat(SheetBHelper.of(insulin, 0, offered, SheetBPage.MAIN, startWhy = own)).isNull()
             assertThat(SheetBHelper.of(carbs, 0, offered, SheetBPage.MAIN, startWhy = own)).isNull()
         }
         // the provenance line is the lowest
