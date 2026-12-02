@@ -7,7 +7,9 @@
 #
 # What it scans: for every pushed ref, the commits the remote does not have yet (local sha, minus the old remote sha
 # and every ref of that remote; for a new branch: the commits not on any ref of that remote), their added lines,
-# file names and commit messages. It refuses the push on
+# file names and commit messages. Commits on the refs of the public upstream remotes (nightscout/AndroidAPS,
+# blaqone/AAPS-autoISF, T-o-b-i-a-s/AndroidAPS; KUSI_GUARD_UPSTREAM_RE) are public already and not scanned, so an
+# upstream sync does not drown the push in findings from other people's code. It refuses the push on
 #   - a term of the deny lists (case-insensitive): ~/.config/kusi/deny.txt (KUSI_DENY_FILE) and
 #     ~/.config/whatif-autoisf/deny.txt (KUSI_WHATIF_DENY_FILE) when present. One term per line; lines starting
 #     with '#' and terms under 3 characters are ignored. A hit names file, commit and "deny-list term", never the term;
@@ -34,6 +36,8 @@ kusi/testapp/google-services.json"
 
 KUSI_DENY_FILE="${KUSI_DENY_FILE:-$HOME/.config/kusi/deny.txt}"
 KUSI_WHATIF_DENY_FILE="${KUSI_WHATIF_DENY_FILE:-$HOME/.config/whatif-autoisf/deny.txt}"
+# Fetch URLs of third-party public upstreams; their remote-tracking refs are excluded from the scan.
+KUSI_GUARD_UPSTREAM_RE="${KUSI_GUARD_UPSTREAM_RE:-github\.com[:/](nightscout/AndroidAPS|blaqone/AAPS-autoISF|T-o-b-i-a-s/AndroidAPS)(\.git)?/?$}"
 
 say() { printf '%s\n' "$*" >&2; }
 
@@ -81,12 +85,19 @@ refs/heads/$lb $lsha refs/heads/$rb $rsha"
 	done
 fi
 
-# Commits of the remote are excluded. A push to a URL or a remote without refs: exclude every remote-tracking ref.
+# Excluded: the commits the push remote has (its remote-tracking refs) and those of the public upstream remotes.
+# A push to a URL or to a remote without refs scans everything that is not on a public upstream.
+exclude=""
 if [ -n "$(git for-each-ref --count=1 "refs/remotes/$remote/" 2>/dev/null)" ]; then
 	exclude="--remotes=$remote"
-else
-	exclude="--remotes"
 fi
+for r in $(git remote); do
+	[ "$r" = "$remote" ] && continue
+	u=$(git config --get "remote.$r.url")
+	if [[ "$u" =~ $KUSI_GUARD_UPSTREAM_RE ]]; then
+		exclude="$exclude --remotes=$r"
+	fi
+done
 
 IFS= read -r -d '' AWKPROG <<'AWK' || true
 function trim(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }

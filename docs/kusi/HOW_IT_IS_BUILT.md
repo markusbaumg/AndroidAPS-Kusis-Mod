@@ -142,7 +142,8 @@ serial, a key or a password.
   how to set up the file. `make install-watch` still checks the hardware type, so it never installs
   on a phone.
 - **What the guard refuses:** for every pushed branch it scans the commits the remote does not have
-  yet (added lines, file names and commit messages) for a term of `~/.config/kusi/deny.txt` (and of
+  yet (added lines, file names and commit messages; commits of the public upstream repositories this
+  mod is built on are skipped) for a term of `~/.config/kusi/deny.txt` (and of
   the What-If deny list when it exists; case-insensitive, and the term is never printed); a key or
   secret file (`*.jks`, `*.keystore`, `*.p12`, `*.pem`, `keystore.properties`, `.env`, `*.env`,
   `google-services.json`, except the upstream `_docs/demo_keystore.jks` and
