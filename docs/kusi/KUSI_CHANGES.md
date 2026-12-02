@@ -52,7 +52,8 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 What each build brought: [Builds](#builds). The latest is build 1613; build 1614 (built as a signed pair) is on the
 maintainer's phone for testing; build 1615 is a candidate on top of it (built as a signed pair, not installed); build
 1616 is a candidate on top of 1615 (the Database copy and the surfaces package; built as a signed pair, not
-installed).
+installed); build 1617 is a candidate on top of 1616 (1616 plus the one `DOSING:` fix for the eCarbs of a failed
+bolus, to be installed alone; built as a signed pair, not installed).
 
 ---
 
@@ -923,14 +924,15 @@ with one versionCode. The sections above describe what this branch has now.
 
 ### Build 1617 (candidate)
 
-**In flight:** on the branch `kusi/4.0.0-r22`, on top of 1616 (`kusi/4.0.0-r21`, `2da74b127d`). Not built yet, not
+**In flight:** on the branch `kusi/4.0.0-r22`, on top of 1616 (`kusi/4.0.0-r21`, `2da74b127d`). Built as a signed
+phone and watch pair at versionCode 1617 (from `8b92cabe4e`, the commit "Docs: build 1617 candidate"), not
 installed. It is build 1616 plus exactly one change, a `DOSING:` fix, so that it goes onto the phone alone: the first
 loop change after 1616, as agreed with the owner (30 Nov, for the upstream fixes: "yes, each alone with a dosing
 review"). Its
 dosing review [P8 UP05-U1](reviews/DOSING_REVIEW_P8_UP05-U1.md) says **ship, no veto**. Everything of 1616 stays as
-it is. Before it goes onto the phone it needs the signed pair build, the phone check and the owner's go; phone and
-watch go on as a matched pair as always (no watch source and no weardata message changes; the watch app compiles
-`core:interfaces`, which holds `DetailedBolusInfo`, but does not use it).
+it is. Before it goes onto the phone it needs the phone check and the owner's go; phone and watch go on as a matched
+pair as always (no watch source and no weardata message changes; the watch app compiles `core:interfaces`, which
+holds `DetailedBolusInfo`, but does not use it).
 
 - **[The eCarbs of a failed bolus are not stored](#ecarbs-failed-bolus)** ⚠️ (upstream `646ed8b55b`, a loop input:
   COB): with the cake or pizza carb type or a QuickWizard with eCarbs, the eCarbs are stored together with the carbs
@@ -947,12 +949,13 @@ watch go on as a matched pair as always (no watch source and no weardata message
 - No other dosing or loop change; no limit, SMB or AutoISF logic. `checkDosingEquivalence` passes and no file under
   the dosing paths differs from `origin/feature/kusi/4.0.0` or from 1616: the fix is in the bolus path
   (`implementation/`, `core/interfaces/.../pump`), which the dosing paths do not cover; its own evidence is the tests.
-- Tests: one fresh run on 2 Dec (`--rerun`, fresh results only): `:implementation:testAndroidHostTest` 1 559 tests,
-  0 failed (`KusiECarbsWithBolusTest` 11, `MasterActionExecutorImplTest` 110, `CommandQueueImplementationTest` 91,
-  `InsulinFlowHookTest` 29); `:core:interfaces:testAndroidHostTest` 202, 0 failed (`DetailedBolusInfoCopyTest` 4);
-  `:kusi:calmhome:testDebugUnitTest` 1 088, 0 failed, 1 skipped as before. `checkDosingEquivalence` passes. The
-  other modules were not run again: the new `DetailedBolusInfo.eCarbs` is read only by the queue and the executor in
-  `:implementation`.
+- Tests: one fresh run on 2 Dec of build 1616's full list plus `:core:interfaces` (`--rerun`, fresh results only,
+  on `8b92cabe4e`): 7 481 tests, 2 failed, 14 skipped. `:kusi:calmhome` 1 088, `:kusi:widgets` 248, `:kusi:dbexport`
+  44, `:kusi:confirmcore` 22, `:wear` 891, `:app` 224, `:kusi:safety` 58, `:kusi:replay` 30, `:kusi:whatif` 112,
+  `:plugins:sync` 1 312, `:plugins:aps` 409, `:core:nssdk` 239, `:core:interfaces` 202 (`DetailedBolusInfoCopyTest`
+  4), `:workflow` 81, `:implementation` 1 559 (1616: 1 540; `KusiECarbsWithBolusTest` 11,
+  `MasterActionExecutorImplTest` 110, `CommandQueueImplementationTest` 91, `InsulinFlowHookTest` 29), all 0 failed;
+  `:ui` 962 with the 2 known `OverviewScreenVariantsTest` failures. `checkDosingEquivalence` and `privacyCheck` pass.
 - After the install, one meal with the pizza or cake type: after the bolus the history shows the carbs row and the
   eCarbs row at the times the confirm screen named, and the user entry log one `EXTENDED_CARBS` line (the review's
   check).

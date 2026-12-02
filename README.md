@@ -286,14 +286,14 @@ minutes keep their own limits, which tests hold equal to the table.
   moves, and no file under the dosing paths differs (`checkDosingEquivalence` passes). The watch code changes, so phone
   and watch go on as a matched pair. It waits for a check on the phone and the owner's go
   ([Build 1616](docs/kusi/KUSI_CHANGES.md#build-1616-candidate)).
-- **Build 1617 is a candidate** (on a work branch, on top of 1616; not built yet, not installed): 1616 plus exactly
-  one dosing fix from upstream ⚠️, so that it goes onto the phone alone. With the cake or pizza carb type (or a
-  QuickWizard with eCarbs), the later part of a meal is now stored together with its carbs, once the bolus has
-  succeeded. Before, a failed, refused or dropped bolus left that later part behind as carbs without their insulin, and
-  the loop gave insulin for them. Now nothing of that meal is stored; after a failed or uncertain bolus alarm, enter
-  the whole meal again. After a successful bolus everything is stored as before, and the dose does not change. Its
-  dosing review says ship, no veto ([review](docs/kusi/reviews/DOSING_REVIEW_P8_UP05-U1.md)). It waits for the pair
-  build, a check on the phone and the owner's go
+- **Build 1617 is a candidate** (on a work branch, on top of 1616; built as a signed phone and watch pair at versionCode
+  1617, not installed): 1616 plus exactly one dosing fix from upstream ⚠️, so that it goes onto the phone alone. With
+  the cake or pizza carb type (or a QuickWizard with eCarbs), the later part of a meal is now stored together with its
+  carbs, once the bolus has succeeded. Before, a failed, refused or dropped bolus left that later part behind as carbs
+  without their insulin, and the loop gave insulin for them. Now nothing of that meal is stored; after a failed or
+  uncertain bolus alarm, enter the whole meal again. After a successful bolus everything is stored as before, and the
+  dose does not change. Its dosing review says ship, no veto ([review](docs/kusi/reviews/DOSING_REVIEW_P8_UP05-U1.md)).
+  It waits for a check on the phone and the owner's go
   ([Build 1617](docs/kusi/KUSI_CHANGES.md#build-1617-candidate)).
 
 <details>
