@@ -74,3 +74,4 @@ include ':kusi:safety'
 include ':kusi:widgets' // KUSI: phone widgets
 include ':kusi:calmhome' // KUSI: calm home
 include ':kusi:confirmcore' // KUSI: insulin flow (shared confirm warnings: watch + Calm home)
+include ':kusi:dbexport' // KUSI: db-export (Database copy for What-If)
