@@ -104,6 +104,13 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   keeps its contrast over the brightest aurora; the tiles keep their frost. Family, Halo and Orbit render
   byte-identical. [Design §11.25](calm-home/DESIGN_AND_PLAN.md#1125-glass-two-glasses-owner-1-dec-2026),
   [Glass renders](calm-home/renders/redesign/B/INDEX.md).
+- **Pill columns** (owner, 2 Dec 2026; next build after 1614, display only): each pill sits on its column's outer
+  edge, the edge it shares with its button and the bottom row's chip (`pillAlignment`). The active-insulin pill,
+  Insulin and Full AAPS share the left edge; the target pill (a running TT, a modified profile or the quiet target),
+  Target and More share the right edge, in all four designs and mirrored in RTL. Until then Family and Glass put the
+  right pill at its column's start and Halo and Orbit centred both pills. A card that floats above a row points its
+  caret at its pill. [Design §11.26](calm-home/DESIGN_AND_PLAN.md#1126-pill-columns-owner-2-dec-2026-each-column-lines-up-on-its-outer-edge),
+  [compare sheets](calm-home/renders/pill-columns/INDEX.md).
 - **The light rule:** the number is lit (pale-mint digits, a small glow) only while the reading is under 6 minutes
   old, in range, and nothing about glucose, the loop or the pump needs attention; reminders such as an amber
   reservoir or sensor-life warning, unread notes or a running temp target leave it lit. One pure function
@@ -144,8 +151,8 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   the design styles (no design can change a safety colour), the Insulin availability (never looser than the widget's
   bolus locks) and Orbit's basal ball (`BasalNowTest`: the same order as the pump line); Robolectric tests for the
   host, the carbs OK, the bottom row, the sheets, fit and TalkBack, Orbit's ring and balls (`OrbitRingTest`,
-  `OrbitDiscsTest`), Glass's two glasses (`GlassTest`; `GlassRules` in `MiddleRulesTest`) and the labels with a wider
-  font (`CalmWideFontTest`); and renders of every design (`CalmRedesignRenderTest`) in English at 776 dp, on the S24
+  `OrbitDiscsTest`), Glass's two glasses (`GlassTest`; `GlassRules` in `MiddleRulesTest`), the labels with a wider
+  font (`CalmWideFontTest`) and the pill columns' shared edges (`PillColumnsTest`); and renders of every design (`CalmRedesignRenderTest`) in English at 776 dp, on the S24
   at 747 dp in the app's text style, and in German at 745 dp and font size 1.3, each checked for cut text, fit, the
   safety texts and the light.
 - Texts in English and German. Fitted and checked at 384 dp wide (745 to 776 dp tall) and at 360 dp.

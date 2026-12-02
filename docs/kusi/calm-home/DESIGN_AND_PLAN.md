@@ -1777,3 +1777,40 @@ Build 1613 gave the Design setting the new name: **"Glass (two frosted glasses)"
 (`kusi_calm_home_pref_design_glass`; until build 1612 "a frosted card" / "eine Glaskarte"). The stored value (`glass`)
 is unchanged, so a chosen design stays chosen. The README's designs image takes its captions from this setting and was
 rebuilt with `docs/kusi/showcase/tools/calm_home_images.py`.
+
+### 11.26 Pill columns (owner, 2 Dec 2026): each column lines up on its outer edge
+
+**The owner, looking at Family on his phone:** "on the bottom of the calm home the unit insulin and the
+insulin button as well as the TT and the target button should be aligned centered to each other", then "or maybe left
+full left aligned and right full right aligned", "atm it does not makes sense", "the more, target and tt are not in a
+row", "while the left ones are all x aligned". His second idea is the one built.
+
+**Before.** The left column already shared one edge: the IOB pill, Insulin and Full AAPS all start at the left gutter.
+The right column did not: Family and Glass put the target pill (a running TT, a modified profile or the quiet "Target
+5,5") at its column's start, under Target's left edge, while More sits on the right gutter. Halo and Orbit centred both
+pills over their buttons, while their Full AAPS and More sit on the gutters like everywhere else.
+
+**Now.** A pill takes the same horizontal anchor as its column's chip in the bottom row (`pillAlignment`). The bottom
+row puts Full AAPS on the left gutter and More on the right one in every design, so in all four designs:
+
+- **Left column:** the IOB pill, Insulin and Full AAPS share the left edge (unchanged in Family and Glass; Halo and
+  Orbit moved their IOB pill from the centre to the edge).
+- **Right column:** the target pill, Target and More share the right edge (the pill moved from the column's start, or
+  from its centre in Halo and Orbit). The quiet label without chrome ends on Target's right edge too.
+- **RTL:** Start and End follow the layout direction, so the columns mirror with the buttons; the bottom row keeps
+  Full AAPS left and More right (it places them absolutely, unchanged), and each column still ends on the chip on its
+  side.
+
+**Unchanged.** Each column is still its pill's whole touch target (the zone above the button, full column width) and
+keeps its place in TalkBack's order. The bottom row, the buttons, the pills' size, fit and words, their 12 dp above and
+8 dp below are the same. The open column card still spans its column and grows from its pill's bottom; its own lit pill
+with the fold chevron spans the column too, so it covers the resting pill on both edges. One fix comes with it: a card
+that floats above a context row points its caret at its pill's centre, no longer at the column's centre (with a pill on
+the outer edge the column's centre can miss a short pill; at 776 dp it missed the left pill already).
+
+Display only, inside `:kusi:calmhome` (`FactsPills.kt`, `FactsCard.kt`): no setting, no core hook, no dosing, loop,
+limit or timing change. Test: `PillColumnsTest` (the shared edges within 1 px in every design and state, font 1,0 and
+1,3, dark and light, English and German, RTL, 360, 384 (S24 at 450 dpi and 776 / 745 dp tall), 412 and 776 dp wide,
+the columns as touch targets, the lit pill, the card's anchor, its own pill and the caret). Compare sheets before |
+after, one per design: [renders/pill-columns/](renders/pill-columns/INDEX.md). The redesign sets in
+`renders/redesign/` were not rendered again and still show the pills as before.

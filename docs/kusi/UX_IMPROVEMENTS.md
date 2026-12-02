@@ -228,9 +228,15 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   Back, a touch elsewhere, after 8 seconds (not with TalkBack) or as soon as a safety state starts. TalkBack reads
   each pill as one item, with "Details shown" or "Details hidden". The height the small pills free goes to the curve.
   Calm home 1610, in build 1611.
+- **Pill columns (next build after 1614, owner 2 Dec 2026):** each pill sits on its column's outer edge, so each
+  column reads as one line: the active-insulin pill, Insulin and Full AAPS share the left edge; the target pill, Target
+  and More share the right edge, in all four designs. Until then the right pill started under Target's left edge
+  (Family, Glass) and Halo and Orbit centred both pills. The columns stay the pills' touch targets.
 - **Setting:** Part of Calm home. Default: on with Calm home.
 - **More:** [design plan §11.18](calm-home/DESIGN_AND_PLAN.md#1118-facts-compact-30-nov-2026-quiet-pills-that-light-up-on-tap),
-  [render: the active insulin card](calm-home/renders/redesign/F1_iob_open.png)
+  [§11.26 pill columns](calm-home/DESIGN_AND_PLAN.md#1126-pill-columns-owner-2-dec-2026-each-column-lines-up-on-its-outer-edge),
+  [render: the active insulin card](calm-home/renders/redesign/F1_iob_open.png),
+  [before | after compare sheets](calm-home/renders/pill-columns/INDEX.md)
 
 ### "Carbs needed" with an OK
 
