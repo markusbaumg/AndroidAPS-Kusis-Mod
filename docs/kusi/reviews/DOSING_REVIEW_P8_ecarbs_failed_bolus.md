@@ -1,8 +1,8 @@
 # DOSING review, P8: eCarbs of a failed bolus (upstream 646ed8b55b)
 
-**Status: PENDING. The independent dosing review has not been done yet.** This file holds the author's facts and
-evidence for the reviewer: what changed, the paths it touches, the tests and their result before and after, and the
-dosing equivalence check. The reviewer replaces this status line with the verdict and adds the findings. Nothing is
+**Status: reviewed, SHIP, no veto.** The independent review is [DOSING_REVIEW_P8_UP05-U1.md](DOSING_REVIEW_P8_UP05-U1.md)
+(verdict, findings, the reviewer's own test runs). This file holds the author's facts and evidence: what changed,
+the paths it touches, the tests and their result before and after, and the dosing equivalence check. Nothing is
 merged, built for the phone or installed without the review and the owner's go.
 
 ## Scope

@@ -657,8 +657,8 @@ Tests were added where upstream had none. All of them drop out on a rebase onto 
 
 ### The eCarbs of a failed bolus are not stored (in flight) ⚠️
 
-Upstream's fix `646ed8b55b` (#5491) by Milos Kozak, on branch `kusi/4.0.0-p8-ecarbs-failed-bolus`. Not merged; its
-dosing review is pending.
+Upstream's fix `646ed8b55b` (#5491) by Milos Kozak, on branch `kusi/4.0.0-p8-ecarbs-failed-bolus`. Not merged;
+dosing review: ship, no veto ([DOSING_REVIEW_P8_UP05-U1.md](reviews/DOSING_REVIEW_P8_UP05-U1.md)).
 
 With the cake or pizza carb type (Calm home's insulin sheet, the phone wizard, the watch wizard, a client's wizard)
 or a QuickWizard with eCarbs, a meal is split into carbs now and eCarbs later: pizza, 100 g, is 80 g now and 35 g from

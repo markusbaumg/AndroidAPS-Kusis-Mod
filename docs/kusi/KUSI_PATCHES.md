@@ -1729,7 +1729,8 @@ takes upstream's version of the three files. Left out: upstream's dead-code part
 `AppNavGraph`, `CoreObjectsGraph`, `BolusWizardTest`) and the record-only part of the FIXED path (last row). No file
 in `kusi/whatif/dosing-paths.txt` changes (`checkDosingEquivalence` passes). **Loop input** (COB): which carbs rows are
 stored after a bolus that is not delivered. Review:
-[DOSING_REVIEW_P8_ecarbs_failed_bolus.md](reviews/DOSING_REVIEW_P8_ecarbs_failed_bolus.md), **pending**.
+[DOSING_REVIEW_P8_ecarbs_failed_bolus.md](reviews/DOSING_REVIEW_P8_ecarbs_failed_bolus.md) (author's evidence); independent review
+[DOSING_REVIEW_P8_UP05-U1.md](reviews/DOSING_REVIEW_P8_UP05-U1.md): **ship, no veto**.
 
 | file | symbol | kind | why | guarding test |
 |---|---|---|---|---|
