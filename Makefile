@@ -33,16 +33,18 @@ LOOP_SERIAL_OK := $(if $(filter 1,$(words $(LOOP_SERIAL))),$(if $(call _strip_al
 # DEVICE=<adb serial> of the test phone or watch (see `adb devices`).
 DEVICE ?=
 
-prop = $(shell sed -n 's/^$(1)=//p' $(KEYPROPS))
+# The signing values are read by the recipe's shell when it runs (a $$(...) command substitution), never by make
+# itself, so `make -n` prints only the sed command and not the passwords. Use them inside double quotes.
+prop = $$(sed -n 's/^$(1)=//p' '$(KEYPROPS)')
 
 .PHONY: build build-client verify install-phone install-watch install-client test-aps clean upstream-status
 
 GRADLE_ARGS = -Porg.gradle.java.installations.paths=$(JDK21) \
 	-I kusi/version-code.init.gradle -PkusiVersionCode=$(VERSION_CODE) \
-	-Pandroid.injected.signing.store.file='$(call prop,storeFile)' \
-	-Pandroid.injected.signing.store.password='$(call prop,storePassword)' \
-	-Pandroid.injected.signing.key.alias='$(call prop,keyAlias)' \
-	-Pandroid.injected.signing.key.password='$(call prop,keyPassword)'
+	-Pandroid.injected.signing.store.file="$(call prop,storeFile)" \
+	-Pandroid.injected.signing.store.password="$(call prop,storePassword)" \
+	-Pandroid.injected.signing.key.alias="$(call prop,keyAlias)" \
+	-Pandroid.injected.signing.key.password="$(call prop,keyPassword)"
 CLIENT_PKG := info.nightscout.aapsclient
 
 # AAPSClient for a second phone (follower with remote control). Own package, so it never replaces AAPS.
@@ -72,10 +74,10 @@ build:
 	@./gradlew :app:assembleFullRelease :wear:assembleFullRelease \
 		-Porg.gradle.java.installations.paths=$(JDK21) \
 		-I kusi/version-code.init.gradle -PkusiVersionCode=$(VERSION_CODE) \
-		-Pandroid.injected.signing.store.file='$(call prop,storeFile)' \
-		-Pandroid.injected.signing.store.password='$(call prop,storePassword)' \
-		-Pandroid.injected.signing.key.alias='$(call prop,keyAlias)' \
-		-Pandroid.injected.signing.key.password='$(call prop,keyPassword)'
+		-Pandroid.injected.signing.store.file="$(call prop,storeFile)" \
+		-Pandroid.injected.signing.store.password="$(call prop,storePassword)" \
+		-Pandroid.injected.signing.key.alias="$(call prop,keyAlias)" \
+		-Pandroid.injected.signing.key.password="$(call prop,keyPassword)"
 	mkdir -p $(DIST)
 	cp app/build/outputs/apk/full/release/app-full-release.apk $(DIST)/
 	cp wear/build/outputs/apk/full/release/wear-full-release.apk $(DIST)/
