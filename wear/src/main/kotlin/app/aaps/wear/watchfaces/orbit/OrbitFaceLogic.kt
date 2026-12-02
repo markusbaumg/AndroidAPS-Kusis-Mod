@@ -328,7 +328,10 @@ object OrbitFaceLogic {
         val sentinelHigh: String = "HOCH",
         val weekFormat: String = "KW %d",
         val reservoirFormat: String = "Reservoir %s",
-        val phoneBatteryFormat: String = "Tel %s %%"
+        val phoneBatteryFormat: String = "Tel %s %%",
+        /** KUSI IF05: the insulin unit under the bolus ball and the BASAL disc's unit ("IE" / "IE/h" in German) */
+        val insulinUnit: String = "U",
+        val basalUnit: String = BASAL_LABEL
     )
 
     // ------------------------------------------------------------------ BG age
@@ -638,9 +641,9 @@ object OrbitFaceLogic {
         return Ball(v, "IOB", Ring.CYAN, dimValue = n == null || abs(n) < 1e-6)
     }
 
-    /** "0.00 U/h" -> "0.00", "120%" stays. */
+    /** "0.00 U/h" -> "0.00", "0,85 IE/h" -> "0,85" (KUSI IF05: a German phone's or the localized unit), "120%" stays. */
     fun basalValue(currentBasal: String): String =
-        display(display(currentBasal).replace("U/h", "").replace("E/h", ""))
+        display(display(currentBasal).replace("IE/h", "").replace("U/h", "").replace("E/h", ""))
 
     /** True when a temp basal covers [now]. The phone paints the running TBR a few minutes into the future. */
     fun tbrRunning(starts: LongArray, ends: LongArray, now: Long): Boolean {
@@ -663,15 +666,15 @@ object OrbitFaceLogic {
      */
     const val BASAL_LABEL = "U/h"
 
-    fun basalBall(currentBasal: String, tbrHint: Boolean): Ball {
+    fun basalBall(currentBasal: String, tbrHint: Boolean, unit: String = BASAL_LABEL): Ball { // KUSI IF05: unit "IE/h" in German
         val value = basalValue(currentBasal)
-        if (value == "--") return Ball(value, BASAL_LABEL, Ring.DIM)
+        if (value == "--") return Ball(value, unit, Ring.DIM)
         val rate = leadingNumber(value)
         val zero = rate != null && abs(rate) < 1e-6
         val tbr = tbrHint || value.endsWith("%")
         // Glass/Orbit UX round 4: the label is back on every satellite: a bare "0,85" next to IOB "1,25" was ambiguous
         // Glass/Orbit UX round 5 (one grammar): the label names the quantity, the value is the bare number
-        val label = if (value.endsWith("%")) "TBR" else BASAL_LABEL
+        val label = if (value.endsWith("%")) "TBR" else unit
         return when {
             tbr  -> Ball(value, label, if (zero) Ring.AMBER else Ring.TEAL)
             zero -> Ball(value, label, Ring.AMBER)

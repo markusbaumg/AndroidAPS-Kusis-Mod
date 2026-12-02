@@ -59,7 +59,9 @@ class QuickBolusView(context: Context) : View(context) {
         val noMore: String, val noAnswer: String, val noAnswerSub: String, val lowWarning: String, val veryLowWarning: String,
         val lowAmount: String, val falling: String, val lowFalling: String,
         val overMaxFormat: String, val noPhone: String, val checking: String, val stale: String, val maxNotSynced: String,
-        val pending: String, val noWearControl: String, val off: String
+        val pending: String, val noWearControl: String, val off: String,
+        /** KUSI IF05: the unit under each amount ("IE" in German) */
+        val unit: String = "U"
     ) {
 
         companion object {
@@ -89,7 +91,8 @@ class QuickBolusView(context: Context) : View(context) {
                 maxNotSynced = c.getString(R.string.quick_bolus_why_max_unknown),
                 pending = c.getString(R.string.quick_bolus_why_pending),
                 noWearControl = c.getString(R.string.quick_bolus_why_no_wear_control),
-                off = c.getString(R.string.quick_bolus_why_off)
+                off = c.getString(R.string.quick_bolus_why_off),
+                unit = c.getString(R.string.face_bolus_unit)
             )
         }
     }
@@ -339,7 +342,7 @@ class QuickBolusView(context: Context) : View(context) {
 
     private fun drawAmount(canvas: Canvas, x: Float, label: String, colour: Int, unitColour: Int) {
         drawText(canvas, label, x, BUTTON_Y - 8f, AMOUNT_SIZE, tf700, colour)
-        drawText(canvas, "U", x, BUTTON_Y + 28f, UNIT_SIZE, tf600, unitColour)
+        drawText(canvas, labels.unit, x, BUTTON_Y + 28f, UNIT_SIZE, tf600, unitColour) // KUSI IF05
     }
 
     private fun drawBottom(canvas: Canvas, s: QuickBolusPicker.Screen) {

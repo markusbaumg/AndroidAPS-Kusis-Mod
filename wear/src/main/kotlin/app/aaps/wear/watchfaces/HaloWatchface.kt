@@ -71,6 +71,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import app.aaps.wear.kusi.KusiWatchNumbers
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
@@ -218,7 +219,7 @@ class HaloWatchface : KusiWatchFace() {
     }
 
     private fun onData(d: ComplicationData) {
-        data = d
+        data = KusiWatchNumbers.localize(d, Locale.getDefault()) // KUSI WA11 + IF05: the phone's numbers with the watch's separator, "IE" in German
         loopMemory.onReceived(LoopRunTime.of(d.statusData))
         if (::sp.isInitialized) readLoopMode()
         invalidate()
@@ -858,7 +859,7 @@ class HaloWatchface : KusiWatchFace() {
             val (cobValue, cobUnit) = HaloFaceLogic.valueUnit(st.cob, "g")
             drawValueUnit(canvas, cobValue, cobUnit, pill?.let { L.cobRightFor(it.halfW) } ?: L.cobRight, alignRight = true, COB_VALUE, withAlpha(COB_VALUE, L.rowUnitAlpha))
         }
-        val (iobValue, iobUnit) = HaloFaceLogic.valueUnit(st.iobSum, "U")
+        val (iobValue, iobUnit) = HaloFaceLogic.valueUnit(st.iobSum, unitLabel) // KUSI IF05: "IE" in German
         val iobColour = if (iobValue == FaceState.NO_DATA) TXT3 else IOB_VALUE
         drawValueUnit(canvas, iobValue, iobUnit, pill?.let { L.iobLeftFor(it.halfW) } ?: L.iobLeft, alignRight = false, iobColour, withAlpha(IOB_VALUE, L.rowUnitAlpha))
     }
@@ -1329,7 +1330,7 @@ class HaloWatchface : KusiWatchFace() {
         val message = when (reason) {
             Reason.OVER_MAX_BOLUS,
             Reason.NO_MAX_BOLUS    ->
-                getString(R.string.halo_bolus_refused_max, String.format(Locale.getDefault(), "%.1f", bolusInput().amount), maxBolus().let { if (it.isNaN()) "?" else String.format(Locale.getDefault(), "%.1f", it) })
+                getString(R.string.halo_bolus_refused_max, KusiWatchNumbers.fixed(bolusInput().amount, 1, Locale.getDefault()), maxBolus().let { if (it.isNaN()) "?" else KusiWatchNumbers.fixed(it, 1, Locale.getDefault()) })
 
             Reason.PENDING         -> getString(R.string.halo_bolus_refused_pending)
             Reason.NO_PHONE        -> getString(R.string.halo_bolus_refused_phone)

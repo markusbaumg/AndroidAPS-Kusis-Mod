@@ -12,7 +12,9 @@
      notification text below names that channel). -->
 <resources>
     <!-- wizard confirm page (AcceptActivity, calculation card) -->
-    <string name="wizard_result_new_iob">IOB danach: %1$s U</string>
+    <string name="wizard_result_new_iob">IOB danach: %1$s IE</string>
+    <!-- KUSI IF05: the dose on the bolus, treatment, prime and wizard confirm pages, AAPS's German unit word -->
+    <string name="wizard_insulin_format">%1$s IE</string>
     <string name="wizard_result_carbs">KH (%1$d g)</string>
     <string name="wizard_result_subtotal">Zwischensumme</string>
     <string name="constraint_applied">Beschränkung angewendet!</string>

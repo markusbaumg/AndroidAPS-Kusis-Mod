@@ -172,7 +172,7 @@ class KusiRoundRowInsetTest {
 
         // every row that is fully in the scrolling area and not in its outermost 28 dp at the top or 6 dp at the
         // bottom, at every 20 px of scroll. Only there the circle is too narrow for the longest row, "Zwischensumme
-        // +2,81 U", even pinched to its one-line width plus the 8 dp gap (the inset never breaks a line).
+        // +2,81 IE", even pinched to its one-line width plus the 8 dp gap (the inset never breaks a line).
         val band = (28 * DENSITY)..(viewport.bottom - 6 * DENSITY)
         var checked = assertInsideTheCircle(activity, band, "scroll 0")
         var scrolled = 0f
@@ -194,7 +194,7 @@ class KusiRoundRowInsetTest {
         const val STEP = 20f
         /** The labels that fill their row up to the value (weight 1): their right edge is not ink. */
         val FILLING_LABELS = setOf("Berechnung", "BZ", "15'-Trend", "KH (30 g)", "Zwischensumme", "IOB", "Total")
-        /** A row's value, "+0,40 U" or "-0,40 U" (not the centred values of the effect and timing cards). */
-        val ROW_VALUE = Regex("[+\\-−]\\d+,\\d\\d U")
+        /** A row's value, "+0,40 IE" or "-0,40 IE" (KUSI IF05; "U" in English), not the centred values of the effect and timing cards. */
+        val ROW_VALUE = Regex("[+\\-−]\\d+,\\d\\d (U|IE)")
     }
 }

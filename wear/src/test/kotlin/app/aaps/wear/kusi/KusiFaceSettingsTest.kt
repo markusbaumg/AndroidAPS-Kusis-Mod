@@ -105,7 +105,8 @@ class KusiFaceSettingsTest {
     fun amountEntriesUseTheWatchLocaleAndKeepTheStoredValues() {
         val values = arrayOf<CharSequence>("0.5", "1.0")
         assertThat(KusiFaceSettingsFragment.amountEntries(values, Locale.GERMANY, "U").map { it.toString() }).containsExactly("0,5\u00A0U", "1,0\u00A0U").inOrder()
-        assertThat(KusiFaceSettingsFragment.amountEntries(values, Locale.forLanguageTag("de-CH"), "U").map { it.toString() }).containsExactly("0.5\u00A0U", "1.0\u00A0U").inOrder()
+        // KUSI WA11: de-CH with the comma, as the ball ("IE" is the German string's, passed in by the screen)
+        assertThat(KusiFaceSettingsFragment.amountEntries(values, Locale.forLanguageTag("de-CH"), "IE").map { it.toString() }).containsExactly("0,5\u00A0IE", "1,0\u00A0IE").inOrder()
         assertThat(KusiFaceSettingsFragment.amountEntries(values, Locale.ENGLISH, "U").map { it.toString() }).containsExactly("0.5\u00A0U", "1.0\u00A0U").inOrder()
         assertThat(values.map { it.toString() }).containsExactly("0.5", "1.0").inOrder()
     }
@@ -118,11 +119,11 @@ class KusiFaceSettingsTest {
         try {
             val fragment = settingsFragment(KusiFaces.Face.HALO)
             val amount = fragment.preferenceScreen.findPreference<ListPreference>(BolusRequestPrefs.KEY_AMOUNT)!!
-            assertThat(amount.entries.map { it.toString() }).containsExactly("0,5\u00A0U", "1,0\u00A0U").inOrder()
+            assertThat(amount.entries.map { it.toString() }).containsExactly("0,5\u00A0IE", "1,0\u00A0IE").inOrder() // KUSI IF05
             // stored values unchanged: the gesture reads "0.5" / "1.0"
             assertThat(amount.entryValues.map { it.toString() }).containsExactly("0.5", "1.0").inOrder()
             assertThat(amount.negativeButtonText.toString()).isEqualTo("Abbrechen")
-            assertThat(fragment.preferenceScreen.findPreference<Preference>(BolusRequestPrefs.KEY_ALLOW_1_5)!!.title.toString()).isEqualTo("1,5 U erlauben")
+            assertThat(fragment.preferenceScreen.findPreference<Preference>(BolusRequestPrefs.KEY_ALLOW_1_5)!!.title.toString()).isEqualTo("1,5 IE erlauben")
             assertThat(fragment.preferenceScreen.findPreference<ListPreference>(BolusRequestPrefs.KEY_MODE)!!.negativeButtonText.toString()).isEqualTo("Abbrechen")
         } finally {
             Locale.setDefault(previous)

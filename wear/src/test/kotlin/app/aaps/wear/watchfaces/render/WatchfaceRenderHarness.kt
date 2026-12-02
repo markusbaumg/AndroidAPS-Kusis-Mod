@@ -239,6 +239,11 @@ class WatchfaceRenderHarness {
             )
         },
         RenderState("in_range", data = inRange),
+        // KUSI WA11 + IF05: a German watch with AAPS on the phone in English ("6.4", "+0.1", "0.85 U/h" arrive): the
+        // faces show "6,4", "+0,1", "0,85 IE/h" and "IE" like a German phone's data
+        RenderState("wa11_phone_en", phoneLang = "en", ball = Ball.IDLE, data = inRange),
+        RenderState("wa11_phone_en_high_tbr", phoneLang = "en") { now -> data(now, 12.4, "↗", "+0.4", 1, st = status(now, iob = "3.46", basal = "1.60 U/h")) },
+        RenderState("wa11_phone_en_picker", phoneLang = "en", ball = Ball.IDLE, picker = true, data = inRange),
         RenderState("live_flat_pred", ball = Ball.IDLE, clock = ZonedDateTime.of(2026, 10, 17, 9, 40, 0, 0, ZONE)) { now ->
             traced(now, flatHistory, List(12) { 5.8 - 0.03 * it }, "→", "-0.0", 0,
                 st = status(now, loopAgeMin = 0, iob = "0.40", cob = "0g", basal = "0.00 U/h"))

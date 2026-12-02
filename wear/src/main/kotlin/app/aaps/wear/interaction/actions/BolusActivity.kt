@@ -152,7 +152,7 @@ private fun BolusConfirmScreen(insulin: Double, onConfirm: () -> Unit) {
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            text = stringResource(R.string.wizard_insulin_format, fmt.format(insulin)),
+            text = stringResource(R.string.wizard_insulin_format, fmt.format(insulin, app.aaps.wear.kusi.kusiDecimalSeparator())), // KUSI WA11: watch separator
             color = InsulinBlue,
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold

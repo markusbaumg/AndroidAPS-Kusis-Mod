@@ -81,6 +81,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import app.aaps.wear.kusi.KusiWatchNumbers
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.max
@@ -128,6 +129,9 @@ class GlassWatchface : KusiWatchFace() {
     private val handler = Handler(Looper.getMainLooper())
 
     private var data: ComplicationData = ComplicationData()
+
+    /** KUSI IF05: the insulin unit of the IOB value and the bolus ball ("IE" in German) */
+    private val insulinUnit by lazy { getString(R.string.face_bolus_unit) }
     /**
      * Last valid loop time, persisted and shared with Halo and Orbit: the 4.x phone sends openApsStatus = -1 after every
      * loop run that changes nothing, which must neither read as "never looped" nor stop a stalled loop from ageing to red.
@@ -335,7 +339,7 @@ class GlassWatchface : KusiWatchFace() {
     }
 
     private fun onData(d: ComplicationData) {
-        data = d
+        data = KusiWatchNumbers.localize(d, Locale.getDefault()) // KUSI WA11 + IF05: the phone's numbers with the watch's separator, "IE" in German
         loopMemory.onReceived(LoopRunTime.of(d.statusData))
         dirty = true
         invalidate()
@@ -592,7 +596,7 @@ class GlassWatchface : KusiWatchFace() {
         }
         loopLabel = if (loopMode == LoopMode.LGS && loopHealth in setOf(LoopHealth.OK, LoopHealth.WARN, LoopHealth.BAD)) "LGS" else "LOOP"
         // UX round 4: the loop age always shows (stale included): it matters most exactly then
-        val (iobV, iobU) = HaloFaceLogic.valueUnit(if (firstStart || noProfile) "" else st.iobSum, "U")
+        val (iobV, iobU) = HaloFaceLogic.valueUnit(if (firstStart || noProfile) "" else st.iobSum, insulinUnit) // KUSI IF05: "IE" in German
         iobText = iobV
         iobUnit = iobU
         iobColour = toneColour(if (iobText == "--") Tone.TXT3 else GlassFaceLogic.iobTone(st.iobSum))
@@ -1653,7 +1657,7 @@ class GlassWatchface : KusiWatchFace() {
             }
 
             ball == BallState.SENT  -> drawCentred(canvas, "…", bx, by + 14f, tf700, BALL_SUB_SIZE, withAlpha(BALL_UNIT_COL, 191))
-            else                    -> drawCentred(canvas, "U", bx, by + 14f, tf600, BALL_SUB_SIZE, if (disabled) LABEL_COL else BALL_UNIT_COL)
+            else                    -> drawCentred(canvas, insulinUnit, bx, by + 14f, tf600, BALL_SUB_SIZE, if (disabled) LABEL_COL else BALL_UNIT_COL) // KUSI IF05: "IE" in German
         }
     }
 

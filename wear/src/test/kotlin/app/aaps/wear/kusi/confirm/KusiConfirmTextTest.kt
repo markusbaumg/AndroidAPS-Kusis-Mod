@@ -18,6 +18,16 @@ class KusiConfirmTextTest {
 
     private val text get() = KusiConfirmText(RuntimeEnvironment.getApplication())
 
+    @Test
+    @Config(sdk = [34], application = Application::class, qualifiers = "de-rCH-w225dp-h225dp-round-xhdpi")
+    fun `a Swiss watch writes the comma too, and IE (KUSI WA11, IF05)`() {
+        // the platform's de-CH writes "0.5"; the kusi watch screens write the comma in German, like the phone's
+        assertThat(text.insulin(0.5)).isEqualTo("0,5")
+        assertThat(text.insulin(1.25)).isEqualTo("1,25")
+        assertThat(text.glucoseDelta(-22.5, unitsMgdl = false)).startsWith("−1,2")
+        assertThat(RuntimeEnvironment.getApplication().getString(app.aaps.wear.R.string.kusi_confirm_insulin, "0,5")).isEqualTo("0,5\u00A0IE")
+    }
+
     @Test fun `insulin is shown exactly, never rounded away`() {
         assertThat(text.insulin(0.5)).isEqualTo("0,5")
         assertThat(text.insulin(0.05)).isEqualTo("0,05")
@@ -110,7 +120,7 @@ class KusiConfirmTextTest {
         assertThat(text.warningWord(shown[0])).isEqualTo("TIEF · FÄLLT")
         assertThat(text.warningDetail(d, shown[0])).isEqualTo("BZ 3,6 mmol/L\n−0,4 mmol/L in 5 min")
         assertThat(text.warningWord(shown[1])).isEqualTo("NACH BOLUS")
-        assertThat(text.warningDetail(d, shown[1])).isEqualTo("1,0 U · vor 6 min")
+        assertThat(text.warningDetail(d, shown[1])).isEqualTo("1,0 IE · vor 6 min") // KUSI IF05
         assertThat(text.warningsHeader(shown)).isEqualTo("2 WARNUNGEN")
         assertThat(text.warningsHeader(shown.take(1))).isNull()
         // one of them alone stays as it is
@@ -124,10 +134,10 @@ class KusiConfirmTextTest {
             deliverySeconds = 20, insulinPeakMin = 55, lastBolusMinAgo = 42, lastBolusAmount = 1.5, isfMgdl = 45.0, ic = 13.0
         )
         assertThat(text.effectRows(d).map { it.label to it.value }).containsExactly(
-            "Senkt BZ" to "≈ −1,2 mmol/L", "IOB" to "1,20 → 1,70 U", "Deckt KH" to "≈ 6,5 g"
+            "Senkt BZ" to "≈ −1,2 mmol/L", "IOB" to "1,20 → 1,70 IE", "Deckt KH" to "≈ 6,5 g"
         ).inOrder()
         assertThat(text.timingRows(d).map { it.label to it.value }).containsExactly(
-            "Abgabe dauert" to "≈ 20 s", "Wirkgipfel in" to "≈ 55 min", "Letzter Bolus vor" to "42 min · 1,5 U"
+            "Abgabe dauert" to "≈ 20 s", "Wirkgipfel in" to "≈ 55 min", "Letzter Bolus vor" to "42 min · 1,5 IE"
         ).inOrder()
         assertThat(text.sourceLine(d)).isEqualTo("Profil: ISF 2,5 · IC 13")
     }
@@ -147,7 +157,7 @@ class KusiConfirmTextTest {
         assertThat(text.warningDetail(d.copy(unitsMgdl = true), KusiConfirmWarning(KusiConfirmWarning.W_BG_FALLING, value = -12.0))).isEqualTo("−12 mg/dL in 5 min")
         // details start with a capital
         assertThat(text.warningDetail(d, KusiConfirmWarning(KusiConfirmWarning.W_BG_STALE, value = 18.0))).isEqualTo("Letzter BZ vor 18 min")
-        assertThat(text.warningDetail(d, KusiConfirmWarning(KusiConfirmWarning.W_CONSTRAINT, value = 6.0))).isEqualTo("Angefragt 6,0 U")
+        assertThat(text.warningDetail(d, KusiConfirmWarning(KusiConfirmWarning.W_CONSTRAINT, value = 6.0))).isEqualTo("Angefragt 6,0 IE") // KUSI IF05
     }
 
     @Test fun `a calm bolus end to end, from the phone's values`() {

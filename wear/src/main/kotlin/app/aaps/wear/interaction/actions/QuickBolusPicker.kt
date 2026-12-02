@@ -281,11 +281,12 @@ class QuickBolusPicker(
          */
         fun maxBolusText(maxBolus: Double, locale: Locale): String {
             val cents = kotlin.math.floor(maxBolus * 100.0 + 1e-6).toLong()
-            return if (cents % 10L == 0L) String.format(locale, "%.1f", cents / 100.0)
-            else String.format(locale, "%.2f", cents / 100.0)
+            // KUSI WA11: the kusi separator (a comma in German, de-CH too), as the amounts
+            return if (cents % 10L == 0L) app.aaps.wear.kusi.KusiWatchNumbers.fixed(cents / 100.0, 1, locale)
+            else app.aaps.wear.kusi.KusiWatchNumbers.fixed(cents / 100.0, 2, locale)
         }
 
-        /** "0,5" / "1,0" / "1,5" with the watch locale's decimal separator. */
+        /** "0,5" / "1,0" / "1,5" with the kusi watch separator (KUSI WA11: a comma in German, de-CH too). */
         fun amountText(amount: Double, locale: Locale): String =
             FaceState.bolusAmountText(amount, locale).removePrefix("+")
     }

@@ -40,7 +40,8 @@ class KusiGermanStringsTest {
     @Test
     fun confirmPageResolvesGermanOnASwissWatch() {
         val context = RuntimeEnvironment.getApplication()
-        assertThat(context.getString(R.string.wizard_result_new_iob, "2,10")).isEqualTo("IOB danach: 2,10 U")
+        assertThat(context.getString(R.string.wizard_result_new_iob, "2,10")).isEqualTo("IOB danach: 2,10 IE") // KUSI IF05
+        assertThat(context.getString(R.string.wizard_insulin_format, "0,50")).isEqualTo("0,50 IE")
         assertThat(context.getString(R.string.wizard_result_carbs, 30)).isEqualTo("KH (30 g)")
         assertThat(context.getString(R.string.wizard_result_subtotal)).isEqualTo("Zwischensumme")
         assertThat(context.getString(R.string.constraint_applied)).isEqualTo("Beschränkung angewendet!")

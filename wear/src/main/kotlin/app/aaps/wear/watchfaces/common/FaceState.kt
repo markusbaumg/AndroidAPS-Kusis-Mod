@@ -1,6 +1,7 @@
 package app.aaps.wear.watchfaces.common
 
 import app.aaps.kusi.confirmcore.KusiAgeBands
+import app.aaps.wear.kusi.KusiWatchNumbers
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -236,11 +237,14 @@ object FaceState {
         return m.value.replace('−', '-').replace(',', '.').toDoubleOrNull()
     }
 
-    /** German / SI spacing between number and unit: "0,85U/h" -> "0,85 U/h", "120%" -> "120 %"; placeholders "--". */
+    /**
+     * German / SI spacing between number and unit: "0,85U/h" -> "0,85 U/h", "0,85IE/h" -> "0,85 IE/h" (KUSI IF05),
+     * "120%" -> "120 %"; placeholders "--".
+     */
     fun spacedUnit(s: String?): String {
         val t = display(s)
         if (t == NO_DATA) return t
-        return Regex("""(\d)(U/h|E/h|U|E|%|g)$""").replace(t) { "${it.groupValues[1]} ${it.groupValues[2]}" }
+        return Regex("""(\d)(IE/h|U/h|E/h|IE|U|E|%|g)$""").replace(t) { "${it.groupValues[1]} ${it.groupValues[2]}" }
     }
 
     /** IOB / basal / COB tone, shared so the faces colour the same value the same way. */
@@ -483,10 +487,13 @@ object FaceState {
 
     // ------------------------------------------------------------------------------------------- bolus ball / ambient
 
-    /** "+0,5" / "+1,0" with the watch locale's decimal separator (a number the watch generates). */
+    /**
+     * "+0,5" / "+1,0" with the kusi watch separator (a number the watch generates). KUSI WA11: a comma in German, de-CH
+     * too ([KusiWatchNumbers.separator]; the platform's de-CH is "+0.5"), the locale's own otherwise.
+     */
     fun bolusAmountText(amount: Double, locale: Locale): String {
         val tenths = Math.round(abs(amount) * 10).toInt()
-        val sep = java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator
+        val sep = KusiWatchNumbers.separator(locale)
         return "+${tenths / 10}$sep${tenths % 10}"
     }
 
