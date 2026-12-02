@@ -46,6 +46,7 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Overview | Zero-temp rate shown; unknown SMB state not drawn as allowed | | 4.x |
 | Objectives | Switched off in this build | ⚠️ | 4.x |
 | Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses; What-If AutoISF, a desktop replay tool | | 4.x |
+| Database copy | "Export database copy": a checked single-file copy of the AAPS database in AAPS/exports, for What-If; warns first, keeps 2 copies | | 4.x (in flight) |
 
 What each build brought: [Builds](#builds). The latest is build 1613; build 1614 is a candidate (built as a
 signed pair, not installed).
@@ -747,10 +748,20 @@ Review: [DOSING_REVIEW_R6.md](reviews/DOSING_REVIEW_R6.md) (the change) and
   shows it and a replay with that state reproduces the phone. Then the variants of a strict YAML file
   (settings with time, day, date and temp target windows) show how each decision would change. Output:
   four CSV files and one self-contained HTML report in a private folder. Replay only: no dosing code
-  changed, not part of the phone or watch app (a build guard enforces it). The database export still
-  needs a short debuggable swap of the installed build; an in-app export is planned. See
+  changed, not part of the phone or watch app (a build guard enforces it). The database export
+  still needs a short debuggable swap of the installed build until the Database copy below ships. See
   [kusi/whatif/README.md](../../kusi/whatif/README.md) and the results on a real export (counts only):
   [kusi/whatif/docs/M1B_RESULTS.md](../../kusi/whatif/docs/M1B_RESULTS.md).
+- **Database copy** (`:kusi:dbexport`, in flight on `kusi/4.0.0-db-export`): "Export database copy" in
+  Configuration → General → Database copy and in Calm home's More. It writes one checked copy of the database
+  (SQLite `VACUUM INTO`) as `AAPS/exports/androidaps-<date>.db`, What-If's input without the debuggable swap. It
+  reads over its own read-only connection and only in WAL mode, so the loop's writes go on. It refuses while
+  Room's schema differs from this build's, during the startup VACUUM, during a bolus and when space is low. It
+  checks the copy (integrity, schema, a single file without WAL), reads the saved file back, keeps the newest 2
+  copies and shows the What-If id. A warning comes first: the copy holds your health data and the pump and sensor
+  serials, but no passwords, Nightscout login or pod keys. Nothing is uploaded or shared. See
+  [kusi/dbexport/README.md](../../kusi/dbexport/README.md) and
+  [PRIVACY_REVIEW_DB_EXPORT.md](reviews/PRIVACY_REVIEW_DB_EXPORT.md).
 - **Replay harness** (`:kusi:replay`, test-only): reference copies of the AutoISF 3.2.1 code. Synthetic
   1-minute Libre series are run through 3.2.1 and the port, reading by reading. It compares glucose
   status, AutoISF factors, the activity monitor and exercise mode, loop cadence, and `determine_basal`
@@ -960,6 +971,7 @@ Work branches that are not merged into this branch. The list will change.
 |---|---|---|
 | `kusi/4.0.0-r4-loop-before-graph` | Loop right after IOB/COB; graph-only work only while someone looks | ⚠️ |
 | `kusi/4.0.0-r2-real-replay` | Replay of logged 3.4 loop runs (test only; reads data from outside the repo) | |
+| `kusi/4.0.0-db-export` | Database copy: "Export database copy" for What-If (new module `:kusi:dbexport`, a row in Calm home's More); reads only, no dosing path | |
 
 ---
 

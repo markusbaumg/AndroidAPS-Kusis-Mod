@@ -49,5 +49,10 @@ met is in
 [the calm wizard spec §24.3](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#243-the-pre-code-veto-r10-r1-to-r6-and-where-each-is-met)
 and in section 4 of the review.
 
+The Database copy (`:kusi:dbexport`, in flight on `kusi/4.0.0-db-export`) has no dosing review: it reads the database
+over its own read-only connection and writes a file, and no file under the dosing paths changes
+(`checkDosingEquivalence` passes). What the copy holds, who can read it and what keeps it away from the loop are in
+[PRIVACY_REVIEW_DB_EXPORT.md](PRIVACY_REVIEW_DB_EXPORT.md).
+
 Each review names its branch and commit. Install a build only at a quiet moment, with the phone and the watch as a
 matched pair, and check the loop runs and IOB afterwards.

@@ -1568,3 +1568,42 @@ pre-code review of the plan set R1 to R6, met as listed in the spec §24.3).
 Revert: set "Insulin: first screen" to "Keypad (build 1613)" (no code change), or revert the build 1614 commits newest
 first; H9 alone can stay (display only) or be dropped with the calm front. Port update: if upstream changes the wizard
 view model's result update, re-tag the result from the same calculation's locals (R1) and keep the 3 fields last.
+
+# KUSI patches: track db-export (P10, DX04: Database copy for What-If, route B)
+
+Branch `kusi/4.0.0-db-export` (from `kusi/4.0.0-r19`, the build 1614 candidate). New module `:kusi:dbexport`: one
+GENERAL plugin, Metro map key 256, with one screen, "Export database copy". It writes a checked single-file copy of the
+database (SQLite `VACUUM INTO`) to `AAPS/exports`. **No core source file changes.** Nothing in
+`kusi/whatif/dosing-paths.txt` changes (`checkDosingEquivalence` passes). Module README:
+[kusi/dbexport/README.md](../../kusi/dbexport/README.md), review:
+[PRIVACY_REVIEW_DB_EXPORT.md](reviews/PRIVACY_REVIEW_DB_EXPORT.md).
+
+| file | change | kind | why | guarding test |
+|---|---|---|---|---|
+| `settings.gradle` | `include ':kusi:dbexport' // KUSI: db-export (Database copy for What-If)` | build wiring | the module | `KusiDbExportGraphTest` |
+| `app/build.gradle.kts` | `implementation(project(":kusi:dbexport")) // KUSI: db-export` | build wiring | the plugin reaches the app graph through its Metro map contribution | `KusiDbExportGraphTest` |
+| `app/src/test/.../ContributedPluginsTest.kt` | key `256` in the expected plugin keys | test | the new plugin | itself |
+| `.github/workflows/kusi-ci.yml` | `:kusi:dbexport:testDebugUnitTest` in the `kusi-loop` shard | CI | the module's tests on every push | CI |
+
+Inside kusi (no core touch, each marked `KUSI: db-export`):
+
+- `kusi/calmhome`: `build.gradle.kts` (dependency on `:kusi:dbexport` for the plugin's class name),
+  `nav/CalmActions.kt` (`DB_COPY = NavigationRequest.Plugin(KusiDbExportPlugin::class.simpleName)`,
+  `Router.dbCopy` gated by `ElementType.MAINTENANCE`), `ui/CalmHomeScreen.kt` (`CalmCallbacks.onDbCopy`, default
+  null), `ui/CalmHome.kt` (`nav(...)`: closes the sheet, once), `host/CalmHomeHost.kt` (`onDbCopy = router.dbCopy`),
+  `ui/sheets/InWindowSheet.kt` (`SheetTags.MORE_DB_COPY`), `ui/sheets/MoreSheet.kt` (one `SheetRow` above Open full
+  AAPS), `res/values*/strings_calm_dbcopy.xml` (new).
+- Tests: `CalmActionsTest` (route by class name, Maintenance gate), `MoreSheetTest` (row position, one tap, no row
+  without the callback), `CalmDbCopyRenderTest` (new, EN and DE renders).
+
+Runtime dependency: the engine opens the database with `BundledSQLiteDriver` (compile-only here; `:database:impl`
+brings it at run time), the same native SQLite as Room. The unit tests swap the Android artifact for
+`sqlite-bundled-jvm` of the same version.
+
+Revert: drop the include and the dependency (the plugin and its screen disappear; Calm home's row disappears with
+`CalmActions.DB_COPY`), or revert the track's commits newest first. Port update: if upstream renames
+`NavigationRequest.Plugin`, `ElementType.MAINTENANCE`, `BooleanNonKey.VacuumInProgress`,
+`CommandQueue.bolusInQueue`, `FileListProvider.ensureExportDirExists` or `DatabaseConfig.fileName`, follow the
+rename in `:kusi:dbexport` and `CalmActions`. On a Room schema bump, the export follows `DATABASE_VERSION` by itself.
+The test fixture reads `<DATABASE_VERSION>.json` and must point at the new schema file (`LiveDb.SCHEMA_VERSION`;
+`DbSnapshotTest` fails until it does).

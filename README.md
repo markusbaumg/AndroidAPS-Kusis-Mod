@@ -187,6 +187,20 @@ first), a running or very recent bolus, a pod fault, a suspended or disconnected
 Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md) and
 [round 9](docs/kusi/reviews/DOSING_REVIEW_R9_r16_integration.md).
 
+### A database copy for What-If, from the phone (in flight)
+
+<img src="docs/kusi/img/db-export.webp" width="100%"
+     alt="The Database copy screen with its red warning card, the button Export database copy, the question before it starts, the progress and result lines with the What-If id, the list of copies, and the Datenbank-Kopie row in Calm home's Mehr; synthetic file names and sizes">
+
+**Configuration → General → Database copy**, also in Calm home's More. **Export database copy** saves one checked
+copy of the AAPS database as a single file in the AAPS folder, `exports/androidaps-<date>.db`, for
+[What-If AutoISF](kusi/whatif/README.md) on a computer. No debuggable build swap is needed. A red card warns first: the
+copy holds your health data and the pump and sensor serials, but no passwords, Nightscout login or pod keys. AAPS never
+uploads or shares it, and it keeps the newest 2 copies. The loop keeps running while the copy is made: the copy uses
+its own read-only connection in WAL mode. It is refused during a bolus, while AAPS tidies its database after the start,
+while the database schema is not this build's, and when space is low. On a work branch, not in a build yet
+([module README](kusi/dbexport/README.md), [privacy review](docs/kusi/reviews/PRIVACY_REVIEW_DB_EXPORT.md)).
+
 ---
 
 ## Status
@@ -223,6 +237,9 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
   ([Build 1614](docs/kusi/KUSI_CHANGES.md#build-1614-candidate),
   [spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate),
   [renders](docs/kusi/insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1614-candidate)).
+
+- **In flight:** the [Database copy](#a-database-copy-for-what-if-from-the-phone-in-flight) for What-If (branch
+  `kusi/4.0.0-db-export`; reads only, no dosing path; not built, not installed).
 
 <details>
 <summary><b>Known limitations</b></summary>
@@ -311,7 +328,8 @@ diabetic ketoacidosis, loss of consciousness or death.**
 - [docs/kusi/showcase/README.md](docs/kusi/showcase/README.md): how the images on this page are rendered, and the
   synthetic data they use
 - [docs/kusi/CI.md](docs/kusi/CI.md): what Kusi CI checks on every push, and why it publishes no APK
-- [kusi/whatif/README.md](kusi/whatif/README.md): What-If AutoISF, the desktop replay tool
+- [kusi/whatif/README.md](kusi/whatif/README.md): What-If AutoISF, the desktop replay tool, and
+  [kusi/dbexport/README.md](kusi/dbexport/README.md): the Database copy that feeds it
 - Engineering records: [KUSI_PATCHES.md](docs/kusi/KUSI_PATCHES.md) (every core touch and its test),
   [KUSI_BACKPORTS.md](docs/kusi/KUSI_BACKPORTS.md) (every upstream fix considered) and
   [REPLAY_RESULTS.md](docs/kusi/REPLAY_RESULTS.md) (the port measured against AutoISF 3.2.1)
