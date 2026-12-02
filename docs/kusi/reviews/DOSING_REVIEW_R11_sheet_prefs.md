@@ -8,6 +8,9 @@ anything by itself, the only way on is "… prüfen" → today's prepare → the
 of the hold → today's commit, and no dosing code changed. This is an independent review of the code, done on 2 Dec
 2026. The reviewer changed no code. **Nothing is built or installed without the owner's go.**
 
+**Re-check of the fixes on 2 Dec 2026, at `3b1eef07b8`: SHIP** (ready for the phone check G2 and the owner's go). See
+[the re-check section](#re-check-commit-3b1eef07b8) at the end.
+
 ## Scope
 
 | | |
@@ -252,3 +255,162 @@ commit, `make verify` the certificate, install at a quiet moment, check loop run
 start values off; "Insulin-Blatt öffnet mit" = Kohlenhydrate gives 1614's tabs; "Insulin: erster Bildschirm" =
 Tastenfeld gives 1613's keypad. In code: revert `b6f6615834` (settings, start values, decisions, hardening) and
 `6097a728d7` (gearing).
+
+## Re-check (commit 3b1eef07b8)
+
+**Verdict: SHIP.** No veto, nothing to fix first. R11-F1 is fixed: an untouched start value now stays under its rules
+until the owner changes the number, and the tests fail without each part of the fix. R11-F2 and R11-F3 are done. The
+other changes in the commit are each stricter or display only, and none adds a dosing risk. No dosing code changed. The
+re-check was done independently on 2 Dec 2026 by the reviewer of this round, who did not write the fixes and changed
+no code. **Nothing is built or installed without the owner's go.**
+
+### Scope
+
+| | |
+|---|---|
+| Commit | `3b1eef07b8` "Calm sheet preferences: review fixes" on `kusi/4.0.0-r20`, against `d206030787` (this review) |
+| Production code | `:kusi:calmhome` only: `CalmWizardHost.kt` (R11-F1, code F1 and F8), `InsulinFlowController.kt` (+7 lines: `onEntry`), `SheetBRules.kt` (dock at 0 g, helper words and order, the quiet label), `CalmSheetB.kt` (display), `ThumbButtons.kt` (a TalkBack label, a KDoc move), `StartValueRules.kt` (a comment), strings |
+| Outside `kusi/calmhome` and `docs/` | `README.md` only |
+| Unchanged since 1614 | `QuickAmountRules`, `CalmBatchActions`, `ConfirmFrame`, `HoldEndCheck`, the S6 screens, `prepareOwn`, `startPrepare`, `holdDone` and the commit |
+
+### Dosing code: unchanged
+
+- `:kusi:whatif:checkDosingEquivalence --rerun` passes. HEAD has the same dosing code as `2d30cc1ece`, `02d8383`,
+  `0306a1cbd4`, `524aae4c08`, `72d272955f`, `fe82967bf6`, `7cd8115633`, `4e17ce2e27` and `a54cef5e08`. For the first
+  three only comment lines differ, in `KusiHistoryKeys.kt` and `KusiObjectives.kt`, as before.
+- The 9 paths in `kusi/whatif/dosing-paths.txt` cover 312 tracked files. `git diff` of those paths is empty against
+  `origin/feature/kusi/4.0.0` (`14a336c89b`), against `kusi/4.0.0-r19` and across the repair commit.
+
+### R11-F1: fixed
+
+**The code.** The provenance flag (`StartState.Applied`) is cleared only by `userActed()`. That function is now called
+in these cases:
+- a lift whose `set()` changed the value;
+- a ± step whose `set()` changed the value;
+- a start word;
+- a key on the carbs keys page;
+- a tab switch.
+
+It is not called for these:
+- the touch itself, which only sets `session.touching`;
+- a lift on the same value;
+- a ± step against a wall;
+- Genau, on either tab.
+
+`set()` reports a change only when the value really moved:
+- **Carbs:** `setCarbs` accepted the value and the grams differ from the field.
+- **Insulin:** the index moved.
+
+The other writes of the start state go to `Due`, `Withheld` or `Spent` from a state that is not `Applied`, so they
+cannot drop the flag of a value on screen.
+
+**Why it holds.** While the flag is set, the hand-off is `Start`, which is the strictest path:
+- the exact applied index and value;
+- the tap lock;
+- the 17 rules again at the tap;
+- `sheetOpen` and `sheetAmountEnabled`;
+- the quick amounts offered;
+- `FlowIntent.Quick`, with the QUICK check at the end of the hold.
+
+So keeping the flag longer can only narrow what a tap does. In detail:
+- **A "no" that arrives under the finger.** The rules pause, but `startTick` stores each frame's facts first, and
+  `startAllows` reads them at the tap. A tap at that moment is refused. The first frame after the lift takes the value
+  back to 0.
+- **The tap lock.** A touch and lift does not move the applied time, so it cannot shorten the lock: a tap before
+  1 420 ms is still refused.
+- **Genau on the Insulin tab.** S4 is not the entry screen, so no frame acts while S4 is shown. Back returns to the
+  untouched start value, and the next frame runs its rules.
+- **Genau on the carbs tab.** The keys page edits the same field, so the first key spends the flag.
+- **The reverse case: a value that changes while the flag stays.** No such path was found. Every value change on the
+  sheet goes through `set()` (which spends the flag), a key, a word, a tab switch, or the code's own apply or take-back.
+  If one ever existed, `reviewStart` and the carbs check compare the exact applied index and refuse, so it fails closed.
+
+**Tests fail without it.** The reviewer ran these mutations in the review's checkout, one at a time, running
+`CalmSheetStartTest` after each and restoring the file from git:
+
+| Mutation | Result |
+|---|---|
+| M1: the touch spends the flag again | 3 tests fail (the touch-and-lift test, the flick test, "never taken back under the finger") |
+| M2: every lift spends the flag | 2 fail (the touch-and-lift test, the flick test) |
+| M3: Genau spends the flag | 3 fail (the two Genau tests, "taken back, it never comes back") |
+| M4: every ± step spends the flag (not in the builder's list) | 1 fails (the carbs test: − at the wall keeps a withheld start's words) |
+
+**Throwaway tests by the reviewer** (6, synthetic data, run once on the real host and controller, deleted, not
+committed). All pass:
+1. Carbs tab: a touch and lift on the same grams keeps the flag, and a later "no" takes the value back to 0 g.
+2. Carbs tab: a lift on other grams is the owner's value and is never taken back.
+3. Insulin: after a touch and lift, `Start` and `Own` are refused before 1 420 ms, and `Start` goes to
+   `FlowIntent.Quick` at 2 000 ms.
+4. Insulin: a "no" under the finger (1,50 IE active) refuses the tap at that moment and takes the value back at the
+   lift.
+5. Insulin: the dock draws `Start`, never `Own`, after a touch and lift.
+6. Insulin: + and then − back onto the start value counts as the owner's choice and goes the own amount's way, as spec
+   §25.4.3 says ("a ± step that moves").
+
+### R11-F2 and R11-F3: done
+
+- **R11-F2.** The new controller test refuses `reviewStartAmount` while an SMB is being delivered or glucose falls
+  fast, and accepts it once the quick amounts are offered again. With the controller's quick check removed (M5), it
+  fails. The check itself is unchanged.
+- **R11-F3.** The `StartValueRules.carbs` KDoc and spec §25.4.2 now say the trend counts only when "Trend" is ticked.
+  The optional stricter rule is not added. That is acceptable: the carbs start value already goes through the
+  calculator path, falling fast withholds it, and S6 shows the amber falling line. Adding the rule is an owner and plan
+  decision, not a dosing fix.
+
+### The other changes in the commit: each stricter or display only
+
+- **Code F8: `review()` needs `sheetOpen` for every insulin hand-off.**
+  - This is stricter only. With the gate removed (M6), the F8 test fails.
+  - In 1614, `Own`, `Quick` and `Calculator` already refused without the calculator, so the gate adds only the entry
+    screen.
+  - In a low the sheet is on its entry screen, so the insulin paths stay open (a warning, never a lock).
+  - "Nur KH eintragen" is exempt and gives no insulin.
+- **Code F1: Pen-Dosis is gated by `onEntry`** (entry screen, not busy, not closed).
+  - 1614 called `openPen()` with only its own busy check, so this is stricter than 1614.
+  - It is looser than the candidate's `sheetOpen` only in not waiting for the calculator, which S5 never needed.
+  - S5's own checks, confirm and hold are unchanged.
+- **UX F1: "Fingerstich eingeben" at 0 g.**
+  - At 0 g, the carbs branch of the dock is reached only with old or missing glucose, which gives "Fingerstich" with
+    hand-off `Nothing`, or in a low, which gives `CarbsOnly`.
+  - No `Calculator(0, x)` and no insulin hand-off becomes reachable at 0 g.
+  - The tap only sets `session.fingerstick`, behind `sheetOpen`.
+- **Display only:**
+  - the helper's order and its "kein Startwert" words;
+  - "Startwert, ohne Rechner";
+  - the shorter reasons "Basal auf 0" and "Bolus offen";
+  - the unit in the settings summary (5,0 mmol/L = 90 mg/dL, the rule's `BELOW_MGDL`);
+  - the TalkBack hold label of a locked Insulin button (its hold opens the lock sheet, `InsulinHold.LOCK_SHEET`).
+
+  The amount element, with two decimals and "IE", and S6 are unchanged.
+
+### Looked at, no finding
+
+- **`review(Own(x))` gives the drawn x.** It does not compare x with the sheet's current value. This is unchanged
+  since 1614 (R10's R2: the drawn amount travels with the tap). It is not reachable from a start value: while the flag
+  is set the dock draws `Start`, a take-back happens only from that state, and a stale `Start` is refused.
+- **An untouched start value can be tapped right after a touch and lift.** The dock offers "… prüfen" at once,
+  because no new value has to settle. This is the same as before the fix and in 1614, and the tap now goes the stricter
+  `Start` way.
+
+### Tests run by the reviewer (fresh, `--rerun`)
+
+| Task | Result |
+|---|---|
+| `:kusi:calmhome:testDebugUnitTest` | 1 072 tests, 0 failures, 1 skipped (the README hero, as before). `CalmSheetStartTest` 29, `SheetBRulesTest` 30, `CalmA11yTest` 11, `CalmWizardWiredRenderTest` 10. The tree stays clean |
+| `:kusi:whatif:checkDosingEquivalence` | passes (above) |
+| `git diff` of the dosing paths | empty against `origin/feature/kusi/4.0.0`, against `kusi/4.0.0-r19` and across `3b1eef07b8` |
+| Mutations M1 to M6 | each fails its tests (above); the tree is clean after each |
+| Throwaway tests | 6 of 6 pass; deleted |
+
+Not re-run, because nothing in their scope changed in the repair: `PreferenceKeySnapshotTest` (no key and no
+`prefs-schema.txt` change), `:ui`, `:kusi:widgets` and `:wear`.
+
+### Next
+
+1. Gate G2 on the phone, with the additions of spec §25.8, and only with the owner's go.
+2. Build the phone and watch pair from one commit.
+3. Check the certificate with `make verify`.
+4. Install at a quiet moment.
+5. Check that the loop runs and IOB afterwards.
+
+The first real start value should be a check only: "2,00 IE prüfen" → S6 "feste Menge, ohne Rechner" → Abbrechen.
