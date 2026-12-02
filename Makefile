@@ -80,7 +80,7 @@ verify:
 
 # $(1) APK, $(2) phone|watch. Phone and wear APK share package and certificate, so Android would accept either one on
 # either device: the target is checked by its hardware type, and the loop phone by its real serial (wireless serials
-# like adb-RFCX...-xxxx._adb-tls-connect._tcp never equal LOOP_SERIAL).
+# like adb-<serial>-xxxx._adb-tls-connect._tcp never equal LOOP_SERIAL).
 define guarded_install
 	@test -n "$(DEVICE)" || { echo "Give DEVICE=<adb serial>"; exit 1; }
 	@serial=$$($(ADB) -s "$(DEVICE)" shell getprop ro.serialno 2>/dev/null | tr -d '\r'); \

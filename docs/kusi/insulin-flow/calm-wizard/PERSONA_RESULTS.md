@@ -40,7 +40,7 @@ walk-through of the prototype renders, with what that walk-through changed. The 
 | Regler (slider) | a rail with non-linear absolute stops and ± nudges |
 | Zwei Schritte (steps) | S0 mode tiles, then a chip row and a relative value bar |
 
-### 2.2 Panel 1: experienced users (6 simulated personas, AI)
+### 2.2 Panel 1: experienced users (6 simulated personas (AI), not real people; not a clinical or usability study)
 
 The personas were:
 - P1, an AutoISF looper, quasi-FCL;
@@ -81,7 +81,7 @@ Main findings:
   - good: the amber gauge near max, and clockwise = more.
 - **Regler:** the 20 dp insulin stops slip to 1,25 or 1,75, and 47 g needs nudges. It was liked as "a volume slider".
 
-### 2.3 Panel 2: newcomers (6 simulated personas, AI)
+### 2.3 Panel 2: newcomers (6 simulated personas (AI), not real people; not a clinical or usability study)
 
 The personas were:
 - P1, newly diagnosed;
@@ -127,7 +127,7 @@ Remarks:
 - **Regler:** tap-to-jump was distrusted. P6: "halfway is 2 IE, not 3: the scale misleads".
 - **Band:** lift-off moved 1,00 to 1,05, and a resting finger made the ticks chatter (P3).
 
-### 2.4 Safety and human-factors judge (simulated persona, AI)
+### 2.4 Safety and human-factors judge (simulated personas (AI), not real people; not a clinical or usability study)
 
 | Design | Now | After its own must-fixes |
 |---|---|---|
@@ -213,7 +213,7 @@ These are for the real render re-panel (spec §19). The walk-through did not set
 > is not evidence about real users, and it does not show that the design is safe or usable.
 
 After the owner's "Still super busy. I want it way calmer.", B was rebuilt as "B calm" (B2, spec §23). A render panel
-of eight simulated personas (AI) then rated the old B and the B2 renders, from 1 to 10. The roles: P1 an AutoISF
+of eight simulated personas (AI), not real people; not a clinical or usability study, then rated the old B and the B2 renders, from 1 to 10. The roles: P1 an AutoISF
 looper, quasi-FCL (like the owner); P2 an endocrinology nurse; P3 the parent of a T1D teen; P4 low vision, TalkBack,
 font 1,3; P5 walking, one-handed, wet finger; P6 a human-factors engineer; P7 newly diagnosed; P8 70 years old, tremor,
 font 1,3.
@@ -248,14 +248,14 @@ simulated personas (AI), not real people; not a clinical or usability study
 > usable.
 
 The owner, 1 Dec, on frame 02: "the text is a bit close to the bolus unit, and it looks a bit bulky, blocky, like a
-bit too big". The polish chose T3 (spec §23.30). The same eight simulated personas (AI) as in section 6 then compared
+bit too big". The polish chose T3 (spec §23.30). The same eight simulated personas (AI), not real people; not a clinical or usability study, as in section 6 then compared
 the frames of commit 7a03ec492c ("before") with T3 ("after"), from 1 to 10, against the owner's words: is the text
 still too close, is the number still bulky, and is the hero still the main thing and readable? They looked at
 [`compare_B2_before_after.webp`](renders/compare_B2_before_after.webp),
 [`compare_B2_typography.webp`](renders/compare_B2_typography.webp) and the six B2 contact sheets (frames 02, 03, 06,
 10, 12, 14, 17, 18 and 25 at 776, 745 and 412 dp; dark, light and night; font 1,0 and 1,3).
 
-| Persona (simulated, AI) | Calm | Clarity | Confidence | Remark |
+| Persona (simulated personas (AI), not real people; not a clinical or usability study) | Calm | Clarity | Confidence | Remark |
 |---|---|---|---|---|
 | P1 AutoISF looper like the owner | 7 → 8,5 | 8 → 8,5 | 8 → 8,5 | Reads as "a number with its unit", not a block. |
 | P2 Endocrinology nurse | 7 → 8 | 8 → 8 | 8 → 8 | The sum is complete with units; 0,50 and 5,00 still differ. |

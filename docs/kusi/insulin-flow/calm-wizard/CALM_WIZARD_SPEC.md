@@ -125,7 +125,7 @@ The full panel record, with the render pre-check of this prototype, is in [`PERS
 
 All four design texts and all three panel texts reached the synthesis cut off part-way. Rules that sat in the missing parts were written new in this spec (mainly §8, the bar's full gesture rules). They were not seen by any panel, so they are checked again in the render re-panel (§19, gate G2).
 
-### 2.2 Panel 1: experienced users (6 simulated personas, AI)
+### 2.2 Panel 1: experienced users (6 simulated personas (AI), not real people; not a clinical or usability study)
 
 The personas:
 - P1: AutoISF looper, quasi-FCL
@@ -169,7 +169,7 @@ Main findings:
   - 47 g needs nudges;
   - liked as "a volume slider".
 
-### 2.3 Panel 2: newcomers (6 simulated personas, AI)
+### 2.3 Panel 2: newcomers (6 simulated personas (AI), not real people; not a clinical or usability study)
 
 The personas:
 - P1: newly diagnosed
@@ -212,7 +212,7 @@ Notable remarks:
 - Regler: tap-to-jump distrusted; "halfway is 2 IE, not 3: the scale misleads" (P6).
 - Band: lift-off moved 1,00 to 1,05; a resting finger made the ticks chatter (P3).
 
-### 2.4 Safety and human-factors judge (simulated persona, AI)
+### 2.4 Safety and human-factors judge (simulated personas (AI), not real people; not a clinical or usability study)
 
 Scores, now and after each design's own must-fixes:
 
@@ -617,7 +617,7 @@ To add when it is wired: the host's mapping to `FlowIntent` (the same intent as 
 
 [`renders/INDEX.md`](renders/INDEX.md): 106 frames in 7 sets, each with a contact sheet. They are all German: A in dark, light and night at font 1,0, A in dark at font 1,3 on 776 and 745 dp, and B and C in dark at 1,0 and 1,3. All values are synthetic (profile "Generic ABC").
 
-**Gate G2, the render re-panel.** It runs the same 12 personas and the judge on these renders, as simulated personas (AI) and not real people. It looks hardest at the text written in this prototype pass, mainly §8. It is **not done**. The building agent's own walk-through of the renders through the same persona lenses is in [`PERSONA_RESULTS.md`](PERSONA_RESULTS.md) §4. It is not an independent panel.
+**Gate G2, the render re-panel.** It runs the same 12 personas and the judge on these renders, as simulated personas (AI), not real people; not a clinical or usability study. It looks hardest at the text written in this prototype pass, mainly §8. It is **not done**. The building agent's own walk-through of the renders through the same persona lenses is in [`PERSONA_RESULTS.md`](PERSONA_RESULTS.md) §4. It is not an independent panel.
 
 ## 20. Dosing review R10
 
@@ -1525,7 +1525,7 @@ These items are added to §20:
 - **15.** `CarbsOnly(g)` reaches today's carbs route. Whether the grams are carried is open (23.26).
 - **16.** The `FlowFrame` optional parameters leave the 1611 renders identical.
 
-**Gate G2 (§19):** a new panel on the B calm renders (simulated personas) plus the owner's look. Not done in this step.
+**Gate G2 (§19):** a new panel on the B calm renders (simulated personas (AI), not real people; not a clinical or usability study) plus the owner's look. Not done in this step.
 
 ### 23.26 Open points for the owner
 
@@ -1752,7 +1752,7 @@ The values are the same in frames 02, 12 and 09.
 - 944 tests: 0 failures, 1 skipped. The skipped one is the README hero of `CalmRedesignRenderTest`, which needs `KUSI_SHOWCASE_OUT`; that skip is not new.
 - The B audits pass in every B frame and in every compare frame: clip, ≤ 5 elements and exactly 1 box in the calm state, two decimals and "IE", no line that starts or ends with "·", and the primary on one line.
 
-**Review fixes (1 Dec, after the panel and the safety and code review of the polish).** Both reviews said "show the owner", and nothing blocked. The panel's scores are in [`PERSONA_RESULTS.md`](PERSONA_RESULTS.md) §7 (simulated personas, AI). No pixel of any frame changed with these fixes, so no frame, contact sheet, compare sheet or `INDEX.md` was re-rendered.
+**Review fixes (1 Dec, after the panel and the safety and code review of the polish).** Both reviews said "show the owner", and nothing blocked. The panel's scores are in [`PERSONA_RESULTS.md`](PERSONA_RESULTS.md) §7 (simulated personas (AI), not real people; not a clinical or usability study). No pixel of any frame changed with these fixes, so no frame, contact sheet, compare sheet or `INDEX.md` was re-rendered.
 
 Applied:
 - **Open point §23.26 item 11:** the IE number at 1,3 (32 dp against 36 dp at 1,0), the frames to look at, and the recommended `cappedSp` fix before wiring.
