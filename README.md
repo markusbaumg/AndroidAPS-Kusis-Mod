@@ -203,7 +203,7 @@ holds your health data and the pump and sensor serials, but no passwords, Nights
 encrypted. AAPS never uploads or shares it, and it keeps the newest 2 copies. The loop keeps running while the copy is
 made: the copy uses its own read-only connection in WAL mode. It is refused during a bolus, while AAPS tidies its
 database after the start, while the database schema is not this build's, and when space is low. New in build 1616
-(candidate, not installed yet) ([module README](kusi/dbexport/README.md),
+(candidate, built, not installed yet) ([module README](kusi/dbexport/README.md),
 [privacy review](docs/kusi/reviews/PRIVACY_REVIEW_DB_EXPORT.md)).
 
 <a name="one-age-rule"></a>
@@ -273,7 +273,8 @@ minutes keep their own limits, which tests hold equal to the table.
   [spec §25](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values),
   [renders](docs/kusi/insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate)).
 
-- **Build 1616 is a candidate** (on a work branch, on top of 1615; not installed): two packages the owner asked for,
+- **Build 1616 is a candidate** (on a work branch, on top of 1615; built as a signed phone and watch pair at
+  versionCode 1616, not installed): two packages the owner asked for,
   each built and reviewed on its own branch first. The [Database copy](#a-database-copy-for-what-if-from-the-phone)
   for What-If: "Export database copy" in Configuration → General and in Calm home's More writes one checked copy of
   the database to the AAPS folder, after a red warning that it holds your health data; it reads over its own

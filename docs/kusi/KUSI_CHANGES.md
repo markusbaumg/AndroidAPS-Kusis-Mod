@@ -51,7 +51,8 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 
 What each build brought: [Builds](#builds). The latest is build 1613; build 1614 (built as a signed pair) is on the
 maintainer's phone for testing; build 1615 is a candidate on top of it (built as a signed pair, not installed); build
-1616 is a candidate on top of 1615 (the Database copy and the surfaces package; not installed).
+1616 is a candidate on top of 1615 (the Database copy and the surfaces package; built as a signed pair, not
+installed).
 
 ---
 
@@ -900,7 +901,8 @@ with one versionCode. The sections above describe what this branch has now.
 
 ### Build 1616 (candidate)
 
-**In flight:** on the branch `kusi/4.0.0-r21`, on top of 1615 (`kusi/4.0.0-r20`); not installed. It brings the two
+**In flight:** on the branch `kusi/4.0.0-r21`, on top of 1615 (`kusi/4.0.0-r20`). Built as a signed phone and watch
+pair at versionCode 1616 (from `dc154fa8dd`, the commit "Docs: build 1616 candidate"), not installed. It brings the two
 packages the owner asked for on 30 Nov and 2 Dec ("the rest cover it"), each built and reviewed on its own branch
 from build 1614 first and then merged here with `git merge --no-ff`: the Database copy (`kusi/4.0.0-db-export`,
 privacy review **fix first**, fixed) and the surfaces package (`kusi/4.0.0-surfaces`, dose-text review **fix

@@ -90,7 +90,8 @@ and watch pair at versionCode 1615 from `72f2246f2b` (the code of `3b1eef07b8`) 
 Build 1616 (candidate, branch `kusi/4.0.0-r21`, on top of 1615) merges two packages that were each built and
 reviewed on their own branch first. It has no dosing review: neither package changes a dosing path, a lock or a
 warning rule, `checkDosingEquivalence` passes and no file under the dosing paths differs from
-`origin/feature/kusi/4.0.0` ([KUSI_CHANGES: Build 1616](../KUSI_CHANGES.md#build-1616-candidate)).
+`origin/feature/kusi/4.0.0` ([KUSI_CHANGES: Build 1616](../KUSI_CHANGES.md#build-1616-candidate)). Build 1616 is
+built as a signed phone and watch pair at versionCode 1616 from `dc154fa8dd` and is not installed.
 
 - The Database copy (`:kusi:dbexport`, from `kusi/4.0.0-db-export`) reads the database over its own read-only
   connection and writes a file. What the copy holds, who can read it and what keeps it away from the loop are in

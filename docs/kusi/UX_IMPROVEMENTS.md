@@ -123,7 +123,7 @@ the widget or the face is in use.
 What the last builds added: [New in build 1613](#new-in-build-1613), [New in build 1612](#new-in-build-1612) and
 [New in build 1611](#new-in-build-1611). Next: [build 1614 (candidate)](#new-in-build-1614-candidate), on the maintainer's
 phone for testing, [build 1615 (candidate)](#new-in-build-1615-candidate), built as a signed pair, not installed
-yet, and [build 1616 (candidate)](#new-in-build-1616-candidate) on top of it, not installed.
+yet, and [build 1616 (candidate)](#new-in-build-1616-candidate) on top of it, built as a signed pair, not installed.
 
 ---
 
@@ -1321,8 +1321,9 @@ default design, Family.
 
 ## New in build 1616 (candidate)
 
-On top of build 1615; not installed yet. Two packages, each built and reviewed on its own branch first; it waits for
-the phone check and the owner's go (phone and watch as a matched pair, the watch code changes):
+On top of build 1615; built as a signed pair, not installed yet. Two packages, each built and reviewed on its own
+branch first; it waits for the phone check and the owner's go (phone and watch as a matched pair, the watch code
+changes):
 
 - [Database copy for What-If](#database-copy-for-what-if): "Export database copy" in Configuration → General and in
   Calm home's More, after a red warning that the copy holds your health data (privacy review: fix first, fixed).
