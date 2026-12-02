@@ -1744,3 +1744,26 @@ stored after a bolus that is not delivered. Review:
 Revert: revert the `DOSING:` commit. Nothing is stored in a new form (the rows are the same `CA` as before), so no
 data migration either way. Port update: on a rebase onto 4.0.1 take upstream's three files; the record-only line then
 becomes upstream's (record-only eCarbs stored by `executeBolus`'s record-only branch).
+
+<!-- integration r22 -->
+
+# KUSI patches: integration r22 (build 1617 candidate, 2 Dec: the eCarbs fix alone on top of build 1616)
+
+Branch `kusi/4.0.0-r22` from `kusi/4.0.0-r21` `2da74b127d` (build 1616), with the three commits of track
+p8-ecarbs-failed-bolus (above) cherry-picked with `-x`, in order: `5b255fae89` (`DOSING:`, code and tests),
+`0f61bc6374` (docs), `5f0bf71a48` (dosing review P8 UP05-U1, ship). Nothing else. The code commit applied without a
+conflict: none of its 8 files changed between build 1614 (`kusi/4.0.0-r19`) and build 1616. `git diff
+kusi/4.0.0-r21..kusi/4.0.0-r22` for every file that is not `.md` is byte for byte `git diff
+kusi/4.0.0-r19..5b255fae89` (the same 8 files, the same hunks, the same blobs, the same patch id), so the code is the
+reviewed one. Nothing in `kusi/whatif/dosing-paths.txt` differs from `origin/feature/kusi/4.0.0` or from build 1616
+(`checkDosingEquivalence` passes). What the cherry-picks and the build 1617 docs commit changed besides, docs only:
+
+| file | what | why |
+|---|---|---|
+| `docs/kusi/reviews/README.md` | build 1615's round 11 row kept and the P8 row added after it; at the review commit the P8 row took the review's outcome | both sides appended after the round 10 row |
+| `docs/kusi/KUSI_PATCHES.md` | a blank line before the "from track" marker | git joined the track to the r21 section without one |
+| `docs/kusi/KUSI_CHANGES.md` | (build 1617 docs commit) the track's "In flight" row removed, the eCarbs entry says build 1617 and has the review's P8U1-2 sentence, the Build 1617 section | the change is on this branch now |
+
+Revert: revert the build 1617 docs commit, then `5f0bf71a48`'s and `0f61bc6374`'s picks (docs), then the `DOSING:`
+pick of `5b255fae89`, newest first. Reverting the `DOSING:` pick alone gives build 1616's code again; no data migration
+either way (the same `CA` rows as before).

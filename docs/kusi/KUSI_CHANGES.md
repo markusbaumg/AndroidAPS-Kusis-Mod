@@ -655,10 +655,13 @@ Tests were added where upstream had none. All of them drop out on a rebase onto 
 - **Signature verifier:** a damaged revoked-certificates file no longer causes a restart loop.
 - **Carousels:** a "list is empty" crash on the first frame is fixed.
 
-### The eCarbs of a failed bolus are not stored (in flight) ⚠️
+<a name="ecarbs-failed-bolus"></a>
 
-Upstream's fix `646ed8b55b` (#5491) by Milos Kozak, on branch `kusi/4.0.0-p8-ecarbs-failed-bolus`. Not merged;
-dosing review: ship, no veto ([DOSING_REVIEW_P8_UP05-U1.md](reviews/DOSING_REVIEW_P8_UP05-U1.md)).
+### The eCarbs of a failed bolus are not stored (build 1617 candidate) ⚠️
+
+Upstream's fix `646ed8b55b` (#5491) by Milos Kozak, ported on branch `kusi/4.0.0-p8-ecarbs-failed-bolus` and
+cherry-picked unchanged into [build 1617](#build-1617-candidate) (candidate, branch `kusi/4.0.0-r22`); dosing review:
+ship, no veto ([DOSING_REVIEW_P8_UP05-U1.md](reviews/DOSING_REVIEW_P8_UP05-U1.md)).
 
 With the cake or pizza carb type (Calm home's insulin sheet, the phone wizard, the watch wizard, a client's wizard)
 or a QuickWizard with eCarbs, a meal is split into carbs now and eCarbs later: pizza, 100 g, is 80 g now and 35 g from
@@ -670,6 +673,9 @@ them twice.
 Now the eCarbs are stored exactly when the carbs of the same meal are: after the bolus succeeded (a bolus you stop
 part-way included, as for the carbs), or at once when there is no insulin. The stored rows and the user entry log
 are the same as before. Carbs-only and record-only entries are unchanged. The dose itself is not changed.
+
+After a failed or uncertain bolus alarm (on DASH "bolus delivery status uncertain"), enter the whole meal again,
+including its eCarbs part: neither the carbs nor the eCarbs of that meal are stored any more (dosing review P8U1-2).
 
 ---
 
@@ -914,6 +920,42 @@ shows up. So this mod does not make the port identical to AutoISF 3.2.1.
 
 The 4.x builds that go onto the maintainer's phone and watch, newest first. Each one is a matched phone and watch pair
 with one versionCode. The sections above describe what this branch has now.
+
+### Build 1617 (candidate)
+
+**In flight:** on the branch `kusi/4.0.0-r22`, on top of 1616 (`kusi/4.0.0-r21`, `2da74b127d`). Not built yet, not
+installed. It is build 1616 plus exactly one change, a `DOSING:` fix, so that it goes onto the phone alone: the first
+loop change after 1616, as agreed with the owner (30 Nov, for the upstream fixes: "yes, each alone with a dosing
+review"). Its
+dosing review [P8 UP05-U1](reviews/DOSING_REVIEW_P8_UP05-U1.md) says **ship, no veto**. Everything of 1616 stays as
+it is. Before it goes onto the phone it needs the signed pair build, the phone check and the owner's go; phone and
+watch go on as a matched pair as always (no watch source and no weardata message changes; the watch app compiles
+`core:interfaces`, which holds `DetailedBolusInfo`, but does not use it).
+
+- **[The eCarbs of a failed bolus are not stored](#ecarbs-failed-bolus)** ⚠️ (upstream `646ed8b55b`, a loop input:
+  COB): with the cake or pizza carb type or a QuickWizard with eCarbs, the eCarbs are stored together with the carbs
+  of the same meal, after the bolus succeeded (or at once without insulin). A failed, refused, dropped or replaced
+  bolus leaves neither, so the loop no longer doses for eCarbs whose insulin never came, and entering the meal again
+  no longer counts them twice. After a successful bolus the rows, their times and the user entry line are those of
+  1616. The dose itself is not changed. After a failed or uncertain bolus alarm, enter the whole meal again,
+  including its eCarbs part.
+- Cherry-picked with `-x` from `kusi/4.0.0-p8-ecarbs-failed-bolus` (code `5b255fae89`, docs `0f61bc6374`, review
+  `5f0bf71a48`). The code is byte for byte the reviewed diff: the 8 source and test files differ from 1616 exactly as
+  `5b255fae89` differs from 1614 (same files, same hunks, same blobs, same patch id), and none of them changed
+  between 1614 and 1616. Conflicts in docs only (the reviews index), both sides kept
+  ([KUSI_PATCHES: integration r22](KUSI_PATCHES.md#kusi-patches-integration-r22-build-1617-candidate-2-dec-the-ecarbs-fix-alone-on-top-of-build-1616)).
+- No other dosing or loop change; no limit, SMB or AutoISF logic. `checkDosingEquivalence` passes and no file under
+  the dosing paths differs from `origin/feature/kusi/4.0.0` or from 1616: the fix is in the bolus path
+  (`implementation/`, `core/interfaces/.../pump`), which the dosing paths do not cover; its own evidence is the tests.
+- Tests: one fresh run on 2 Dec (`--rerun`, fresh results only): `:implementation:testAndroidHostTest` 1 559 tests,
+  0 failed (`KusiECarbsWithBolusTest` 11, `MasterActionExecutorImplTest` 110, `CommandQueueImplementationTest` 91,
+  `InsulinFlowHookTest` 29); `:core:interfaces:testAndroidHostTest` 202, 0 failed (`DetailedBolusInfoCopyTest` 4);
+  `:kusi:calmhome:testDebugUnitTest` 1 088, 0 failed, 1 skipped as before. `checkDosingEquivalence` passes. The
+  other modules were not run again: the new `DetailedBolusInfo.eCarbs` is read only by the queue and the executor in
+  `:implementation`.
+- After the install, one meal with the pizza or cake type: after the bolus the history shows the carbs row and the
+  eCarbs row at the times the confirm screen named, and the user entry log one `EXTENDED_CARBS` line (the review's
+  check).
 
 ### Build 1616 (candidate)
 
@@ -1161,7 +1203,6 @@ Work branches that are not merged into this branch. The list will change.
 |---|---|---|
 | `kusi/4.0.0-r4-loop-before-graph` | Loop right after IOB/COB; graph-only work only while someone looks | ⚠️ |
 | `kusi/4.0.0-r2-real-replay` | Replay of logged 3.4 loop runs (test only; reads data from outside the repo) | |
-| `kusi/4.0.0-p8-ecarbs-failed-bolus` | The eCarbs of a failed, refused, dropped or replaced bolus are not stored (upstream `646ed8b55b`) | ⚠️ |
 
 ---
 
