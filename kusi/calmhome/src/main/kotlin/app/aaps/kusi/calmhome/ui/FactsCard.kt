@@ -338,7 +338,9 @@ private fun CardHost(
             level <= 2 -> bottom
             else       -> panelBottom
         }
-        val caretAt = if (onDisc) disc!!.center.x else zone.center.x
+        // the caret points at its pill (pill columns, 2 Dec 2026: a pill sits on its column's outer edge, not at its
+        // centre, so the column's centre can miss a short pill)
+        val caretAt = if (onDisc) disc!!.center.x else pill.center.x
         // review 1610 F3: the card is measured at its full size in a box of that size, and grows inside it; the box's
         // size never changes while it grows or folds, so this layout is not measured again on every frame
         val fullH = (heights[level] ?: 0f).roundToInt() + if (float) caretPx else 0
@@ -379,8 +381,11 @@ private fun CardHost(
                             }
                             .onGloballyPositioned { bounds.setCard(cardKey(reveal), it.boundsInRoot()) }
                             .testTag(tag)
-                            // the level, for the tests only (no TalkBack property)
-                            .semantics { factsCardLevel = level }
+                            // the level and the caret's place, for the tests only (no TalkBack property)
+                            .semantics {
+                                factsCardLevel = level
+                                if (float) factsCardCaret = caretAt - x
+                            }
                             // the pill's words say it all: the card is not read twice (§7)
                             .clearAndSetSemantics { }
                     ) { CardContent(kind, level, facts, now, mmol, accent, pillContent, style, chips, floating || onDisc) }
@@ -396,6 +401,10 @@ private fun CardHost(
 /** The open card's room-rule level (tests read it: the fit over all fixtures prints it) */
 internal val FactsCardLevelKey = SemanticsPropertyKey<Int>("FactsCardLevel")
 internal var SemanticsPropertyReceiver.factsCardLevel by FactsCardLevelKey
+
+/** A floating card's caret: its x from the card's left edge, px, before the frame keeps it off the corners (tests only) */
+internal val FactsCardCaretKey = SemanticsPropertyKey<Float>("FactsCardCaret")
+internal var SemanticsPropertyReceiver.factsCardCaret by FactsCardCaretKey
 
 /** The bounds key of the open card of [reveal] (the root's pointer watch leaves touches on it alone) */
 internal fun cardKey(reveal: FactsReveal): String = "card_" + reveal.name.lowercase()

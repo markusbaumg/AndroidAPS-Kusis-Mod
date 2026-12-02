@@ -79,8 +79,9 @@ import app.aaps.kusi.calmhome.model.RunningTt
 
 /**
  * The facts zone at rest (facts compact, owner 30 Nov 2026; FINAL_SPEC §2, Direction P "quiet pills"): two columns of
- * the buttons' split, each a quiet pill directly above its button. Left, above Insulin: active insulin ("1,25 U active",
- * "1,25 U · ◇ 38 g" from 5 g of active carbs; Orbit "IOB 1,25 U"). Right, above Target: a running TT in a violet pill
+ * the buttons' split, each a quiet pill directly above its button, on the column's outer edge ([pillAlignment]: the
+ * left pill on Insulin's left edge, the right one on Target's right edge). Left, above Insulin: active insulin
+ * ("1,25 U active", "1,25 U · ◇ 38 g" from 5 g of active carbs; Orbit "IOB 1,25 U"). Right, above Target: a running TT in a violet pill
  * ("TT 7,8 · 1 h 12"), a modified profile ("Target 5,5 · modified"), or the quiet label "Target 5,5" (no chrome, its tap
  * is the Target button's). Orbit has no quiet label: its TARGET disc shows the target.
  *
@@ -370,9 +371,9 @@ internal fun FactsPills(
             .height(FactsZone.height(d)),
         horizontalArrangement = Arrangement.spacedBy(CalmSize.BUTTON_GAP)
     ) {
-        PillColumn(iob, style, chips, lit = reveal == FactsReveal.IOB || blink == FactsReveal.IOB, open = reveal == FactsReveal.IOB, onTap = { onPill(FactsReveal.IOB) }, onEscape = onEscape, onAction = null, bounds = bounds, key = FactsBounds.IOB, tag = CalmTags.FACTS_IOB)
+        PillColumn(iob, style, chips, end = false, lit = reveal == FactsReveal.IOB || blink == FactsReveal.IOB, open = reveal == FactsReveal.IOB, onTap = { onPill(FactsReveal.IOB) }, onEscape = onEscape, onAction = null, bounds = bounds, key = FactsBounds.IOB, tag = CalmTags.FACTS_IOB)
         if (target != null) PillColumn(
-            target, style, chips,
+            target, style, chips, end = true,
             lit = target.chrome && (reveal == FactsReveal.TARGET || blink == FactsReveal.TARGET),
             open = target.chrome && reveal == FactsReveal.TARGET,
             onTap = if (target.chrome) ({ onPill(FactsReveal.TARGET) }) else onTarget,
@@ -383,12 +384,26 @@ internal fun FactsPills(
     }
 }
 
-/** One column: the whole zone height is the pill's touch target; the pill sits [FactsZone.GAP_ABOVE] under its top */
+/**
+ * Where a pill sits in its column (pill columns, owner 2 Dec 2026: "left full left aligned and right full right
+ * aligned"): on the column's outer edge, the edge it shares with its button and with the bottom row's chip under it
+ * ([BottomRow] puts Full AAPS on the left gutter and More on the right one, in every design). So the left column reads
+ * as one line (the IOB pill, Insulin, Full AAPS) and the right one too (the target pill, Target, More). [end]: the right
+ * column. Start and End follow the layout direction. Until build 1614 Family and Glass put both pills at their column's
+ * start, Halo and Orbit centred them.
+ */
+internal fun pillAlignment(end: Boolean): Alignment = if (end) Alignment.TopEnd else Alignment.TopStart
+
+/**
+ * One column: the whole zone height is the pill's touch target; the pill sits [FactsZone.GAP_ABOVE] under its top, on
+ * the column's outer edge ([pillAlignment]; [end] = the right column)
+ */
 @Composable
 private fun RowScope.PillColumn(
     p: PillContent,
     style: FactsStyle,
     chips: ControlStyle,
+    end: Boolean,
     lit: Boolean,
     open: Boolean,
     onTap: (() -> Unit)?,
@@ -404,7 +419,6 @@ private fun RowScope.PillColumn(
     val hideLabel = stringResource(R.string.kusi_calm_a11y_hide_details)
     val changeLabel = stringResource(if (p.chrome) R.string.kusi_calm_a11y_change_or_end_target else R.string.kusi_calm_a11y_change_target)
     var focused by remember { mutableStateOf(false) }
-    val centred = style == FactsStyle.COMPLICATIONS || style == FactsStyle.FOOT
     Box(
         Modifier
             .weight(1f)
@@ -446,7 +460,7 @@ private fun RowScope.PillColumn(
         Pill(
             p, style, chips, lit = lit, focused = focused,
             modifier = Modifier
-                .align(if (centred) Alignment.TopCenter else Alignment.TopStart)
+                .align(pillAlignment(end))
                 .padding(top = FactsZone.GAP_ABOVE)
                 .onGloballyPositioned { bounds?.set(key, it.boundsInRoot()) }
         )
