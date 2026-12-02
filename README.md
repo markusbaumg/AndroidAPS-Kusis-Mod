@@ -370,7 +370,8 @@ diabetic ketoacidosis, loss of consciousness or death.**
   [How it is built](docs/kusi/HOW_IT_IS_BUILT.md).
 - **No device serial in the repository:** the `Makefile` reads the loop phone's serial from a private device file
   (`make secrets-setup`); without it every phone counts as the loop phone. `make hooks` installs a pre-push guard that
-  refuses serials, key files, password literals and `adb -s <device id>`; `KUSI_PUSH_GUARD=off` skips it for one push:
+  refuses serials, the signing passwords, key files, password literals and `adb -s <device id>`, also in binary files,
+  tag messages and branch names; `KUSI_PUSH_GUARD=off` skips it for one push:
   [Private device file and push guard](docs/kusi/HOW_IT_IS_BUILT.md#private-device-file-and-push-guard).
 - ⚠️ **Some defaults differ from stock AAPS** and from the AutoISF port, among them loop interval 1, SMB delivery
   ratio 0.2 and the Objectives off: [Defaults that differ](docs/kusi/HOW_IT_IS_BUILT.md#defaults-that-differ).

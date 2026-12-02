@@ -24,8 +24,12 @@ CERT      := 6ff302f5638b25502a0434554b64099ff735380d914a279857dfd2bbcd4b166b
 VERSION_CODE ?= 1600
 
 # The loop phone (its ro.serialno), from the private device file. Install targets refuse it unless LOOP_PHONE=yes is
-# given. Fail-safe: without the file (LOOP_SERIAL empty) every phone counts as the loop phone.
+# given. Fail-safe: without the file (LOOP_SERIAL empty), or with a value that is not a plain serial (letters and
+# digits only, so a left-over placeholder like <serial> does not count), every phone counts as the loop phone.
 LOOP_SERIAL ?=
+_ALNUM := a b c d e f g h i j k l m n o p q r s t u v w x y z A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0 1 2 3 4 5 6 7 8 9
+_strip_alnum = $(if $(2),$(call _strip_alnum,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+LOOP_SERIAL_OK := $(if $(filter 1,$(words $(LOOP_SERIAL))),$(if $(call _strip_alnum,$(LOOP_SERIAL),$(_ALNUM)),,yes))
 # DEVICE=<adb serial> of the test phone or watch (see `adb devices`).
 DEVICE ?=
 
@@ -92,10 +96,11 @@ verify:
 # like adb-<serial>-xxxx._adb-tls-connect._tcp never equal LOOP_SERIAL).
 define guarded_install
 	@test -n "$(DEVICE)" || { echo "Give DEVICE=<adb serial>"; exit 1; }
-	@if [ "$(2)" = phone ] && [ -z "$(LOOP_SERIAL)" ] && [ "$(LOOP_PHONE)" != "yes" ]; then \
-		echo "No LOOP_SERIAL: the private device file $(KUSI_DEVICES) is missing or empty, so every phone counts as"; \
-		echo "the loop phone. Refused without LOOP_PHONE=yes (owner go-ahead)."; \
-		echo "Set it up: make secrets-setup (see docs/kusi/HOW_IT_IS_BUILT.md) or put LOOP_SERIAL := <serial> in local.mk."; \
+	@if [ "$(2)" = phone ] && [ -z "$(LOOP_SERIAL_OK)" ] && [ "$(LOOP_PHONE)" != "yes" ]; then \
+		echo "No usable LOOP_SERIAL: the private device file $(KUSI_DEVICES) is missing or empty, or its LOOP_SERIAL is"; \
+		echo "not a plain serial (letters and digits only), so every phone counts as the loop phone."; \
+		echo "Refused without LOOP_PHONE=yes (owner go-ahead)."; \
+		echo "Set it up: make secrets-setup (see docs/kusi/HOW_IT_IS_BUILT.md) or put the real serial in local.mk."; \
 		exit 1; fi
 	@serial=$$($(ADB) -s "$(DEVICE)" shell getprop ro.serialno 2>/dev/null | tr -d '\r'); \
 		test -n "$$serial" || { echo "$(DEVICE) is not reachable"; exit 1; }; \
@@ -185,13 +190,14 @@ verify-test:
 # The test app goes next to the real AAPS (own package, nothing replaced). A phone that is the loop phone (its serial,
 # however adb names it: USB serial, ip:port or adb-<serial>-xxxx._adb-tls-connect._tcp) or that has the real AAPS
 # installed needs LOOP_PHONE=yes. Fails closed: a device whose serial cannot be read is refused, and without the private
-# device file (LOOP_SERIAL empty) every phone counts as the loop phone.
+# device file (LOOP_SERIAL empty or not a plain serial) every phone counts as the loop phone.
 install-test:
 	@test -n "$(DEVICE)" || { echo "Give DEVICE=<adb serial>"; exit 1; }
-	@if [ -z "$(LOOP_SERIAL)" ] && [ "$(LOOP_PHONE)" != "yes" ]; then \
-		echo "No LOOP_SERIAL: the private device file $(KUSI_DEVICES) is missing or empty, so every phone counts as"; \
-		echo "the loop phone. Refused without LOOP_PHONE=yes (owner go-ahead)."; \
-		echo "Set it up: make secrets-setup (see docs/kusi/HOW_IT_IS_BUILT.md) or put LOOP_SERIAL := <serial> in local.mk."; \
+	@if [ -z "$(LOOP_SERIAL_OK)" ] && [ "$(LOOP_PHONE)" != "yes" ]; then \
+		echo "No usable LOOP_SERIAL: the private device file $(KUSI_DEVICES) is missing or empty, or its LOOP_SERIAL is"; \
+		echo "not a plain serial (letters and digits only), so every phone counts as the loop phone."; \
+		echo "Refused without LOOP_PHONE=yes (owner go-ahead)."; \
+		echo "Set it up: make secrets-setup (see docs/kusi/HOW_IT_IS_BUILT.md) or put the real serial in local.mk."; \
 		exit 1; fi
 	@if [ "$(DEVICE)" = "$(LOOP_SERIAL)" ] && [ "$(LOOP_PHONE)" != "yes" ]; then \
 		echo "$(DEVICE) is the loop phone. Refused without LOOP_PHONE=yes (owner go-ahead)."; exit 1; fi
@@ -249,10 +255,12 @@ secrets-setup:
 
 # One pre-push hook in the common git dir guards every branch and worktree of this clone. It runs the guard copy in
 # $(KUSI_CONFIG), so a branch without kusi/tools/prepush-guard.sh is guarded too. Run it again after the guard changes.
+# Every other clone of the repository needs its own hook: make hooks HOOK_REPO=/path/to/that/clone
+HOOK_REPO ?= $(KUSI_ROOT)
 hooks:
 	@test -f "$(GUARD_SRC)" && test -f "$(HOOK_SRC)" || { echo "Missing $(GUARD_SRC) or $(HOOK_SRC)"; exit 1; }
-	@d=$$(git -C "$(KUSI_ROOT)" rev-parse --path-format=absolute --git-common-dir) || exit 1; \
-		hp=$$(git -C "$(KUSI_ROOT)" config --get core.hooksPath); \
+	@d=$$(git -C "$(HOOK_REPO)" rev-parse --path-format=absolute --git-common-dir) || exit 1; \
+		hp=$$(git -C "$(HOOK_REPO)" config --get core.hooksPath); \
 		[ -z "$$hp" ] || { echo "core.hooksPath is set ($$hp): git would not run $$d/hooks/pre-push. Refused."; exit 1; }; \
 		h="$$d/hooks/pre-push"; \
 		if [ -e "$$h" ] && ! grep -q 'KUSI push guard hook' "$$h"; then \

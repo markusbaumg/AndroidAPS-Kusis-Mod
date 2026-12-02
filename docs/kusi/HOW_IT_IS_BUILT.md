@@ -136,21 +136,33 @@ serial, a key or a password.
    branch and every worktree, and copies the guard
    ([kusi/tools/prepush-guard.sh](../../kusi/tools/prepush-guard.sh)) to `~/.config/kusi/`, so it
    also runs when a branch without the script is pushed. Run it again after the guard changes.
+   Every other clone of the repository needs its own hook:
+   `make hooks HOOK_REPO=/path/to/that/clone`.
 
-- **Fail-safe:** without the device file (`LOOP_SERIAL` empty), `make install-phone` and
-  `make install-test` treat every phone as the loop phone, refuse without `LOOP_PHONE=yes` and print
-  how to set up the file. `make install-watch` still checks the hardware type, so it never installs
-  on a phone.
-- **What the guard refuses:** for every pushed branch it scans the commits the remote does not have
-  yet (added lines, file names and commit messages; commits of the public upstream repositories this
-  mod is built on are skipped) for a term of `~/.config/kusi/deny.txt` (and of
-  the What-If deny list when it exists; case-insensitive, and the term is never printed); a key or
-  secret file (`*.jks`, `*.keystore`, `*.p12`, `*.pem`, `keystore.properties`, `.env`, `*.env`,
-  `google-services.json`, except the upstream `_docs/demo_keystore.jks` and
-  `app/google-services.json` and the test app's dummy `kusi/testapp/google-services.json`); a
-  password or token assignment with a literal value; and `adb -s` followed by a literal device id.
-  Without `deny.txt` it warns and still runs the pattern checks. Without the guard copy the hook
-  refuses the push. Dry run: `bash kusi/tools/prepush-guard.sh --dry-run origin <branch>[:<remote branch>]`.
+- **Fail-safe:** without the device file (`LOOP_SERIAL` empty), or with a `LOOP_SERIAL` that is not
+  a plain serial (letters and digits only, so a left-over placeholder like `<serial>` does not
+  count), `make install-phone` and `make install-test` treat every phone as the loop phone, refuse
+  without `LOOP_PHONE=yes` and print how to set up the file. `make install-watch` still checks the
+  hardware type, so it never installs on a phone.
+- **What the guard scans:** for every pushed branch or tag, the commits the remote does not have yet
+  (commits of the public upstream repositories this mod is built on are skipped): their added lines,
+  file names and commit messages, the whole contents of added binary files (UTF-16 text too), the
+  message of an annotated tag, and the pushed ref names.
+- **What the guard refuses:** a term of `~/.config/kusi/deny.txt` (and of the What-If deny list when
+  it exists; case-insensitive, and the term is never printed; in binary contents only terms of 6 or
+  more characters); the signing passwords from your local `keystore.properties`, read at run time
+  and never printed; a key or secret file, whatever the case of its name (`*.jks`, `*.keystore`,
+  `*.p12`, `*.pfx`, `*.pem`, `*.key`, `*keystore.properties*`, `.env`, `.env.*`, `*.env`,
+  `google-services.json`, `devices.mk`, `local.mk`, `id_rsa` and the like, except the upstream
+  `_docs/demo_keystore.jks` and `app/google-services.json` and the test app's dummy
+  `kusi/testapp/google-services.json`); a password or token assignment with a literal value (in
+  code quoted, in config files also unquoted, in docs unquoted after `=`); and `adb -s` (also
+  after other adb options) or `ANDROID_SERIAL=` followed by a literal device id. Without
+  `deny.txt` it warns and still runs the other checks. Without the guard copy the hook refuses the
+  push. Dry run: `bash kusi/tools/prepush-guard.sh --dry-run origin <branch>[:<remote branch>]`.
+- **What it cannot stop:** `git push --no-verify`, edits on the GitHub web site, a
+  `core.hooksPath` set later (git then never runs the hook; `make hooks` refuses to install while
+  it is set) and the contents of Git LFS files.
 - **Escape hatch:** `KUSI_PUSH_GUARD=off git push …` skips the guard for that one push and says so
   loudly. Use it only for a deliberate exception.
 
