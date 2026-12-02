@@ -85,7 +85,7 @@ class CalmWizardGestureTest {
     private fun primaryEnabled(): Boolean = compose.onNodeWithTag(WizardTags.PRIMARY, useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Disabled) == null
 
     @Test
-    fun `a sideways drag of 40 dp to the left takes 45 g to 42 g and the lift keeps it`() {
+    fun `a sideways drag of 40 dp to the left takes 45 g to 40 g (build 1615 gearing, 1614 - 42 g) and the lift keeps it`() {
         val bar = ValueBar(WizardScale.carbs(48), 45)
         show(bar)
         compose.onNodeWithTag(WizardTags.BAR).performTouchInput {
@@ -93,7 +93,7 @@ class CalmWizardGestureTest {
             repeat(4) { moveBy(Offset(-10.dp.toPx(), 0f)) }
         }
         compose.waitForIdle()
-        assertThat(bar.index).isEqualTo(42)
+        assertThat(bar.index).isEqualTo(40)
         assertThat(bar.touching).isTrue()
         // X5: the primary waits while the finger is on
         assertThat(primaryEnabled()).isFalse()
@@ -102,11 +102,11 @@ class CalmWizardGestureTest {
             up()
         }
         compose.waitForIdle()
-        assertThat(bar.index).isEqualTo(42)
+        assertThat(bar.index).isEqualTo(40)
         // no momentum: nothing moves after the lift
         compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
-        assertThat(bar.index).isEqualTo(42)
+        assertThat(bar.index).isEqualTo(40)
     }
 
     @Test
@@ -178,7 +178,7 @@ class CalmWizardGestureTest {
     private fun bCarbs(index: Int) = SheetBHost.open(SheetBEntry.TAP).copy(index = index)
 
     @Test
-    fun `B, a sideways drag of 40 dp on the track takes 45 g to 42 g`() {
+    fun `B, a sideways drag of 40 dp on the track takes 45 g to 40 g (steps at 10, 17, 24, 31, 38 dp)`() {
         val bar = ValueBar(WizardScale.carbs(48), 45)
         showB(bar, bCarbs(45))
         compose.onNodeWithTag(WizardTags.BAR, useUnmergedTree = true).performTouchInput {
@@ -188,7 +188,7 @@ class CalmWizardGestureTest {
             up()
         }
         compose.waitForIdle()
-        assertThat(bar.index).isEqualTo(42)
+        assertThat(bar.index).isEqualTo(40)
         assertThat(actions.filterIsInstance<WizardAction.Review>()).isEmpty()
     }
 
@@ -218,7 +218,7 @@ class CalmWizardGestureTest {
             up()
         }
         compose.waitForIdle()
-        assertThat(bar.index).isEqualTo(3)
+        assertThat(bar.index).isEqualTo(5)
         assertThat(actions.filterIsInstance<WizardAction.QuickWord>()).isEmpty()
     }
 

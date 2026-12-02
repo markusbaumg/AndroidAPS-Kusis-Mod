@@ -441,8 +441,8 @@ internal fun GramsRow(grams: Int, max: Int, editing: Boolean) {
 // ---------------------------------------------------------------- the value bar (§8)
 
 /**
- * The relative value bar: − end, track, + end. Fixed gearing ([ValueBarRules.PITCH_DP]), a detent tick per step, no
- * momentum, no tap-to-jump, a wall with words ([StatusLine]). The thin line at the bottom of the track is a gauge of
+ * The relative value bar: − end, track, + end. Fixed gearing ([ValueBarRules.PITCH_DP]; the faint ticks keep the 1 Dec
+ * prototype's drawing, [ValueBarRules.DRAWN_PITCH_A_C_DP]), no momentum, no tap-to-jump, a wall with words ([StatusLine]). The thin line at the bottom of the track is a gauge of
  * where the value sits between 0 and the limit (amber from NEAR_MAX for insulin), never a target to tap.
  *
  * [bar] null: a picture of [index] (the renders); else the gestures drive [bar] and [onChange] redraws.
@@ -502,7 +502,7 @@ internal fun ValueBarControl(
                 val grip = 6.dp.toPx()
                 val gh = 18.dp.toPx()
                 for (k in -1..1) drawLine(if (editing) accent else c.text3, Offset(size.width / 2f + k * grip, cy - gh / 2), Offset(size.width / 2f + k * grip, cy + gh / 2), strokeWidth = 2.dp.toPx())
-                val pitch = ValueBarRules.PITCH_DP.dp.toPx() * 3
+                val pitch = ValueBarRules.DRAWN_PITCH_A_C_DP.dp.toPx() * 3
                 var x = size.width / 2f - pitch
                 while (x > 14.dp.toPx()) {
                     drawLine(c.hair2, Offset(x, cy - 5.dp.toPx()), Offset(x, cy + 5.dp.toPx()), strokeWidth = 1.5.dp.toPx())
@@ -817,7 +817,7 @@ internal fun TapeControl(scale: WizardScale, index: Int, editing: Boolean, onNud
                 .testTag(WizardTags.TAPE)
         ) {
             Canvas(Modifier.fillMaxWidth().fillMaxHeight()) {
-                val pitch = ValueBarRules.PITCH_DP.dp.toPx()
+                val pitch = ValueBarRules.DRAWN_PITCH_A_C_DP.dp.toPx()
                 val cx = size.width / 2f
                 val base = size.height - 30.dp.toPx()
                 // in steps, the same for both modes: 5 g / 0,25 units, numbers every 10 g / 0,5 units

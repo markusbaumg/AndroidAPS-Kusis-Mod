@@ -5,6 +5,7 @@ import app.aaps.kusi.confirmcore.KusiConfirmBuilder
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.sign
 
 /*
  * KUSI: calm wizard. RENDER-ONLY PROTOTYPE (docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md §8, §9, §14).
@@ -59,17 +60,43 @@ sealed interface BarEvent {
  */
 object ValueBarRules {
 
-    /** Fixed gearing: one step per 12 dp of finger travel in both modes (Band R2: 8 dp blurred the haptics) */
-    const val PITCH_DP = 12f
+    /**
+     * Fixed gearing: one step per 7 dp of finger travel in both modes (build 1615, owner 2 Dec 2026: "dragging the bar is
+     * a bit slow"; 1614 had 12 dp). Finger travel for k steps = [FIRST_STEP_DP] + (k − 1) × 7 dp, 1,6× to 1,7× less than
+     * 1614 from 7 steps on (spec §25.1). Band R2's "8 dp blurred the haptics" was 8 dp for the first step too; here the
+     * first step still needs [FIRST_STEP_DP] and every detent keeps its dead band ([HYSTERESIS_DP])
+     */
+    const val PITCH_DP = 7f
 
     /**
-     * The first step from rest needs half a pitch plus this; every later step a full pitch. Between two detents a dead
-     * band of 2 × this (8 dp): a resting or trembling finger never makes the ticks chatter (panel 2, P3)
+     * The first step from rest (and after a wall) needs this much travel, as in 1614 (half of 12 + 4): a finger that
+     * lands and wobbles never makes a step, and a tap stays a tap
+     */
+    const val FIRST_STEP_DP = 10f
+
+    /**
+     * Between two detents a dead band of 2 × this (8 dp): a resting or trembling finger never makes the ticks chatter
+     * (panel 2, P3). A step back needs half a pitch plus this from the last detent
      */
     const val HYSTERESIS_DP = 4f
 
     /** X3: a step made in the last 100 ms before the finger lifts is the lift's roll, not a choice: it is undone */
     const val LIFT_GRACE_MS = 100L
+
+    /**
+     * X3 at 7 dp: a lift that rolls the finger 10 to 15 dp can make two steps in those 100 ms, so up to two are undone,
+     * never more (a quick deliberate drag that ends in a lift keeps all but its last two detents' worth of roll)
+     */
+    const val LIFT_UNDO_MAX = 2
+
+    /**
+     * The detent spacing the render-only prototypes A ("Zwei Schritte") and C ("Band") draw, as they were rendered on
+     * 1 Dec (12 dp). Display only, never wired: B's bar (the one that ships) draws no per-step marks
+     */
+    const val DRAWN_PITCH_A_C_DP = 12f
+
+    /** The finger travel for [steps] steps from rest, dp (the spec's gearing table, §25.1) */
+    fun travelFor(steps: Int): Float = if (steps <= 0) 0f else FIRST_STEP_DP + (steps - 1) * PITCH_DP
 
     /** X5 / I5: the value must be still this long, finger up, before "… prüfen" turns on and the hero is final */
     const val SETTLE_MS = 500L
@@ -123,7 +150,12 @@ class ValueBar(val scale: WizardScale, start: Int = 0) {
 
     private var travel = 0f
     private var bumped: Wall? = null
-    private var lastStep: Pair<Long, Int>? = null
+
+    /** the first step from rest (or after a wall) is made: from here on every [ValueBarRules.PITCH_DP] is a step */
+    private var engaged = false
+
+    /** the steps of this touch, newest last: (time, direction), for the lift's undo (X3) */
+    private val steps = ArrayDeque<Pair<Long, Int>>()
 
     private fun threshold(): Float = ValueBarRules.PITCH_DP / 2f + ValueBarRules.HYSTERESIS_DP
 
@@ -131,7 +163,8 @@ class ValueBar(val scale: WizardScale, start: Int = 0) {
         touching = true
         travel = 0f
         bumped = null
-        lastStep = null
+        engaged = false
+        steps.clear()
     }
 
     /** [dx] dp of sideways travel (right = more): the steps it made and any bump, in order */
@@ -140,12 +173,20 @@ class ValueBar(val scale: WizardScale, start: Int = 0) {
         val events = mutableListOf<BarEvent>()
         travel += dx
         val t = threshold()
+        if (!engaged) {
+            // from rest: nothing until the finger has travelled FIRST_STEP_DP; then it is geared as a detent's threshold,
+            // so the first step comes at FIRST_STEP_DP and every later one a pitch further
+            if (abs(travel) < ValueBarRules.FIRST_STEP_DP) return events
+            engaged = true
+            travel = sign(travel) * (t + (abs(travel) - ValueBarRules.FIRST_STEP_DP))
+        }
         while (travel >= t) {
             if (index >= scale.maxIndex) {
                 if (bumped != Wall.MAX) events += BarEvent.Bump(Wall.MAX)
                 bumped = Wall.MAX
-                // no stored travel: pulling back answers after the same half pitch as from rest
+                // no stored travel: pulling back answers after the same first step as from rest, never a jump over the wall
                 travel = 0f
+                engaged = false
                 break
             }
             index++
@@ -158,6 +199,7 @@ class ValueBar(val scale: WizardScale, start: Int = 0) {
                 if (bumped != Wall.MIN) events += BarEvent.Bump(Wall.MIN)
                 bumped = Wall.MIN
                 travel = 0f
+                engaged = false
                 break
             }
             index--
@@ -169,17 +211,25 @@ class ValueBar(val scale: WizardScale, start: Int = 0) {
         return events
     }
 
-    /** The finger lifts: a single step made in the last [ValueBarRules.LIFT_GRACE_MS] is undone (X3). The value it keeps */
+    /**
+     * The finger lifts: the steps made in the last [ValueBarRules.LIFT_GRACE_MS] are undone (X3), at most
+     * [ValueBarRules.LIFT_UNDO_MAX]. The value it keeps. Nothing moves after this (no momentum, no fling)
+     */
     fun up(now: Long): Int {
         if (!touching) return index
         touching = false
-        val last = lastStep
-        if (last != null && now - last.first < ValueBarRules.LIFT_GRACE_MS) {
+        var undone = 0
+        while (undone < ValueBarRules.LIFT_UNDO_MAX) {
+            val last = steps.lastOrNull() ?: break
+            if (now - last.first >= ValueBarRules.LIFT_GRACE_MS) break
             index = (index - last.second).coerceIn(0, scale.maxIndex)
-            lastChangeAt = now
+            steps.removeAt(steps.lastIndex)
+            undone++
         }
+        if (undone > 0) lastChangeAt = now
         travel = 0f
-        lastStep = null
+        engaged = false
+        steps.clear()
         return index
     }
 
@@ -215,7 +265,9 @@ class ValueBar(val scale: WizardScale, start: Int = 0) {
 
     private fun changed(now: Long, direction: Int) {
         lastChangeAt = now
-        lastStep = now to direction
+        steps.addLast(now to direction)
+        // only the newest few can ever be undone
+        while (steps.size > ValueBarRules.LIFT_UNDO_MAX) steps.removeFirst()
     }
 }
 

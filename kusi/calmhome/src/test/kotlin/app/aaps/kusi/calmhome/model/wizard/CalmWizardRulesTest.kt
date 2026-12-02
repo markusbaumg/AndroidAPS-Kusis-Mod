@@ -44,11 +44,15 @@ class CalmWizardRulesTest {
 
     // ---- gearing and hysteresis
 
+    private val first = ValueBarRules.FIRST_STEP_DP
+
     @Test
-    fun `fixed gearing, one step per 12 dp, the first after half a pitch plus the hysteresis`() {
+    fun `fixed gearing (build 1615), the first step after 10 dp, every later one 7 dp further`() {
+        assertThat(pitch).isEqualTo(7f)
+        assertThat(first).isEqualTo(10f)
         val bar = ValueBar(carbs, start = 45)
         bar.down(0)
-        assertThat(bar.drag(pitch / 2 + ValueBarRules.HYSTERESIS_DP - 0.5f, 10)).isEmpty()
+        assertThat(bar.drag(first - 0.5f, 10)).isEmpty()
         assertThat(bar.drag(1f, 20)).containsExactly(BarEvent.Step(46))
         // the next needs a full pitch more
         assertThat(bar.drag(pitch - 1f, 30)).isEmpty()
@@ -56,32 +60,75 @@ class CalmWizardRulesTest {
     }
 
     @Test
-    fun `45 to 42 g is about 36 dp to the left`() {
+    fun `45 to 40 g is 38 dp to the left (1614 - 58 dp)`() {
         val bar = ValueBar(carbs, start = 45)
         bar.down(0)
-        bar.drag(-36f, 100)
-        assertThat(bar.index).isEqualTo(42)
+        bar.drag(-38f, 100)
+        assertThat(bar.index).isEqualTo(40)
         bar.up(1_000)
-        assertThat(bar.index).isEqualTo(42)
+        assertThat(bar.index).isEqualTo(40)
+    }
+
+    /**
+     * Spec §25.1, measured: the finger travel for k steps, in one move and in 1 dp moves (a real drag), against 1614's
+     * 10 + (k − 1) × 12. Never more than one step per pitch, never a step before the travel is there.
+     */
+    @Test
+    fun `measured gearing - travel for k steps is 10 + (k - 1) x 7 dp, 1,6 to 1,7 times less than 1614 from 7 steps on`() {
+        val wide = WizardScale.insulin(maxBolus = 10.0, bolusStep = 0.05)
+        fun old(k: Int) = 10f + (k - 1) * 12f
+        val table = mutableListOf<String>()
+        for (k in listOf(1, 3, 7, 10, 20, 40)) {
+            val need = ValueBarRules.travelFor(k)
+            assertThat(need).isEqualTo(10f + (k - 1) * 7f)
+            // one move: just short is one step less, the full travel is k steps
+            ValueBar(wide).let { b -> b.down(0); b.drag(need - 0.01f, 10); assertThat(b.index).isEqualTo(k - 1) }
+            ValueBar(wide).let { b -> b.down(0); b.drag(need, 10); assertThat(b.index).isEqualTo(k) }
+            // 1 dp moves: the same count, one step per event at most
+            ValueBar(wide).let { b ->
+                b.down(0)
+                var events = 0
+                repeat(need.toInt()) { i -> b.drag(1f, 10L + i).also { e -> assertThat(e.size).isAtMost(1); events += e.size } }
+                assertThat(b.index).isEqualTo(k)
+                assertThat(events).isEqualTo(k)
+            }
+            table += "$k:${old(k).toInt()}/${need.toInt()}"
+        }
+        assertThat(table).containsExactly("1:10/10", "3:34/24", "7:82/52", "10:118/73", "20:238/143", "40:478/283").inOrder()
+        assertThat(old(7) / ValueBarRules.travelFor(7).toDouble()).isWithin(0.01).of(1.58)
+        assertThat(old(40) / ValueBarRules.travelFor(40).toDouble()).isWithin(0.01).of(1.69)
+        // one swipe across a 268 dp track (S24, font 1,0): 37 steps (1614: 22)
+        ValueBar(wide).let { b -> b.down(0); b.drag(268f, 10); assertThat(b.index).isEqualTo(37) }
+        // from a 2,00 start one 240 dp swipe reaches 3,65 (+33 steps, 1614: +20 to 3,00)
+        ValueBar(wide, start = 40).let { b -> b.down(0); b.drag(240f, 10); assertThat(b.value).isWithin(1e-9).of(3.65) }
+    }
+
+    @Test
+    fun `a finger that lands and wobbles 9 dp makes no step`() {
+        val bar = ValueBar(insulin, start = 20)
+        bar.down(0)
+        repeat(100) { i -> assertThat(bar.drag(if (i % 2 == 0) 9f else -9f, 10 + i * 10L)).isEmpty() }
+        assertThat(bar.index).isEqualTo(20)
     }
 
     @Test
     fun `a finger that trembles 8 dp right at a detent never chatters`() {
         val bar = ValueBar(insulin, start = 20)
         bar.down(0)
-        assertThat(bar.drag(pitch / 2 + ValueBarRules.HYSTERESIS_DP, 10)).containsExactly(BarEvent.Step(21))
+        assertThat(bar.drag(first, 10)).containsExactly(BarEvent.Step(21))
         repeat(200) { i -> assertThat(bar.drag(if (i % 2 == 0) -4f else 4f, 20 + i * 10L)).isEmpty() }
         assertThat(bar.index).isEqualTo(21)
     }
 
     @Test
-    fun `just after a step a small move back does not step back`() {
+    fun `just after a step a small move back does not step back, 8 dp back does`() {
         val bar = ValueBar(insulin, start = 20)
         bar.down(0)
-        bar.drag(pitch / 2 + ValueBarRules.HYSTERESIS_DP, 10)
+        bar.drag(first, 10)
         assertThat(bar.index).isEqualTo(21)
         assertThat(bar.drag(-(pitch / 2), 20)).isEmpty()
         assertThat(bar.index).isEqualTo(21)
+        assertThat(bar.drag(-(pitch / 2 + 1f), 30)).containsExactly(BarEvent.Step(20))
     }
 
     @Test
@@ -106,8 +153,9 @@ class CalmWizardRulesTest {
         assertThat(bar.atWall).isEqualTo(Wall.MAX)
         // pushing on bumps no more
         assertThat(bar.drag(10 * pitch, 20)).isEmpty()
-        // pulling back answers after half a pitch plus the hysteresis, as from rest (nothing was stored past the wall)
-        assertThat(bar.drag(-(pitch / 2 + ValueBarRules.HYSTERESIS_DP), 30)).containsExactly(BarEvent.Step(47))
+        // pulling back answers after the first step's 10 dp, as from rest (nothing was stored past the wall)
+        assertThat(bar.drag(-(first - 0.5f), 25)).isEmpty()
+        assertThat(bar.drag(-0.5f, 30)).containsExactly(BarEvent.Step(47))
         // back to the wall: a new bump
         assertThat(bar.drag(pitch * 3, 40)).containsExactly(BarEvent.Step(48), BarEvent.Bump(Wall.MAX)).inOrder()
     }
@@ -136,7 +184,7 @@ class CalmWizardRulesTest {
     fun `X3, one step made in the last 100 ms before the lift is undone`() {
         val bar = ValueBar(insulin, start = 20)
         bar.down(0)
-        bar.drag(pitch / 2 + ValueBarRules.HYSTERESIS_DP, 500)
+        bar.drag(first, 500)
         assertThat(bar.index).isEqualTo(21)
         // the finger rolls as it lifts: 1,00 → 1,05 within 100 ms of the lift
         assertThat(bar.up(560)).isEqualTo(20)
@@ -146,17 +194,82 @@ class CalmWizardRulesTest {
     fun `X3, a step well before the lift stays`() {
         val bar = ValueBar(insulin, start = 20)
         bar.down(0)
-        bar.drag(pitch / 2 + ValueBarRules.HYSTERESIS_DP, 500)
+        bar.drag(first, 500)
         assertThat(bar.up(500 + ValueBarRules.LIFT_GRACE_MS)).isEqualTo(21)
     }
 
     @Test
-    fun `X3 undoes at most one step`() {
+    fun `X3 undoes at most two steps (7 dp - a lift's roll can make two)`() {
+        assertThat(ValueBarRules.LIFT_UNDO_MAX).isEqualTo(2)
         val bar = ValueBar(carbs, start = 30)
         bar.down(0)
-        bar.drag(pitch * 4, 990)
+        bar.drag(ValueBarRules.travelFor(4), 990)
         assertThat(bar.index).isEqualTo(34)
-        assertThat(bar.up(1_000)).isEqualTo(33)
+        assertThat(bar.up(1_000)).isEqualTo(32)
+        // and only the steps of the last 100 ms: two at 800 ms stay, the one at 950 ms is undone
+        val b = ValueBar(carbs, start = 30)
+        b.down(0)
+        b.drag(ValueBarRules.travelFor(2), 800)
+        b.drag(pitch, 950)
+        assertThat(b.index).isEqualTo(33)
+        assertThat(b.up(1_000)).isEqualTo(32)
+        // nothing moves after the lift, and it settles 500 ms later
+        assertThat(b.drag(500f, 1_010)).isEmpty()
+        assertThat(b.settled(1_499)).isFalse()
+        assertThat(b.settled(1_500)).isTrue()
+    }
+
+    /**
+     * Dosing review R11 (gearing): the lift's undo never crosses a wall and never goes past the value the bar had 100 ms
+     * before the lift; a step made more than 100 ms before the lift is kept
+     */
+    @Test
+    fun `X3 at 7 dp - the undo never crosses a wall and never goes past the value 100 ms before the lift`() {
+        // into the max wall within the last 100 ms: back to the value before, never further
+        val max = ValueBar(carbs, start = 46)
+        max.down(0)
+        assertThat(max.drag(first, 950)).containsExactly(BarEvent.Step(47))
+        assertThat(max.drag(pitch, 960)).containsExactly(BarEvent.Step(48))
+        assertThat(max.drag(100f, 970)).containsExactly(BarEvent.Bump(Wall.MAX))
+        assertThat(max.up(1_000)).isEqualTo(46)
+        // into the min wall: back up to the value before, never below 0 and never past it
+        val min = ValueBar(carbs, start = 2)
+        min.down(0)
+        min.drag(-first, 950)
+        min.drag(-pitch, 960)
+        assertThat(min.drag(-50f, 970)).containsExactly(BarEvent.Bump(Wall.MIN))
+        assertThat(min.index).isEqualTo(0)
+        assertThat(min.up(1_000)).isEqualTo(2)
+        // a step back and forth within the last 100 ms: the value 100 ms before the lift (21), never past it
+        val turn = ValueBar(insulin, start = 20)
+        turn.down(0)
+        turn.drag(first, 500)
+        assertThat(turn.index).isEqualTo(21)
+        assertThat(turn.drag(-8f, 950)).containsExactly(BarEvent.Step(20))
+        assertThat(turn.drag(8f, 960)).containsExactly(BarEvent.Step(21))
+        assertThat(turn.up(1_000)).isEqualTo(21)
+        // a long drag ending at the wall 150 ms before the lift keeps everything (nothing was in the last 100 ms)
+        val kept = ValueBar(carbs, start = 40)
+        kept.down(0)
+        kept.drag(200f, 850)
+        assertThat(kept.index).isEqualTo(48)
+        assertThat(kept.up(1_000)).isEqualTo(48)
+        // every lift time: the value is always between the one 100 ms before the lift and the one at the lift
+        for (lift in 1_000L..1_200L step 10) {
+            val b = ValueBar(insulin, start = 20)
+            b.down(0)
+            val at = mutableListOf(0L to 20)
+            for ((k, t) in listOf(800L, 880L, 940L, 990L).withIndex()) {
+                b.drag(if (k == 0) first else pitch, t)
+                at += t to b.index
+            }
+            val before = at.last { it.first <= lift - ValueBarRules.LIFT_GRACE_MS }.second
+            val now = b.index
+            val kept2 = b.up(lift)
+            assertThat(kept2).isAtLeast(minOf(before, now))
+            assertThat(kept2).isAtMost(maxOf(before, now))
+            assertThat(now - kept2).isAtMost(ValueBarRules.LIFT_UNDO_MAX)
+        }
     }
 
     @Test
@@ -177,9 +290,10 @@ class CalmWizardRulesTest {
         bar.down(0)
         // the finger is on: never settled
         assertThat(bar.settled(10_000)).isFalse()
+        // build 1615's gearing: 48 dp of travel = 10 + 5 × 7 dp + rest = 6 steps (1614: 4)
         bar.drag(-36f, 100)
         bar.drag(-12f, 900)
-        assertThat(bar.up(1_200)).isEqualTo(41)
+        assertThat(bar.up(1_200)).isEqualTo(39)
         // 500 ms after the last change (900 ms)
         assertThat(bar.settled(900 + ValueBarRules.SETTLE_MS - 1)).isFalse()
         assertThat(bar.settled(900 + ValueBarRules.SETTLE_MS)).isTrue()
