@@ -228,7 +228,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   Back, a touch elsewhere, after 8 seconds (not with TalkBack) or as soon as a safety state starts. TalkBack reads
   each pill as one item, with "Details shown" or "Details hidden". The height the small pills free goes to the curve.
   Calm home 1610, in build 1611.
-- **Pill columns (next build after 1614, owner 2 Dec 2026):** each pill sits on its column's outer edge, so each
+- **Pill columns (build 1615, owner 2 Dec 2026):** each pill sits on its column's outer edge, so each
   column reads as one line: the active-insulin pill, Insulin and Full AAPS share the left edge; the target pill, Target
   and More share the right edge, in all four designs. Until then the right pill started under Target's left edge
   (Family, Glass) and Halo and Orbit centred both pills. The columns stay the pills' touch targets. An open TT or

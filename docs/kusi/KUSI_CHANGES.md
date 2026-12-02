@@ -104,7 +104,7 @@ Settings → Calm home → **Show Calm home**. Full AAPS, the unchanged stock ov
   keeps its contrast over the brightest aurora; the tiles keep their frost. Family, Halo and Orbit render
   byte-identical. [Design §11.25](calm-home/DESIGN_AND_PLAN.md#1125-glass-two-glasses-owner-1-dec-2026),
   [Glass renders](calm-home/renders/redesign/B/INDEX.md).
-- **Pill columns** (owner, 2 Dec 2026; next build after 1614, display only): each pill sits on its column's outer
+- **Pill columns** (owner, 2 Dec 2026; build 1615, display only): each pill sits on its column's outer
   edge, the edge it shares with its button and the bottom row's chip (`pillAlignment`). The active-insulin pill,
   Insulin and Full AAPS share the left edge; the target pill (a running TT, a modified profile or the quiet target),
   Target and More share the right edge, in all four designs and mirrored in RTL. Until then Family and Glass put the
@@ -880,6 +880,11 @@ owner's go; phone and watch then go on as a matched pair (the watch code is unch
 - **R10's optional hardening:** the sheet's actions count only on the entry screen; on the confirm, the own-amount
   and pen screens no tap on the sheet changes anything. Pen-Dosis opens even while the calculator is not ready, as in
   1614.
+- **Calm home: pill columns** (owner, 2 Dec 2026: "the more, target and tt are not in a row"; display only): each
+  column of the thumb zone lines up on its outer edge. The active-insulin pill, Insulin and Full AAPS share the left
+  edge; the target pill, Target and More share the right edge, in all four designs (Halo and Orbit had centred pills).
+  An open target card keeps its words on the right edge, and a floating card points its caret at its pill
+  (`PillColumnsTest`; [compare sheets](calm-home/renders/pill-columns/INDEX.md)).
 - **Review fixes:** old glucose offers "Fingerstich eingeben" also at 0 g; the quick-off words come before a start
   value's words and say "kein Startwert"; TalkBack says "Grund der Sperre zeigen" for the hold on a locked Insulin
   button; the settings' "unter 5,0" names its unit; two shorter reasons ("Basal auf 0", "Bolus offen").

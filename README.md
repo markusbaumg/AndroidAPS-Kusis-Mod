@@ -232,7 +232,8 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
   itself: "… prüfen", the confirm and the hold stay the only way, and the button ignores taps in the first 1,4 s. There
   is no start value, with the reason, in a low or within 2 h of one, with old or falling glucose, below 5,0, with
   1,00 IE or more active, within 2 h of a bolus or carbs, at night, near the max bolus and in a few more cases. The
-  sheet's open design points are decided (in a low Insulin stays a tab; the warning card sits under the tabs). Nothing
+  sheet's open design points are decided (in a low Insulin stays a tab; the warning card sits under the tabs). On Calm
+  home each column of pills and buttons now lines up on its outer edge (the target pill, Target and More on the right). Nothing
   that is given changes. Its dosing review (round 11) said fix first, no veto: the start value now stays under its
   rules until the owner changes the number (a touch that ends on it or Genau and back no longer make it his own
   amount); with the UX and code reviews' fixes (old glucose offers "Fingerstich eingeben" also at 0 g, the words say
