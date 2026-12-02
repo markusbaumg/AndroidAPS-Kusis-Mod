@@ -165,7 +165,7 @@ object LockWidgetLogic {
         val now: String = "jetzt",
         val ago: String = "vor %1\$s",
         val iobLabel: String = "IOB",
-        val insulin: String = "%1\$s U",
+        val insulin: String = "%1\$s IE",
         val lastLow: String = "zuletzt tief",
         val lastHigh: String = "zuletzt hoch",
         val lastIn: String = "zuletzt im Ziel",
@@ -177,9 +177,9 @@ object LockWidgetLogic {
         val tempTarget: String = "Temp-Ziel %1\$s · noch %2\$s",
         val tempTargetNoEnd: String = "Temp-Ziel %1\$s",
         val basalLabel: String = "Basal",
-        val basalZeroLow: String = "0 U/h · Pause seit %1\$s",
-        val basalZero: String = "0 U/h seit %1\$s",
-        val basalRate: String = "%1\$s U/h",
+        val basalZeroLow: String = "0 IE/h · Pause seit %1\$s",
+        val basalZero: String = "0 IE/h seit %1\$s",
+        val basalRate: String = "%1\$s IE/h",
         val carbsLabel: String = "KH",
         val carbs: String = "%1\$s g",
         val tirLabel: String = "Im Ziel 24 h",
@@ -188,20 +188,20 @@ object LockWidgetLogic {
         val badge: String = ""
     )
 
-    /** No-break space: a too wide one-line text may only drop whole items (at [SEP]), never cut "1 h 05" or "1,25 U" */
+    /** No-break space: a too wide one-line text may only drop whole items (at [SEP]), never cut "1 h 05" or "1,25 IE" */
     const val NBSP = '\u00A0'
 
     /** All spaces of [s] made non-breaking */
     fun nb(s: String): String = s.replace(' ', NBSP)
 
     /**
-     * Glues the spaces next to a placeholder ("seit %1$s", "%1$s U", "%1$s %%") and in "0 U/h", so a value never loses
-     * its unit or its "seit"; a space before " · " stays breakable.
+     * Glues the spaces next to a placeholder ("seit %1$s", "%1$s U", "%1$s %%") and in "0 U/h" / "0 IE/h" (KUSI IF05),
+     * so a value never loses its unit or its "seit"; a space before " · " stays breakable.
      */
     fun glue(pattern: String): String = pattern
         .replace(Regex(" (?=%\\d\\\$s)"), NBSP.toString())
         .replace(Regex("(?<=%\\d\\\$s) (?!·)"), NBSP.toString())
-        .replace(Regex("(?<=\\d) (?=U)"), NBSP.toString())
+        .replace(Regex("(?<=\\d) (?=U|IE)"), NBSP.toString())
 
     private fun fmt(pattern: String, vararg args: String): String =
         String.format(java.util.Locale.ROOT, glue(pattern), *args.map { nb(it) }.toTypedArray())

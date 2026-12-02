@@ -27,7 +27,7 @@ class LockWidgetItemsBelowPillWordTest {
     private val en = Texts(
         pillLow = "LOW", pillHigh = "HIGH", pillStale = "OLD", pillNoData = "NO DATA", now = "now", ago = "%1\$s ago",
         lastLow = "last low", lastHigh = "last high", lastIn = "last in range", since = "since %1\$s", loopStalledShort = "Loop stalled",
-        carbsLabel = "Carbs", tirLabel = "In range 24 h"
+        carbsLabel = "Carbs", tirLabel = "In range 24 h", insulin = "%1\$s U", basalRate = "%1\$s U/h"
     )
 
     private fun mmol(v: Double) = v * Constants.MMOLL_TO_MGDL
@@ -115,7 +115,7 @@ class LockWidgetItemsBelowPillWordTest {
         val fitted = unmoved(low, 140f, 99f, 1f, t)
         val (_, m) = LockWidgetLogic.itemsBelowPillWord(fitted, 140f, 99f, 1f, t)
         assertThat(m.meta.str()).isEqualTo("TIEF")
-        assertThat(m.line3.str()).isEqualTo("jetzt  ·  IOB 2,95 U")
+        assertThat(m.line3.str()).isEqualTo("jetzt  ·  IOB 2,95 IE")
         assertThat(shown(low, 140f, t = t).second).isEqualTo(m)
     }
 

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- KUSI: lock-widget -->
 <resources>
+    <!-- KUSI IF05: the insulin unit is AAPS's German "IE" (insulin_unit_shortname) on every kusi surface -->
+    <string name="kusi_lock_widget_insulin">%1$s IE</string>
+    <string name="kusi_lock_widget_basal_rate">%1$s IE/h</string>
     <string name="kusi_lock_widget_name">AAPS Sperrbildschirm</string>
     <string name="kusi_lock_widget_description">Glukose, Trend und IOB unter der Uhr des Sperrbildschirms (Good Lock LockStar)</string>
     <string name="kusi_lock_widget_pill_low">TIEF</string>
@@ -21,11 +24,11 @@
     <string name="kusi_lock_widget_temp_target">Temp-Ziel %1$s · noch %2$s</string>
     <string name="kusi_lock_widget_temp_target_no_end">Temp-Ziel %1$s</string>
     <string name="kusi_lock_widget_basal">Basal</string>
-    <string name="kusi_lock_widget_basal_zero_low">0 U/h · Pause seit %1$s</string>
-    <string name="kusi_lock_widget_basal_zero">0 U/h seit %1$s</string>
+    <string name="kusi_lock_widget_basal_zero_low">0 IE/h · Pause seit %1$s</string>
+    <string name="kusi_lock_widget_basal_zero">0 IE/h seit %1$s</string>
     <string name="kusi_lock_widget_carbs">KH</string>
     <string name="kusi_lock_widget_tir">Im Ziel 24 h</string>
     <string name="kusi_lock_widget_preview_bg">6,4</string>
-    <string name="kusi_lock_widget_preview_meta">jetzt  ·  IOB 1,20 U</string>
+    <string name="kusi_lock_widget_preview_meta">jetzt  ·  IOB 1,20 IE</string>
     <string name="kusi_lock_widget_preview_tir" formatted="false">Im Ziel 24 h  94 %</string>
 </resources>

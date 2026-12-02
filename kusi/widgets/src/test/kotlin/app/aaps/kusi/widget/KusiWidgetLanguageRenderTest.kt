@@ -456,6 +456,8 @@ class KusiWidgetLanguageRenderTest {
     private val homeStates = listOf(
         S("inrange"),
         S("age3", ageMin = 3),
+        // KUSI HW11: the age of a current reading turns amber from 6 min (the one table of every surface)
+        S("age8", ageMin = 8),
         S("low", bgMgdl = 63.0, arrow = TrendArrow.FORTY_FIVE_DOWN, bolusBlock = Block.LOW),
         // KUSI HW07: the calculator pill is open in a low and warns; < 54 mg/dL or a double arrow is "very low"
         S("urgentlow", bgMgdl = 50.0, arrow = TrendArrow.DOUBLE_DOWN, bolusBlock = Block.LOW),
@@ -490,7 +492,7 @@ class KusiWidgetLanguageRenderTest {
             "desc:mean_row" to l.t("Durchschnittliche Glukose, 14 Tage: 7,1 mmol/l", "Average glucose, 14 days: 7,1 mmol/L"),
             "desc:a1c_row" to l.t("Geschätztes HbA1c, 14 Tage: 6,1 Prozent", "Estimated HbA1c, 14 days: 6,1 percent"),
             // the labels without an id, in layout order
-            "label0" to "IOB", "iob" to "2,95 U", "label1" to l.t("KH", "COB"), "cob" to "25 g", "label2" to "TDD", "tdd" to "34,2 U",
+            "label0" to "IOB", "iob" to l.t("2,95 IE", "2,95 U"), "label1" to l.t("KH", "COB"), "cob" to "25 g", "label2" to "TDD", "tdd" to l.t("34,2 IE", "34,2 U"),
             "profile" to (if (s.badge != null) "${s.badge}  Generic ABC" else "Generic ABC")
         )
         // the calculator pill's lock: every quick-bolus lock except LOW (KUSI HW07)
@@ -516,15 +518,16 @@ class KusiWidgetLanguageRenderTest {
             "pumpsuspended" -> l.t("Pumpe gestoppt", "Pump stopped")
             "disconnected"  -> l.t("Getrennt noch 25′", "Disconnected 25′ left")
             "paused"        -> l.t("Pausiert noch 25′", "Paused 25′ left")
-            "zerotemp"      -> l.t("0 U/h seit 25′", "0 U/h for 25′")
-            "hightemp"      -> "1,60 U/h"
-            "smb"           -> l.t("SMB 0,35 U · vor 3′", "SMB 0,35 U · 3′ ago")
+            "zerotemp"      -> l.t("0 IE/h seit 25′", "0 U/h for 25′")
+            "hightemp"      -> l.t("1,60 IE/h", "1,60 U/h")
+            "smb"           -> l.t("SMB 0,35 IE · vor 3′", "SMB 0,35 U · 3′ ago")
             else            -> null
         }
         val bg: Map<String, String?> = when (s.name) {
             "inrange", "testbadge", "temptarget", "pumpsuspended", "disconnected", "paused", "loopoff", "zerotemp", "hightemp", "smb" ->
                 mapOf("bg" to "6,4", "age" to l.t("jetzt", "now"), "bg_status" to null)
             "age3"            -> mapOf("bg" to "6,4", "age" to l.t("vor 3′", "3′ ago"))
+            "age8"            -> mapOf("bg" to "6,4", "age" to l.t("vor 8′", "8′ ago"))
             "low"             -> mapOf("bg" to "3,5", "age" to l.t("jetzt", "now"))
             "urgentlow"       -> mapOf("bg" to "2,8", "age" to l.t("jetzt", "now"))
             "high"            -> mapOf("bg" to "12,5", "age" to l.t("jetzt", "now"))
@@ -600,7 +603,7 @@ class KusiWidgetLanguageRenderTest {
     /** Lock widget texts at LockStar's default size 359 x 274 (tier L: pill, digits and three lines), exact */
     private fun lockExpected(s: S, l: Lang): Map<String, String?> {
         val n = base(s)
-        val iob = "IOB 2,95 U"
+        val iob = l.t("IOB 2,95 IE", "IOB 2,95 U") // KUSI IF05
         val nowMeta = l.t("jetzt", "now") + "  ·  " + iob
         val pill: String? = when (n) {
             "low", "urgentlow"                                 -> l.t("TIEF", "LOW")
@@ -628,8 +631,8 @@ class KusiWidgetLanguageRenderTest {
             else                             -> nowMeta
         }?.let { (s.badge?.let { b -> "$b  " } ?: "") + it }
         val line3: String? = when (n) {
-            "low", "urgentlow"                                   -> l.t("Basal 0 U/h · Pause seit 25′", "Basal 0 U/h · paused for 25′")
-            "high"                                               -> "Basal 1,60 U/h"
+            "low", "urgentlow"                                   -> l.t("Basal 0 IE/h · Pause seit 25′", "Basal 0 U/h · paused for 25′")
+            "high"                                               -> l.t("Basal 1,60 IE/h", "Basal 1,60 U/h")
             "stale", "stalelow", "stalehigh", "never"            -> iob
             "nodata", "nodatayesterday", "nodataolder", "nodataloopstalled" -> l.t("zuletzt im Ziel 6,4", "last in range 6,4")
             "nodatalow"                                          -> l.t("zuletzt tief 3,4", "last low 3,4")
@@ -666,6 +669,7 @@ class KusiWidgetLanguageRenderTest {
         val since = since(n, l)
         val large = lockExpected(s, l)
         val noData = n.startsWith("nodata") || n == "never"
+        val iob = l.t("IOB 2,95 IE", "IOB 2,95 U") // KUSI IF05
         val (meta, line3) = when (n) {
             "age4", "age8", "stale", "stalelow", "stalehigh"                      -> large["lock_meta"] to null
             "loopoff", "pumpsuspended", "disconnected", "looplate", "loopstalled" -> large["lock_line3"] to null
@@ -676,8 +680,8 @@ class KusiWidgetLanguageRenderTest {
                 n == "nodatalow"         -> "$b$since  ·  last low 3,4" to null
                 else                     -> "$b$since" to null
             }
-            "never"                                                               -> if (l.de) "KEINE DATEN" to null else null to "IOB 2,95 U"
-            else                                                                  -> b + l.t("jetzt", "now") + "  ·  IOB 2,95 U" to null
+            "never"                                                               -> if (l.de) "KEINE DATEN" to null else null to iob
+            else                                                                  -> b + l.t("jetzt", "now") + "  ·  " + iob to null
         }
         val pill = when {
             noData && l.de -> null
@@ -703,6 +707,34 @@ class KusiWidgetLanguageRenderTest {
             assertWithMessage("home ${s.name} ${phone.tag}: drawn").that(drawn(shown)).isEqualTo(texts.filterKeys { !it.startsWith("desc:") })
             assertOneLanguage(texts, phone, "home ${s.name}")
         }
+    }
+
+    /**
+     * KUSI HW11: the home widget's age and old/no-data texts in the colours of the one table ([app.aaps.kusi.confirmcore.KusiAgeBands]):
+     * grey under 6 min, amber 6 to 11, red once old (the age of a stale reading) and for "Keine Daten", as the lock widget
+     * and the watch faces. Read from the real widget as the host shows it.
+     */
+    @Test
+    fun `home widget - age colours follow the one age table`() {
+        val phone = Phone("de-CH")
+        fun view(s: S, id: Int): TextView = renderHome(phone, s).view.findViewById(id)
+        val ctx = phone.app
+        val grey = ctx.getColor(R.color.kusi_widget_glass_txt2)
+        val amber = ctx.getColor(R.color.kusi_widget_glass_high)
+        val red = ctx.getColor(R.color.kusi_widget_glass_low)
+        assertThat(view(S("age3", ageMin = 3), R.id.age).currentTextColor).isEqualTo(grey)
+        assertThat(view(S("age5", ageMin = 5), R.id.age).currentTextColor).isEqualTo(grey)
+        assertThat(view(S("age6", ageMin = 6), R.id.age).currentTextColor).isEqualTo(amber)
+        assertThat(view(S("age11", ageMin = 11), R.id.age).currentTextColor).isEqualTo(amber)
+        // old (12..29 min): the age at the start of the status text is red (a span), the last range word keeps its colour
+        for (m in listOf(12L, 17L, 29L)) {
+            val status = view(S("stale$m", ageMin = m, bolusBlock = Block.STALE), R.id.bg_status).text as android.text.Spanned
+            val first = status.getSpans(0, 1, android.text.style.ForegroundColorSpan::class.java).single()
+            assertWithMessage("stale $m").that(first.foregroundColor).isEqualTo(red)
+        }
+        // no data: red, also when the last value was in range (it was amber)
+        assertThat(view(S("nodata", bgAt = at1318, bolusBlock = Block.STALE), R.id.bg_status).currentTextColor).isEqualTo(red)
+        assertThat(view(S("nodatalow", bgMgdl = 61.0, bgAt = at1318, bolusBlock = Block.STALE), R.id.bg_status).currentTextColor).isEqualTo(red)
     }
 
     @Test
@@ -749,7 +781,7 @@ class KusiWidgetLanguageRenderTest {
             assertThat(phone.app.getSystemService(LocaleManager::class.java).systemLocales[0].toLanguageTag()).isEqualTo(tag)
             val texts = texts(renderLock(phone, S("german-lock", bgMgdl = 187.0, arrow = TrendArrow.FORTY_FIVE_UP, badge = "TEST")))
             assertThat(texts["lock_bg"]).isEqualTo("10,4")
-            assertThat(texts["lock_meta"]).isEqualTo("TEST  jetzt  ·  IOB 2,95 U")
+            assertThat(texts["lock_meta"]).isEqualTo("TEST  jetzt  ·  IOB 2,95 IE")
         }
     }
 
@@ -769,7 +801,7 @@ class KusiWidgetLanguageRenderTest {
     fun `AAPS following the phone (Simple mode) - the same German texts`() {
         val phone = Phone("de-CH", appLanguage = null)
         assertThat(phone.app.getString(R.string.kusi_lock_widget_now)).isEqualTo("jetzt")
-        assertThat(texts(renderLock(phone, S("inrange")))["lock_meta"]).isEqualTo("jetzt  ·  IOB 2,95 U")
+        assertThat(texts(renderLock(phone, S("inrange")))["lock_meta"]).isEqualTo("jetzt  ·  IOB 2,95 IE")
         assertThat(texts(renderHome(phone, S("inrange")))["age"]).isEqualTo("jetzt")
     }
 
@@ -799,7 +831,7 @@ class KusiWidgetLanguageRenderTest {
     fun `the phone language changes while the widgets are placed - the next render switches`() {
         val de = Phone("de-CH")
         assertThat(texts(renderHome(de, S("inrange")))["age"]).isEqualTo("jetzt")
-        assertThat(texts(renderLock(de, S("inrange")))["lock_meta"]).isEqualTo("jetzt  ·  IOB 2,95 U")
+        assertThat(texts(renderLock(de, S("inrange")))["lock_meta"]).isEqualTo("jetzt  ·  IOB 2,95 IE")
         val en = Phone("en-US")
         assertThat(texts(renderHome(en, S("inrange")))["age"]).isEqualTo("now")
         assertThat(texts(renderLock(en, S("inrange")))["lock_meta"]).isEqualTo("now  ·  IOB 2,95 U")
@@ -855,7 +887,7 @@ class KusiWidgetLanguageRenderTest {
             ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", Build.VERSION_CODES.S)
             val phone12 = Phone("de-CH", appLanguage = null)
             assertThat(KusiWidgetLanguage.context(phone12.app)).isSameInstanceAs(phone12.app)
-            assertThat(texts(renderLock(phone12, S("inrange")))["lock_meta"]).isEqualTo("jetzt  ·  IOB 2,95 U")
+            assertThat(texts(renderLock(phone12, S("inrange")))["lock_meta"]).isEqualTo("jetzt  ·  IOB 2,95 IE")
             assertThat(texts(renderHome(phone12, S("inrange")))["age"]).isEqualTo("jetzt")
         } finally {
             ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk)
@@ -970,7 +1002,7 @@ class KusiWidgetLanguageRenderTest {
                     "tir1_label" to "24 h", "tir1" to "94 %", "tir2_label" to l.t("7 T", "7 d"), "tir2" to "92 %",
                     "tir3_label" to l.t("30 T", "30 d"), "tir3" to "91 %",
                     "mean_label" to l.t("Ø Glukose", "Ø Glucose"), "mean_value" to "7,1", "a1c_label" to "HbA1c", "a1c_value" to "6,1 %",
-                    "iob_label" to "IOB", "iob" to "1,20 U", "cob_label" to l.t("KH", "COB"), "cob" to "25 g", "tdd_label" to "TDD", "tdd" to "34,2 U",
+                    "iob_label" to "IOB", "iob" to l.t("1,20 IE", "1,20 U"), "cob_label" to l.t("KH", "COB"), "cob" to "25 g", "tdd_label" to "TDD", "tdd" to l.t("34,2 IE", "34,2 U"),
                     "desc:carbs" to l.t("Bolus-Rechner", "Bolus calculator")
                 ), phone, "home preview ${w}x$h")
                 assertThat(texts.size).isEqualTo(20)
@@ -982,7 +1014,7 @@ class KusiWidgetLanguageRenderTest {
                 val lock = show(RemoteViews(phone.host.packageName, R.layout.kusi_widget_lock_preview), phone, w, h)
                 val texts = texts(lock)
                 assertThat(texts).isEqualTo(mapOf(
-                    "lock_bg" to "6,4", "lock_meta" to l.t("jetzt · IOB 1,20 U", "now · IOB 1,20 U"), "lock_line4" to l.t("Im Ziel 24 h 94 %", "In range 24 h 94 %")
+                    "lock_bg" to "6,4", "lock_meta" to l.t("jetzt · IOB 1,20 IE", "now · IOB 1,20 U"), "lock_line4" to l.t("Im Ziel 24 h 94 %", "In range 24 h 94 %")
                 ))
                 assertOneLanguage(texts, phone, "lock preview ${w}x$h")
                 assertNothingCut(lock, "lock preview ${w}x$h $tag")

@@ -978,8 +978,11 @@ class CalmRedesignRenderTest {
                 Frame("S1_de_f130_745", all.getValue("01_in_range"), dark, fontScale = 1.3f, lit = true, ring = HaloRing.OPEN),
                 Frame("S3_de_f130_745", all.getValue("03b_low_carbs_required"), dark, fontScale = 1.3f, lit = false, ring = HaloRing.CLOSED, expect = listOf("TIEF", "KH gegessen")),
                 // review F3: the disc inside the closed track. Facts compact: the freed height lets the full curve in (it
-                // was the summary line), with the hero at its minimum (CalmFit's order), so the track is R 93
-                Frame("S4_de_f130_745", all.getValue("03_urgent_low_night"), night, fontScale = 1.3f, lit = false, ring = HaloRing.FILLED, expect = listOf("SEHR TIEF"), radius = 92.5f..93.5f),
+                // was the summary line), with the hero at its minimum (CalmFit's order), so the track was R 93.
+                // KUSI IF05: "Loop hält Basal bei 0 IE/h · seit 02:38" ("IE/h", AAPS's German, was "U/h") needs a second
+                // line at 1,3 here ("seit 02:38" stays together, a no-break space), so the disc gives way to the shared alarm form, as Orbit's in the same frame (the
+                // safety shape: SEHR TIEF in red, the number, the arrow); at 776 dp and at 1,0 the disc stays
+                Frame("S4_de_f130_745", all.getValue("03_urgent_low_night"), night, fontScale = 1.3f, lit = false, ring = null, shared = true, expect = listOf("SEHR TIEF", "Loop hält Basal")),
                 Frame("S5_de_f130_745", all.getValue("04_no_glucose_20min"), dark, fontScale = 1.3f, lit = false, ring = HaloRing.DASHED, expect = listOf("KEINE DATEN", "letzter Wert")),
                 Frame("S7_de_f130_745", all.getValue("06c_bolus_running"), dark, fontScale = 1.3f, lit = false, ring = HaloRing.OPEN, expect = listOf("Stopp")),
                 // the loop row (3 lines at 1,3) and the activity target: the open ring gave way to the bare number in 1609;

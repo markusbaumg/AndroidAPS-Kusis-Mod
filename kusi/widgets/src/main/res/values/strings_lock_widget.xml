@@ -10,7 +10,7 @@
     <string name="kusi_lock_widget_now">now</string>
     <string name="kusi_lock_widget_ago">%1$s ago</string>
     <string name="kusi_lock_widget_iob" translatable="false">IOB</string>
-    <string name="kusi_lock_widget_insulin" translatable="false">%1$s U</string>
+    <string name="kusi_lock_widget_insulin">%1$s U</string>
     <string name="kusi_lock_widget_last_low">last low</string>
     <string name="kusi_lock_widget_last_high">last high</string>
     <string name="kusi_lock_widget_last_in">last in range</string>
@@ -25,7 +25,7 @@
     <string name="kusi_lock_widget_basal">Basal</string>
     <string name="kusi_lock_widget_basal_zero_low">0 U/h · paused for %1$s</string>
     <string name="kusi_lock_widget_basal_zero">0 U/h for %1$s</string>
-    <string name="kusi_lock_widget_basal_rate" translatable="false">%1$s U/h</string>
+    <string name="kusi_lock_widget_basal_rate">%1$s U/h</string>
     <string name="kusi_lock_widget_carbs">Carbs</string>
     <string name="kusi_lock_widget_carbs_value" translatable="false">%1$s g</string>
     <string name="kusi_lock_widget_tir">In range 24 h</string>
