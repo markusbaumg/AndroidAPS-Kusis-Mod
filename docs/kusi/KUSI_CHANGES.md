@@ -33,7 +33,7 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Watch confirm | Effect, timing and warnings shown before you confirm | | 4.x |
 | Widget bolus | Wizard pill on (a low warns, it does not lock); quick-bolus pills compiled in, switched off | ⚠️ | 4.x |
 | Calm home actions | Target and pause only through the stock AAPS dialogs and confirms; Insulin through the stock dialogs or the phone insulin flow | ⚠️ | 4.x |
-| Phone insulin flow | Calm home's insulin sheet (from build 1611): the stock calculator live, quick amounts, pen dose (record only), one confirm with AAPS's own lines and a hold, through the stock prepare and commit; from the 1614 candidate a calm first sheet (Kohlenhydrate \| Insulin), the keypad one setting away | ⚠️ | 4.x (1614: in flight) |
+| Phone insulin flow | Calm home's insulin sheet (from build 1611): the stock calculator live, quick amounts, pen dose (record only), one confirm with AAPS's own lines and a hold, through the stock prepare and commit; from build 1614 a calm first sheet (Kohlenhydrate \| Insulin), the keypad one setting away; from the 1615 candidate a faster bar, the first tab and start values as settings | ⚠️ | 4.x (1614, 1615: in flight) |
 | Loop timing | Loop on every 1-minute reading; SMB interval tolerance in the trigger at intervals 2 to 4; loop interval default 1 | ⚠️ | 4.x |
 | Loop health | Loop-not-running alarm | | 4.x |
 | History | Cleanup keeps records still in force; retention setting | ⚠️ | 4.x |
@@ -47,8 +47,8 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Objectives | Switched off in this build | ⚠️ | 4.x |
 | Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses; What-If AutoISF, a desktop replay tool | | 4.x |
 
-What each build brought: [Builds](#builds). The latest is build 1613; build 1614 is a candidate (built as a
-signed pair, not installed).
+What each build brought: [Builds](#builds). The latest is build 1613; build 1614 (built as a signed pair) is on the
+maintainer's phone for testing; build 1615 is a candidate on top of it (not built, not installed).
 
 ---
 
@@ -361,7 +361,7 @@ Step 2, the sheet (inside `:kusi:calmhome`, no core touch):
   dosing review R9-3); while the quick amounts are off one cell in their place says why (the line under the
   "more below" chevron is gone, the row keeps its height); above max bolus the pen screen's amber card carries the ⌫;
   a quick amount's confirm says "The calculator says no insulin now." when the calculator answers 0 U.
-- **The calm sheet** (build 1614 candidate, **in flight**: built as a signed pair, not installed; dosing review
+- **The calm sheet** (build 1614 candidate, **in flight**: built as a signed pair, on the maintainer's phone for testing; dosing review
   [R10](reviews/DOSING_REVIEW_R10_calm_wizard.md): fix first, no veto, fixed in the review-fix commit, the
   re-check of R10-1 says ship): the sheet's first screen becomes one
   calm sheet with two tabs, **Kohlenhydrate | Insulin**: one number, its reasons, a value bar, "⌃ Mehr" and one button
@@ -369,6 +369,10 @@ Step 2, the sheet (inside `:kusi:calmhome`, no core touch):
   Insulin. Settings → Calm home → **Insulin: first screen** switches back to build 1613's keypad. See
   [Build 1614](#build-1614-candidate) and
   [the calm wizard spec §24](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate).
+  Build 1615 (candidate, **in flight**) makes the bar faster (7 dp a step), adds the settings "Insulin sheet opens on"
+  and the start values for carbs and insulin, and decides the sheet's open points: see
+  [Build 1615](#build-1615-candidate) and
+  [the calm wizard spec §25](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values).
 - **Active insulin with the calculator's sign** (fix, build 1613, display only): the counted line under the answer
   showed the active insulin with a plus ("+4,50 carbs · +1,25 active · +0,76 glucose"), as if it added to the dose.
   AAPS's calculator (`BolusWizard`) keeps the bolus and basal IOB as the positive active insulin and subtracts them (it
@@ -822,10 +826,53 @@ shows up. So this mod does not make the port identical to AutoISF 3.2.1.
 The 4.x builds that go onto the maintainer's phone and watch, newest first. Each one is a matched phone and watch pair
 with one versionCode. The sections above describe what this branch has now.
 
+### Build 1615 (candidate)
+
+**In flight:** on the branch `kusi/4.0.0-r20`, on top of 1614. Not built and not installed. The pre-code dosing review
+of the plan (R11) said **go with changes**; every required change is in the code
+([spec §25.5](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#255-where-each-pre-code-requirement-is-met-r11)). Before it
+goes onto the phone it needs dosing review R11 of the code, the phone check G2 with the additions of
+[§25.8](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#258-gate-g2-additions-for-1615-only-with-the-owners-go) and the
+owner's go; phone and watch then go on as a matched pair (the watch code is unchanged).
+
+- **A faster bar** (owner, 2 Dec 2026: "dragging the bar is a bit slow"): 7 dp of finger travel a step instead of
+  12 dp, 1,6 to 1,7 × less travel from 7 steps on (2,00 → 3,00 IE: 143 instead of 238 dp). The first step from rest
+  stays at 10 dp, the dead band at 8 dp; no acceleration (the same travel always gives the same value), one detent and
+  one haptic tick per step, no fling, hard walls with words; the lift undoes at most two steps of its last 100 ms.
+- **"Insulin sheet opens on"** ("Insulin-Blatt öffnet mit"): Kohlenhydrate (default) or Insulin. A tap on Insulin
+  opens that tab, holding it the other one; TalkBack names the tab. In a low or with old or missing glucose the sheet
+  always opens on Kohlenhydrate; Insulin stays one tab away, never locked.
+- **Start values** ("Startwert Kohlenhydrate (g)" 0 to 60, "Startwert Insulin (IE)" 0,50 to 3,00 in 0,50 steps; both
+  off by default; only the calm sheet): the tab opens at that value, with the calculator's answer on the carbs tab and
+  the quiet line "Startwert aus den Einstellungen". A start value gives and records nothing by itself; "… prüfen",
+  the confirm and the hold stay the only way. The untouched insulin start value goes the quick amounts' way (S6 "feste
+  Menge, ohne Rechner", the quick checks at the end of the hold), and the button takes no tap in the first 1,4 s.
+  **No start value** (0 with the reason, never a lock) in a low or within 2 h of one, with old glucose, below 5,0 or
+  while glucose falls, with 1,00 IE or more active, within 2 h of a bolus or carbs, with active or pending carbs, a zero
+  temp, a raised target or a changed profile, at night (23 to 6 h), near the max bolus, and whenever the quick amounts
+  are off; the carbs start value has fewer rules (it goes through the calculator). On the first "no" while the sheet is
+  open an untouched start value goes back to 0 and never comes back in that open. Every start value applied, withheld
+  or taken back is one line in AAPS's log.
+- **The sheet's open points decided** (owner: "it is up to you"): in a low Insulin stays a tab and the carbs tab leads
+  with "Nur KH eintragen" also at 0 g; "Nur KH eintragen" stays without grams (carrying them needs a core change);
+  the air above the number is at most 96 dp; the warning card sits right under the tabs; falling fast at a large font
+  is one amber helper line instead of a card; "gerundet", the falling-fast hint, the header count and the near-white
+  carbs-only button stay.
+- **R10's optional hardening:** the sheet's actions count only on the entry screen; on the confirm, the own-amount
+  and pen screens no tap on the sheet changes anything.
+- No core file, no new hook; no dosing math, SMB or AutoISF logic, limit, loop input or timing changed. Today's
+  prepare, confirm, hold, end-of-hold check and commit are unchanged. `checkDosingEquivalence` passes and no file
+  under the dosing paths differs from `origin/feature/kusi/4.0.0`.
+- Tests and renders: fresh runs on 2 Dec: `:kusi:calmhome:testDebugUnitTest` 1 062 tests, 0 failed
+  (new `StartValueRulesTest`, `CalmSheetStartTest`); `:kusi:widgets` 238, 0 failed; `:app:testFullDebugUnitTest` 222,
+  0 failed; `:ui:testAndroidHostTest` 962 with the 2 known `OverviewScreenVariantsTest` failures; `:wear` compiles;
+  `checkDosingEquivalence` passes. Frames 24 to 35 in each of the seven `W_` sets
+  ([renders](insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate)).
+
 ### Build 1614 (candidate)
 
 **In flight:** on the branch `kusi/4.0.0-r19`, on top of 1613. Built as a signed phone and watch pair at versionCode
-1614 (from `f7d35bc3c6`), not installed. Dosing review R10 of the wired
+1614 (from `f7d35bc3c6`); on the maintainer's phone for testing since 2 Dec. Dosing review R10 of the wired
 code ([`DOSING_REVIEW_R10_calm_wizard.md`](reviews/DOSING_REVIEW_R10_calm_wizard.md)) gave **fix first, no veto**; its
 findings and those of the UX and code reviews are fixed in the commit "Calm wizard B wiring: review fixes"
 ([spec §24.9](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#249-review-fixes-2-dec-commit-calm-wizard-b-wiring-review-fixes)).
@@ -868,7 +915,7 @@ unchanged).
 - Tests and renders: `:kusi:calmhome` 1013 tests (0 failures, 1 skipped as before), `:app` (with the preference
   snapshot), the H9 view model test, `checkDosingEquivalence`; in the wiring commit also `:kusi:widgets` and the
   watch's compile; 161 renders of the wired sheet in seven sets (dark, light, night; 776, 745 and 412 × 836 dp)
-  ([`W_` frames](insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1614-candidate)).
+  ([`W_` frames](insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate)).
   Every veto item of the pre-code review and where it is met:
   [spec §24.3](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#243-the-pre-code-veto-r10-r1-to-r6-and-where-each-is-met).
 

@@ -117,9 +117,11 @@ Every state and every rule: [Calm home's design and build plan](docs/kusi/calm-h
   calculator stays one long press away.
 
 Every screen: [the insulin flow, screen by screen](docs/kusi/calm-home/insulin-flow/README.md). Dosing review:
-[round 8](docs/kusi/reviews/DOSING_REVIEW_R8_insulin_flow.md). Next (build 1614 candidate, not installed): a calm first
-sheet, Kohlenhydrate | Insulin, with the same confirm and hold
-([spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate)).
+[round 8](docs/kusi/reviews/DOSING_REVIEW_R8_insulin_flow.md). Next (build 1614, on the maintainer's phone for
+testing): a calm first sheet, Kohlenhydrate | Insulin, with the same confirm and hold
+([spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate)); build 1615
+(candidate) adds a faster bar, the first tab and start values as settings
+([spec §25](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values)).
 
 ### Home widget "AAPS kusi"
 
@@ -205,8 +207,8 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
   1612 (Calm home's Glass with two glasses) and 1611: Calm home with its insulin flow, one low rule on every screen,
   the lock widget's loop age and the Nightscout carbs fix. Phone and watch are a matched pair
   ([what each build brought](docs/kusi/KUSI_CHANGES.md#builds)).
-- **Build 1614 is a candidate** (on a work branch; built as a signed phone and watch pair at versionCode 1614, not
-  installed): the insulin sheet's first screen becomes
+- **Build 1614 is a candidate** (on a work branch; built as a signed phone and watch pair at versionCode 1614, on the
+  maintainer's phone for testing since 2 Dec): the insulin sheet's first screen becomes
   one calm sheet with two tabs, Kohlenhydrate | Insulin, one number with its reasons, a value bar and one button,
   "… IE prüfen", which goes to the same confirm and hold as before. A tap on Insulin opens Kohlenhydrate, holding it
   opens Insulin, and a setting brings back build 1613's keypad. The number shows only while AAPS's calculator has
@@ -218,11 +220,22 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
   dosing, UX and code reviews are fixed: while AAPS checks, the sheet shows its number and nothing changes the
   calculator; the settings page has no "… prüfen"; the rows in "Mehr" say why they are off; a low keeps its red line.
   The reviewer's re-check of that fix says ship
-  ([re-check](docs/kusi/reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6)). It waits for a
-  check on the phone and the owner's go
+  ([re-check](docs/kusi/reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6))
   ([Build 1614](docs/kusi/KUSI_CHANGES.md#build-1614-candidate),
-  [spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate),
-  [renders](docs/kusi/insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1614-candidate)).
+  [spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate)).
+- **Build 1615 is a candidate** (on a work branch, on top of 1614; not built, not installed), from the owner's test of
+  1614: the value bar is faster (7 dp of finger travel a step instead of 12, one tick per step, no acceleration, no
+  fling); a setting picks the tab a tap on Insulin opens (Kohlenhydrate or Insulin; a hold opens the other one, and a
+  low or old glucose always opens Kohlenhydrate); two settings give start values (for example 20 g and 2,00 IE), so
+  the sheet opens there with the line "Startwert aus den Einstellungen". A start value gives and records nothing by
+  itself: "… prüfen", the confirm and the hold stay the only way, and the button ignores taps in the first 1,4 s. There
+  is no start value, with the reason, in a low or within 2 h of one, with old or falling glucose, below 5,0, with
+  1,00 IE or more active, within 2 h of a bolus or carbs, at night, near the max bolus and in a few more cases. The
+  sheet's open design points are decided (in a low Insulin stays a tab; the warning card sits under the tabs). Nothing
+  that is given changes; it waits for its dosing review (round 11), a check on the phone and the owner's go
+  ([Build 1615](docs/kusi/KUSI_CHANGES.md#build-1615-candidate),
+  [spec §25](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values),
+  [renders](docs/kusi/insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate)).
 
 <details>
 <summary><b>Known limitations</b></summary>

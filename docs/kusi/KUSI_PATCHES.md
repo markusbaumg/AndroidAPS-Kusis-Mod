@@ -1568,3 +1568,17 @@ pre-code review of the plan set R1 to R6, met as listed in the spec §24.3).
 Revert: set "Insulin: first screen" to "Keypad (build 1613)" (no code change), or revert the build 1614 commits newest
 first; H9 alone can stay (display only) or be dropped with the calm front. Port update: if upstream changes the wizard
 view model's result update, re-tag the result from the same calculation's locals (R1) and keep the 3 fields last.
+
+**Build 1615 candidate** (branch `kusi/4.0.0-r20`, spec
+[§25](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values)):
+**no new core touch and no new hook**; H9 is unchanged. Everything is inside `kusi/calmhome` (the gearing, the first
+tab, the start values in the new `model/wizard/StartValueRules.kt`, the §23.26 decisions, the `sheetOpen` hardening,
+an optional log line on `InsulinFlowBackend` with a no-op default), plus three rows in
+`app/src/testFull/resources/prefs-schema.txt`:
+
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `app/src/testFull/resources/prefs-schema.txt` | `kusi_calm_home_insulin_first_tab\|CalmHomeStringKey\|true`, `kusi_calm_home_start_carbs\|CalmHomeIntKey\|true`, `kusi_calm_home_start_insulin\|CalmHomeStringKey\|true` | test resource | the three new Calm home settings in the preference snapshot | `PreferenceKeySnapshotTest` |
+
+Revert: leave "Insulin sheet opens on" at Kohlenhydrate and both start values at 0 (no code change; the gearing,
+the §23.26 decisions and the hardening stay), or revert the build 1615 commits newest first.

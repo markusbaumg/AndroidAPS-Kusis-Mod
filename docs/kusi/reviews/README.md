@@ -19,6 +19,7 @@ area and for users, are in [KUSI_CHANGES.md](../KUSI_CHANGES.md); every core fil
 | 8 | [DOSING_REVIEW_R8_ns_carbs.md](DOSING_REVIEW_R8_ns_carbs.md) | The round 6 Nightscout carbs fix on the 4.x tip | Ship, no veto. In build 1611 |
 | 9 | [DOSING_REVIEW_R9_r16_integration.md](DOSING_REVIEW_R9_r16_integration.md) | Integration of build 1611: every dosing path equals its reviewed branch, the same low rule on every screen, no other lock weaker | Ship 1611 as the matched phone and watch pair, no veto |
 | 10 | [DOSING_REVIEW_R10_calm_wizard.md](DOSING_REVIEW_R10_calm_wizard.md) | Build 1614 candidate: calm wizard B wired as Calm home's insulin sheet (hook H9, the sheet's hand-offs, the long press, the switch back to 1613's keypad) | Fix first, no veto: R10-1 (Anpassen live during a prepare) before the phone build; R10-2 to R10-4 display and test fixes. All fixed in "Calm wizard B wiring: review fixes". [Re-check of R10-1](DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6) at `f7d35bc3c6`: ship, for the phone check G2 and the owner's go. Built as a signed pair at versionCode 1614, not installed |
+| 11 | pre-code review of the plan (the code review is still to come) | Build 1615 candidate: start values on the calm sheet (a pre-filled carbs or insulin amount), the first tab as a setting, the faster bar (7 dp), the §23.26 decisions and R10's optional hardening | Pre-code: **go with changes**, no veto. R11-1 to R11-9 set the rules for withholding a start value, applying and taking it back, the one hand-off (a start value is a fixed amount: the quick path with its checks), no blind taps, the settings, the words, additive facts and the hardening; all in the code ([spec §25.5](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#255-where-each-pre-code-requirement-is-met-r11)). **Dosing review R11 of the code is required before the phone** |
 
 Build 1612 (Calm home's Glass design with two glasses) has no review of its own: it is UI only, inside
 `:kusi:calmhome`, and changes no dosing path, insulin flow, low rule, lock, warning or dismiss rule. The dosing
@@ -48,6 +49,18 @@ and is not installed. The pre-code review of the wiring plan ("go with changes")
 met is in
 [the calm wizard spec §24.3](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#243-the-pre-code-veto-r10-r1-to-r6-and-where-each-is-met)
 and in section 4 of the review.
+
+Build 1615 (candidate, branch `kusi/4.0.0-r20`, on top of 1614) had the pre-code review R11 of its plan: **go with
+changes**, no veto. A start value puts a number on the sheet that the user did not choose on that screen, so it is
+treated as a fixed amount: it is withheld (0 with the reason, never a lock) in a low or within 2 h of one, with old,
+low (under 5,0) or falling glucose, with 1,00 IE or more active, within 2 h of a bolus or carbs, with active or pending
+carbs, a zero temp, a raised target or a changed profile, at night and near the max bolus, and whenever the quick
+amounts are off; the untouched insulin start value goes through the quick path (S6 "feste Menge, ohne Rechner", the
+quick checks at the end of the hold) and takes no tap in the first 1,42 s. No dosing code changed
+(`checkDosingEquivalence` passes, no file under the dosing paths differs from `origin/feature/kusi/4.0.0`), and every
+amount still goes through today's prepare, confirm, hold and commit. **Dosing review R11 of the code is required
+before the phone** ([KUSI_CHANGES: Build 1615](../KUSI_CHANGES.md#build-1615-candidate),
+[the calm wizard spec §25](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values)).
 
 Each review names its branch and commit. Install a build only at a quiet moment, with the phone and the watch as a
 matched pair, and check the loop runs and IOB afterwards.

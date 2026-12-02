@@ -1,10 +1,12 @@
 # Calm wizard: final spec and build plan
 
-Status: **wired as build 1614 candidate (§24), 2 Dec 2026**: B calm is Calm home's insulin sheet on the branch
-`kusi/4.0.0-r19`, built as a signed phone and watch pair at versionCode 1614 (from `f7d35bc3c6`) and not installed.
-Dosing review R10 of the wired code gave **fix first, no veto**; its findings and those of the UX and code reviews
-are fixed in the commit "Calm wizard B wiring: review fixes" (§24.9). The reviewer's re-check of R10-1 at that commit
-says **ship**. It waits for the phone check G2 and the owner's go.
+Status: **wired as build 1614 (§24), 2 Dec 2026**: B calm is Calm home's insulin sheet on the branch
+`kusi/4.0.0-r19`, built as a signed phone and watch pair at versionCode 1614 (from `f7d35bc3c6`). Dosing review R10 of
+the wired code gave **fix first, no veto**; its findings and those of the UX and code reviews are fixed in the commit
+"Calm wizard B wiring: review fixes" (§24.9). The reviewer's re-check of R10-1 at that commit says **ship**. The owner
+tests it on his phone. **Build 1615 candidate (§25)** on the branch `kusi/4.0.0-r20`: a faster bar (7 dp a step), the
+first tab and two start values as settings, the open points of §23.26 decided, and R10's optional hardening. It waits
+for dosing review R11 of the code, the phone check and the owner's go.
 
 §0 to §23 are the design spec with the render-only prototype as it was before the wiring. **Their statements that
 nothing in the app opens it and that no core file changes describe that prototype, not build 1614** (wired: §24, with
@@ -61,6 +63,7 @@ Insulin is dosed from this code. Before it goes on the phone it needs dosing rev
 22. [Open points for the owner](#22-open-points-for-the-owner)
 23. [B calm (1 Dec, after the owner's choice)](#23-b-calm-1-dec-after-the-owners-choice)
 24. [Wired: build 1614 candidate](#24-wired-build-1614-candidate)
+25. [Build 1615 candidate: faster bar, first tab, start values](#25-build-1615-candidate-faster-bar-first-tab-start-values)
 
 ## 0. The decision in one paragraph
 
@@ -415,6 +418,10 @@ the same values.
 | Reach of one drag | about 18 steps across the track, about 30 across the whole screen: 18 g or 0,90 IE. No fling can reach the max bolus |
 
 Examples: 45 → 42 g is about 36 dp to the left. 1,00 → 1,35 IE is 7 steps, 84 dp.
+
+**Build 1615 (§25.1):** the pitch is **7 dp** (the first step from rest still 10 dp, the dead band still 8 dp, no
+acceleration), and the lift undoes at most two steps of its last 100 ms. 45 → 42 g is 24 dp, 1,00 → 1,35 IE 52 dp,
+2,00 → 3,00 IE 143 dp.
 
 ### 8.3 Gestures
 
@@ -1039,6 +1046,8 @@ Estimated widths at 14 sp (Roboto advances), against a 352 dp line:
 
 ### 23.10 Wertleiste (bare value bar)
 
+(Build 1615 changes the gearing to 7 dp a step and the lift's undo to at most two steps: §25.1.)
+
 - **ValueBar rules are unchanged:**
   - pitch 12 dp, first step 10 dp, hysteresis 4 dp;
   - lift-off undo within 100 ms, settle 500 ms;
@@ -1517,6 +1526,8 @@ These items are added to §20:
 
 ### 23.26 Open points for the owner
 
+**Decided on 2 Dec 2026** (the owner: "it is up to you"): §25.2.
+
 1. **Tap mapping:** always Kohlenhydrate (chosen), or the last used tab (a one-function swap)?
 2. **In a low:** insulin goes behind Mehr (two taps), or stays the primary with "Nur KH" shown above it?
 3. **"Nur KH" grams:** carry them into the carbs dialog (only if possible without a core change), or label it "Nur KH eintragen" without grams?
@@ -1770,7 +1781,7 @@ certificate checked with `make verify`) and **not installed**. Before it goes on
   ([re-check](../../reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6));
 - the phone check G2 (§24.8) and **the owner's go**, then an install at a quiet moment, phone and watch as a matched pair.
 
-Renders of the wired sheet: the `W_` sets in [`renders/INDEX.md`](renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1614-candidate).
+Renders of the wired sheet: the `W_` sets in [`renders/INDEX.md`](renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate).
 
 ### 24.1 What changes for the user
 
@@ -2003,8 +2014,320 @@ Anpassen) stops the case on its own, the tests below fail when it is taken out, 
 | code N1 | pumps with variable bolus steps: the DASH has one step (0,05 U); for the community release |
 | code N5 | no new role lock after an automatic return to the sheet: a tap there only starts another prepare, confirm and hold |
 
-**Still open for the owner (§23.26, the defaults built, §24.5):** 1 a tap opens Kohlenhydrate · 2 in a low the
+**Still open for the owner (§23.26, the defaults built, §24.5; decided for build 1615 in §25.2):** 1 a tap opens Kohlenhydrate · 2 in a low the
 calculator's insulin behind Mehr, "Nur KH eintragen" strong · 3 "Nur KH eintragen" without grams · 4 "gerundet" at the
 end of the sum · 5 `AIR_MAX` 136 dp · 6 the falling-fast hint · 7 the ✕ as part of the header · 8 the neutral
 near-white carbs-only fill in dark · 9 the covering card in the middle of the air · 10 the amber falling-fast cue at
 1,3 · 11 numerals targeting dp, up to 1,15 × · §23.28-3 the scrim at 37 %.
+
+## 25. Build 1615 candidate: faster bar, first tab, start values
+
+Status (2 Dec 2026): **on the branch `kusi/4.0.0-r20`** (on top of build 1614, `kusi/4.0.0-r19`). Not built as an APK
+and not installed. Before it goes onto the phone it needs **dosing review R11** of the code (the pre-code review of the
+plan said "go with changes" and set R11-1 to R11-9, met below), the phone check G2 with the additions of §25.8 and **the
+owner's go**; then phone and watch go on as a matched pair (the watch code is unchanged).
+
+The owner, 2 Dec 2026, after testing build 1614 on his phone: "Dragging the bar is a bit slow. Further, I want insulin
+as default for my things, not carbs. That's just my personal preference. Make that preference. I usually don't start
+at zero. Start somewhere about 20 carb grams and 2 units, and from there I go up and down. For the open sheet points,
+it is up to you. Can you decide?"
+
+What does not change: every amount still goes through "… prüfen" → today's prepare → today's confirm S6 with AAPS's
+lines → the 0,8 s lockout and the hold → the check at the end of the hold → today's commit. No dosing math, SMB or
+AutoISF logic, limit, loop input or timing changed; no core file and no new hook (H9 stays as it is); no file under
+`kusi/whatif/dosing-paths.txt` changed. `QuickAmountRules`, `CalmBatchActions`, S6, the hold, `HoldEndCheck` and the
+commit are unchanged. With the defaults (Kohlenhydrate, 0 g, 0,00 IE) a new install behaves like 1614, apart from the
+gearing, the decisions of §25.2 and the R10 hardening (§25.6).
+
+### 25.1 The bar's gearing (owner: "a bit slow")
+
+A fixed pitch of **7 dp per step** (1614: 12 dp). The first step from rest still needs **10 dp**, so a finger that
+lands and wobbles never steps and a tap stays a tap; the dead band between detents stays **8 dp** (hysteresis 4 dp:
+after a step the next one comes 7 dp further, a step back needs 8 dp). There is **no velocity acceleration** (vetoed in
+the pre-code review): the same finger travel always gives the same value. Constants in `ValueBarRules`
+(`model/wizard/CalmWizardRules.kt`): `PITCH_DP = 7`, `FIRST_STEP_DP = 10`, `HYSTERESIS_DP = 4`, `LIFT_UNDO_MAX = 2`.
+
+Measured by `CalmWizardRulesTest` (one move and 1 dp moves; finger travel for k steps from rest = 10 + (k − 1) × 7 dp):
+
+| Steps | 1614 (dp) | 1615 (dp) | 1614 ÷ 1615 |
+|---|---|---|---|
+| 1 | 10 | 10 | 1,00 |
+| 3 (45 → 42 g) | 34 | 24 | 1,42 |
+| 7 (1,00 → 1,35 IE) | 82 | 52 | 1,58 |
+| 10 | 118 | 73 | 1,62 |
+| 20 (2,00 → 3,00 IE) | 238 | 143 | 1,66 |
+| 40 | 478 | 283 | 1,69 |
+| long drags (limit) | | | 1,71 |
+
+- The 1,6 to 2 × target is met from 7 steps up; 3 steps is 1,42 × because the first step stays at 10 dp.
+- One swipe across the 240 dp track (384 dp wide sheet) makes 33 steps (1614: 20), across the 268 dp track (412 dp)
+  37 steps (1614: 22). From a 2,00 IE start one 240 dp swipe reaches 3,65 IE; a larger max bolus is never reached by a
+  fling: there is no momentum, and a wall stops the drag with a bump and its words. One long drag on the carbs tab can
+  reach the 48 g wall.
+- Ticks at a thumb speed of 150 dp/s: about 21 a second (1614: 12,5). One `SegmentFrequentTick` per step, one `Reject`
+  per bump, as before.
+- **Lift-off (X3):** the steps made in the last 100 ms before the lift are undone, **at most two** (a lift that rolls
+  the finger 10 to 15 dp can make two steps at 7 dp). The undo never crosses a wall and never goes past the value the
+  bar had 100 ms before the lift; a step made more than 100 ms before the lift is kept.
+- A wall keeps no stored travel and resets the first step: pulling back needs 10 dp, as from rest.
+- Unchanged: settle 500 ms, ± one step per tap, held 500 ms then every 200 ms (never faster), direction lock 1,5 : 1,
+  TalkBack one step per action.
+- The faint ticks drawn by the render-only prototypes A and C keep their 1 Dec spacing
+  (`ValueBarRules.DRAWN_PITCH_A_C_DP = 12`), so their committed frames stay byte for byte; B's bar draws no per-step
+  marks.
+- **Fallback** if the S24's ticks blur at 7 dp: `PITCH_DP = 8` (1,5 ×), one constant.
+
+### 25.2 The open points of §23.26: decided (owner, 2 Dec: "it is up to you")
+
+| | Decision | Code | Test |
+|---|---|---|---|
+| 1 | **The tap opens the tab of the new setting** "Insulin-Blatt öffnet mit" (Kohlenhydrate by default); the long press opens the other tab (§25.3) | `SheetBOpening.tab(entry, first, carbsFirst)` | `SheetBRulesTest` "the first tab, the hold the other one …", `CalmSheetStartTest` "the opening tab …", frames 24, 26 |
+| 2 | **In a low insulin stays a tab** (one tap, never behind Mehr). The carbs tab leads with "Nur KH eintragen" (neutral, also at 0 g, the sheet opens there in a low); the calculator's insulin for grams stays the first Mehr row; the Insulin tab keeps its red card and its "… prüfen" (a warning, never a lock) | `SheetBDock.of(…, lowAtZero = true)` (wired only; the prototype keeps "Menge wählen" at 0 g); "Fingerstich eingeben" (old glucose) still comes first | `SheetBRulesTest` "in a low the carbs tab leads with Nur KH eintragen also at 0 g …", frames 28, 29 |
+| 3 | **"Nur KH eintragen" without grams.** Carrying the grams needs a core change: `CarbsDialogViewModel.initialize` sets 0 g, and `NavigationRequest.Element` takes no argument. No label promises grams it does not carry; the TalkBack "role changed" line uses the same words | `kusi_wizb_carbs_only_plain` (dock and Mehr row) | `CalmWizardWiredRenderTest` asserts the plain label without digits (frame 28) |
+| 4 | **Keep "gerundet"** at the end of the sum | no change (`kusi_wizb_rounded`) | as in 1614 |
+| 5 | **`AIR_MAX` 96 dp** on the wired sheet. The prototype keeps 136 dp so its committed B2 frames stay byte for byte | `SheetBGeometry.AIR_MAX_WIRED = 96`, `calmTop`/`place(…, airMax)`, `sheetBPlacement(…, airMax)` | `SheetBRulesTest` "the wired air cap 96 dp, the prototype keeps 136"; the 412 dp `W_` sets |
+| 6 | **Keep "Glukose fällt schnell, Trend nicht gezählt"** | no change (`kusi_wizb_falling_fast_hint`) | as in 1614 |
+| 7 | **The ✕ counts as part of the header**; fine | no change (the B audit) | as in 1614 |
+| 8 | **Keep the strong near-white carbs-only primary** in dark | no change (`SheetBButton` NEUTRAL) | as in 1614 |
+| 9 | **The warning card right under the tabs**, in every state (one predictable place; TalkBack reads the warnings before the number). The whole cue slot moves: the one-line cues ("Rechner wartet auf den neuen Wert", Kuchen's "Langsam") sit there too | `CalmSheetB`: `cueAlign = TopCenter` when wired (the measured other tab's stack too) | `CalmWizardWiredRenderTest` `cueUnderHeader`: the card 8 dp ± 1 under the header (frames 28, 29, 31) |
+| 10 | **Falling fast at a large font: the helper line only** (amber, one line, no extra height), no amber cue on the Insulin tab: "Glukose fällt schnell: Schnellmengen aus." Font 1,0 keeps the cue | `SheetBHelper.QuickOff(…, amber = true)` via `fallingLarge` (wired, the sheet's `large` = font ≥ 1,15) | `SheetBRulesTest` "the helper order …"; frames 22 and 30 at 1,3 |
+| 11 | Done in 1614 (`cappedSp` targets dp, up to 1,15 ×) | — | `CappedSpTest` |
+
+§23.28-3 (the scrim at 37 %) stays as built.
+
+### 25.3 The first tab as a setting
+
+**Settings → Calm home → "Insulin-Blatt öffnet mit"** (EN "Insulin sheet opens on"), key
+`kusi_calm_home_insulin_first_tab` (`CalmHomeStringKey.InsulinFirstTab`), a list Kohlenhydrate | Insulin, default
+**Kohlenhydrate**. A tap on Calm home's Insulin opens that tab; holding Insulin opens the other one (through the same
+protection gate). The owner sets Insulin on his phone.
+
+**Safety rule:** in a low (Calm home's red rule, also a stale low: `FlowLowWarning.source`) or with old, missing,
+frozen or flagged glucose (the flow's 9-min rule: `FlowGlucose.needsFingerstick`) the sheet **always opens on
+Kohlenhydrate**, by tap and by hold (`SheetBOpening.carbsFirst`). Insulin stays one tab tap away, never locked.
+
+The tab is decided once, when the sheet opens; a changed setting or a new reading never moves an open sheet to another
+tab. TalkBack's hold label comes from the same pure function (`SheetBOpening.tab`), so it always says what the hold
+does: "Insulin-Tab öffnen", "Kohlenhydrate-Tab öffnen" (new), or "Rechner öffnen" when the hold opens the calculator.
+`CalmActions.InsulinHold.SHEET_INSULIN` is now `SHEET` ("the calm sheet on the tab a tap does not open"). Build 1613's
+keypad (the setting "Insulin: erster Bildschirm" = Tastenfeld) uses neither this setting nor the start values.
+
+### 25.4 Start values (owner: "about 20 carb grams and 2 units")
+
+Two settings, both **off by default**, both **only for the calm sheet**:
+
+| Setting | Key | Values | Read |
+|---|---|---|---|
+| "Startwert Kohlenhydrate (g)" | `kusi_calm_home_start_carbs` (`CalmHomeIntKey.StartCarbs`) | 0 to 60 g in the bar's 1 g steps; 0 = off | a stored value outside 0 to 60 is off, never clamped (`StartValueRules.carbsStart`) |
+| "Startwert Insulin (IE)" | `kusi_calm_home_start_insulin` (`CalmHomeStringKey.StartInsulin`) | a list: "0" (shown "0,00 IE (aus)"), "0.50", "1.00", "1.50", "2.00", "2.50", "3.00" (shown "%1$.2f IE": "2,00 IE") | by an exact match against these strings only; anything else ("2,00", "20", "2.0", text, a value of another build) is off (`StartValueRules.insulinStart`). The key is exported and imported, so it is never parsed |
+
+The owner sets 20 g and 2,00 IE. Why a list of 0,50 steps up to 3,00 IE (R11-6), not "0 to the max bolus": the stock
+insulin slider shows one decimal in 0,1 steps and the two-decimal field allows amounts off the pump's step; multiples
+of 0,50 lie on every pump step (0,025 / 0,05 / 0,1 / 0,5); 3,00 IE is the widget's quick-bolus maximum
+(`WidgetLogic.MAX_AMOUNT`). The summaries say that nothing is given or recorded without "… prüfen", confirm and hold,
+name the main reasons for no start value, and say "Nur beim ruhigen Blatt".
+
+**What a start value is:** the sheet opens its tab at that value and, on the carbs tab, the calculator's answer for it,
+and the owner goes up and down from there. It looks exactly like a chosen value (two decimals and "IE", the same
+gauge and pips; the confirm is unchanged), with one quiet line in the helper slot: **"Startwert aus den
+Einstellungen"** (text2, not amber, no extra height; TalkBack adds ", Startwert" to the bar's state). A start value
+**never gives or records anything by itself.** The carbs value goes in through `controller.setCarbs(g)` only (the same
+field and view model call as a drag); closing the sheet records nothing, and "Nur KH eintragen" opens the stock carbs
+dialog empty.
+
+#### 25.4.1 When the insulin start value is withheld (R11-1)
+
+First match wins. The result is **0,00 IE with words, never a lock**: the bar, the words, ±, Genau, the tabs and Mehr
+work as in 1614. `StartValueRules.insulin`:
+
+| # | Rule | Words (helper slot) |
+|---|---|---|
+| 1 | the stored value is not exactly one of the list's strings | none (off) |
+| 2 | low now (the red card, also a typed fingerstick below LOW) | the red card only |
+| 3 | glucose not fresh (Calm home's or the calculator's: `home.needsFingerstick` or `needsFingerstickNow()`) | the amber card only |
+| 4 | the quick amounts are not offered now (`QuickAmountRules.state` not Offered): every "AAPS dialogs only" reason (client, paused, loop late, pump not reached, frozen or doubled readings), unknown trend, falling fast, pod cannot give, an SMB being delivered, busy, not ready, Hidden | the quick-off words or cue only |
+| 5 | a reading below LOW in the last 120 min (`lastLowAt`) | "Kein Startwert: Tief vor N Min." |
+| 6 | glucose below 90 mg/dL (5,0 mmol/L), or none | "Kein Startwert: Glukose unter 5,0" |
+| 7 | falling: delta ≤ −5 mg/dL per 5 min, or glucose < 100 mg/dL with delta ≤ −2 | "Kein Startwert: Glukose fällt" |
+| 8 | active insulin unknown | "Kein Startwert: aktives Insulin unbekannt" |
+| 9 | anti-stacking: max(total IOB, bolus IOB with SMBs) ≥ 1,00 IE (a negative basal IOB never hides bolus insulin) | "Kein Startwert: 1,20 IE aktiv" |
+| 10 | a manual (NORMAL) bolus less than 120 min ago (a future time counts), or a bolus running or ended and not yet confirmed | "Kein Startwert: Bolus vor N Min." / "… Bolus eben erst" / "… Bolus noch nicht bestätigt" |
+| 11 | carbs less than 120 min ago, any carbs entry more than 1 min in the future (pending eCarbs), or COB ≥ 5 g | "Kein Startwert: KH vor N Min." / "… KH aktiv" |
+| 12 | a zero temp runs (temp rate < 0,05 U/h while the profile basal is ≥ 0,05) | "Kein Startwert: AAPS gibt gerade kein Basal" |
+| 13 | a temp target above the profile target (Activity, Hypo, any higher one; an unknown profile target counts), or AAPS's "profile modified" flag | "Kein Startwert: Ziel erhöht" / "… Profil angepasst" |
+| 14 | night, 23:00 to 05:59 local time | "Kein Startwert in der Nacht" |
+| 15 | start ≥ 0,8 × the effective max bolus (never in the amber near-max zone, never a near-max line on S6, never clamped) | "Kein Startwert: nahe an deinem Max-Bolus" / "… nahe an der AAPS-Grenze" |
+| 16 | not on the pump's step (never floored) | "Kein Startwert: nicht im Pumpenschritt" |
+| 17 | otherwise | applied |
+
+Thresholds and their precedents: `RECENT_MS` 120 min; `IOB_MAX_U` 1,00; `BELOW_MGDL` 90; `FALLING_MGDL` −5 and
+`FALLING_FAST_MGDL` −10 (`KusiConfirmBuilder`); 100 mg/dL with −2 (`ForecastRule`); `NEAR_MAX_FRACTION` 0,8
+(`KusiConfirmBuilder`); 0,05 U/h (`WidgetLogic.ZERO_RATE`).
+
+#### 25.4.2 When the carbs start value is withheld (R11-2)
+
+The carbs value goes through the calculator (which counts the glucose, the trend, the active insulin and the target),
+so it has fewer rules. The result is **0 g with words**. `StartValueRules.carbs`:
+
+| # | Rule | Words |
+|---|---|---|
+| 1 | stored value outside 0 to 60 | none (off) |
+| 2 | low now: the carbs tab leads with "Nur KH eintragen" | the red card only |
+| 3 | glucose not fresh | the amber card and "Fingerstich eingeben" only |
+| 4 | Calm home's availability is not Normal (any "AAPS dialogs only" reason) | the dialogs-only line only |
+| 5 | falling fast (delta ≤ −10) | the carbs tab's falling-fast hint only |
+| 6 | a manual bolus less than 120 min ago, or one not yet confirmed | "Kein Startwert: Bolus vor N Min." |
+| 7 | carbs less than 120 min ago or carbs pending in the future (no duplicate record: COB is a loop input) | "Kein Startwert: KH vor N Min." / "… KH aktiv" |
+| 8 | night, 23:00 to 05:59 | "Kein Startwert in der Nacht" |
+| 9 | start > AAPS's max carbs (or max carbs unknown) | "Kein Startwert: höchstens 48 g auf einmal" (never clamped) |
+| 10 | otherwise | applied through `setCarbs(g)` |
+
+The facts the rules read that were new in the flow (`InsulinFlowFacts`: `lastCarbsAt`, `carbsPending`, `lastLowAt`,
+`zeroTemp`, `ttAboveProfile`, `profileModified`, R11-8) are filled by `CalmStateMapper` from what Calm home already
+has. They are **only ever used to withhold a start value**, never to allow one or to compute an amount.
+
+#### 25.4.3 When it is applied, and when it is taken back (R11-3)
+
+- **At most once per open of the sheet, on the tab the sheet opens on** (tap or hold). The session that holds it is
+  created with the open's controller and view model and dies with them; a reopen reads the settings and the rules anew.
+- It is applied on the **first frame where the sheet is open** (`sheetOpen`: the calculator ready, the entry screen,
+  nothing preparing) and its rules say apply, **within 2 000 ms of the open and before any action** on the sheet (any
+  action spends it, Mehr and the pages too). Not ready in time: withheld for this open, "Kein Startwert: AAPS war nicht
+  bereit".
+- **A tab switch starts at 0** (I6 unchanged): the other tab's start value is never applied.
+- **The provenance flag:** while the value is the untouched start value (`StartState.Applied`) the line "Startwert aus
+  den Einstellungen" shows and the hand-off is `WizardHandOff.Start`. Any bar touch, ± step, start word, Genau, key or
+  tab switch clears it for good: the value is the owner's (an own amount, or a word's quick amount, as in 1614).
+- **While the flag is set and no prepare runs, the rules run on every frame.** On the first "no" the value goes back
+  to 0 (insulin index 0; carbs `setCarbs(0)`), the reason's words show, and the start is spent for this open; it is
+  never applied again (also not after S1-F, S4, S5, Mehr, Genau, Anpassen, a cancelled confirm or a refused prepare or
+  hold). A reset, not "keep the value and turn the button off": the owner never chose this number, and two ± taps must
+  not turn a withheld start into an own amount. Every "no" counts, also a passing one (an SMB being delivered).
+- A cancelled or refused confirm keeps an untouched start value as it is, with its flag (it is still not the owner's
+  choice): the next "… prüfen" goes the start value's way again, with its checks.
+
+#### 25.4.4 The hand-off: a start value is a fixed amount (R11-4)
+
+- The untouched insulin start value goes through **`WizardHandOff.Start(amount)` → `controller.reviewStartAmount(amount)`**.
+  The host refuses (nothing prepared) unless the value on the sheet is the session's start amount and index, the tap
+  lock has passed (§25.4.5) and the start value's rules allow exactly this amount at the tap (the newest frame's home
+  facts, the flow's live values). The controller then needs `sheetOpen`, `sheetAmountEnabled(amount)` (pump step, max
+  bolus, ready, not record-only, the role) and the quick amounts offered now.
+- It prepares **`FlowIntent.Quick(amount)` with `CalmBatchActions.pump(amount, bolusStep(amount), null, now)`**: the
+  same batch an own amount without eating soon builds (`prepareOwn(x, null)`) and the quick pills build, so there is
+  no new dose path. S6 shows the fixed-amount confirm ("feste Menge, ohne Rechner", plus "Der Rechner sagt: jetzt kein
+  Insulin." when that applies), and the end of the hold runs the quick checks (`HoldEndCheck.Kind.QUICK`: fresh sensor
+  glucose, a known trend, not falling fast, quick not off). Nothing in S6 or the hold assumes a quick amount of 0,50 or
+  1,00 IE (`InsulinFlowModel` reads only the intent's kind and the calculator's answer).
+- An own amount (`Own`) or a word (`Quick`) is refused while the value is the untouched start value; a moved value is
+  an own amount again, a word a quick amount, as in 1614.
+- The untouched carbs start value re-runs its rules (§25.4.2) and the tap lock at the tap, then today's
+  `reviewCalculator` with all its checks (H9's tag, the current result, the drawn grams and IE, the role lock).
+
+#### 25.4.5 No blind taps on a pre-filled amount (R11-5)
+
+- While the flag is set, "… prüfen" takes **no tap earlier than 1 420 ms after the open** (FlowFrame's 620 ms plus the
+  800 ms role lock) **nor earlier than 800 ms after the start value was set** (`StartValueRules.TAP_AFTER_OPEN_MS`,
+  `TAP_AFTER_SHOWN_MS`; the host's clock). This stops "tap Insulin, then tap again in the same place".
+- A value the code set (a start value applied or taken back) bumps `CalmWizardSession.autoSeq`, and the dock's and
+  Mehr's role lock count that change as **not the user's**: the 800 ms lock starts.
+
+#### 25.4.6 Words in the helper slot (R11-7)
+
+One line, in this order: (1) the wall, the near-max words and Genau's range (and "Loslassen, dann prüfen" on the
+button while the finger is on); (2) falling fast at a large font (§25.2-10); (3) a withheld start value's words; (4)
+the quick-off words; (5) the provenance line "Startwert aus den Einstellungen". A start value withheld because of a
+low, old glucose, falling fast or a quick-off reason has no line of its own: the sheet's existing card, cue or line is
+the only message. Each line fits one line (it shrinks a little before it would wrap).
+
+**Log** (recommended by the review): each start value applied, withheld or taken back is one line in AAPS's log (UI
+tag, "KUSI calm wizard: start value 2.0 U on INSULIN taken back: Active(iob=1.2)"), for a read-only review of the
+thresholds after one or two weeks. Any loosening needs a new dosing review.
+
+### 25.5 Where each pre-code requirement is met (R11)
+
+| | Required | Met by | Tests |
+|---|---|---|---|
+| R11-1 | the insulin start value's 17 rules, words, never a lock | `StartValueRules.insulin`, `startWhyText` | `StartValueRulesTest` (119 vs 120 min for bolus, carbs and low; IOB 0,99 vs 1,00 and total 0,40 with bolus 1,10; delta −4,9 vs −5,0 and −1,9 vs −2,0 at 99 vs 100 mg/dL; 89 vs 90; 22:59, 23:00, 05:59, 06:00; 0,8 × max ± one step; a future bolus and future carbs; every pump step) |
+| R11-2 | the carbs start value's rules | `StartValueRules.carbs` | `StartValueRulesTest` `carbs_inItsOrder`, `carbs_aboveMaxCarbs_isWithheld_neverClamped` |
+| R11-3 | once per open, opening tab, 2 s, before any action, taken back on the first "no", never again | `CalmWizardHost.startTick`, `StartState`, `userActed` | `CalmSheetStartTest` (applied once; deferred and dropped after 2 s; any action spends it; taken back on both tabs; never again after Mehr, Anpassen, S1-F, S4, a cancelled or refused confirm; a tab switch gives 0) |
+| R11-4 | one hand-off with a check at the tap | `WizardHandOff.Start`, `CalmWizardHost.reviewStart`, `InsulinFlowController.reviewStartAmount` | `CalmSheetStartTest` (Quick with the batch of `prepareOwn(x, null)`; the rules turning "no" between frame and tap: no prepare; a moved value Own, a word Quick); `SheetBRulesTest` "… hands off as Start …" |
+| R11-5 | no blind taps | `startTapOpen`, `autoSeq` in `SheetDock` and Mehr's `rowLock` | `CalmSheetStartTest` (taps at 1 419 and 1 421 ms; a start value drawn late: 800 ms after it showed); `CalmWizardWiredRenderTest` (a tap right after the open prepares nothing, frame 24) |
+| R11-6 | the settings | `CalmHomeKeys`, `CalmHomePlugin.SCREEN_ITEMS`, `prefs-schema.txt`; their texts in `strings_calm_wizard.xml` (the sheet shows insulin as AAPS does, "IE" in German; Calm home's own texts say "U") | `CalmHomeKeysTest`, `StartValueRulesTest` (the whitelist: "2.00" works; "2,00", "20", "2.0", "2", "abc", "5.00", "3.50", " 2.00" give 0; 61 g gives 0), `PreferenceKeySnapshotTest`, `CalmShipRulesTest` |
+| R11-7 | the words and their order | `SheetBHelper.of(…, startWhy, startShown)`, `HelperSlot` | `SheetBRulesTest` "the helper order …"; frames 24, 32, 33, 35 |
+| R11-8 | additive facts only | `InsulinFlowFacts` (6 fields), `CalmStateMapper` | `CalmStateMapperTest` "build 1615 - the start values' withhold-only facts" |
+| R11-9 | the R10 hardening | §25.6 | `CalmSheetStartTest` "sheetOpen needs the entry screen …" |
+
+### 25.6 R10 hardening (R11-9)
+
+`InsulinFlowController.sheetOpen` now also requires the entry screen (`keysOpen && screen is FlowScreen.Entry`).
+`setCarbs` (used only by the sheet), applying a start value and the host's `Key`, `WithoutGlucose` and `Pen` actions
+check it too. On the confirm, S4, S5, the lock view, the outcome and while committing no sheet action changes
+anything, which closes the one-frame window of R10's note. `keysOpen` itself is unchanged (1613's keypad and S1-F use
+it; S1-F is Entry). Test: on the confirm, a start word, ±, a tab, Genau, a key, "Ohne Glukose", Pen-Dosis, `setCarbs`
+and `reviewStartAmount` change nothing; after Abbrechen they work again; on S4 and S5 `setCarbs` is refused.
+
+### 25.7 Tests (fresh, `--rerun`, 2 Dec)
+
+| Run (fresh, `--rerun`) | Result | What it covers |
+|---|---|---|
+| `:kusi:calmhome:testDebugUnitTest` | 1 062 tests, 0 failed, 1 skipped (the README hero's skip, as before) | new: `StartValueRulesTest` (18), `CalmSheetStartTest` (21); extended: `CalmWizardRulesTest` (27: the gearing table, 268 dp = 37 steps, the lift's undo at 7 dp), `SheetBRulesTest` (28, 5 new for 1615), `CalmWizardWiredRenderTest` (10: 245 frames, the clip audit, the card under the header, a blind tap after the open prepares nothing), `CalmWizardGestureTest` (15: 40 dp now 45 → 40 g), `CalmActionsTest` (17), `CalmHomeKeysTest` (11), `CalmStateMapperTest` (21: the withhold-only facts), `CalmShipRulesTest` (16) |
+| `:kusi:widgets:testDebugUnitTest` | 238 tests, 0 failed, 10 skipped | unchanged module |
+| `:app:testFullDebugUnitTest` | 222 tests, 0 failed | `PreferenceKeySnapshotTest` with the three new keys |
+| `:ui:testAndroidHostTest` | 962 tests, 2 failed | the 2 known `OverviewScreenVariantsTest` failures ("300s ago", pre-existing on the port's base, see `KUSI_BACKPORTS.md`); no file under `ui/` changed |
+| `:wear:compileFullReleaseKotlin` | compiles | the watch code is unchanged |
+| `:kusi:whatif:checkDosingEquivalence` | passes ("same dosing code as HEAD" for every reference) | `git diff origin/feature/kusi/4.0.0 -- <kusi/whatif/dosing-paths.txt>` is empty |
+
+The first calmhome run had one failure, `CalmShipRulesTest` "the insulin unit is U in German too": Calm home's own
+texts say "U", and the new settings' "(IE)" sat in `strings_calm_home.xml`. The settings' texts moved to
+`strings_calm_wizard.xml` (the sheet shows insulin as AAPS does, "2,00 IE"); the rule is unchanged.
+
+### 25.8 Gate G2 additions for 1615 (only with the owner's go)
+
+Install at a quiet moment (BG flowing, no bolus running), phone and watch as a matched pair; check the loop runs and
+IOB afterwards. In addition to §24.8:
+1. **Drag:** at his normal speed 2,00 → 3,00 IE in about one thumb move (about 143 dp); one distinct tick per step on
+   the S24 at 7 dp; a fast drag stops at the wall with a bump and its words; a lift never adds or jumps a step (20
+   lifts at 1,00 IE and at 45 g); 45 g and 1,00 IE still easy to hit. If the ticks blur, say so: the fallback is 8 dp.
+2. **Settings:** Calm home → "Insulin-Blatt öffnet mit" = Insulin, "Startwert Kohlenhydrate (g)" = 20, "Startwert
+   Insulin (IE)" = 2,00 IE; the list shows "2,00 IE".
+3. **Tap:** opens Insulin at 2,00 IE with "Startwert aus den Einstellungen"; taps in the first 1,4 s do nothing;
+   "2,00 IE prüfen" → S6 with 2,00 IE, "feste Menge, ohne Rechner" and AAPS's lines. Tap Abbrechen (give nothing
+   unless meant).
+4. **Hold:** opens Kohlenhydrate at 20 g with a current answer; "…" never sticks (the real view model's `readingAt`);
+   TalkBack says "Kohlenhydrate-Tab öffnen".
+5. **A withheld start value** shows its reason (for example within 2 h of a real bolus: 0,00 IE and 0 g with "Kein
+   Startwert: Bolus vor N Min."). Check it only when it happens naturally; never provoke a low, a fall or a bolus.
+6. **The cue slot under the tabs** (cards and one-line cues such as "Rechner wartet auf den neuen Wert") and
+   **`AIR_MAX` 96 dp** at his zoom and font, in Glass, Halo, Orbit and Family; whether the air above the number
+   feels right on the S24. A low and
+   old glucose only if they happen: the sheet opens on Kohlenhydrate at 0 g, "Nur KH eintragen" strong, Insulin one
+   tab away with its red card.
+7. **The role lock's feel** after the open and after a start value is taken back (0,8 s must not feel broken).
+8. **R10 hardening:** no visible change; Abbrechen on S6 returns to the sheet with the value kept; S1-F works.
+9. **Unchanged:** "Insulin: erster Bildschirm" = Tastenfeld still gives 1613's keypad (no start values, no first tab);
+   the watch is unaffected.
+
+### 25.9 Renders
+
+Frames 24 to 35 of each of the seven `W_` sets (161 → 245 frames,
+[`renders/INDEX.md`](renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate)):
+24 `first_insulin_tap_2_00`, 25 `start_handoff_confirm_2_00`, 26 `first_insulin_hold_carbs_20g`, 27
+`start_carbs_20g_default_tap`, 28 `start_low_opens_carbs`, 29 `start_low_insulin_tab`, 30 `start_falling_insulin_0`, 31
+`start_old_glucose_carbs`, 32 `start_recent_bolus_12min`, 33 `start_iob_2_40`, 34 `start_withdrawn_new_low`, 35
+`start_near_max_2_40`. Of frames 01 to 23 only five changed, in all seven sets, all for decision 9 or 10: the cue slot
+under the tabs (03 "Rechner wartet auf den neuen Wert", 08 "Langsam", 17 the low's red card, 20 the old reading's amber
+card, 22 falling fast at 1,0) and the amber helper line at 1,3 (22). Frames 04 and 15 differ by a few pixels of the
+palette quantization, nothing visible. `AIR_MAX` 96 dp moved no frame: in these sets the sheet already sits right under
+the glucose (the cap binds when Calm home's hero leaves more air; `SheetBRulesTest` covers it). The render-only
+prototype's frames (A, B2, C) are byte for byte as committed. All values are synthetic.
+
+### 25.10 Deviations from the plan and the pre-code review
+
+- The words for rule 13 are split ("Ziel erhöht" / "Profil angepasst") instead of one "Ziel/Profil angepasst"; an
+  unconfirmed bolus says "Bolus noch nicht bestätigt", a bolus less than a minute ago "Bolus eben erst".
+- "Glukose unter 5,0" follows the owner's unit (5,0 mmol/L or 90 mg/dL).
+- The helper slot puts the quick-off words after a start value's own words and the provenance line last (R11-7 named
+  only the first three ranks).
+- Decision 10 uses the sheet's existing large-font threshold (font ≥ 1,15), so it covers 1,3.
+- No persona panel ran for this build.
