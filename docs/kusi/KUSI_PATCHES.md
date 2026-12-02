@@ -1568,3 +1568,61 @@ pre-code review of the plan set R1 to R6, met as listed in the spec §24.3).
 Revert: set "Insulin: first screen" to "Keypad (build 1613)" (no code change), or revert the build 1614 commits newest
 first; H9 alone can stay (display only) or be dropped with the calm front. Port update: if upstream changes the wizard
 view model's result update, re-tag the result from the same calculation's locals (R1) and keep the 3 fields last.
+
+<!-- from track surfaces -->
+
+# KUSI patches: track surfaces (2 Dec, one age and loop rule; "IE" and the decimal comma; the widget's screens in the phone's language)
+
+Branch `kusi/4.0.0-surfaces`, on top of build 1614 (`kusi/4.0.0-r19`). Display only: no dosing math, SMB or AutoISF
+logic, limit, loop input or timing changes, and no lock moves. Nothing in `kusi/whatif/dosing-paths.txt` differs from
+`origin/feature/kusi/4.0.0` (`checkDosingEquivalence` passes). The weardata contract is unchanged; the watch code
+changes, so phone and watch go on as a matched pair.
+
+**Stock files touched** (thin hooks on the watch, each line marked `// KUSI WA11`): only the separator of numbers the
+watch already formats; the value, the step, the limits and what is sent are unchanged.
+
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `wear/.../interaction/actions/AcceptActivity.kt` | the phone's confirm lines through `KusiWatchNumbers.lines`; 8 `fmt.format(x)` calls as `fmt.format(x, kusiDecimalSeparator())`; the COB row through `kusiDecimals` | hook, display only | the confirm page mixed "0.50" (the phone's lines with AAPS in English, de-CH's point) with the kusi texts' "0,50" | `KusiWatchNumbersTest` (`lines`, separator per locale) |
+| `wear/.../interaction/actions/PlusMinusInputScreen.kt` | the shown value and the ± step labels with `kusiDecimalSeparator()` | hook, display only | the stock input wrote de-CH's "1.5" next to kusi's "1,5"; the value is a Double and never parsed from the text | `KusiWatchNumbersTest` (separator) |
+| `wear/.../interaction/actions/BolusActivity.kt`, `TreatmentActivity.kt`, `FillActivity.kt` | the dose line `fmt.format(insulin, kusiDecimalSeparator())` | hook, display only | same | same |
+
+**Inside kusi** (no further core touch):
+
+- `kusi/confirmcore/.../KusiAgeBands.kt` (new, HW11): the one glucose-age and loop-age table; read by
+  `wear/.../watchfaces/common/FaceState.kt`, `kusi/widgets/.../LockWidgetLogic.kt`, `WidgetLogic.ageColour` /
+  `KusiWidget.updateBg` / `updateBgOld` (home widget age colour, "Keine Daten" red), `kusi/calmhome/.../CalmQuiet.kt`
+  (`AGE_SHOWN_FROM_MIN`, `ageAmber`) and `ui/Hero.kt` (the age amber from 6 to 11 minutes). `:kusi:widgets` now links
+  `:kusi:confirmcore` (pure Kotlin, already linked by `:wear` and `:kusi:calmhome`). The locks keep their constants
+  (`WidgetLogic.STALE_MS`, `BolusRequestGuard.DATA_FRESH_MS`, `KusiConfirmBuilder.STALE_MIN`, `LoopWords.RED_MIN`),
+  pinned equal to the table by tests. Tests: `KusiAgeBandsTest`, `KusiAgeBandsWidgetTest`, `KusiAgeBandsCalmTest`,
+  `KusiAgeBandsFaceTest` (new).
+- `wear/.../kusi/KusiWatchNumbers.kt`, `KusiWatchNumbersUi.kt` (new, WA11 + IF05): the comma in German in any
+  region, the phone's display strings localized (a point between digits only, nothing with a comma between digits
+  touched, "U" after a number to "IE"), the data the faces draw localized once in `onData` (Halo, Glass, Orbit); the
+  quick picker (`QuickBolusActivity`) localizes only its header and hands the raw data to its guard. Times, BG numbers,
+  levels and the IOB words the first-start / no-profile checks read are never touched, so every bolus guard reads the
+  same (`KusiWatchNumbersTest`: the picker's guard snapshot is equal with and without it). `SingleBg.equals` compares
+  only time and colour, so the "nothing changed" check compares the strings. Units on the faces from `face_bolus_unit` / `face_basal_unit` (new),
+  `OrbitFaceLogic.basalValue` strips "IE/h" before "U/h" (it left "0,85 I"), `GlassFaceLogic.basalText` and
+  `FaceState.spacedUnit` know "IE". `KusiConfirmText` uses the kusi symbols and the `kusi_confirm_insulin` string for
+  the IOB line; `QuickBolusPicker.maxBolusText`, Halo's max-bolus refusal and `FaceState.bolusAmountText` the kusi
+  separator. German strings: `values-de/strings_face.xml`, `strings_face_bolus.xml`, `strings_halo.xml`,
+  `strings_kusi_confirm.xml`, `strings_kusi_stock_de.xml` (also `wizard_insulin_format` "%1$s IE", which the stock
+  German lacked). Test: `KusiWatchNumbersTest` (new).
+- IF05 on the phone: German strings of `kusi/widgets` (`values-de-rDE`, plus German `kusi_widget_unit_insulin`,
+  `kusi_widget_unit_rate`, `kusi_lock_widget_insulin`, `kusi_lock_widget_basal_rate` and the preview numbers, whose
+  English is now translatable) and `kusi/calmhome` (`values-de/strings_calm_home.xml`); `LockWidgetLogic.Texts`
+  defaults (German) "IE", its no-break glue and `CalmFormat.NUMBER_UNIT` know "IE". The longer "IE/h" wraps Calm
+  home's "Loop hält Basal bei 0 IE/h · seit 02:38" at font 1,3, so `kusi_calm_line_zero_since` (EN and DE) keeps
+  "seit 02:38" together with a no-break space. Tests: `CalmShipRulesTest` (no bare "U" in German), the widget render
+  and clip audits in DE and EN, `KusiWidgetLanguageRenderTest` (also the home widget's age colours per band).
+- HW10: `KusiWidgetConfigureActivity` and `WidgetBolusActivity` wrap their base context with
+  `KusiWidgetLanguage.context` (`attachBaseContext`); `WidgetWizard.refusal` / `lowWarning` and the widget bolus's
+  "not given" toast read their words from it. AAPS's own texts in them (`rh.gs`: a failure reason, the bolus alarm)
+  and the stock bolus wizard stay in the AAPS language. Test: `KusiWidgetScreensLanguageTest` (new).
+
+Revert: revert the track's commits, newest first. The commits: HW11 (the table and every surface that reads it),
+IF05 on the phone, HW10, WA11 + IF05 on the watch (one commit: one formatter does both), the docs. Port update:
+if upstream changes `AcceptActivity`'s or `PlusMinusInputScreen`'s number formats, keep the separator argument; the
+hooks are single expressions.

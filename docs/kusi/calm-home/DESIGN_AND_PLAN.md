@@ -639,7 +639,7 @@ to `kusi/calmhome/src/main/kotlin/app/aaps/kusi/calmhome/`.
 | C16 | TT line 1,5 dp with its value in the gutter | done | `ui/CalmCurve.kt` TT block, `model/CurveModel.kt:280` (`gutterPlace`); `CurveModelTest`, render 07b |
 | C17 | A running bolus is a hollow unlabelled drop | done | `ui/CalmCurve.kt:171`, `:552`; render 06c |
 | C18 | "3 h" plain text until it is a control | superseded by C34: it is a control now (plain text + chevron, 48 dp target) | `ui/CalmCurve.kt:262` |
-| C19 | Decimal comma everywhere, "U" in German, numeric delta with a real minus, never "−0" | done (Calm home's own numbers) | `ui/CalmFormat.kt:21`, `:48`; `CalmShipRulesTest` |
+| C19 | Decimal comma everywhere, "U" in German (since IF05, `kusi/4.0.0-surfaces`: "IE", AAPS's German, on every kusi surface), numeric delta with a real minus, never "−0" | done (Calm home's own numbers) | `ui/CalmFormat.kt:21`, `:48`; `CalmShipRulesTest` |
 | C20 | Nothing safety-relevant cut at large fonts (capsule fit levels, shrink before cut) | done | `ui/StatusCapsule.kt:83`, `ui/CalmA11y.kt:31`; clip audit in `CalmShipRenderTest` and `CalmFitTest` |
 | C21 | "Stopped" only for a fault; the loop line "holds / has lowered basal" | done | `ui/ContextRow.kt:211`, strings; `CalmShipRulesTest` |
 | C22 | No "AAPS dialogs only" under the Insulin button (reason in the menu) | done | `ui/ThumbButtons.kt:129`; render 06f |
