@@ -1687,3 +1687,32 @@ Revert: revert the track's commits, newest first. The commits: HW11 (the table a
 IF05 on the phone, HW10, WA11 + IF05 on the watch (one commit: one formatter does both), the docs. Port update:
 if upstream changes `AcceptActivity`'s or `PlusMinusInputScreen`'s number formats, keep the separator argument; the
 hooks are single expressions.
+
+<!-- integration r21 -->
+
+# KUSI patches: integration r21 (build 1616 candidate, 2 Dec: Database copy + surfaces on top of build 1615)
+
+Branch `kusi/4.0.0-r21` from `kusi/4.0.0-r20` `691bef7c34` (build 1615), merged with `git merge --no-ff` in this
+order: `kusi/4.0.0-db-export` `e53b3794f5` (track db-export above), then `kusi/4.0.0-surfaces` `da3121dcb6` (track
+surfaces above). Both branches start at build 1614 (`kusi/4.0.0-r19` `287dc3d5fe`). The merges add no core hook and
+change none: every core, app, wear and kusi source file equals the side that changed it, except seven kusi files that
+build 1615 and one package both changed in other lines, merged by git without a conflict and holding exactly both
+sides' changes: `CalmHomeHost.kt`, `CalmActions.kt`, `CalmHome.kt`, `CalmHomeScreen.kt` and `CalmActionsTest.kt`
+(1615 and db-export) and `strings_calm_home.xml` in English and German (1615 and surfaces). Nothing in
+`kusi/whatif/dosing-paths.txt` differs from `origin/feature/kusi/4.0.0` (`checkDosingEquivalence` passes). What the
+merges themselves changed, docs only:
+
+| file | what | why |
+|---|---|---|
+| `docs/kusi/UX_IMPROVEMENTS.md` | build 1615's lines and the Database copy's "in flight" lines both kept (then turned into "New in build 1616") | both sides edited the "Next" line and the build list |
+| `docs/kusi/reviews/README.md` | build 1615's review paragraphs and the Database copy's paragraph both kept (then one Build 1616 paragraph) | both sides appended after the R10 paragraph |
+| `README.md` | the Database copy section and the one-age-rule section both kept, one after the other | both sides appended after "Dosing reviews" |
+| `docs/kusi/KUSI_PATCHES.md` | a blank line and the "from track" marker before each appended track | git joined the sections without one |
+
+Calm home's code merged without conflict: `CalmCallbacks` has build 1615's `insulinFirstTab` and `insulinStart` and
+the Database copy's `onDbCopy`; `CalmHomeHost` passes all three. The German Calm home strings take the surfaces
+track's "IE"; build 1615's calm sheet strings (`strings_calm_wizard.xml`) already said "IE" in German and "U" in
+English, and the sheet's amounts use AAPS's own `insulin_unit_shortname`, the unit of its confirm
+(`format_insulin_units`).
+
+Revert: revert the docs commit, then the surfaces merge, then the db-export merge (`git revert -m 1`, newest first).

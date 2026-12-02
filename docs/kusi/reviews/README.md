@@ -86,10 +86,25 @@ dosing paths changed. The reviewer re-checked the fixes at `3b1eef07b8`
 each part of it, and the other changes are each stricter or display only; `checkDosingEquivalence` passes and the
 dosing paths are unchanged. **Ship**, for the phone check G2 and the owner's go. Build 1615 is built as a signed phone
 and watch pair at versionCode 1615 from `72f2246f2b` (the code of `3b1eef07b8`) and is not installed.
-The Database copy (`:kusi:dbexport`, in flight on `kusi/4.0.0-db-export`) has no dosing review: it reads the database
-over its own read-only connection and writes a file, and no file under the dosing paths changes
-(`checkDosingEquivalence` passes). What the copy holds, who can read it and what keeps it away from the loop are in
-[PRIVACY_REVIEW_DB_EXPORT.md](PRIVACY_REVIEW_DB_EXPORT.md).
+
+Build 1616 (candidate, branch `kusi/4.0.0-r21`, on top of 1615) merges two packages that were each built and
+reviewed on their own branch first. It has no dosing review: neither package changes a dosing path, a lock or a
+warning rule, `checkDosingEquivalence` passes and no file under the dosing paths differs from
+`origin/feature/kusi/4.0.0` ([KUSI_CHANGES: Build 1616](../KUSI_CHANGES.md#build-1616-candidate)).
+
+- The Database copy (`:kusi:dbexport`, from `kusi/4.0.0-db-export`) reads the database over its own read-only
+  connection and writes a file. What the copy holds, who can read it and what keeps it away from the loop are in
+  [PRIVACY_REVIEW_DB_EXPORT.md](PRIVACY_REVIEW_DB_EXPORT.md). The independent review of the branch said **fix
+  first**; its findings (part files left by a stop of AAPS, an error inside the export, the sync before close, the
+  warning's words) are fixed in "P10-db-export: review fixes" on that branch.
+- The surfaces package (from `kusi/4.0.0-surfaces`: one age and loop rule, "IE" and the decimal comma in German, the
+  widget's screens in the phone's language) is display only. A review of every dose text it touches (the watch
+  confirm and inputs, the phone's prime/fill confirm, the widget's bolus screens) said **fix first**: the stock watch
+  screens still said "U" next to a confirm that said "IE", and the phone's prime/fill confirm kept its point and "U". All
+  fixed in "P6-surfaces: review fixes" on that branch; the widget's quick-bolus confirm (compiled in, switched off)
+  is recorded as a test-app-only gap. Nothing is parsed back, sent or dosed from these texts.
+- Merged on top of 1615, the calm sheet and its confirm say the same unit: both take AAPS's own unit word ("IE" in
+  German, "U" in English) with two decimals, as Calm home now does everywhere.
 
 Each review names its branch and commit. Install a build only at a quiet moment, with the phone and the watch as a
 matched pair, and check the loop runs and IOB afterwards.

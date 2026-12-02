@@ -31,7 +31,7 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Watch faces | AAPS Halo, AAPS Glass, AAPS Orbit; real loop run time on the watch | | 4.x |
 | Watch bolus | Opt-in bolus ball and picker on the faces; Insulin-first tile | ⚠️ | 4.x |
 | Watch confirm | Effect, timing and warnings shown before you confirm | | 4.x |
-| Every surface | One age and loop colour rule; "IE" and the decimal comma in German, the watch too; the widget's screens in the phone's language | | in flight |
+| Every surface | One age and loop colour rule; "IE" and the decimal comma in German, the watch too; the widget's screens in the phone's language | | 4.x (1616: in flight) |
 | Widget bolus | Wizard pill on (a low warns, it does not lock); quick-bolus pills compiled in, switched off | ⚠️ | 4.x |
 | Calm home actions | Target and pause only through the stock AAPS dialogs and confirms; Insulin through the stock dialogs or the phone insulin flow | ⚠️ | 4.x |
 | Phone insulin flow | Calm home's insulin sheet (from build 1611): the stock calculator live, quick amounts, pen dose (record only), one confirm with AAPS's own lines and a hold, through the stock prepare and commit; from build 1614 a calm first sheet (Kohlenhydrate \| Insulin), the keypad one setting away; from the 1615 candidate a faster bar, the first tab and start values as settings | ⚠️ | 4.x (1614, 1615: in flight) |
@@ -47,10 +47,11 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Overview | Zero-temp rate shown; unknown SMB state not drawn as allowed | | 4.x |
 | Objectives | Switched off in this build | ⚠️ | 4.x |
 | Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses; What-If AutoISF, a desktop replay tool | | 4.x |
-| Database copy | "Export database copy": a checked single-file copy of the AAPS database in AAPS/exports, for What-If; warns first, keeps 2 copies | | 4.x (in flight) |
+| Database copy | "Export database copy": a checked single-file copy of the AAPS database in AAPS/exports, for What-If; warns first, keeps 2 copies | | 4.x (1616: in flight) |
 
 What each build brought: [Builds](#builds). The latest is build 1613; build 1614 (built as a signed pair) is on the
-maintainer's phone for testing; build 1615 is a candidate on top of it (built as a signed pair, not installed).
+maintainer's phone for testing; build 1615 is a candidate on top of it (built as a signed pair, not installed); build
+1616 is a candidate on top of 1615 (the Database copy and the surfaces package; not installed).
 
 ---
 
@@ -180,10 +181,10 @@ after the update, so you have to place "AAPS kusi" again.
   HbA1c estimate. They are computed off the main thread, at most every 15 minutes.
 - **States:** an old reading is greyed and smaller, without its arrow, and its age turns red; a low
   always takes over the widget, and the no-data states stay calm.
-- **One age rule** (in flight, `kusi/4.0.0-surfaces`, display only): the age of a current reading turns amber from 6
+- **One age rule** (build 1616 candidate, display only): the age of a current reading turns amber from 6
   minutes (it stayed grey up to 11 before); an old reading's age (from 12) and "Keine Daten" are red (they were amber,
   "Keine Daten" red only after a low), the same table as Calm home, the lock widget and the watch
-  ([one age and loop rule](#one-age-and-loop-rule-on-every-surface-in-flight)).
+  ([one age and loop rule](#one-age-and-loop-rule-on-every-surface-build-1616-candidate)).
 - **Read-only:** the ISF shown comes from the last loop result. The widget never asks for a fresh ISF,
   because that would run AutoISF.
 
@@ -248,9 +249,10 @@ faces then fall back to the stock time with wider limits.
 
 ---
 
-### One age and loop rule on every surface (in flight)
+### One age and loop rule on every surface (build 1616 candidate)
 
-On the branch `kusi/4.0.0-surfaces`, display only. Phone and watch go on as a matched pair.
+Built and reviewed on the branch `kusi/4.0.0-surfaces` (dose-text review: fix first, fixed), part of the build 1616
+candidate ([Build 1616](#build-1616-candidate)). Display only. Phone and watch go on as a matched pair.
 
 - **One table** (`KusiAgeBands` in `:kusi:confirmcore`, the one pure module phone and watch share) for Calm home,
   the home widget, the lock-screen widget and Halo, Glass and Orbit. Glucose: current up to 5 minutes, its age amber
@@ -812,9 +814,10 @@ Review: [DOSING_REVIEW_R6.md](reviews/DOSING_REVIEW_R6.md) (the change) and
   still needs a short debuggable swap of the installed build until the Database copy below ships. See
   [kusi/whatif/README.md](../../kusi/whatif/README.md) and the results on a real export (counts only):
   [kusi/whatif/docs/M1B_RESULTS.md](../../kusi/whatif/docs/M1B_RESULTS.md).
-- **Database copy** (`:kusi:dbexport`, in flight on `kusi/4.0.0-db-export`): "Export database copy" in
-  Configuration → General → Database copy and in Calm home's More. It writes one checked copy of the database
-  (SQLite `VACUUM INTO`) as `AAPS/exports/androidaps-<date>.db`, What-If's input without the debuggable swap. It
+- **Database copy** (`:kusi:dbexport`, build 1616 candidate; built and reviewed on `kusi/4.0.0-db-export`):
+  "Export database copy" in Configuration → General → Database copy and in Calm home's More. It writes one checked
+  copy of the database (SQLite `VACUUM INTO`) as `AAPS/exports/androidaps-<date>.db`, What-If's input without the
+  debuggable swap. It
   reads over its own read-only connection and only in WAL mode, so the loop's writes go on. It refuses while
   Room's schema differs from this build's, during the startup VACUUM, during a bolus and when space is low. It
   checks the copy (integrity, schema, a single file without WAL), reads the saved file back, keeps the newest 2
@@ -894,6 +897,50 @@ shows up. So this mod does not make the port identical to AutoISF 3.2.1.
 
 The 4.x builds that go onto the maintainer's phone and watch, newest first. Each one is a matched phone and watch pair
 with one versionCode. The sections above describe what this branch has now.
+
+### Build 1616 (candidate)
+
+**In flight:** on the branch `kusi/4.0.0-r21`, on top of 1615 (`kusi/4.0.0-r20`); not installed. It brings the two
+packages the owner asked for on 30 Nov and 2 Dec ("the rest cover it"), each built and reviewed on its own branch
+from build 1614 first and then merged here with `git merge --no-ff`: the Database copy (`kusi/4.0.0-db-export`,
+privacy review **fix first**, fixed) and the surfaces package (`kusi/4.0.0-surfaces`, dose-text review **fix
+first**, fixed). Everything of 1615 stays as it is: the faster bar, the first tab and the start values, the pill
+columns. It has no dosing review: no dosing path, lock or warning rule changes. Before it goes onto the phone it needs
+the phone check and the owner's go; the watch code changes, so phone and watch go on as a matched pair.
+
+- **[Database copy](#14-tooling-and-tests-4x)** (owner: build it, with a privacy review): "Export database copy"
+  in Configuration → General → Database copy, and a "Database copy" row in Calm home's More above Open full AAPS
+  (only where AAPS's Maintenance element is allowed). It writes one checked single-file copy of the database to
+  `AAPS/exports` for What-If, after a red warning that it holds your health data and is not encrypted; it keeps the
+  newest 2 copies, uploads nothing and reads over its own read-only connection, so the loop goes on. It replaces the
+  debuggable build swap for the What-If export. New module `:kusi:dbexport`; in Calm home only the row and its route
+  ([kusi/dbexport/README.md](../../kusi/dbexport/README.md),
+  [PRIVACY_REVIEW_DB_EXPORT.md](reviews/PRIVACY_REVIEW_DB_EXPORT.md)).
+- **[One age and loop rule](#one-age-and-loop-rule-on-every-surface-build-1616-candidate)** (HW11): one table
+  for how old glucose and a late loop look on Calm home, both widgets and Halo, Glass and Orbit (amber from 6
+  minutes, old and red from 12, no data from 30; the loop amber from 6, red from 15). Display only; the locks keep
+  their own limits, which tests hold equal to the table.
+- **"IE" and "IE/h" in German** (IF05) on Calm home, both widgets and the watch, the stock watch screens too, as
+  AAPS's own German; in English it stays "U". With 1615 merged, the calm sheet, its start values, its reasons and its
+  confirm all say AAPS's own unit word with two decimals, so nothing on the sheet shows another unit than its
+  confirm.
+- **The decimal comma on a German watch** (WA11), also in de-CH, for the faces, the bolus ball and picker, the confirm
+  with the phone's lines, the prime/fill confirm and the stock inputs; nothing is parsed back, sent or dosed from
+  these texts.
+- **The home widget's screens in the phone's language** (HW10): its settings screen, its bolus confirmation and
+  explanations and the calculator pill's messages follow the widget (the phone's language); the stock bolus wizard
+  stays in the AAPS language.
+- The merges: conflicts in docs only (README, UX_IMPROVEMENTS, reviews README); seven kusi source files changed by
+  1615 and a package in other lines merged without a conflict and hold both sides' changes
+  ([KUSI_PATCHES: integration r21](KUSI_PATCHES.md#kusi-patches-integration-r21-build-1616-candidate-2-dec-database-copy--surfaces-on-top-of-build-1615)).
+  No new core hook beyond the two tracks' own; no dosing math, SMB or AutoISF logic, limit, loop input or timing
+  changed; today's prepare, confirm, hold, end-of-hold check and commit are unchanged. `checkDosingEquivalence`
+  passes and no file under the dosing paths differs from `origin/feature/kusi/4.0.0`.
+- Tests: one fresh run on 2 Dec of the full list (`--rerun`, fresh results only): 7 260 tests, 2 failed, 14 skipped.
+  `:kusi:calmhome` 1 088, `:kusi:widgets` 248, `:kusi:dbexport` 44, `:kusi:confirmcore` 22, `:wear` 891, `:app` 224,
+  `:kusi:safety` 58, `:kusi:replay` 30, `:kusi:whatif` 112, `:plugins:sync` 1 312, `:plugins:aps` 409, `:core:nssdk`
+  239, `:workflow` 81, `:implementation` 1 540, all 0 failed; `:ui` 962 with the 2 known `OverviewScreenVariantsTest`
+  failures. `checkDosingEquivalence` and `privacyCheck` pass.
 
 ### Build 1615 (candidate)
 
@@ -1094,10 +1141,8 @@ Work branches that are not merged into this branch. The list will change.
 
 | Branch | What | |
 |---|---|---|
-| `kusi/4.0.0-surfaces` | One age and loop rule on every surface; "IE" and the decimal comma in German, the watch too; the widget's screens in the phone's language (display only, phone and watch as a pair) | |
 | `kusi/4.0.0-r4-loop-before-graph` | Loop right after IOB/COB; graph-only work only while someone looks | ⚠️ |
 | `kusi/4.0.0-r2-real-replay` | Replay of logged 3.4 loop runs (test only; reads data from outside the repo) | |
-| `kusi/4.0.0-db-export` | Database copy: "Export database copy" for What-If (new module `:kusi:dbexport`, a row in Calm home's More); reads only, no dosing path | |
 
 ---
 

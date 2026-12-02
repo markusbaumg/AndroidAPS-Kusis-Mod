@@ -96,7 +96,7 @@ pictures show.
 | | [Overview toolbar keeps the 3.4 buttons](#overview-toolbar-keeps-the-34-buttons) | once, after 3.4 | – |
 | | [Overview graphs carried over from 3.4](#overview-graphs-carried-over-from-34) | once, after 3.4 | – |
 | | [Early upstream fixes you can see](#early-upstream-fixes-you-can-see) | automatic | – |
-| | [Database copy for What-If](#database-copy-for-what-if) (in flight) | only when you export | yes |
+| | [Database copy for What-If](#database-copy-for-what-if) (build 1616 candidate) | only when you export | yes |
 | **[Accessibility](#accessibility)** | [Colour is never alone](#colour-is-never-alone) | always | yes |
 | | [Large text without cut words](#large-text-without-cut-words) | follows the font size | yes |
 | | [TalkBack on Calm home](#talkback-on-calm-home) | with TalkBack | – |
@@ -112,7 +112,7 @@ pictures show.
 | | [Pause and disconnect through the stock confirm](#pause-and-disconnect-through-the-stock-confirm) ⚠️ | always | yes |
 | | [No sheet over trouble, no double taps](#no-sheet-over-trouble-no-double-taps) | always | – |
 | | [An old value never looks current](#an-old-value-never-looks-current) | always | yes |
-| | [One age and loop rule on every surface](#one-age-and-loop-rule-on-every-surface) (in flight) | always | yes |
+| | [One age and loop rule on every surface](#one-age-and-loop-rule-on-every-surface) (build 1616 candidate) | always | yes |
 | | [Lock screen without buttons](#lock-screen-without-buttons) | always | yes |
 | **[Test app only](#test-app-only)** | [AAPS 4 Test marks itself](#aaps-4-test-marks-itself) | test build only | – |
 
@@ -122,8 +122,8 @@ the widget or the face is in use.
 
 What the last builds added: [New in build 1613](#new-in-build-1613), [New in build 1612](#new-in-build-1612) and
 [New in build 1611](#new-in-build-1611). Next: [build 1614 (candidate)](#new-in-build-1614-candidate), on the maintainer's
-phone for testing, and [build 1615 (candidate)](#new-in-build-1615-candidate), built as a signed pair, not installed
-yet; on work branches: [in flight](#in-flight).
+phone for testing, [build 1615 (candidate)](#new-in-build-1615-candidate), built as a signed pair, not installed
+yet, and [build 1616 (candidate)](#new-in-build-1616-candidate) on top of it, not installed.
 
 ---
 
@@ -429,7 +429,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Now:** More opens one sheet. At the top are loop and pump (Modes, Pause loop 1 h, Disconnect pump, Resume), the
   curve range and "What the marks mean". Then come the actions (Calculator, Carbs, Any amount, BG check, Note, Sensor
   change, Scenes, Profile %, Notifications) and Devices. Last come Last 24 h (time in range, TDD and mean, the
-  widgets' numbers), Calm home settings and Open full AAPS. In flight: a
+  widgets' numbers), Calm home settings and Open full AAPS. From build 1616 (candidate): a
   [Database copy](#database-copy-for-what-if) row above Open full AAPS. Each action opens the AAPS screen or confirm you know.
   Scenes opens the stock scene screen.
 - **Setting:** Part of Calm home (More, bottom right). Default: on with Calm home.
@@ -791,7 +791,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   ball and picker, the confirm screen with the phone's lines, the phone's prime confirm and the temp target on the
   wizard page, and the stock bolus, treatment and prime inputs. The insulin unit reads "IE", on the stock watch
   screens too (the wizard page's total, "Insulin [IE]" above the inputs, the loop status, the tiles and the IOB
-  complications). In flight on `kusi/4.0.0-surfaces`; before, numbers arrived the way the phone formats them.
+  complications). New in build 1616 (candidate); before, numbers arrived the way the phone formats them.
   Not converted: the loop status screen, the tiles and the stock complications keep their number format (a point in
   de-CH), the stock watch faces keep the stock German "E", and the phone's TDD and status messages are shown as sent
   (their dates "01.12." must stay dates). The words of the phone's confirm lines stay in the AAPS language, so a
@@ -1068,7 +1068,7 @@ Small changes to stock AAPS screens, and one new screen (Database copy, the only
 
 - **Before:** What-If needed the phone's database, and the only way to get it was a short swap to a debuggable build
   and `adb run-as`, with the pod keys readable while the swap lasted.
-- **Now (in flight, not in a build):** **Configuration → General → Database copy** ("Datenbank-Kopie"), also from Calm
+- **Now (build 1616 candidate, not installed):** **Configuration → General → Database copy** ("Datenbank-Kopie"), also from Calm
   home's More. A red card says first what the copy holds and what not, that it is not encrypted, where it goes and who
   can read it there, and that AAPS keeps the newest 2 copies. **Export database copy** asks once, then for the
   Maintenance protection if one is set. One line shows each step ("Copying the database… 12 s", "Saving to AAPS/exports…
@@ -1146,9 +1146,9 @@ Small changes to stock AAPS screens, and one new screen (Database copy, the only
   texts.
 - **Now:** Every text this mod adds is in English and German; other languages fall back to English. The widgets use
   the phone's language, the faces the watch's (picture: [Watch language](#watch-language-and-the-phones-number-format)).
-  In German every kusi screen writes the insulin unit as AAPS's German does, "IE" and "IE/h" (in flight on
-  `kusi/4.0.0-surfaces`; it was "U"). The widget's settings screen, its bolus confirmation and explanations and the
-  calculator pill's messages follow the phone's language like the widget (in flight; they followed the AAPS language);
+  In German every kusi screen writes the insulin unit as AAPS's German does, "IE" and "IE/h" (from the build 1616
+  candidate; it was "U"). The widget's settings screen, its bolus confirmation and explanations and the
+  calculator pill's messages follow the phone's language like the widget (build 1616; they followed the AAPS language);
   the stock bolus wizard the pill opens keeps the AAPS language. Exceptions: the "Keep history (kusi)" row and the
   note after importing a 3.x backup are English only.
 - **Setting:** Phone and watch language.
@@ -1294,8 +1294,8 @@ default design, Family.
   minutes, its age amber from 6, old from 12 (no range colour, no arrow, the age or the warning red), no data from
   30. Loop: amber from 6 minutes, red from 15; unknown is grey. It is the strictest rule the surfaces had, so nothing
   looks current for longer than before. Display only: the locks keep their own limits, held equal by tests.
-- **Setting:** Cannot be switched off. In flight on `kusi/4.0.0-surfaces`.
-- **More:** [KUSI_CHANGES: one age and loop rule](KUSI_CHANGES.md#one-age-and-loop-rule-on-every-surface-in-flight)
+- **Setting:** Cannot be switched off. New in build 1616 (candidate).
+- **More:** [KUSI_CHANGES: one age and loop rule](KUSI_CHANGES.md#one-age-and-loop-rule-on-every-surface-build-1616-candidate)
 
 ### Lock screen without buttons
 
@@ -1319,12 +1319,19 @@ default design, Family.
 
 ---
 
-## In flight
+## New in build 1616 (candidate)
 
-On a work branch, not in a build yet:
+On top of build 1615; not installed yet. Two packages, each built and reviewed on its own branch first; it waits for
+the phone check and the owner's go (phone and watch as a matched pair, the watch code changes):
 
 - [Database copy for What-If](#database-copy-for-what-if): "Export database copy" in Configuration → General and in
-  Calm home's More (`kusi/4.0.0-db-export`).
+  Calm home's More, after a red warning that the copy holds your health data (privacy review: fix first, fixed).
+- [One age and loop rule on every surface](#one-age-and-loop-rule-on-every-surface): one table for how old glucose
+  and a late loop look on Calm home, both widgets and the three faces (display only; the locks keep their limits).
+- [English and German](#english-and-german): "IE" and "IE/h" in German on every kusi screen, and
+  the home widget's settings and bolus screens in the phone's language.
+- [Watch language and the phone's number format](#watch-language-and-the-phones-number-format): the decimal comma
+  on a German watch, also in de-CH, and "IE" on the stock watch screens (dose-text review: fix first, fixed).
 
 ## New in build 1615 (candidate)
 

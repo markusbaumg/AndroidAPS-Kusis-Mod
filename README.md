@@ -191,7 +191,7 @@ first), a running or very recent bolus, a pod fault, a suspended or disconnected
 Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md) and
 [round 9](docs/kusi/reviews/DOSING_REVIEW_R9_r16_integration.md).
 
-### A database copy for What-If, from the phone (in flight)
+### A database copy for What-If, from the phone
 
 <img src="docs/kusi/img/db-export.webp" width="100%"
      alt="The Database copy screen with its red warning card, the button Export database copy, the question before it starts, the progress and result lines with the What-If id, the list of copies, and the Datenbank-Kopie row in Calm home's Mehr; synthetic file names and sizes">
@@ -202,8 +202,9 @@ AutoISF](kusi/whatif/README.md) on a computer. No debuggable build swap is neede
 holds your health data and the pump and sensor serials, but no passwords, Nightscout login or pod keys, and it is not
 encrypted. AAPS never uploads or shares it, and it keeps the newest 2 copies. The loop keeps running while the copy is
 made: the copy uses its own read-only connection in WAL mode. It is refused during a bolus, while AAPS tidies its
-database after the start, while the database schema is not this build's, and when space is low. On a work branch, not in
-a build yet ([module README](kusi/dbexport/README.md), [privacy review](docs/kusi/reviews/PRIVACY_REVIEW_DB_EXPORT.md)).
+database after the start, while the database schema is not this build's, and when space is low. New in build 1616
+(candidate, not installed yet) ([module README](kusi/dbexport/README.md),
+[privacy review](docs/kusi/reviews/PRIVACY_REVIEW_DB_EXPORT.md)).
 
 <a name="one-age-rule"></a>
 
@@ -272,8 +273,18 @@ minutes keep their own limits, which tests hold equal to the table.
   [spec §25](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values),
   [renders](docs/kusi/insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate)).
 
-- **In flight:** the [Database copy](#a-database-copy-for-what-if-from-the-phone-in-flight) for What-If (branch
-  `kusi/4.0.0-db-export`; reads only, no dosing path; not built, not installed).
+- **Build 1616 is a candidate** (on a work branch, on top of 1615; not installed): two packages the owner asked for,
+  each built and reviewed on its own branch first. The [Database copy](#a-database-copy-for-what-if-from-the-phone)
+  for What-If: "Export database copy" in Configuration → General and in Calm home's More writes one checked copy of
+  the database to the AAPS folder, after a red warning that it holds your health data; it reads over its own
+  read-only connection and touches no dosing path (privacy review: fix first, fixed). And the surfaces:
+  [one age rule](#one-age-rule) for glucose and the loop on Calm home, both widgets and the three faces; "IE" and
+  "IE/h" in German on every kusi screen (Calm home, both widgets, the watch), the decimal comma on a German watch
+  (also in de-CH), and the home widget's settings and bolus screens in the phone's language (dose-text review: fix
+  first, fixed). Display only: no dosing math, SMB or AutoISF logic, limit, loop input or timing changes, no lock
+  moves, and no file under the dosing paths differs (`checkDosingEquivalence` passes). The watch code changes, so phone
+  and watch go on as a matched pair. It waits for a check on the phone and the owner's go
+  ([Build 1616](docs/kusi/KUSI_CHANGES.md#build-1616-candidate)).
 
 <details>
 <summary><b>Known limitations</b></summary>
