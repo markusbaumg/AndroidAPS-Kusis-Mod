@@ -17,6 +17,7 @@ import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.protection.ProtectionResult
 import app.aaps.core.ui.compose.ComposablePluginContent
 import app.aaps.core.ui.compose.ToolbarConfig
+import app.aaps.core.ui.compose.pump.KeepScreenOnEffect
 import app.aaps.kusi.dbexport.DbExporter
 import app.aaps.kusi.dbexport.ExportState
 import app.aaps.kusi.dbexport.R
@@ -25,7 +26,8 @@ import app.aaps.core.ui.R as CoreUiR
 
 /**
  * KUSI: db-export. The plugin's screen. An export and a delete each ask first (the warning) and then for the
- * protection of the stock Maintenance screen (PREFERENCES), the same check as Maintenance → Export settings.
+ * protection of the stock Maintenance screen (PREFERENCES), the same check as Maintenance → Export settings. While an
+ * export runs and this screen is shown, the screen stays on, so the phone does not doze off in the middle of the copy.
  */
 class DbExportContent(
     private val exporter: DbExporter,
@@ -52,6 +54,9 @@ class DbExportContent(
         // the elapsed seconds of a running export
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
         val running = state is ExportState.Running
+        // while the copy runs and the screen is shown, the screen stays on (the stock effect of the pump wizards: it
+        // takes back only what it added, so Overview's own "Keep screen on" stays as it is)
+        if (running) KeepScreenOnEffect()
         LaunchedEffect(running) {
             while (running) {
                 now = System.currentTimeMillis()

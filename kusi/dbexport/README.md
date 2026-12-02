@@ -45,6 +45,9 @@ dialog. If Maintenance protection is set, AAPS then asks for it (PIN or biometri
    sha256, the id `whatif import` prints) and how many older copies were removed. A user entry `EXPORT DATABASES`
    (source Maintenance, the file name as note) records it.
 
+While an export runs and its screen is shown, the screen stays on (the stock keep-screen-on effect of the pump
+wizards; Overview's own "Keep screen on" setting stays as it is).
+
 "Delete copies" deletes every copy and part file in `AAPS/exports`. It asks first, and the database in AAPS stays as
 it is. At start the plugin deletes a staged copy that a stop of AAPS left behind. The log lines start with
 `KUSI db-export:` and name no path.

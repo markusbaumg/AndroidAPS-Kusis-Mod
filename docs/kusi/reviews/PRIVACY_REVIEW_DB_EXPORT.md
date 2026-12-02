@@ -99,6 +99,8 @@ reaches the graph under 256 and that the wiring lines exist.
 3. **First export on the phone.** At a quiet moment, with the owner's go: one export, then on the computer
    `sqlite3 <file> "PRAGMA integrity_check"` and `whatif import <file>`. Measure the time and the WAL size during the
    copy.
-4. **No wake lock.** The export runs while the screen is on, since the owner watches it. If the screen turns off
-   mid-copy, the copy may pause until the phone wakes. It is never left half-saved: the part file is renamed only
-   after its read-back.
+4. **No wake lock.** While an export runs and its screen is shown, the screen stays on (the stock keep-screen-on
+   effect of the pump wizards, which gives back only what it added). If the owner leaves the screen and the phone
+   sleeps mid-copy, the copy may pause until the phone wakes. It is never left half-saved: the part file is renamed
+   only after its read-back. A partial wake lock for the minute of the copy would be the next step if the first
+   export on the phone shows pauses.

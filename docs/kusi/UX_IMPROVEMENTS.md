@@ -1040,8 +1040,8 @@ Small changes to stock AAPS screens, and one new screen (Database copy, the only
   newest 2 copies. **Export database copy** asks once, then for the Maintenance protection if one is set. One line
   shows each step ("Copying the database… 12 s", "Saving to AAPS/exports… 64 %"), then the file, its size, the time
   and the What-If id, or why nothing was exported (a bolus running, AAPS tidying after its start, low space, no AAPS
-  folder). The loop keeps running. The copies are listed with size and date, and **Delete copies** removes them after
-  a question.
+  folder). The loop keeps running, and the screen stays on while the copy runs. The copies are listed with size and
+  date, and **Delete copies** removes them after a question.
 - **Why:** What-If on a computer needs the history. A copy from the app needs no build swap and no adb, and it can be
   deleted on the phone.
 - **Setting:** None. It runs only when you press the button.
