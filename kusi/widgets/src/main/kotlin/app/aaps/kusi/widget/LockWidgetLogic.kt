@@ -639,13 +639,19 @@ object LockWidgetLogic {
         return if (kept.size == line.size) line else kept
     }
 
+    /**
+     * The pill word in front of the one line of S, in the colour of its pill. KUSI HW11 (review F4): "KEINE DATEN" /
+     * "NO DATA" is red like its solid red pill in L and M (the ALERT band of [app.aaps.kusi.confirmcore.KusiAgeBands]);
+     * it was the plain text colour, so at LockStar's 192 x 99 dp in German, where the word does not fit as a pill, no
+     * data was the one state without its colour. It still counts as the hero row's one red group ([redGroups]).
+     */
     fun pillIntoMeta(m: Model, p: Palette, t: Texts = Texts()): Model {
         val pill = m.pill ?: return m
         val color = when (pill) {
             Pill.TIEF, Pill.TIEF_URGENT -> p.low
             Pill.HOCH                   -> p.high
             Pill.ALT                    -> p.txt2
-            Pill.NO_DATA                -> p.txt1
+            Pill.NO_DATA                -> p.low
         }
         val word = Run(nb(pillText(pill, t)), color, Weight.MEDIUM)
         return m.copy(pill = null, meta = listOf(word) + (m.meta?.let { listOf(Run(SEP, p.txt3)) + it } ?: emptyList()), pillInMeta = true)

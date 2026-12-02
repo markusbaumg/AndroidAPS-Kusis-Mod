@@ -400,10 +400,10 @@ class LockWidgetClipAuditTest {
             // no data in M: one line where it fits (280 x 120), two where it is too wide (240 x 150; was S)
             Case(byName.getValue("nodata45-loop20"), 280, 120, 1f, Tier.M, "seit 23:05  ·  Loop steht", pal.txt1, "zuletzt im Ziel 9,9  ·  IOB 2,95 IE", pal.txt2),
             Case(byName.getValue("nodata45-loop20"), 240, 150, 1f, Tier.M, "seit 23:05  ·  Loop steht", pal.txt1, "zuletzt im Ziel 9,9", pal.txt2, "IOB 2,95 IE"),
-            Case(byName.getValue("nodata-yesterday"), 160, 110, 1.15f, Tier.S, "KEINE DATEN", pal.txt1, "seit gestern 23:39", pal.txt1),
-            Case(byName.getValue("nodata-yesterday"), 176, 110, 1.15f, Tier.S, "KEINE DATEN", pal.txt1, "seit gestern 23:39", pal.txt1),
-            Case(byName.getValue("nodata-yesterday"), 192, 120, 1.3f, Tier.S, "KEINE DATEN", pal.txt1, "seit gestern 23:39", pal.txt1),
-            Case(byName.getValue("nodata-2days"), 160, 110, 1.15f, Tier.S, "KEINE DATEN", pal.txt1, "seit 25.11. 23:39", pal.txt1)
+            Case(byName.getValue("nodata-yesterday"), 160, 110, 1.15f, Tier.S, "KEINE DATEN", pal.low, "seit gestern 23:39", pal.txt1),
+            Case(byName.getValue("nodata-yesterday"), 176, 110, 1.15f, Tier.S, "KEINE DATEN", pal.low, "seit gestern 23:39", pal.txt1),
+            Case(byName.getValue("nodata-yesterday"), 192, 120, 1.3f, Tier.S, "KEINE DATEN", pal.low, "seit gestern 23:39", pal.txt1),
+            Case(byName.getValue("nodata-2days"), 160, 110, 1.15f, Tier.S, "KEINE DATEN", pal.low, "seit 25.11. 23:39", pal.txt1)
         )
         val en = listOf(
             Case(byName.getValue("loop06"), 192, 99, 1f, Tier.S, "Loop 6′ ago", pal.high, null, null),

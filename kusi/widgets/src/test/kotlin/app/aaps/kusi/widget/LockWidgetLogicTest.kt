@@ -618,6 +618,22 @@ class LockWidgetLogicTest {
     }
 
     @Test
+    fun `no data at the LockStar slot - the moved pill word is red like its pill (HW11, review F4)`() {
+        val (tier, m) = LockWidgetLogic.fit(noData, 192f, 99f, 1f, p)
+        assertThat(tier).isEqualTo(Tier.S)
+        assertThat(m.pillInMeta).isTrue()
+        assertThat(m.meta!![0].text.sp()).isEqualTo("KEINE DATEN")
+        assertThat(m.meta!![0].color).isEqualTo(p.low)
+        // the word counts as the hero row's group; with a last low value shown the budget of 2 still holds
+        assertThat(LockWidgetLogic.redGroups(m, p)).isAtLeast(1)
+        assertThat(LockWidgetLogic.redGroups(m, p)).isAtMost(2)
+        // every moved pill word keeps its pill's colour
+        val noDataModel = build(noData, Tier.S)
+        assertThat(LockWidgetLogic.pillIntoMeta(noDataModel, p).meta!![0].color).isEqualTo(p.low)
+        assertThat(LockWidgetLogic.pillIntoMeta(build(low, Tier.S), p).meta!![0].color).isEqualTo(p.low)
+    }
+
+    @Test
     fun `the hero row always fits in every allowed size`() {
         val widths = listOf(160f, 170f, 200f, 219f, 220f, 250f, 300f, 359f)
         val heights = listOf(72f, 96f, 120f, 150f, 169f, 170f, 200f, 274f)

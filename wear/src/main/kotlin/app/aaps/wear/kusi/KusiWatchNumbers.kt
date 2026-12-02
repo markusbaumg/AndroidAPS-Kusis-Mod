@@ -1,5 +1,6 @@
 package app.aaps.wear.kusi
 
+import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.wear.data.ComplicationData
 import java.text.DecimalFormatSymbols
 import java.util.Locale
@@ -92,4 +93,16 @@ object KusiWatchNumbers {
     /** The phone's confirm lines (role, text) with [phoneText] applied to each text. */
     fun lines(lines: List<Pair<String, String>>, locale: Locale): List<Pair<String, String>> =
         lines.map { (role, text) -> role to phoneText(text, locale) }
+
+    /**
+     * The phone's plain confirm message (not lines) as the confirm screen shows it. Only the prime/fill confirm
+     * ("Prime/Fill: 0.70 U", the one plain message that asks to confirm an insulin amount; its return command is
+     * [EventData.ActionFillConfirmed]) gets [phoneText]. Every other message is shown as sent: the TDD and pump status
+     * messages hold dotted dates ("01.12.") that [decimals] would turn into "01,12", and errors are the phone's words.
+     * [actionKey] is only read to tell which message it is; the confirm screen sends it back unchanged.
+     */
+    fun confirmMessage(message: String, actionKey: String, locale: Locale): String {
+        if (message.isEmpty() || actionKey.isEmpty() || (separator(locale) != ',' && !german(locale))) return message
+        return if (EventData.deserialize(actionKey) is EventData.ActionFillConfirmed) phoneText(message, locale) else message
+    }
 }

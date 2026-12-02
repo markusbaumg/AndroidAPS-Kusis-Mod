@@ -759,12 +759,17 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
      alt="The same states with phone and watch in English and with phone and watch in German: Glass shows LOW 3.4 and TIEF 3,4, Orbit shows No data and Keine Daten">
 
 - **Before:** A phone and a watch in different languages give mixed screens.
-- **Now:** The faces' words follow the watch's language (English or German). A German watch writes every number
-  with the decimal comma, also in de-CH (whose number format has a point) and when AAPS on the phone is set to
-  English: the BG, delta, IOB, basal and reservoir the phone sends, the bolus ball and picker, the confirm screen with
-  the phone's lines and the stock bolus, treatment and prime inputs; the insulin unit reads "IE" (in flight on
-  `kusi/4.0.0-surfaces`; before, numbers arrived the way the phone formats them). The words of the phone's confirm
-  lines stay in the AAPS language, so a confirm screen can still mix words.
+- **Now:** The faces' words follow the watch's language (English or German). A German watch writes the numbers of
+  the faces and the bolus and confirm screens with the decimal comma, also in de-CH (whose number format has a point)
+  and when AAPS on the phone is set to English: the BG, delta, IOB, basal and reservoir the phone sends, the bolus
+  ball and picker, the confirm screen with the phone's lines, the phone's prime confirm and the temp target on the
+  wizard page, and the stock bolus, treatment and prime inputs. The insulin unit reads "IE", on the stock watch
+  screens too (the wizard page's total, "Insulin [IE]" above the inputs, the loop status, the tiles and the IOB
+  complications). In flight on `kusi/4.0.0-surfaces`; before, numbers arrived the way the phone formats them.
+  Not converted: the loop status screen, the tiles and the stock complications keep their number format (a point in
+  de-CH), the stock watch faces keep the stock German "E", and the phone's TDD and status messages are shown as sent
+  (their dates "01.12." must stay dates). The words of the phone's confirm lines stay in the AAPS language, so a
+  confirm screen can still mix words.
 - **Setting:** Watch and phone language settings.
 - **More:** [README: watch faces](../../README.md#watch-faces-halo-glass-and-orbit)
 

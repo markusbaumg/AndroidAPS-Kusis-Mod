@@ -25,7 +25,10 @@ package app.aaps.kusi.confirmcore
  * DISPLAY ONLY. The locks that also start at 12 minutes keep their own constants on purpose, so a change of this
  * table can never move a lock as a side effect; tests pin them equal to it: the widget's stale lock
  * (WidgetLogic.STALE_MS), the watch bolus ball (BolusRequestGuard.DATA_FRESH_MS), the confirm warning
- * ([KusiConfirmBuilder.STALE_MIN]) and Calm home's loop-late "AAPS dialogs only" (LoopWords.RED_MIN).
+ * ([KusiConfirmBuilder.STALE_MIN]) and Calm home's loop-late "AAPS dialogs only" (LoopWords.RED_MIN). Also pinned:
+ * the minute from which Calm home's row counts as no data and a dismissed row comes back (RowDismiss.NO_DATA_MIN). The watch's
+ * FaceState.DATA_FRESH_MS reads this table, but it only feeds the phone-link display; the watch ball's lock is
+ * BolusRequestGuard.DATA_FRESH_MS with its own constant.
  */
 object KusiAgeBands {
 

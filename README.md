@@ -252,7 +252,12 @@ minutes keep their own limits, which tests hold equal to the table.
   kusi screen writes the insulin unit as AAPS does ("IE", "IE/h") and decimals with a comma, the watch too (also with
   the watch in de-CH, and when AAPS on the phone is set to English); the home widget's settings and bolus screens and
   its calculator messages follow the phone's language, as the widget does. AAPS's own screens, such as the bolus
-  wizard the calculator opens, keep the AAPS language.
+  wizard the calculator opens, keep the AAPS language. On the watch, the stock loop status screen, the tiles and the
+  stock complications say "IE" too but keep their own number format (a point in de-CH, the phone's format for what
+  the phone sends); the stock watch faces keep the stock German "E"; the phone's TDD and status messages are shown as
+  the phone sends them.
+- In English the phone's kusi screens also write the decimal comma ("1,20 U"), as they always did; the English watch
+  writes a point.
 - The NSClient wake-lock change can delay the 1 s SMB-fallback temp basal to the next wake-up. While CGM readings
   arrive, that is at most about one reading later.
 - This mod does not make the port identical to AutoISF 3.2.1. The remaining differences are measured and listed in

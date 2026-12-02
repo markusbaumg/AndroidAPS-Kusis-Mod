@@ -1583,7 +1583,7 @@ watch already formats; the value, the step, the limits and what is sent are unch
 
 | file | symbol | kind | why | guarding test |
 |---|---|---|---|---|
-| `wear/.../interaction/actions/AcceptActivity.kt` | the phone's confirm lines through `KusiWatchNumbers.lines`; 8 `fmt.format(x)` calls as `fmt.format(x, kusiDecimalSeparator())`; the COB row through `kusiDecimals` | hook, display only | the confirm page mixed "0.50" (the phone's lines with AAPS in English, de-CH's point) with the kusi texts' "0,50" | `KusiWatchNumbersTest` (`lines`, separator per locale) |
+| `wear/.../interaction/actions/AcceptActivity.kt` | the phone's confirm lines through `KusiWatchNumbers.lines`; the phone's plain message through `KusiWatchNumbers.confirmMessage` (converted only for the prime/fill confirm, whose return command is `ActionFillConfirmed`); 8 `fmt.format(x)` calls as `fmt.format(x, kusiDecimalSeparator())`; the COB row and the temp-target label through `kusiDecimals` | hook, display only | the confirm page mixed "0.50" (the phone's lines with AAPS in English, de-CH's point) with the kusi texts' "0,50"; the prime/fill flow showed the watch's "0,7 IE" and then the phone's "Prime/Fill: 0.70 U". Other messages stay as sent: TDD and status messages hold dates ("01.12.") | `KusiWatchNumbersTest` (`lines`, `confirmMessage`, separator per locale) |
 | `wear/.../interaction/actions/PlusMinusInputScreen.kt` | the shown value and the ± step labels with `kusiDecimalSeparator()` | hook, display only | the stock input wrote de-CH's "1.5" next to kusi's "1,5"; the value is a Double and never parsed from the text | `KusiWatchNumbersTest` (separator) |
 | `wear/.../interaction/actions/BolusActivity.kt`, `TreatmentActivity.kt`, `FillActivity.kt` | the dose line `fmt.format(insulin, kusiDecimalSeparator())` | hook, display only | same | same |
 
@@ -1594,8 +1594,10 @@ watch already formats; the value, the step, the limits and what is sent are unch
   `KusiWidget.updateBg` / `updateBgOld` (home widget age colour, "Keine Daten" red), `kusi/calmhome/.../CalmQuiet.kt`
   (`AGE_SHOWN_FROM_MIN`, `ageAmber`) and `ui/Hero.kt` (the age amber from 6 to 11 minutes). `:kusi:widgets` now links
   `:kusi:confirmcore` (pure Kotlin, already linked by `:wear` and `:kusi:calmhome`). The locks keep their constants
-  (`WidgetLogic.STALE_MS`, `BolusRequestGuard.DATA_FRESH_MS`, `KusiConfirmBuilder.STALE_MIN`, `LoopWords.RED_MIN`),
-  pinned equal to the table by tests. Tests: `KusiAgeBandsTest`, `KusiAgeBandsWidgetTest`, `KusiAgeBandsCalmTest`,
+  (`WidgetLogic.STALE_MS`, `BolusRequestGuard.DATA_FRESH_MS`, `KusiConfirmBuilder.STALE_MIN`, `LoopWords.RED_MIN`,
+  `RowDismiss.NO_DATA_MIN`), pinned equal to the table by tests. `LockWidgetLogic.pillIntoMeta` colours a moved
+  "KEINE DATEN" / "NO DATA" red like its solid pill (it was the plain text colour; the S layout at LockStar's 192 x 99
+  in German); it counts as the hero row's red group, so the budget of 2 holds. Tests: `KusiAgeBandsTest`, `KusiAgeBandsWidgetTest`, `KusiAgeBandsCalmTest`,
   `KusiAgeBandsFaceTest` (new).
 - `wear/.../kusi/KusiWatchNumbers.kt`, `KusiWatchNumbersUi.kt` (new, WA11 + IF05): the comma in German in any
   region, the phone's display strings localized (a point between digits only, nothing with a comma between digits
@@ -1609,7 +1611,10 @@ watch already formats; the value, the step, the limits and what is sent are unch
   the IOB line; `QuickBolusPicker.maxBolusText`, Halo's max-bolus refusal and `FaceState.bolusAmountText` the kusi
   separator. German strings: `values-de/strings_face.xml`, `strings_face_bolus.xml`, `strings_halo.xml`,
   `strings_kusi_confirm.xml`, `strings_kusi_stock_de.xml` (also `wizard_insulin_format` "%1$s IE", which the stock
-  German lacked). Test: `KusiWatchNumbersTest` (new).
+  German lacked, and German for the stock `insulin_unit_short` "IE", `action_insulin_units` "Insulin [IE]",
+  `loop_status_smb`, `loop_status_tbr_rate` and `quick_wizard_tile_insulin`: the wizard page's adjusted total, the
+  input label, the loop status, the tiles and the stock IOB complications). Tests: `KusiWatchNumbersTest` (new),
+  `KusiGermanStringsTest` (`stockInsulinUnitIsIeOnASwissWatch`, with the short-text length of the IOB complications).
 - IF05 on the phone: German strings of `kusi/widgets` (`values-de-rDE`, plus German `kusi_widget_unit_insulin`,
   `kusi_widget_unit_rate`, `kusi_lock_widget_insulin`, `kusi_lock_widget_basal_rate` and the preview numbers, whose
   English is now translatable) and `kusi/calmhome` (`values-de/strings_calm_home.xml`); `LockWidgetLogic.Texts`

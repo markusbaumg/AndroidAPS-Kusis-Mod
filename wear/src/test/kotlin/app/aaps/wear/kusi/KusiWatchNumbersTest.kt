@@ -85,6 +85,24 @@ class KusiWatchNumbersTest {
         assertThat(KusiWatchNumbers.lines(lines, en)).isEqualTo(lines)
     }
 
+    @Test fun `the phone's prime-fill confirm message, and only that message`() {
+        val fill = app.aaps.core.interfaces.rx.weardata.EventData.ActionFillConfirmed(0.7).serialize()
+        // AAPS in English, German watch (review F2): the watch's own "0,7 IE" page, then the phone's message
+        assertThat(KusiWatchNumbers.confirmMessage("Prime/Fill: 0.70 U", fill, deCH)).isEqualTo("Prime/Fill: 0,70 IE")
+        assertThat(KusiWatchNumbers.confirmMessage("Prime/Fill: 0.70 U\nConstraint applied!", fill, deDE))
+            .isEqualTo("Prime/Fill: 0,70 IE\nConstraint applied!")
+        // a German phone already sends the comma and "IE"; an English watch keeps the phone's text
+        assertThat(KusiWatchNumbers.confirmMessage("Füllen/Vorfüllen: 0,70 IE", fill, deCH)).isEqualTo("Füllen/Vorfüllen: 0,70 IE")
+        assertThat(KusiWatchNumbers.confirmMessage("Prime/Fill: 0.70 U", fill, en)).isEqualTo("Prime/Fill: 0.70 U")
+        // any other message is shown as sent: dotted dates must not become "01,12"
+        val tdd = "01.12. 24.50 U\n30.11. 22.10 U"
+        val other = app.aaps.core.interfaces.rx.weardata.EventData.ActionTddStatus(0L).serialize()
+        assertThat(KusiWatchNumbers.confirmMessage(tdd, other, deCH)).isEqualTo(tdd)
+        assertThat(KusiWatchNumbers.confirmMessage(tdd, "", deCH)).isEqualTo(tdd)
+        assertThat(KusiWatchNumbers.confirmMessage(tdd, "not json", deCH)).isEqualTo(tdd)
+        assertThat(KusiWatchNumbers.confirmMessage("", fill, deCH)).isEqualTo("")
+    }
+
     private fun data(sgv: String = "6.4", delta: String = "+0.1", iob: String = "1.20U", basal: String = "0.85U/h", reservoir: String = "120U"): ComplicationData {
         val d = ComplicationData()
         return d.copy(

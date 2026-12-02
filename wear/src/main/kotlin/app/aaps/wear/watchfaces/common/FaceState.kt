@@ -56,7 +56,10 @@ object FaceState {
     const val LEGACY_LOOP_WARN_MIN = 13L
     const val LEGACY_LOOP_BAD_MIN = 20L
 
-    /** No Status / SingleBg from the phone for this long: the data counts as not fresh (phoneLink); the table's "old". */
+    /**
+     * No Status / SingleBg from the phone for this long: the data counts as not fresh (phoneLink); the table's "old".
+     * Display only (the phone-link cue); the bolus ball's lock is [BolusRequestGuard.DATA_FRESH_MS], its own constant.
+     */
     const val DATA_FRESH_MS = KusiAgeBands.GLUCOSE_OLD_MIN * MINUTE_MS
 
     /** A LoopStatesList older than the last status by more than this is not trusted (loopMode). */

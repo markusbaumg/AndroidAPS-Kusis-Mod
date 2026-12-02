@@ -96,7 +96,8 @@ class AcceptActivity : AppCompatActivity() {
         ContactingMasterActivity.dismiss()
 
         val extras = intent.extras
-        val message = extras?.getString(DataLayerListenerServiceWear.KEY_MESSAGE, "") ?: ""
+        val message = (extras?.getString(DataLayerListenerServiceWear.KEY_MESSAGE, "") ?: "")
+            .let { app.aaps.wear.kusi.KusiWatchNumbers.confirmMessage(it, extras?.getString(DataLayerListenerServiceWear.KEY_ACTION_DATA, "") ?: "", resources.configuration.locales[0]) } // KUSI WA11 + IF05: the phone's prime/fill confirm with the watch's separator, "IE" in German (that message only)
         actionKey = extras?.getString(DataLayerListenerServiceWear.KEY_ACTION_DATA, "") ?: ""
         // CLIENT relay: the commit is a master round-trip → don't flash local success on ✓; show the spinner + wait.
         deferConfirm = extras?.getBoolean(DataLayerListenerServiceWear.KEY_DEFER_CONFIRM, false) ?: false
@@ -400,7 +401,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
         if (detail.insulinFromBG != 0.0) {
             val ttLabel = detail.tempTargetLabel
             val label = if (!ttLabel.isNullOrEmpty())
-                stringResource(R.string.wizard_result_bg_tt, ttLabel)
+                stringResource(R.string.wizard_result_bg_tt, app.aaps.wear.kusi.kusiDecimals(ttLabel)) // KUSI WA11: watch separator
             else
                 stringResource(R.string.wizard_result_bg)
             add(CalcRow(label, detail.insulinFromBG))

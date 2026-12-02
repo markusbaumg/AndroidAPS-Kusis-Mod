@@ -49,6 +49,25 @@ class KusiGermanStringsTest {
         assertThat(context.getString(R.string.wizard_calculation)).isEqualTo("Berechnung")
     }
 
+    /**
+     * KUSI IF05 (review F1): the stock watch screens say "IE" too, so the wizard page's adjusted total, the input label
+     * before a confirm and the confirm itself use one unit word. The stock IOB complications append the unit to the
+     * phone's two-decimal IOB: realistic values stay within the 7 characters of a short text.
+     */
+    @Test
+    fun stockInsulinUnitIsIeOnASwissWatch() {
+        val context = RuntimeEnvironment.getApplication()
+        val unit = context.getString(R.string.insulin_unit_short)
+        assertThat(unit).isEqualTo("IE")
+        assertThat(context.getString(R.string.action_insulin_units)).isEqualTo("Insulin [IE]")
+        assertThat(context.getString(R.string.loop_status_smb, 0.5)).endsWith(" IE")
+        assertThat(context.getString(R.string.loop_status_tbr_rate, 0.85, 120)).endsWith(" IE/h (120%)")
+        assertThat(context.getString(R.string.quick_wizard_tile_insulin, 1.5)).endsWith(" IE")
+        listOf("0.00", "-0.35", "9.99", "12.35", "-9.99").forEach { iob ->
+            assertWithMessage("IOB complication $iob$unit").that((iob + unit).length).isAtMost(7)
+        }
+    }
+
     @Test
     fun termsAreThePhonesGerman() {
         val watch = strings(res.resolve("values-de-rDE")) + strings(res.resolve("values-de"))
@@ -111,7 +130,7 @@ class KusiGermanStringsTest {
             "complication_cob_detailed", "complication_iob_icon", "complication_iob_detailed",
             "complication_uploader_phone_battery",
             // read the same in German
-            "action_insulin_units", "loop_status_basal_rate", "loop_status_smb_text", "wizard_settings_format",
+            "loop_status_basal_rate", "loop_status_smb_text", "wizard_settings_format",
             "wizard_result_cob", "action_minutes_format", "wizard_result_carb_time", "eat_reminder_extend",
             "wizard_carbs_with_time",
         )

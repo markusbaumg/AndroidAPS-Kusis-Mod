@@ -248,19 +248,34 @@ On the branch `kusi/4.0.0-surfaces`, display only. Phone and watch go on as a ma
   from 15; unknown is grey. It is the rule the watch and the lock widget already had, the strictest one, so no surface
   shows an old value or a late loop later than before. What changes: the home widget's age turns amber from 6 minutes
   (grey up to 11 before) and red once old (amber before), its "Keine Daten" is red (amber unless the last value was
-  low); Calm home's age reads amber from 6 to 11 minutes (grey before). The watch keeps its own step at 60 minutes
-  (the number hidden as "---") and the wider loop limits for an older phone app (13 / 20 minutes).
+  low); Calm home's age reads amber from 6 to 11 minutes (grey before); the lock widget's "KEINE DATEN" is red in its
+  smallest layout too, where the word does not fit as a pill (in German at LockStar's 192 x 99 dp; it was white
+  there, red only as the solid pill of the larger layouts). The watch keeps its own step at 60 minutes (the number
+  hidden as "---") and the wider loop limits for an older phone app (13 / 20 minutes).
 - **The locks are not moved.** The widget's stale lock, the watch ball's freshness lock, the confirm warning and Calm
   home's "AAPS dialogs only" also start at 12 / 15 minutes; they keep their own constants, and tests hold them equal
   to the table, so a later change of the table cannot move a lock.
 - **"IE" in German** on every kusi surface, as AAPS's own German: Calm home, both widgets (also "IE/h"), the watch
   faces (IOB, the bolus ball, Orbit's basal disc), the quick picker, the face settings and the watch confirm. With
-  AAPS set to English the phone sends "Bolus: 0.50 U"; a German watch shows "Bolus: 0,50 IE".
+  AAPS set to English the phone sends "Bolus: 0.50 U"; a German watch shows "Bolus: 0,50 IE". The stock watch
+  screens say "IE" too: the wizard page's adjusted total, "Insulin [IE]" above the bolus, treatment and prime inputs,
+  the loop status screen, the QuickWizard and BG graph tiles and the IOB complications (one character longer; a
+  realistic IOB such as "-0.35IE" or "12.35IE" stays within the 7 characters of a short complication). The stock
+  watch faces keep the stock German "E". On Calm home the longer "IE/h" makes the urgent low's loop line ("Loop hält
+  Basal bei 0 IE/h · seit 02:38") take two lines at font size 1.3, so on a 745 dp screen the urgent low shows in the
+  shared red alarm box ("SEHR TIEF") instead of the filled disc; nothing is cut.
 - **The decimal comma on a German watch,** also in de-CH, whose own number format writes a point: the faces' BG,
-  delta, IOB, basal and reservoir, the bolus ball and picker, the confirm screen with the phone's lines, and the stock
-  bolus, treatment and prime inputs. The phone's kusi screens already write the comma in every language. Conservative:
-  a point becomes a comma only between two digits, a text that already has a comma between digits is left alone, and
-  nothing on the watch is parsed back, sent or dosed from these texts.
+  delta, IOB, basal and reservoir, the bolus ball and picker, the confirm screen with the phone's lines, the phone's
+  prime/fill confirm, the temp target on the wizard page, and the stock bolus, treatment and prime inputs. The phone's
+  kusi screens already write the comma in every language (in English too: "1,20 U", unchanged). Conservative: a point
+  becomes a comma only between two digits, a text that already has a comma between digits is left alone, and nothing
+  on the watch is parsed back, sent or dosed from these texts. Not converted: the loop status screen, the tiles and
+  the stock complications keep their number format (a point in de-CH, the phone's format for what the phone sends),
+  and the phone's other plain messages (TDD, status) are shown as sent, because their dates ("01.12.") must stay
+  dates.
+- **Known gap, test app only:** the home widget's quick-bolus confirmation (compiled in, switched off in the release)
+  shows AAPS's own line in the AAPS language ("Bolus: 0.50 U") above the widget's lines in the phone's language
+  ("Angefragt: 0,5 IE"). To be aligned before the quick bolus is ever switched on.
 - **The home widget's screens in the phone's language:** its settings screen, the widget bolus confirmation and
   explanations, and the calculator pill's "not opened" and low-warning messages now speak the language of the widget
   (the phone's), not the AAPS language. The stock bolus wizard it opens stays in the AAPS language.
