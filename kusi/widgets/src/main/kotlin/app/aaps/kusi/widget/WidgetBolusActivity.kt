@@ -72,6 +72,15 @@ import kotlin.time.TimeSource
  */
 class WidgetBolusActivity : MetroAppCompatActivity() {
 
+    /**
+     * KUSI HW10: the widget's confirmation and explanations in the phone's language, as the widget that opened them
+     * ([KusiWidgetLanguage]); AAPS's own texts in them (rh.gs: a pump's failure reason, the bolus alarm) stay in the
+     * AAPS language.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(KusiWidgetLanguage.context(newBase))
+    }
+
     @Inject lateinit var aapsLogger: AAPSLogger
     @Inject lateinit var config: Config
     @Inject lateinit var preferences: Preferences
@@ -434,7 +443,7 @@ class WidgetBolusActivity : MetroAppCompatActivity() {
                     aapsLogger.warn(LTag.WIDGET, "Widget bolus: commit rejected ${result.reason} ${result.detail}")
                     if (result.reason.isNotDeliveryError() || result.reason == FailureReason.NoPendingBolus || result.reason == FailureReason.NoAction)
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            Toast.makeText(appContext, appContext.getString(R.string.kusi_widget_bolus_not_given, rh.gs(result.reason.failText())), Toast.LENGTH_LONG).show()
+                            Toast.makeText(appContext, KusiWidgetLanguage.context(appContext).getString(R.string.kusi_widget_bolus_not_given, rh.gs(result.reason.failText())), Toast.LENGTH_LONG).show() // KUSI HW10
                         }
                     else if (!client) uiInteraction.runAlarm(result.detail ?: rh.gs(result.reason.failText()), rh.gs(CoreUiStrings.treatmentdeliveryerror), AlarmSound.BOLUS_ERROR)
                 }

@@ -2,6 +2,7 @@ package app.aaps.kusi.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -16,10 +17,16 @@ import kotlin.math.roundToInt
  * KUSI: phone widgets. The configuration screen of one [KusiWidget] (port of the 3.4 WidgetConfigureActivity changes):
  * glass tint slider with its percentage, dark glass, and the two quick-bolus amounts in steps of 0.05 U (the bolus
  * constraints are applied again at confirmation). Plain views and [KusiWidgetPrefs] only: nothing is injected.
+ * KUSI HW10: in the phone's language, as the widget it sets up ([KusiWidgetLanguage]), not in the AAPS language.
  */
 class KusiWidgetConfigureActivity : Activity() {
 
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+
+    /** KUSI HW10: the screen's texts and number formats in the phone's language, as the widget's */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(KusiWidgetLanguage.context(newBase))
+    }
 
     public override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
