@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- KUSI: db-export. Mehr → Datenbank-Kopie (öffnet den Bildschirm Datenbank-Kopie von :kusi:dbexport) -->
+    <string name="kusi_calm_more_db_copy">Datenbank-Kopie</string>
+    <string name="kusi_calm_more_db_copy_sub">Für What-If · enthält deine Gesundheitsdaten</string>
+</resources>

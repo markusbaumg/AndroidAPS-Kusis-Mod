@@ -254,6 +254,25 @@ class MoreSheetTest {
     }
 
     @Test
+    fun `db-export - Database copy sits above Open full AAPS, opens its screen once and closes the sheet`() {
+        more(cb = CalmFixtures.allCallbacks(sent).copy(onDbCopy = { sent += "dbcopy" }))
+        compose.onNodeWithTag(SheetTags.MORE_DB_COPY).performScrollTo()
+            .assert(hasText("Database copy", substring = true))
+            .assert(hasText("For What-If · holds your health data", substring = true))
+        assertThat(top(SheetTags.MORE_DB_COPY)).isLessThan(top(SheetTags.MORE_FULL_AAPS))
+        tap(SheetTags.MORE_DB_COPY)
+        assertThat(sent).containsExactly("dbcopy")
+        compose.onNodeWithTag(SheetTags.MORE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `db-export - no row without the callback (role without Maintenance, or the stock fixture)`() {
+        more()
+        compose.onNodeWithTag(SheetTags.MORE_FULL_AAPS).performScrollTo()
+        compose.onNodeWithTag(SheetTags.MORE_DB_COPY).assertDoesNotExist()
+    }
+
+    @Test
     fun `Pause again within the latch hands the command once`() {
         more()
         tap(SheetTags.MORE_PAUSE)

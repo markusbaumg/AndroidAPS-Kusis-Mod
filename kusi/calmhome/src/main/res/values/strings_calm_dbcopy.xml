@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- KUSI: db-export. More → Database copy (opens the Database copy screen of :kusi:dbexport) -->
+    <string name="kusi_calm_more_db_copy">Database copy</string>
+    <string name="kusi_calm_more_db_copy_sub">For What-If · holds your health data</string>
+</resources>

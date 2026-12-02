@@ -470,6 +470,7 @@ internal fun CalmHomeHost(
         onScenes = router.scenes.takeUnless { viewingOnly },
         onProfile = router.profile.takeUnless { viewingOnly },
         onCalmSettings = router.calmSettings,
+        onDbCopy = router.dbCopy, // KUSI: db-export
         // KUSI: insulin flow. Only where both stock elements are allowed; the stock protection runs at the same moments
         // as the stock calculator (BOLUS_WIZARD before the sheet) and insulin dialog (INSULIN before the lock view's pen)
         insulinFlow = flowHooks.takeUnless { viewingOnly || router.calculator == null || router.anyAmount == null }

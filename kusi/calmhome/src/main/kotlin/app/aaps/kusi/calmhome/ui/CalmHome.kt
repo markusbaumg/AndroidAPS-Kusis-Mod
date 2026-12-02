@@ -195,7 +195,8 @@ fun CalmHome(
         onSensorInsert = nav(callbacks.onSensorInsert),
         onScenes = nav(callbacks.onScenes),
         onProfile = nav(callbacks.onProfile),
-        onCalmSettings = nav(callbacks.onCalmSettings)
+        onCalmSettings = nav(callbacks.onCalmSettings),
+        onDbCopy = nav(callbacks.onDbCopy) // KUSI: db-export
         // onStopBolus stays as it is: Stop acts at once, always
     )
 
