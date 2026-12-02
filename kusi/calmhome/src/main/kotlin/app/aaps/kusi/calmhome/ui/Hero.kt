@@ -39,7 +39,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -323,7 +326,8 @@ fun MetaLine(meta: Meta, modifier: Modifier = Modifier, hero: Hero? = null) {
     val c = LocalCalmColors.current
     val f = LocalCalmFormat.current
     val word = CalmQuiet.word(meta, hero)
-    val age = CalmQuiet.age(meta)?.let { m -> stringResource(R.string.kusi_calm_age_minutes, m.toInt()) }
+    val ageMin = CalmQuiet.age(meta)
+    val age = ageMin?.let { m -> stringResource(R.string.kusi_calm_age_minutes, m.toInt()) }
     val lastReading = if (metaIsStale(meta))
         meta.lastReadingAt?.let { stringResource(R.string.kusi_calm_last_reading, f.time(it)) } ?: stringResource(R.string.kusi_calm_no_reading)
     else null
@@ -335,7 +339,7 @@ fun MetaLine(meta: Meta, modifier: Modifier = Modifier, hero: Hero? = null) {
     ) {
         val parts = mutableListOf<@Composable () -> Unit>()
         word?.let { w -> parts += { StateWordView(w) } }
-        age?.let { a -> parts += { MetaText(a) } }
+        age?.let { a -> parts += { MetaText(a, if (CalmQuiet.ageAmber(ageMin)) c.amber else c.text2) } } // KUSI HW11: amber 6 to 11 min
         lastReading?.let { l -> parts += { MetaText(l) } }
         parts.forEachIndexed { k, part ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -364,7 +368,15 @@ internal fun DeltaAgeWords(meta: Meta, hero: Hero, unit: Boolean = false) {
     val delta = meta.deltaMgdl?.takeIf { !stale && !hero.frozen }?.let { f.delta(it, hero.mmol) }?.let { d -> unitText?.let { d + " " + it } ?: d }
     val age = if (stale) meta.lastReadingAt?.let { stringResource(R.string.kusi_calm_last_reading, f.time(it)) } ?: stringResource(R.string.kusi_calm_no_reading)
     else meta.ageMinutes?.let { stringResource(R.string.kusi_calm_ago_minutes, it.toInt()) }
-    val words = listOfNotNull(delta, age).joinToString(" · ")
+    // KUSI HW11: the age of a fresh reading in amber from 6 min (the one table of every surface), the delta stays text2
+    val ageColour = if (!stale && CalmQuiet.ageAmber(meta.ageMinutes)) c.amber else c.text2
+    val words = buildAnnotatedString {
+        delta?.let { append(it) }
+        age?.let { a ->
+            if (delta != null) append(" · ")
+            withStyle(SpanStyle(color = ageColour)) { append(a) }
+        }
+    }
     if (word == null && words.isEmpty()) return
     FlowRow(
         Modifier.testTag(CalmTags.META).calmSheetAnchor(CalmSheetAnchorSink.Kind.META), // KUSI: calm wizard (W3)
@@ -386,8 +398,8 @@ internal fun metaIsStale(meta: Meta): Boolean =
 private const val SEPARATOR = "  ·  "
 
 @Composable
-private fun MetaText(text: String) {
-    Text(text, color = LocalCalmColors.current.text2, fontSize = CalmType.BODY, lineHeight = CalmType.BODY_LINE, fontWeight = FontWeight.Medium, maxLines = 1)
+private fun MetaText(text: String, color: Color = LocalCalmColors.current.text2) {
+    Text(text, color = color, fontSize = CalmType.BODY, lineHeight = CalmType.BODY_LINE, fontWeight = FontWeight.Medium, maxLines = 1)
 }
 
 @Composable

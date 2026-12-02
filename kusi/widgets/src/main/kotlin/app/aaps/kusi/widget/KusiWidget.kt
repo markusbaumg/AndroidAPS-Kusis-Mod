@@ -486,7 +486,8 @@ class KusiWidget : AppWidgetProvider() {
             else        -> gs(R.string.kusi_widget_age_hours, (age / 60).toInt())
         }
         views.setTextViewText(R.id.age, ageText)
-        views.setTextColor(R.id.age, color(R.color.kusi_widget_glass_txt2))
+        // KUSI HW11: amber from 6 min (the one table of every surface, WidgetLogic.ageColour), grey before
+        views.setTextColor(R.id.age, color(WidgetLogic.ageColour(age)))
 
         when (range) {
             BgRange.IN                  -> views.setImageViewResource(R.id.bloom, R.drawable.kusi_widget_glass_bloom_in)
@@ -500,7 +501,9 @@ class KusiWidget : AppWidgetProvider() {
     /**
      * Stale (12..30 min): smaller BG, no arrow, "vor 23 Min." under it. No data (>= 30 min or none): "– –" and
      * "Keine Daten seit 01:18". Calm grey only for an in-range last value: a last low keeps a dimmed red number and the
-     * word "zuletzt tief" (never colour alone), a last high a dimmed amber and "zuletzt hoch". No red glow.
+     * word "zuletzt tief" (never colour alone), a last high a dimmed amber and "zuletzt hoch". No red glow. KUSI HW11:
+     * the age and "Keine Daten" are red (the ALERT band of [app.aaps.kusi.confirmcore.KusiAgeBands]), as on the lock
+     * widget, the watch faces and Calm home's row.
      */
     private fun updateBgOld(views: RemoteViews, freshness: WidgetLogic.Freshness, bgMgdl: Double?, bgTimestamp: Long?, now: Long) {
         shownArrow = null
@@ -529,7 +532,8 @@ class KusiWidget : AppWidgetProvider() {
             )
             val ageText = gs(R.string.kusi_widget_age_minutes_long, WidgetLogic.ageMinutes(bgTimestamp, now).toInt())
             val sb = SpannableStringBuilder()
-            appendStyled(sb, ageText, amber)
+            // KUSI HW11: an old reading's age is red, as on the lock widget and the watch (it was amber here)
+            appendStyled(sb, ageText, red)
             when (last) {
                 BgRange.LOW  -> appendStyled(sb, " · " + gs(R.string.kusi_widget_last_low), red)
                 BgRange.HIGH -> appendStyled(sb, " · " + gs(R.string.kusi_widget_last_high), amber)
@@ -557,7 +561,8 @@ class KusiWidget : AppWidgetProvider() {
             else          -> gs(R.string.kusi_widget_no_data_since, since)
         }
         views.setTextViewText(R.id.bg_status, status)
-        views.setTextColor(R.id.bg_status, if (lowLast) red else amber)
+        // KUSI HW11: "no data" is red on every surface (it was amber here unless the last value was low)
+        views.setTextColor(R.id.bg_status, red)
         views.setContentDescription(R.id.bg, status.replace("\n", " · "))
         // dash baseline 24 dp above the first text line; the (last) text line on the Ø Glukose baseline
         views.setViewPadding(R.id.bg_block, 0, dp(if (lowLast) 0f else 14.5f), 0, 0)

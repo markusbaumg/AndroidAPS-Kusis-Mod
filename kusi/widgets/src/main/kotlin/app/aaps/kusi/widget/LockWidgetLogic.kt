@@ -2,6 +2,7 @@ package app.aaps.kusi.widget
 
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.kusi.confirmcore.KusiAgeBands
 import app.aaps.kusi.widget.WidgetLogic.BasalState
 import app.aaps.kusi.widget.WidgetLogic.BgRange
 import app.aaps.kusi.widget.WidgetLogic.Freshness
@@ -236,13 +237,14 @@ object LockWidgetLogic {
      * Loop cue (F12): amber from 6′, red ("steht") from 15′. KUSI LW03: the one loop-age rule of every surface, as Calm
      * home (LoopWords.AMBER_MIN / RED_MIN) and the watch faces (FaceState.LOOP_WARN_MIN / LOOP_BAD_MIN). Up to LW03 the lock
      * widget kept 3.4's 15′ / 30′: a loop 6..14′ late showed nothing here, one 15..29′ late only amber while the watch and
-     * Calm home were red. Display only, and only stricter: a late loop shows sooner, never later.
+     * Calm home were red. Display only, and only stricter: a late loop shows sooner, never later. KUSI HW11: from the one
+     * table of every surface ([KusiAgeBands]).
      */
-    const val LOOP_LATE_MIN = 6L
-    const val LOOP_STALLED_MIN = 15L
+    const val LOOP_LATE_MIN = KusiAgeBands.LOOP_WARN_MIN
+    const val LOOP_STALLED_MIN = KusiAgeBands.LOOP_ALERT_MIN
 
-    /** The fresh age turns amber and medium from this many minutes (Orbit: after 5 min) */
-    const val AGE_WARN_MIN = 6L
+    /** The fresh age turns amber and medium from this many minutes (Orbit: after 5 min; KUSI HW11: [KusiAgeBands]) */
+    const val AGE_WARN_MIN = KusiAgeBands.GLUCOSE_WARN_MIN
 
     data class Input(
         val now: Long,

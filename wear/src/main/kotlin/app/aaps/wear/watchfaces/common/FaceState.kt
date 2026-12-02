@@ -1,5 +1,6 @@
 package app.aaps.wear.watchfaces.common
 
+import app.aaps.kusi.confirmcore.KusiAgeBands
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -25,10 +26,10 @@ object FaceState {
 
     const val MINUTE_MS = 60_000L
 
-    /** BG age (minutes). */
-    const val AGING_MIN = 6L
-    const val STALE_MIN = 12L
-    const val VERY_STALE_MIN = 30L
+    /** BG age (minutes): KUSI HW11, the one table of every kusi surface ([KusiAgeBands]: 6 / 12 / 30). */
+    const val AGING_MIN = KusiAgeBands.GLUCOSE_WARN_MIN
+    const val STALE_MIN = KusiAgeBands.GLUCOSE_OLD_MIN
+    const val VERY_STALE_MIN = KusiAgeBands.GLUCOSE_NONE_MIN
 
     /** From this age the BG digits are replaced by "---" (an hour-old value is not a value any more). */
     const val BG_HIDE_MIN = 60L
@@ -46,16 +47,16 @@ object FaceState {
     const val DEFAULT_LOW_MGDL = 70.0
     const val DEFAULT_HIGH_MGDL = 180.0
 
-    /** Loop age (minutes) from the real loop run time: WARN from 6′, BAD from 15′. */
-    const val LOOP_WARN_MIN = 6L
-    const val LOOP_BAD_MIN = 15L
+    /** Loop age (minutes) from the real loop run time: WARN from 6′, BAD from 15′ (KUSI HW11: [KusiAgeBands]). */
+    const val LOOP_WARN_MIN = KusiAgeBands.LOOP_WARN_MIN
+    const val LOOP_BAD_MIN = KusiAgeBands.LOOP_ALERT_MIN
 
     /** Loop age from an older phone app (last temp basal enact, not the run): WARN from 13′, BAD from 20′. */
     const val LEGACY_LOOP_WARN_MIN = 13L
     const val LEGACY_LOOP_BAD_MIN = 20L
 
-    /** No Status / SingleBg from the phone for this long: the data counts as not fresh (phoneLink). */
-    const val DATA_FRESH_MS = 12 * MINUTE_MS
+    /** No Status / SingleBg from the phone for this long: the data counts as not fresh (phoneLink); the table's "old". */
+    const val DATA_FRESH_MS = KusiAgeBands.GLUCOSE_OLD_MIN * MINUTE_MS
 
     /** A LoopStatesList older than the last status by more than this is not trusted (loopMode). */
     const val LOOP_STATES_MAX_AGE_MS = 15 * MINUTE_MS
