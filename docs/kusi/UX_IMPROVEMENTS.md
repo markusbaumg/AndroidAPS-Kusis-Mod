@@ -1031,17 +1031,18 @@ Small changes to stock AAPS screens, and one new screen (Database copy, the only
 ### Database copy for What-If
 
 <img src="img/db-export.webp" width="100%"
-     alt="Renders of the Database copy screen and Calm home's More row, synthetic file names and sizes: a red warning card, This copy holds your health data, with what it holds (no passwords, no Nightscout login, no pod keys), where it is saved, that AAPS never uploads or shares it and that it keeps the newest 2 copies; the full-width button Export database copy; the question Export a database copy? with Cancel and Export; a progress line Saving to AAPS/exports… 64 %; the result in German, Gespeichert: androidaps-2026-12-02_013012.db · 612 MB · 48 s with What-If-ID 3f2a9c81b0d4 and 1 ältere gelöscht, on the light theme; a refusal for low space; the list of copies with Delete copies; and the row Datenbank-Kopie, Für What-If · enthält deine Gesundheitsdaten, in Calm home's Mehr above Volles AAPS öffnen">
+     alt="Renders of the Database copy screen and Calm home's More row, synthetic file names and sizes: a red warning card, This copy holds your health data, with what it holds (no passwords, no Nightscout login, no pod keys), where it is saved, that it is not encrypted and who can open it there, that AAPS never uploads or shares it and that it keeps the newest 2 copies; the full-width button Export database copy; the question Export a database copy? with Cancel and Export; a progress line Saving to AAPS/exports… 64 %; the result in German, Gespeichert: androidaps-2026-12-02_013012.db · 612 MB · 48 s with What-If-ID 3f2a9c81b0d4 and 1 ältere gelöscht, on the light theme; a refusal for low space; the list of copies with Delete copies; and the row Datenbank-Kopie, Für What-If · enthält deine Gesundheitsdaten, in Calm home's Mehr above Volles AAPS öffnen">
 
 - **Before:** What-If needed the phone's database, and the only way to get it was a short swap to a debuggable build
   and `adb run-as`, with the pod keys readable while the swap lasted.
-- **Now (in flight, not in a build):** **Configuration → General → Database copy** ("Datenbank-Kopie"), also from
-  Calm home's More. A red card says first what the copy holds and what not, where it goes and that AAPS keeps the
-  newest 2 copies. **Export database copy** asks once, then for the Maintenance protection if one is set. One line
-  shows each step ("Copying the database… 12 s", "Saving to AAPS/exports… 64 %"), then the file, its size, the time
-  and the What-If id, or why nothing was exported (a bolus running, AAPS tidying after its start, low space, no AAPS
-  folder). The loop keeps running, and the screen stays on while the copy runs. The copies are listed with size and
-  date, and **Delete copies** removes them after a question.
+- **Now (in flight, not in a build):** **Configuration → General → Database copy** ("Datenbank-Kopie"), also from Calm
+  home's More. A red card says first what the copy holds and what not, that it is not encrypted, where it goes and who
+  can read it there, and that AAPS keeps the newest 2 copies. **Export database copy** asks once, then for the
+  Maintenance protection if one is set. One line shows each step ("Copying the database… 12 s", "Saving to AAPS/exports…
+  64 %"), then the file, its size, the time and the What-If id, or why nothing was exported (a bolus running, AAPS
+  tidying after its start, low space, no AAPS folder). The loop keeps running. While the copy runs and this screen is
+  shown, the screen stays on. The copies are listed with size and date, and **Delete copies** removes them after a
+  question. A part file that a stop of AAPS left during a save is deleted the next time the screen opens.
 - **Why:** What-If on a computer needs the history. A copy from the app needs no build swap and no adb, and it can be
   deleted on the phone.
 - **Setting:** None. It runs only when you press the button.

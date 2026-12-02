@@ -192,14 +192,14 @@ Dosing reviews: [no low lock](docs/kusi/reviews/DOSING_REVIEW_R8_no_low_lock.md)
 <img src="docs/kusi/img/db-export.webp" width="100%"
      alt="The Database copy screen with its red warning card, the button Export database copy, the question before it starts, the progress and result lines with the What-If id, the list of copies, and the Datenbank-Kopie row in Calm home's Mehr; synthetic file names and sizes">
 
-**Configuration → General → Database copy**, also in Calm home's More. **Export database copy** saves one checked
-copy of the AAPS database as a single file in the AAPS folder, `exports/androidaps-<date>.db`, for
-[What-If AutoISF](kusi/whatif/README.md) on a computer. No debuggable build swap is needed. A red card warns first: the
-copy holds your health data and the pump and sensor serials, but no passwords, Nightscout login or pod keys. AAPS never
-uploads or shares it, and it keeps the newest 2 copies. The loop keeps running while the copy is made: the copy uses
-its own read-only connection in WAL mode. It is refused during a bolus, while AAPS tidies its database after the start,
-while the database schema is not this build's, and when space is low. On a work branch, not in a build yet
-([module README](kusi/dbexport/README.md), [privacy review](docs/kusi/reviews/PRIVACY_REVIEW_DB_EXPORT.md)).
+**Configuration → General → Database copy**, also in Calm home's More. **Export database copy** saves one checked copy
+of the AAPS database as a single file in the AAPS folder, `exports/androidaps-<date>.db`, for [What-If
+AutoISF](kusi/whatif/README.md) on a computer. No debuggable build swap is needed. A red card warns first: the copy
+holds your health data and the pump and sensor serials, but no passwords, Nightscout login or pod keys, and it is not
+encrypted. AAPS never uploads or shares it, and it keeps the newest 2 copies. The loop keeps running while the copy is
+made: the copy uses its own read-only connection in WAL mode. It is refused during a bolus, while AAPS tidies its
+database after the start, while the database schema is not this build's, and when space is low. On a work branch, not in
+a build yet ([module README](kusi/dbexport/README.md), [privacy review](docs/kusi/reviews/PRIVACY_REVIEW_DB_EXPORT.md)).
 
 ---
 

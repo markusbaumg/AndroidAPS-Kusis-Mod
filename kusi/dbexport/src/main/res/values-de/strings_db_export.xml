@@ -6,7 +6,7 @@
 
     <string name="kusi_db_export_warning_title">Diese Kopie enthält deine Gesundheitsdaten</string>
     <string name="kusi_db_export_warning_what">Den ganzen Verlauf, den AAPS auf diesem Handy speichert: Glukose, Insulin, Kohlenhydrate, Notizen, Profile, die Entscheidungen des Loops und die Seriennummern von Pumpe und Sensor. Keine Passwörter, kein Nightscout-Login, keine Pod-Schlüssel.</string>
-    <string name="kusi_db_export_warning_where">Sie wird im AAPS-Ordner unter exports gespeichert. Ein Computer am USB-Kabel und Apps, die alle Dateien lesen dürfen, können sie dort öffnen.</string>
+    <string name="kusi_db_export_warning_where">Sie wird im AAPS-Ordner unter exports gespeichert und ist nicht verschlüsselt. Ein Computer am USB-Kabel, Apps, die alle Dateien lesen dürfen, und Sync- oder Backup-Apps, die diesen Ordner beobachten, können sie dort öffnen.</string>
     <string name="kusi_db_export_warning_never">AAPS lädt sie nie hoch und teilt sie nie. Kopiere sie auf deinen Computer und lösche sie dann hier.</string>
     <string name="kusi_db_export_warning_keep">AAPS behält die %1$d neuesten Kopien und löscht ältere.</string>
 
@@ -44,6 +44,7 @@
 
     <string name="kusi_db_export_copies_title">Kopien in AAPS/exports</string>
     <string name="kusi_db_export_copies_none">Keine Kopien.</string>
+    <string name="kusi_db_export_copies_reading">Schaue im Ordner nach…</string>
     <string name="kusi_db_export_copies_no_folder">Kein AAPS-Ordner gewählt.</string>
     <string name="kusi_db_export_copy_sub">%1$s · %2$s</string>
     <string name="kusi_db_export_delete">Kopien löschen</string>

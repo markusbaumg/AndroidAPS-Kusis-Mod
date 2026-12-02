@@ -200,6 +200,25 @@ class DbExportJobTest {
     }
 
     @Test
+    fun `a part file that a stop of AAPS left is removed when the copies are read again`() {
+        // AAPS was ended during SAVING or READING_BACK (an update, a reboot): a nearly complete copy of the health data
+        // stays as a part file, which the list does not show
+        val part = "androidaps-2026-11-30_141500.db.part"
+        val others = listOf("androidaps-2026-11-18_200000.db", "2026-12-01_120000_Full.json", "androidaps-2026-11-30_141500.db.part.txt")
+        (others + part).forEach { File(exportsDir, it).writeText("x") }
+
+        val tidied = job(File(tmp, "unused.db")).tidy()
+
+        assertThat(tidied.partsRemoved).isEqualTo(1)
+        assertThat(exportsNames()).containsExactlyElementsIn(others)
+        assertThat(tidied.copies!!.map { it.name }).containsExactly("androidaps-2026-11-18_200000.db")
+        // nothing left to tidy, and without a folder (or its permission) nothing happens
+        assertThat(job(File(tmp, "unused.db")).tidy().partsRemoved).isEqualTo(0)
+        assertThat(job(File(tmp, "unused.db"), folder = { null }).tidy()).isEqualTo(DbExportJob.Tidied(null, 0))
+        assertThat(job(File(tmp, "unused.db"), folder = { throw SecurityException("permission gone") }).tidy()).isEqualTo(DbExportJob.Tidied(null, 0))
+    }
+
+    @Test
     fun `the list shows the copies newest first, null without a folder`() {
         listOf("androidaps-2026-11-04_080000.db", "androidaps-2026-11-18_200000.db", "2026-12-01_120000_Full.json").forEach { File(exportsDir, it).writeText("x") }
         assertThat(job(File(tmp, "unused.db")).list()!!.map { it.name }).containsExactly("androidaps-2026-11-18_200000.db", "androidaps-2026-11-04_080000.db").inOrder()

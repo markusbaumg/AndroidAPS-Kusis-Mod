@@ -21,6 +21,8 @@ import java.time.ZoneId
  * 3. write it to the AAPS folder as `….db.part`, read it back and compare the sha256, then rename it to `….db`;
  * 4. delete the staged copy in every case, and remove older copies so that [ExportNames.KEEP] remain.
  *
+ * A part file that a stop of AAPS left behind goes with the next export or the next [tidy] (the screen opens).
+ *
  * Never writes to the live database. Nothing here sends, shares or uploads anything.
  */
 class DbExportJob(
@@ -105,6 +107,24 @@ class DbExportJob(
         folder()?.let { copiesOf(it) }
     } catch (_: SecurityException) {
         null
+    }
+
+    data class Tidied(val copies: List<ExportCopy>?, val partsRemoved: Int)
+
+    /**
+     * The copies, newest first, after deleting left-over part files. A run that a stop of AAPS cut short (an app
+     * update, a reboot, the system ending AAPS) during SAVING or READING_BACK leaves a nearly complete copy of the
+     * health data as `….db.part` in shared storage, which the list would not show. Only this class writes these
+     * names, so the caller runs this only while no export runs.
+     */
+    fun tidy(): Tidied {
+        val target = try {
+            folder()
+        } catch (_: SecurityException) {
+            null
+        } ?: return Tidied(null, 0)
+        val removed = target.list().map { it.name }.filter(ExportNames::isPart).count { target.delete(it) }
+        return Tidied(copiesOf(target), removed)
     }
 
     private fun failed(state: Failed) = Outcome(state, list())

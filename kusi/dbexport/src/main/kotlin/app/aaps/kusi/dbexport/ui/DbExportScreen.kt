@@ -75,7 +75,8 @@ object DbExportTags {
  * running or last export, and the copies in AAPS/exports with "Delete copies".
  *
  * Stateless: [DbExportContent] owns the state, the questions ([dialog]) and the protection check before an export or
- * a delete. [onExport] and [onDelete] are called only after the question was answered with yes.
+ * a delete. [onExport] and [onDelete] are called only after the question was answered with yes. [copiesRead] is false
+ * until the folder was looked at once ([copies] is null then too, which otherwise means no AAPS folder).
  */
 @Composable
 fun DbExportScreen(
@@ -87,6 +88,7 @@ fun DbExportScreen(
     onExport: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    copiesRead: Boolean = true,
     locale: Locale = Locale.getDefault(),
     zone: ZoneId = ZoneId.systemDefault()
 ) {
@@ -111,7 +113,7 @@ fun DbExportScreen(
         }
         Text(stringResource(R.string.kusi_db_export_loop_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (state != ExportState.Idle) StatusLine(state, now, locale)
-        Copies(copies, running, onDialog, locale, zone)
+        Copies(copies, copiesRead, running, onDialog, locale, zone)
         Text(stringResource(R.string.kusi_db_export_whatif), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     when (dialog) {
@@ -233,7 +235,7 @@ fun statusText(state: ExportState, now: Long, locale: Locale): String = when (st
 }
 
 @Composable
-private fun Copies(copies: List<ExportCopy>?, running: Boolean, onDialog: (DbExportDialog?) -> Unit, locale: Locale, zone: ZoneId) {
+private fun Copies(copies: List<ExportCopy>?, read: Boolean, running: Boolean, onDialog: (DbExportDialog?) -> Unit, locale: Locale, zone: ZoneId) {
     Column(Modifier.fillMaxWidth().testTag(DbExportTags.COPIES), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Spacer(Modifier.height(4.dp))
         Text(
@@ -241,6 +243,7 @@ private fun Copies(copies: List<ExportCopy>?, running: Boolean, onDialog: (DbExp
             modifier = Modifier.semantics { heading() }
         )
         when {
+            !read             -> Text(stringResource(R.string.kusi_db_export_copies_reading), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             copies == null    -> Text(stringResource(R.string.kusi_db_export_copies_no_folder), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             copies.isEmpty()  -> Text(stringResource(R.string.kusi_db_export_copies_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else              -> {

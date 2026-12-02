@@ -1,5 +1,7 @@
 package app.aaps.kusi.dbexport
 
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.aaps.database.DATABASE_VERSION
@@ -14,12 +16,16 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * KUSI: db-export. [DbSnapshot] against real SQLite (the bundled engine Room uses, its JVM build) on a database with
  * the real schema of this build ([LiveDb]): the copy is checked, a single WAL-free file with the same `user_version`;
- * the live database is not changed, an open writer is neither blocked nor copied; a wrong schema, a non-WAL database
- * and a failed copy leave no file behind.
+ * the live database is not changed, an open writer is neither blocked nor copied, a writer commits while VACUUM INTO
+ * reads; a wrong schema, a non-WAL database and a failed copy leave no file behind.
  */
 class DbSnapshotTest {
 
@@ -122,20 +128,75 @@ class DbSnapshotTest {
     @Test
     fun `a writer committing during the copy keeps going`() {
         LiveDb(tmp).use { live ->
-            live.fill(rows = 200)
+            val rows = 1500L
+            live.fill(rows = rows.toInt())
+            // the loop's writer commits again and again (one row in every table per commit) until the copy is done
+            val firstCommit = CountDownLatch(1)
+            val copied = AtomicBoolean(false)
+            val commitsAt = ConcurrentLinkedQueue<Long>()
+            var writerError: Throwable? = null
             val writes = Thread {
-                repeat(20) { live.fill(rows = 1) }
+                try {
+                    while (!copied.get()) {
+                        live.fill(rows = 1)
+                        commitsAt += System.nanoTime()
+                        firstCommit.countDown()
+                    }
+                } catch (e: Throwable) {
+                    writerError = e
+                    firstCommit.countDown()
+                }
             }
-            writes.start()
-            val result = snapshot.copy(live.file, out())
-            writes.join()
-            assertThat(live.count("glucoseValues")).isEqualTo(220L)
+            var vacuumFrom = 0L
+            var vacuumTo = 0L
+            // the copy's own source connection: the writer is already committing when the copy begins (no race with a
+            // thread that may finish first), and the VACUUM INTO is timed
+            val timed = DbSnapshot(LiveDb.SCHEMA_VERSION, open = { path, readOnly ->
+                val c = DbSnapshot.bundledOpen(path, readOnly)
+                if (path != live.file.path) c
+                else {
+                    writes.start()
+                    assertThat(firstCommit.await(30, TimeUnit.SECONDS)).isTrue()
+                    object : SQLiteConnection by c {
+                        override fun prepare(sql: String): SQLiteStatement {
+                            val st = c.prepare(sql)
+                            if (!sql.startsWith("VACUUM INTO")) return st
+                            return object : SQLiteStatement by st {
+                                override fun step(): Boolean {
+                                    vacuumFrom = System.nanoTime()
+                                    try {
+                                        return st.step()
+                                    } finally {
+                                        vacuumTo = System.nanoTime()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            })
+            val result = try {
+                timed.copy(live.file, out())
+            } finally {
+                copied.set(true)
+                writes.join()
+            }
+
+            assertThat(writerError).isNull()
+            val commits = commitsAt.toList()
+            val before = commits.count { it < vacuumFrom }
+            val during = commits.count { it in vacuumFrom..vacuumTo }
+            assertThat(before).isAtLeast(1)
+            // commits finished while VACUUM INTO was reading: the copy holds up no writer
+            assertThat(during).isAtLeast(1)
+            assertThat(live.count("glucoseValues")).isEqualTo(rows + commits.size)
             readOnly(result.file).use { c ->
                 assertThat(c.text("PRAGMA integrity_check")).isEqualTo("ok")
-                // a consistent snapshot: every table has the same number of rows (fill writes all tables per commit)
+                // one consistent snapshot: every table has the same number of rows, the commits before the copy and
+                // none after it
                 val counts = LiveDb.schema.tables.map { live.count(it.name, c) }.toSet()
                 assertThat(counts).hasSize(1)
-                assertThat(counts.single()).isIn(200L..220L)
+                assertThat(counts.single()).isIn(rows + before..rows + before + during)
             }
         }
     }

@@ -50,6 +50,7 @@ class DbExportContent(
         }
         val state by exporter.state.collectAsStateWithLifecycle()
         val copies by exporter.copies.collectAsStateWithLifecycle()
+        val copiesRead by exporter.copiesRead.collectAsStateWithLifecycle()
         var dialog by remember { mutableStateOf<DbExportDialog?>(null) }
         // the elapsed seconds of a running export
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -71,7 +72,8 @@ class DbExportContent(
             dialog = dialog,
             onDialog = { dialog = it },
             onExport = { guarded { exporter.export() } },
-            onDelete = { guarded { exporter.deleteCopies() } }
+            onDelete = { guarded { exporter.deleteCopies() } },
+            copiesRead = copiesRead
         )
     }
 

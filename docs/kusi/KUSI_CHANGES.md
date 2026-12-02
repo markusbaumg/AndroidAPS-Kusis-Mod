@@ -759,7 +759,9 @@ Review: [DOSING_REVIEW_R6.md](reviews/DOSING_REVIEW_R6.md) (the change) and
   Room's schema differs from this build's, during the startup VACUUM, during a bolus and when space is low. It
   checks the copy (integrity, schema, a single file without WAL), reads the saved file back, keeps the newest 2
   copies and shows the What-If id. A warning comes first: the copy holds your health data and the pump and sensor
-  serials, but no passwords, Nightscout login or pod keys. Nothing is uploaded or shared. See
+  serials, but no passwords, Nightscout login or pod keys, and it is not encrypted. Nothing is uploaded or shared. A
+  part file that a stop of AAPS left during a save is deleted when the screen opens, and an error inside the export
+  never ends the app. See
   [kusi/dbexport/README.md](../../kusi/dbexport/README.md) and
   [PRIVACY_REVIEW_DB_EXPORT.md](reviews/PRIVACY_REVIEW_DB_EXPORT.md).
 - **Replay harness** (`:kusi:replay`, test-only): reference copies of the AutoISF 3.2.1 code. Synthetic

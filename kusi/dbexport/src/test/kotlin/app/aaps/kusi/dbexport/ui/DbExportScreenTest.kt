@@ -157,6 +157,8 @@ class DbExportScreenTest {
         assertThat(warning).isLessThan(button)
         compose.onNode(hasText("This copy holds your health data")).assertExists()
         compose.onNode(hasText("No passwords", substring = true)).assertExists()
+        compose.onNode(hasText("it is not encrypted", substring = true)).assertExists()
+        compose.onNode(hasText("sync or backup apps that watch this folder", substring = true)).assertExists()
         compose.onNode(hasText("AAPS never uploads or shares it", substring = true)).assertExists()
         compose.onNode(hasText("newest 2 copies", substring = true)).assertExists()
     }
@@ -211,6 +213,22 @@ class DbExportScreenTest {
         compose.onNode(hasText("Saved androidaps-2026-12-02_013012.db · 612 MB · 48 s")).assertExists()
         compose.onNode(hasText("What-If id 3f2a9c81b0d4")).assertExists()
         compose.onNode(hasText("1 older removed")).assertExists()
+    }
+
+    @Test
+    fun `before the folder was looked at it does not say that no folder is chosen`() {
+        var read by mutableStateOf(false)
+        compose.setContent {
+            DbExportScreen(
+                state = ExportState.Idle, copies = null, now = now, dialog = null, onDialog = {}, onExport = {}, onDelete = {},
+                copiesRead = read, locale = Locale.ENGLISH, zone = zone
+            )
+        }
+        compose.onNode(hasText("Looking in the folder…")).assertExists()
+        compose.onNode(hasText("No AAPS folder chosen.")).assertDoesNotExist()
+        read = true
+        compose.waitForIdle()
+        compose.onNode(hasText("No AAPS folder chosen.")).assertExists()
     }
 
     @Test
