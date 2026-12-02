@@ -3,13 +3,13 @@
 Status: **wired as build 1614 (§24), 2 Dec 2026**: B calm is Calm home's insulin sheet on the branch
 `kusi/4.0.0-r19`, built as a signed phone and watch pair at versionCode 1614 (from `f7d35bc3c6`). Dosing review R10 of
 the wired code gave **fix first, no veto**; its findings and those of the UX and code reviews are fixed in the commit
-"Calm wizard B wiring: review fixes" (§24.9). The reviewer's re-check of R10-1 at that commit says **ship**. The owner
-tests it on his phone. **Build 1615 candidate (§25)** on the branch `kusi/4.0.0-r20`: a faster bar (7 dp a step), the
-first tab and two start values as settings, the open points of §23.26 decided, and R10's optional hardening. Dosing
-review R11 of the code gave **fix first, no veto**; its findings and those of the UX and code reviews are fixed in the
-commit "Calm sheet preferences: review fixes" (§25.11); the reviewer's re-check at that commit says **ship**. Built as
-a signed phone and watch pair at versionCode 1615 (from `72f2246f2b`), not installed. It waits for the phone check and
-the owner's go.
+"Calm wizard B wiring: review fixes" (§24.9). The reviewer's re-check of R10-1 at that commit says **ship**. It was
+on the owner's phone for testing from 2 Dec 2026, before build 1616. **Build 1615 (§25)** on the branch
+`kusi/4.0.0-r20`: a faster bar (7 dp a step), the first tab and two start values as settings, the open points of
+§23.26 decided, and R10's optional hardening. Dosing review R11 of the code gave **fix first, no veto**; its findings
+and those of the UX and code reviews are fixed in the commit "Calm sheet preferences: review fixes" (§25.11); the
+reviewer's re-check at that commit says **ship**. Built as a signed phone and watch pair at versionCode 1615 (from
+`72f2246f2b`). It was not installed on its own: it is part of build 1616, on the phone and the watch since 2 Dec 2026.
 
 §0 to §23 are the design spec with the render-only prototype as it was before the wiring. **Their statements that
 nothing in the app opens it and that no core file changes describe that prototype, not build 1614** (wired: §24, with

@@ -27,7 +27,7 @@ My personal take on how AAPS could look.</p>
 <p align="center">
 An unofficial mod of AndroidAPS 4.0.0 with AutoISF 3.2.1. It changes what you meet when you open the app, on the
 home screen, under the lock-screen clock and on your wrist, and keeps everything AAPS and AutoISF do. This page shows
-build 1613.
+build 1617.
 </p>
 
 <p align="center">
@@ -118,10 +118,10 @@ Every state and every rule: [Calm home's design and build plan](docs/kusi/calm-h
   calculator stays one long press away.
 
 Every screen: [the insulin flow, screen by screen](docs/kusi/calm-home/insulin-flow/README.md). Dosing review:
-[round 8](docs/kusi/reviews/DOSING_REVIEW_R8_insulin_flow.md). Next (build 1614, on the maintainer's phone for
-testing): a calm first sheet, Kohlenhydrate | Insulin, with the same confirm and hold
-([spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate)); build 1615
-(candidate) adds a faster bar, the first tab and start values as settings
+[round 8](docs/kusi/reviews/DOSING_REVIEW_R8_insulin_flow.md). Since build 1614 the first screen is a calm sheet,
+Kohlenhydrate | Insulin, with the same confirm and hold; the keypad in the picture is one setting away
+([spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate)). Build 1615 added
+a faster bar, the first tab and start values as settings
 ([spec §25](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values)).
 
 ### Home widget "AAPS kusi"
@@ -203,8 +203,7 @@ holds your health data and the pump and sensor serials, but no passwords, Nights
 encrypted. AAPS never uploads or shares it, and it keeps the newest 2 copies. The loop keeps running while the copy is
 made: the copy uses its own read-only connection in WAL mode. It is refused during a bolus, while AAPS tidies its
 database after the start, while the database schema is not this build's, and when space is low. New in build 1616
-(candidate, built, not installed yet) ([module README](kusi/dbexport/README.md),
-[privacy review](docs/kusi/reviews/PRIVACY_REVIEW_DB_EXPORT.md)).
+([module README](kusi/dbexport/README.md), [privacy review](docs/kusi/reviews/PRIVACY_REVIEW_DB_EXPORT.md)).
 
 <a name="one-age-rule"></a>
 
@@ -222,7 +221,7 @@ minutes keep their own limits, which tests hold equal to the table.
 ## Status
 
 - **Public, not released.** There is no release, no APK and no tag. The version name is still the port's
-  `4.0.0-aisf3.2.1`; the versionCode is the build number (1613 now), and each build raises it.
+  `4.0.0-aisf3.2.1`; the versionCode is the build number (1617 now), and each build raises it.
 - **Tested with:** Omnipod DASH; FreeStyle Libre 3 through Juggluco (1-minute readings); a Samsung phone with One UI
   and Good Lock LockStar; a Samsung Galaxy Watch (3.4 line) and a Wear OS 4 emulator (4.x faces). Nothing else has
   been tried.
@@ -235,8 +234,8 @@ minutes keep their own limits, which tests hold equal to the table.
   1612 (Calm home's Glass with two glasses) and 1611: Calm home with its insulin flow, one low rule on every screen,
   the lock widget's loop age and the Nightscout carbs fix. Phone and watch are a matched pair
   ([what each build brought](docs/kusi/KUSI_CHANGES.md#builds)).
-- **Build 1614 is a candidate** (on a work branch; built as a signed phone and watch pair at versionCode 1614, on the
-  maintainer's phone for testing since 2 Dec): the insulin sheet's first screen becomes
+- **Build 1614** (built as a signed phone and watch pair at versionCode 1614; on the maintainer's phone for testing
+  from 2 Dec 2026, before 1616): the insulin sheet's first screen becomes
   one calm sheet with two tabs, Kohlenhydrate | Insulin, one number with its reasons, a value bar and one button,
   "… IE prüfen", which goes to the same confirm and hold as before. A tap on Insulin opens Kohlenhydrate, holding it
   opens Insulin, and a setting brings back build 1613's keypad. The number shows only while AAPS's calculator has
@@ -249,11 +248,11 @@ minutes keep their own limits, which tests hold equal to the table.
   calculator; the settings page has no "… prüfen"; the rows in "Mehr" say why they are off; a low keeps its red line.
   The reviewer's re-check of that fix says ship
   ([re-check](docs/kusi/reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6))
-  ([Build 1614](docs/kusi/KUSI_CHANGES.md#build-1614-candidate),
+  ([Build 1614](docs/kusi/KUSI_CHANGES.md#build-1614),
   [spec §24](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate)).
-- **Build 1615 is a candidate** (on a work branch, on top of 1614; built as a signed phone and watch pair at
-  versionCode 1615, not installed), from the owner's test of
-  1614: the value bar is faster (7 dp of finger travel a step instead of 12, one tick per step, no acceleration, no
+- **Build 1615** (on top of 1614; built as a signed phone and watch pair at versionCode 1615; not installed on its
+  own, it is part of 1616), from the owner's test of 1614:
+  the value bar is faster (7 dp of finger travel a step instead of 12, one tick per step, no acceleration, no
   fling); a setting picks the tab a tap on Insulin opens (Kohlenhydrate or Insulin; a hold opens the other one, and a
   low or old glucose always opens Kohlenhydrate); two settings give start values (for example 20 g and 2,00 IE), so
   the sheet opens there with the line "Startwert aus den Einstellungen". A start value gives and records nothing by
@@ -267,15 +266,14 @@ minutes keep their own limits, which tests hold equal to the table.
   amount); with the UX and code reviews' fixes (old glucose offers "Fingerstich eingeben" also at 0 g, the words say
   "kein Startwert" when the quick amounts are off, "Startwert, ohne Rechner" under the number). The reviewer's
   re-check of those fixes says ship
-  ([re-check](docs/kusi/reviews/DOSING_REVIEW_R11_sheet_prefs.md#re-check-commit-3b1eef07b8)). It waits for a check
-  on the phone and the owner's go
-  ([Build 1615](docs/kusi/KUSI_CHANGES.md#build-1615-candidate),
+  ([re-check](docs/kusi/reviews/DOSING_REVIEW_R11_sheet_prefs.md#re-check-commit-3b1eef07b8))
+  ([Build 1615](docs/kusi/KUSI_CHANGES.md#build-1615),
   [spec §25](docs/kusi/insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values),
   [renders](docs/kusi/insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate)).
 
-- **Build 1616 is a candidate** (on a work branch, on top of 1615; built as a signed phone and watch pair at
-  versionCode 1616, not installed): two packages the owner asked for,
-  each built and reviewed on its own branch first. The [Database copy](#a-database-copy-for-what-if-from-the-phone)
+- **Build 1616** (on top of 1615; built as a signed phone and watch pair at versionCode 1616; on the phone and the
+  watch since 2 Dec 2026): two packages the owner asked for, each built and reviewed on its own branch first.
+  The [Database copy](#a-database-copy-for-what-if-from-the-phone)
   for What-If: "Export database copy" in Configuration → General and in Calm home's More writes one checked copy of
   the database to the AAPS folder, after a red warning that it holds your health data; it reads over its own
   read-only connection and touches no dosing path (privacy review: fix first, fixed). And the surfaces:
@@ -284,17 +282,16 @@ minutes keep their own limits, which tests hold equal to the table.
   (also in de-CH), and the home widget's settings and bolus screens in the phone's language (dose-text review: fix
   first, fixed). Display only: no dosing math, SMB or AutoISF logic, limit, loop input or timing changes, no lock
   moves, and no file under the dosing paths differs (`checkDosingEquivalence` passes). The watch code changes, so phone
-  and watch go on as a matched pair. It waits for a check on the phone and the owner's go
-  ([Build 1616](docs/kusi/KUSI_CHANGES.md#build-1616-candidate)).
-- **Build 1617 is a candidate** (on a work branch, on top of 1616; built as a signed phone and watch pair at versionCode
-  1617, not installed): 1616 plus exactly one dosing fix from upstream ⚠️, so that it goes onto the phone alone. With
-  the cake or pizza carb type (or a QuickWizard with eCarbs), the later part of a meal is now stored together with its
-  carbs, once the bolus has succeeded. Before, a failed, refused or dropped bolus left that later part behind as carbs
-  without their insulin, and the loop gave insulin for them. Now nothing of that meal is stored; after a failed or
-  uncertain bolus alarm, enter the whole meal again. After a successful bolus everything is stored as before, and the
-  dose does not change. Its dosing review says ship, no veto ([review](docs/kusi/reviews/DOSING_REVIEW_P8_UP05-U1.md)).
-  It waits for a check on the phone and the owner's go
-  ([Build 1617](docs/kusi/KUSI_CHANGES.md#build-1617-candidate)).
+  and watch went on as a matched pair ([Build 1616](docs/kusi/KUSI_CHANGES.md#build-1616)).
+- **Build 1617** (on top of 1616; built as a signed phone and watch pair at versionCode 1617; on the phone since
+  2 Dec 2026, the watch follows): 1616 plus exactly one dosing fix from upstream ⚠️, so that it goes onto the phone
+  alone. With the cake or pizza carb type (or a QuickWizard with eCarbs), the later part of a meal is now stored
+  together with its carbs, once the bolus has succeeded. Before, a failed, refused or dropped bolus left that later
+  part behind as carbs without their insulin, and the loop gave insulin for them. Now nothing of that meal is stored;
+  after a failed or uncertain bolus alarm, enter the whole meal again. After a successful bolus everything is stored
+  as before, and the dose does not change. Its dosing review says ship, no veto ([review](docs/kusi/reviews/DOSING_REVIEW_P8_UP05-U1.md)).
+  The watch still runs 1616 and gets 1617 next; 1617 changes nothing in the phone–watch data contract
+  ([Build 1617](docs/kusi/KUSI_CHANGES.md#build-1617)).
 
 <details>
 <summary><b>Known limitations</b></summary>

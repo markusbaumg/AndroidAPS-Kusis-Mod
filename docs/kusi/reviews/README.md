@@ -33,7 +33,7 @@ display only, inside `:kusi:calmhome`. The amount given is unchanged: it is stil
 constraints. An independent dosing review found no veto (SHIP). `checkDosingEquivalence` passed, and no file under
 the dosing paths differs from build 1612 or 1611 ([KUSI_CHANGES: Build 1613](../KUSI_CHANGES.md#build-1613)).
 
-Build 1614 (candidate: the calm sheet as the insulin sheet's first screen, hook H9) had round 10 at `a73c334a7f`:
+Build 1614 (the calm sheet as the insulin sheet's first screen, hook H9) had round 10 at `a73c334a7f`:
 [DOSING_REVIEW_R10_calm_wizard.md](DOSING_REVIEW_R10_calm_wizard.md), **fix first, no veto**. No dosing code changed
 (`checkDosingEquivalence` passes, no file under the dosing paths differs from build 1612 or 1613), and every amount
 goes through today's prepare, confirm, hold and commit. Before the phone build, R10-1 must be fixed: the Anpassen page
@@ -46,12 +46,12 @@ The reviewer re-checked R10-1 at `f7d35bc3c6`
 ([re-check](DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6)): each part of the fix stops the case
 on its own, the tests fail when any part is taken out, and the commit adds no dosing risk; **ship**, for the phone
 check G2 and the owner's go. Build 1614 is built as a signed phone and watch pair at versionCode 1614 from that commit
-and is not installed. The pre-code review of the wiring plan ("go with changes") set R1 to R6; where each is
-met is in
+and was on the maintainer's phone for testing from 2 Dec 2026, before 1616. The pre-code review of the wiring plan
+("go with changes") set R1 to R6; where each is met is in
 [the calm wizard spec §24.3](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#243-the-pre-code-veto-r10-r1-to-r6-and-where-each-is-met)
 and in section 4 of the review.
 
-Build 1615 (candidate, branch `kusi/4.0.0-r20`, on top of 1614) had the pre-code review R11 of its plan: **go with
+Build 1615 (branch `kusi/4.0.0-r20`, on top of 1614) had the pre-code review R11 of its plan: **go with
 changes**, no veto. A start value puts a number on the sheet that the user did not choose on that screen, so it is
 treated as a fixed amount: it is withheld (0 with the reason, never a lock) in a low or within 2 h of one, with old,
 low (under 5,0) or falling glucose, with 1,00 IE or more active, within 2 h of a bolus or carbs, with active or pending
@@ -60,7 +60,7 @@ amounts are off; the untouched insulin start value goes through the quick path (
 quick checks at the end of the hold) and takes no tap in the first 1,42 s. No dosing code changed
 (`checkDosingEquivalence` passes, no file under the dosing paths differs from `origin/feature/kusi/4.0.0`), and every
 amount still goes through today's prepare, confirm, hold and commit. **Dosing review R11 of the code is required
-before the phone** ([KUSI_CHANGES: Build 1615](../KUSI_CHANGES.md#build-1615-candidate),
+before the phone** ([KUSI_CHANGES: Build 1615](../KUSI_CHANGES.md#build-1615),
 [the calm wizard spec §25](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values)).
 
 Round 11 of the code, at `9dc854e66a` ([DOSING_REVIEW_R11_sheet_prefs.md](DOSING_REVIEW_R11_sheet_prefs.md)): **fix
@@ -86,13 +86,15 @@ dosing paths changed. The reviewer re-checked the fixes at `3b1eef07b8`
 ([re-check](DOSING_REVIEW_R11_sheet_prefs.md#re-check-commit-3b1eef07b8)): R11-F1 holds, the tests fail without
 each part of it, and the other changes are each stricter or display only; `checkDosingEquivalence` passes and the
 dosing paths are unchanged. **Ship**, for the phone check G2 and the owner's go. Build 1615 is built as a signed phone
-and watch pair at versionCode 1615 from `72f2246f2b` (the code of `3b1eef07b8`) and is not installed.
+and watch pair at versionCode 1615 from `72f2246f2b` (the code of `3b1eef07b8`). It was not installed on its own; it
+is part of 1616.
 
-Build 1616 (candidate, branch `kusi/4.0.0-r21`, on top of 1615) merges two packages that were each built and
+Build 1616 (branch `kusi/4.0.0-r21`, on top of 1615) merges two packages that were each built and
 reviewed on their own branch first. It has no dosing review: neither package changes a dosing path, a lock or a
 warning rule, `checkDosingEquivalence` passes and no file under the dosing paths differs from
-`origin/feature/kusi/4.0.0` ([KUSI_CHANGES: Build 1616](../KUSI_CHANGES.md#build-1616-candidate)). Build 1616 is
-built as a signed phone and watch pair at versionCode 1616 from `dc154fa8dd` and is not installed.
+`origin/feature/kusi/4.0.0` ([KUSI_CHANGES: Build 1616](../KUSI_CHANGES.md#build-1616)). Build 1616 is
+built as a signed phone and watch pair at versionCode 1616 from `dc154fa8dd` and has been on the phone and the watch
+since 2 Dec 2026.
 
 - The Database copy (`:kusi:dbexport`, from `kusi/4.0.0-db-export`) reads the database over its own read-only
   connection and writes a file. What the copy holds, who can read it and what keeps it away from the loop are in
@@ -108,7 +110,7 @@ built as a signed phone and watch pair at versionCode 1616 from `dc154fa8dd` and
 - Merged on top of 1615, the calm sheet and its confirm say the same unit: both take AAPS's own unit word ("IE" in
   German, "U" in English) with two decimals, as Calm home now does everywhere.
 
-Build 1617 (candidate, branch `kusi/4.0.0-r22`, on top of 1616) is build 1616 plus exactly one `DOSING:` change, so
+Build 1617 (branch `kusi/4.0.0-r22`, on top of 1616) is build 1616 plus exactly one `DOSING:` change, so
 that it goes onto the phone alone: the eCarbs of a failed, refused, dropped or replaced bolus are no longer stored
 (upstream `646ed8b55b`), reviewed in [DOSING_REVIEW_P8_UP05-U1.md](DOSING_REVIEW_P8_UP05-U1.md): **ship, no veto**.
 The track's three commits are cherry-picked with `-x`; the code is byte for byte the reviewed `5b255fae89` (the same 8
@@ -116,8 +118,9 @@ files, the same hunks and blobs, the same patch id as `kusi/4.0.0-r19..5b255fae8
 round. `checkDosingEquivalence` passes and no file under the dosing paths differs from `origin/feature/kusi/4.0.0` or
 from 1616: the fix is in the bolus path, which the dosing paths do not cover, and the tests are its evidence. P8U1-2's
 sentence is in [KUSI_CHANGES](../KUSI_CHANGES.md#ecarbs-failed-bolus); P8U1-7's extra tests are not added, because
-they would change the reviewed diff ([KUSI_CHANGES: Build 1617](../KUSI_CHANGES.md#build-1617-candidate)). Build 1617
-is built as a signed phone and watch pair at versionCode 1617 from `8b92cabe4e` and is not installed.
+they would change the reviewed diff ([KUSI_CHANGES: Build 1617](../KUSI_CHANGES.md#build-1617)). Build 1617
+is built as a signed phone and watch pair at versionCode 1617 from `8b92cabe4e` and has been on the phone since 2 Dec
+2026; the watch still runs 1616 and gets 1617 next (1617 changes nothing in the phone–watch data contract).
 
 Each review names its branch and commit. Install a build only at a quiet moment, with the phone and the watch as a
 matched pair, and check the loop runs and IOB afterwards.

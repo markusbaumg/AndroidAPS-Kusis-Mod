@@ -107,7 +107,10 @@ No ready-made APK is provided. You build and sign it yourself.
 
    The init script sets the same versionCode on both APKs, without editing a build file. Use at
    least 1600 and raise it for every build you install. The `Makefile` in this tree is set up for
-   the maintainer's machine and will be made generic before a release.
+   the maintainer's machine and will be made generic before a release. Its `install-phone` and
+   `install-watch` targets check the device type and the device's real serial before they install:
+   the phone and the watch APK share the package name and the certificate, so Android would take
+   either APK on either device.
 3. **Test app (optional):** `kusi/testapp` builds "AAPS 4 Test", a separate package that runs next
    to your real AAPS. It allows only the virtual pump and switches off Nightscout, SMS, cloud and
    watch. See [kusi/testapp/README.md](../../kusi/testapp/README.md).

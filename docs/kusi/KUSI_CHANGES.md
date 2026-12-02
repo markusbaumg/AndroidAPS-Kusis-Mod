@@ -31,29 +31,29 @@ triangle, the basal chip as a number) is bjr's work. It is described in
 | Watch faces | AAPS Halo, AAPS Glass, AAPS Orbit; real loop run time on the watch | | 4.x |
 | Watch bolus | Opt-in bolus ball and picker on the faces; Insulin-first tile | ⚠️ | 4.x |
 | Watch confirm | Effect, timing and warnings shown before you confirm | | 4.x |
-| Every surface | One age and loop colour rule; "IE" and the decimal comma in German, the watch too; the widget's screens in the phone's language | | 4.x (1616: in flight) |
+| Every surface | One age and loop colour rule; "IE" and the decimal comma in German, the watch too; the widget's screens in the phone's language | | 4.x (from 1616) |
 | Widget bolus | Wizard pill on (a low warns, it does not lock); quick-bolus pills compiled in, switched off | ⚠️ | 4.x |
 | Calm home actions | Target and pause only through the stock AAPS dialogs and confirms; Insulin through the stock dialogs or the phone insulin flow | ⚠️ | 4.x |
-| Phone insulin flow | Calm home's insulin sheet (from build 1611): the stock calculator live, quick amounts, pen dose (record only), one confirm with AAPS's own lines and a hold, through the stock prepare and commit; from build 1614 a calm first sheet (Kohlenhydrate \| Insulin), the keypad one setting away; from the 1615 candidate a faster bar, the first tab and start values as settings | ⚠️ | 4.x (1614, 1615: in flight) |
+| Phone insulin flow | Calm home's insulin sheet (from build 1611): the stock calculator live, quick amounts, pen dose (record only), one confirm with AAPS's own lines and a hold, through the stock prepare and commit; from build 1614 a calm first sheet (Kohlenhydrate \| Insulin), the keypad one setting away; from build 1615 a faster bar, the first tab and start values as settings | ⚠️ | 4.x |
 | Loop timing | Loop on every 1-minute reading; SMB interval tolerance in the trigger at intervals 2 to 4; loop interval default 1 | ⚠️ | 4.x |
 | Loop health | Loop-not-running alarm | | 4.x |
 | History | Cleanup keeps records still in force; retention setting | ⚠️ | 4.x |
 | AutoISF inputs | SMB delivery ratio 0.2; exercise target unit and range; watch-step guards; SMB-minutes limit 600; automation states fail safe | ⚠️ | 4.x |
 | Update from 3.4 | Libre correction, history days, face and widget names, widget tint and amounts, graph setup, overview buttons, versionCode 1600 | ⚠️ | 4.x |
-| Upstream fixes | 17 upstream commits from AndroidAPS `dev`; DASH 16.15 U bolus | ⚠️ | 4.x |
+| Upstream fixes | 17 upstream commits from AndroidAPS `dev`; DASH 16.15 U bolus; the eCarbs of a failed bolus (from 1617) | ⚠️ | 4.x |
 | Battery | NSClient wake lock, UKF save rate, phone sensors, xDrip status line, watch | ⚠️ | 4.x |
 | Logs | Token masking, log file fallback, 7 days / 500 MB, AUTOISF log tag | | 4.x |
 | Nightscout | Carbs uploaded as "Carb Correction", so they cannot replace the record of their bolus | ⚠️ | 4.x |
 | Overview | Zero-temp rate shown; unknown SMB state not drawn as allowed | | 4.x |
 | Objectives | Switched off in this build | ⚠️ | 4.x |
 | Tooling | Side-by-side virtual-pump test app; replay harness against AutoISF 3.2.1; render harnesses; What-If AutoISF, a desktop replay tool | | 4.x |
-| Database copy | "Export database copy": a checked single-file copy of the AAPS database in AAPS/exports, for What-If; warns first, keeps 2 copies | | 4.x (1616: in flight) |
+| Database copy | "Export database copy": a checked single-file copy of the AAPS database in AAPS/exports, for What-If; warns first, keeps 2 copies | | 4.x (from 1616) |
 
-What each build brought: [Builds](#builds). The latest is build 1613; build 1614 (built as a signed pair) is on the
-maintainer's phone for testing; build 1615 is a candidate on top of it (built as a signed pair, not installed); build
-1616 is a candidate on top of 1615 (the Database copy and the surfaces package; built as a signed pair, not
-installed); build 1617 is a candidate on top of 1616 (1616 plus the one `DOSING:` fix for the eCarbs of a failed
-bolus, to be installed alone; built as a signed pair, not installed).
+What each build brought: [Builds](#builds). The latest is build 1617: 1616 plus the one `DOSING:` fix for the eCarbs
+of a failed bolus. It has been on the maintainer's phone since 2 Dec 2026; the watch still runs 1616 and gets 1617
+next (1617 changes nothing in the phone–watch data contract). Build 1616 (the Database copy and the surfaces package) went
+onto the phone and the watch on 2 Dec 2026. Build 1615 was not installed on its own; it is part of 1616. Build 1614
+was on the maintainer's phone for testing before 1616.
 
 ---
 
@@ -183,10 +183,10 @@ after the update, so you have to place "AAPS kusi" again.
   HbA1c estimate. They are computed off the main thread, at most every 15 minutes.
 - **States:** an old reading is greyed and smaller, without its arrow, and its age turns red; a low
   always takes over the widget, and the no-data states stay calm.
-- **One age rule** (build 1616 candidate, display only): the age of a current reading turns amber from 6
+- **One age rule** (build 1616, display only): the age of a current reading turns amber from 6
   minutes (it stayed grey up to 11 before); an old reading's age (from 12) and "Keine Daten" are red (they were amber,
   "Keine Daten" red only after a low), the same table as Calm home, the lock widget and the watch
-  ([one age and loop rule](#one-age-and-loop-rule-on-every-surface-build-1616-candidate)).
+  ([one age and loop rule](#one-age-and-loop-rule-on-every-surface-build-1616)).
 - **Read-only:** the ISF shown comes from the last loop result. The widget never asks for a fresh ISF,
   because that would run AutoISF.
 
@@ -251,10 +251,10 @@ faces then fall back to the stock time with wider limits.
 
 ---
 
-### One age and loop rule on every surface (build 1616 candidate)
+### One age and loop rule on every surface (build 1616)
 
-Built and reviewed on the branch `kusi/4.0.0-surfaces` (dose-text review: fix first, fixed), part of the build 1616
-candidate ([Build 1616](#build-1616-candidate)). Display only. Phone and watch go on as a matched pair.
+Built and reviewed on the branch `kusi/4.0.0-surfaces` (dose-text review: fix first, fixed), part of build 1616
+([Build 1616](#build-1616)). Display only. Phone and watch go on as a matched pair.
 
 - **One table** (`KusiAgeBands` in `:kusi:confirmcore`, the one pure module phone and watch share) for Calm home,
   the home widget, the lock-screen widget and Halo, Glass and Orbit. Glucose: current up to 5 minutes, its age amber
@@ -422,17 +422,16 @@ Step 2, the sheet (inside `:kusi:calmhome`, no core touch):
   dosing review R9-3); while the quick amounts are off one cell in their place says why (the line under the
   "more below" chevron is gone, the row keeps its height); above max bolus the pen screen's amber card carries the ⌫;
   a quick amount's confirm says "The calculator says no insulin now." when the calculator answers 0 U.
-- **The calm sheet** (build 1614 candidate, **in flight**: built as a signed pair, on the maintainer's phone for testing; dosing review
-  [R10](reviews/DOSING_REVIEW_R10_calm_wizard.md): fix first, no veto, fixed in the review-fix commit, the
-  re-check of R10-1 says ship): the sheet's first screen becomes one
+- **The calm sheet** (from build 1614; dosing review [R10](reviews/DOSING_REVIEW_R10_calm_wizard.md): fix first, no
+  veto, fixed in the review-fix commit, the re-check of R10-1 says ship): the sheet's first screen becomes one
   calm sheet with two tabs, **Kohlenhydrate | Insulin**: one number, its reasons, a value bar, "⌃ Mehr" and one button
   "… IE prüfen", which goes to the same confirm and hold. A tap on Insulin opens Kohlenhydrate, holding Insulin opens
   Insulin. Settings → Calm home → **Insulin: first screen** switches back to build 1613's keypad. See
-  [Build 1614](#build-1614-candidate) and
+  [Build 1614](#build-1614) and
   [the calm wizard spec §24](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate).
-  Build 1615 (candidate, **in flight**: built as a signed pair, not installed) makes the bar faster (7 dp a step), adds the settings "Insulin sheet opens on"
+  Build 1615 (installed as part of 1616) makes the bar faster (7 dp a step), adds the settings "Insulin sheet opens on"
   and the start values for carbs and insulin, and decides the sheet's open points: see
-  [Build 1615](#build-1615-candidate) and
+  [Build 1615](#build-1615) and
   [the calm wizard spec §25](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values).
 - **Active insulin with the calculator's sign** (fix, build 1613, display only): the counted line under the answer
   showed the active insulin with a plus ("+4,50 carbs · +1,25 active · +0,76 glucose"), as if it added to the dose.
@@ -658,11 +657,11 @@ Tests were added where upstream had none. All of them drop out on a rebase onto 
 
 <a name="ecarbs-failed-bolus"></a>
 
-### The eCarbs of a failed bolus are not stored (build 1617 candidate) ⚠️
+### The eCarbs of a failed bolus are not stored (build 1617) ⚠️
 
 Upstream's fix `646ed8b55b` (#5491) by Milos Kozak, ported on branch `kusi/4.0.0-p8-ecarbs-failed-bolus` and
-cherry-picked unchanged into [build 1617](#build-1617-candidate) (candidate, branch `kusi/4.0.0-r22`); dosing review:
-ship, no veto ([DOSING_REVIEW_P8_UP05-U1.md](reviews/DOSING_REVIEW_P8_UP05-U1.md)).
+cherry-picked unchanged into [build 1617](#build-1617) (branch `kusi/4.0.0-r22`; on the phone since 2 Dec 2026, the watch
+follows); dosing review: ship, no veto ([DOSING_REVIEW_P8_UP05-U1.md](reviews/DOSING_REVIEW_P8_UP05-U1.md)).
 
 With the cake or pizza carb type (Calm home's insulin sheet, the phone wizard, the watch wizard, a client's wizard)
 or a QuickWizard with eCarbs, a meal is split into carbs now and eCarbs later: pizza, 100 g, is 80 g now and 35 g from
@@ -834,11 +833,11 @@ Review: [DOSING_REVIEW_R6.md](reviews/DOSING_REVIEW_R6.md) (the change) and
   shows it and a replay with that state reproduces the phone. Then the variants of a strict YAML file
   (settings with time, day, date and temp target windows) show how each decision would change. Output:
   four CSV files and one self-contained HTML report in a private folder. Replay only: no dosing code
-  changed, not part of the phone or watch app (a build guard enforces it). The database export
-  still needs a short debuggable swap of the installed build until the Database copy below ships. See
+  changed, not part of the phone or watch app (a build guard enforces it). Before build 1616 the database export
+  needed a short debuggable swap of the installed build; from 1616 the Database copy below replaces it. See
   [kusi/whatif/README.md](../../kusi/whatif/README.md) and the results on a real export (counts only):
   [kusi/whatif/docs/M1B_RESULTS.md](../../kusi/whatif/docs/M1B_RESULTS.md).
-- **Database copy** (`:kusi:dbexport`, build 1616 candidate; built and reviewed on `kusi/4.0.0-db-export`):
+- **Database copy** (`:kusi:dbexport`, build 1616; built and reviewed on `kusi/4.0.0-db-export`):
   "Export database copy" in Configuration → General → Database copy and in Calm home's More. It writes one checked
   copy of the database (SQLite `VACUUM INTO`) as `AAPS/exports/androidaps-<date>.db`, What-If's input without the
   debuggable swap. It
@@ -920,19 +919,20 @@ shows up. So this mod does not make the port identical to AutoISF 3.2.1.
 ## Builds
 
 The 4.x builds that go onto the maintainer's phone and watch, newest first. Each one is a matched phone and watch pair
-with one versionCode. The sections above describe what this branch has now.
+with one versionCode; 1617 went onto the phone first, and the watch follows. The sections above describe what this
+branch has now.
 
-### Build 1617 (candidate)
+### Build 1617
 
-**In flight:** on the branch `kusi/4.0.0-r22`, on top of 1616 (`kusi/4.0.0-r21`, `2da74b127d`). Built as a signed
-phone and watch pair at versionCode 1617 (from `8b92cabe4e`, the commit "Docs: build 1617 candidate"), not
-installed. It is build 1616 plus exactly one change, a `DOSING:` fix, so that it goes onto the phone alone: the first
-loop change after 1616, as agreed with the owner (30 Nov, for the upstream fixes: "yes, each alone with a dosing
-review"). Its
-dosing review [P8 UP05-U1](reviews/DOSING_REVIEW_P8_UP05-U1.md) says **ship, no veto**. Everything of 1616 stays as
-it is. Before it goes onto the phone it needs the phone check and the owner's go; phone and watch go on as a matched
-pair as always (no watch source and no weardata message changes; the watch app compiles `core:interfaces`, which
-holds `DetailedBolusInfo`, but does not use it).
+**On the phone since 2 Dec 2026; the watch follows.** The watch still runs 1616 and gets 1617 next. 1617 changes
+nothing in the phone–watch data contract: no watch source and no weardata message changes (the watch app compiles
+`core:interfaces`, which holds `DetailedBolusInfo`, but does not use it).
+
+On the branch `kusi/4.0.0-r22`, on top of 1616 (`kusi/4.0.0-r21`, `2da74b127d`). Built as a signed phone and watch
+pair at versionCode 1617 (from `8b92cabe4e`, the commit "Docs: build 1617 candidate"). It is build 1616 plus exactly
+one change, a `DOSING:` fix, so that it goes onto the phone alone: the first loop change after 1616, as agreed with
+the owner (30 Nov, for the upstream fixes: "yes, each alone with a dosing review"). Its dosing review
+[P8 UP05-U1](reviews/DOSING_REVIEW_P8_UP05-U1.md) says **ship, no veto**. Everything of 1616 stays as it is.
 
 - **[The eCarbs of a failed bolus are not stored](#ecarbs-failed-bolus)** ⚠️ (upstream `646ed8b55b`, a loop input:
   COB): with the cake or pizza carb type or a QuickWizard with eCarbs, the eCarbs are stored together with the carbs
@@ -960,16 +960,16 @@ holds `DetailedBolusInfo`, but does not use it).
   eCarbs row at the times the confirm screen named, and the user entry log one `EXTENDED_CARBS` line (the review's
   check).
 
-### Build 1616 (candidate)
+### Build 1616
 
-**In flight:** on the branch `kusi/4.0.0-r21`, on top of 1615 (`kusi/4.0.0-r20`). Built as a signed phone and watch
-pair at versionCode 1616 (from `dc154fa8dd`, the commit "Docs: build 1616 candidate"), not installed. It brings the two
-packages the owner asked for on 30 Nov and 2 Dec ("the rest cover it"), each built and reviewed on its own branch
-from build 1614 first and then merged here with `git merge --no-ff`: the Database copy (`kusi/4.0.0-db-export`,
+**On the phone and the watch since 2 Dec 2026**, as a matched pair (the watch code changes). On the branch
+`kusi/4.0.0-r21`, on top of 1615 (`kusi/4.0.0-r20`). Built as a signed phone and watch pair at versionCode 1616 (from
+`dc154fa8dd`, the commit "Docs: build 1616 candidate"). It brings the two packages the owner asked for on 30 Nov and
+2 Dec ("the rest cover it"), each built and reviewed on its own branch from build 1614 first and then merged here with
+`git merge --no-ff`: the Database copy (`kusi/4.0.0-db-export`,
 privacy review **fix first**, fixed) and the surfaces package (`kusi/4.0.0-surfaces`, dose-text review **fix
 first**, fixed). Everything of 1615 stays as it is: the faster bar, the first tab and the start values, the pill
-columns. It has no dosing review: no dosing path, lock or warning rule changes. Before it goes onto the phone it needs
-the phone check and the owner's go; the watch code changes, so phone and watch go on as a matched pair.
+columns. It has no dosing review: no dosing path, lock or warning rule changes.
 
 - **[Database copy](#14-tooling-and-tests-4x)** (owner: build it, with a privacy review): "Export database copy"
   in Configuration → General → Database copy, and a "Database copy" row in Calm home's More above Open full AAPS
@@ -979,7 +979,7 @@ the phone check and the owner's go; the watch code changes, so phone and watch g
   debuggable build swap for the What-If export. New module `:kusi:dbexport`; in Calm home only the row and its route
   ([kusi/dbexport/README.md](../../kusi/dbexport/README.md),
   [PRIVACY_REVIEW_DB_EXPORT.md](reviews/PRIVACY_REVIEW_DB_EXPORT.md)).
-- **[One age and loop rule](#one-age-and-loop-rule-on-every-surface-build-1616-candidate)** (HW11): one table
+- **[One age and loop rule](#one-age-and-loop-rule-on-every-surface-build-1616)** (HW11): one table
   for how old glucose and a late loop look on Calm home, both widgets and Halo, Glass and Orbit (amber from 6
   minutes, old and red from 12, no data from 30; the loop amber from 6, red from 15). Display only; the locks keep
   their own limits, which tests hold equal to the table.
@@ -1005,21 +1005,20 @@ the phone check and the owner's go; the watch code changes, so phone and watch g
   239, `:workflow` 81, `:implementation` 1 540, all 0 failed; `:ui` 962 with the 2 known `OverviewScreenVariantsTest`
   failures. `checkDosingEquivalence` and `privacyCheck` pass.
 
-### Build 1615 (candidate)
+### Build 1615
 
-**In flight:** on the branch `kusi/4.0.0-r20`, on top of 1614. Built as a signed phone and watch pair at versionCode
-1615 (from `72f2246f2b`, the code of `3b1eef07b8` plus the review's docs), not installed. The pre-code dosing review
-of the plan (R11) said **go with changes**; every required change is in the code
-([spec §25.5](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#255-where-each-pre-code-requirement-is-met-r11)). Dosing
+**Not installed on its own; it is part of [build 1616](#build-1616).** On the branch `kusi/4.0.0-r20`, on top of
+1614. Built as a signed phone and watch pair at versionCode 1615 (from `72f2246f2b`, the code of `3b1eef07b8` plus the
+review's docs). The pre-code dosing review of the plan (R11) said **go with changes**; every required change is in
+the code ([spec §25.5](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#255-where-each-pre-code-requirement-is-met-r11)). Dosing
 review R11 of the code ([`DOSING_REVIEW_R11_sheet_prefs.md`](reviews/DOSING_REVIEW_R11_sheet_prefs.md)) gave **fix
 first, no veto**; its findings and those of the UX and code reviews are fixed in the commit "Calm sheet preferences:
 review fixes"
 ([spec §25.11](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#2511-review-fixes-dosing-review-r11-ux-review-code-review)).
 The reviewer's re-check of the fixes at `3b1eef07b8` says **ship**
-([re-check](reviews/DOSING_REVIEW_R11_sheet_prefs.md#re-check-commit-3b1eef07b8)). Before it goes onto the phone it
-needs the phone check G2 with the additions
-of [§25.8](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#258-gate-g2-additions-for-1615-only-with-the-owners-go) and the
-owner's go; phone and watch then go on as a matched pair (the watch code is unchanged).
+([re-check](reviews/DOSING_REVIEW_R11_sheet_prefs.md#re-check-commit-3b1eef07b8)). Its phone check is G2 with the
+additions of [§25.8](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#258-gate-g2-additions-for-1615-only-with-the-owners-go);
+the watch code is unchanged.
 
 - **A faster bar** (owner, 2 Dec 2026: "dragging the bar is a bit slow"): 7 dp of finger travel a step instead of
   12 dp, 1,6 to 1,7 × less travel from 7 steps on (2,00 → 3,00 IE: 143 instead of 238 dp). The first step from rest
@@ -1068,17 +1067,17 @@ owner's go; phone and watch then go on as a matched pair (the watch code is unch
   `PreferenceKeySnapshotTest` passes; `checkDosingEquivalence` passes. Frames 24 to 37 in each of the seven `W_` sets
   ([renders](insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate)).
 
-### Build 1614 (candidate)
+### Build 1614
 
-**In flight:** on the branch `kusi/4.0.0-r19`, on top of 1613. Built as a signed phone and watch pair at versionCode
-1614 (from `f7d35bc3c6`); on the maintainer's phone for testing since 2 Dec. Dosing review R10 of the wired
+**On the maintainer's phone for testing from 2 Dec 2026, before 1616.** On the branch `kusi/4.0.0-r19`, on top of
+1613. Built as a signed phone and watch pair at versionCode 1614 (from `f7d35bc3c6`). Dosing review R10 of the wired
 code ([`DOSING_REVIEW_R10_calm_wizard.md`](reviews/DOSING_REVIEW_R10_calm_wizard.md)) gave **fix first, no veto**; its
 findings and those of the UX and code reviews are fixed in the commit "Calm wizard B wiring: review fixes"
 ([spec §24.9](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#249-review-fixes-2-dec-commit-calm-wizard-b-wiring-review-fixes)).
 The reviewer's re-check of R10-1 at that commit says **ship**
-([re-check](reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6)). Since 2 Dec it is on the
-maintainer's phone for the phone check G2 (the watch code is unchanged; phone and watch go as a matched pair); build
-1615 answers his feedback from that test.
+([re-check](reviews/DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6)). On 2 Dec it went onto the
+maintainer's phone for the phone check G2 (the watch code is unchanged); build 1615 answers his feedback from that
+test, and build 1616 replaced it on the phone.
 
 - **The calm sheet is the insulin sheet's first screen** (owner, 1 Dec 2026: variant B "Ein Blatt", "way calmer"):
   two tabs, Kohlenhydrate | Insulin; on Kohlenhydrate the grams (start words 15/30/45 g, a value bar, ± steps, Genau

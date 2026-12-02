@@ -450,6 +450,6 @@ Appended, the sections above are left as they were written. Details in
   +3 with its two helpers, `MasterActionExecutorImplTest` +5 with the wider wizard helper), plus the kusi
   `KusiECarbsWithBolusTest` (11, the real chain from the confirm through the queue to the database). Results and the
   run without the fix: in the review file.
-- **Build 1617 (candidate):** the three commits of the track are cherry-picked with `-x` onto build 1616 as
+- **Build 1617:** the three commits of the track are cherry-picked with `-x` onto build 1616 as
   `kusi/4.0.0-r22`, alone, so that the fix goes onto the phone on its own. The code is byte for byte the reviewed
-  `5b255fae89` (KUSI_PATCHES, "integration r22"). Not installed; that is the owner's go.
+  `5b255fae89` (KUSI_PATCHES, "integration r22"). On the phone since 2 Dec 2026; the watch follows.

@@ -37,7 +37,7 @@ pictures show.
 | | [One context row, with the verb that fixes it](#one-context-row-with-the-verb-that-fixes-it) ⚠️ | on with Calm home | yes |
 | | [Insulin button that ends in the stock dialogs](#insulin-button-that-ends-in-the-stock-dialogs) ⚠️ | Insulin sheet | yes |
 | | [Insulin sheet: type what you eat, then hold](#insulin-sheet-type-what-you-eat-then-hold) ⚠️ | Insulin sheet | yes |
-| | [Calm insulin sheet: Kohlenhydrate or Insulin, one number, one button](#calm-insulin-sheet-kohlenhydrate-or-insulin-one-number-one-button) ⚠️ (build 1614; 1615 candidate) | calm sheet | yes |
+| | [Calm insulin sheet: Kohlenhydrate or Insulin, one number, one button](#calm-insulin-sheet-kohlenhydrate-or-insulin-one-number-one-button) ⚠️ (from build 1614) | calm sheet | yes |
 | | [Target button with your presets](#target-button-with-your-presets) ⚠️ | on with Calm home | yes |
 | | [More: everything else, one level away](#more-everything-else-one-level-away) ⚠️ | on with Calm home | yes |
 | | [Glance: the last loop run, read back](#glance-the-last-loop-run-read-back) | on with Calm home | yes |
@@ -96,7 +96,7 @@ pictures show.
 | | [Overview toolbar keeps the 3.4 buttons](#overview-toolbar-keeps-the-34-buttons) | once, after 3.4 | – |
 | | [Overview graphs carried over from 3.4](#overview-graphs-carried-over-from-34) | once, after 3.4 | – |
 | | [Early upstream fixes you can see](#early-upstream-fixes-you-can-see) | automatic | – |
-| | [Database copy for What-If](#database-copy-for-what-if) (build 1616 candidate) | only when you export | yes |
+| | [Database copy for What-If](#database-copy-for-what-if) (from build 1616) | only when you export | yes |
 | **[Accessibility](#accessibility)** | [Colour is never alone](#colour-is-never-alone) | always | yes |
 | | [Large text without cut words](#large-text-without-cut-words) | follows the font size | yes |
 | | [TalkBack on Calm home](#talkback-on-calm-home) | with TalkBack | – |
@@ -112,7 +112,7 @@ pictures show.
 | | [Pause and disconnect through the stock confirm](#pause-and-disconnect-through-the-stock-confirm) ⚠️ | always | yes |
 | | [No sheet over trouble, no double taps](#no-sheet-over-trouble-no-double-taps) | always | – |
 | | [An old value never looks current](#an-old-value-never-looks-current) | always | yes |
-| | [One age and loop rule on every surface](#one-age-and-loop-rule-on-every-surface) (build 1616 candidate) | always | yes |
+| | [One age and loop rule on every surface](#one-age-and-loop-rule-on-every-surface) (from build 1616) | always | yes |
 | | [Lock screen without buttons](#lock-screen-without-buttons) | always | yes |
 | **[Test app only](#test-app-only)** | [AAPS 4 Test marks itself](#aaps-4-test-marks-itself) | test build only | – |
 
@@ -120,10 +120,11 @@ pictures show.
 default. "Always" means it cannot be switched off. "Part of the widget" or "Part of the faces" means: on whenever
 the widget or the face is in use.
 
-What the last builds added: [New in build 1613](#new-in-build-1613), [New in build 1612](#new-in-build-1612) and
-[New in build 1611](#new-in-build-1611). Next: [build 1614 (candidate)](#new-in-build-1614-candidate), on the maintainer's
-phone for testing, [build 1615 (candidate)](#new-in-build-1615-candidate), built as a signed pair, not installed
-yet, and [build 1616 (candidate)](#new-in-build-1616-candidate) on top of it, built as a signed pair, not installed.
+What the last builds added: [New in build 1616](#new-in-build-1616) (on the phone and the watch since 2 Dec 2026),
+[New in build 1615](#new-in-build-1615) (part of 1616), [New in build 1614](#new-in-build-1614),
+[New in build 1613](#new-in-build-1613), [New in build 1612](#new-in-build-1612) and
+[New in build 1611](#new-in-build-1611). Build 1617 is 1616 plus one dosing fix, the eCarbs of a failed bolus; it is
+on the phone since 2 Dec 2026, and the watch follows ([KUSI_CHANGES: Build 1617](KUSI_CHANGES.md#build-1617)).
 
 ---
 
@@ -377,7 +378,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   confirm with AAPS's own lines and the hold of about 1 s; AAPS's limits, constraints and protection are unchanged.
 - **Before:** the sheet opened on a keypad, "Carbs you eat", with the quick amounts, Own amount, Pen dose and Carbs
   only in one row; holding Insulin opened the stock calculator.
-- **Now (build 1614, on the maintainer's phone for testing):** one calm sheet under Calm home's glucose, with two tabs,
+- **Now (from build 1614):** one calm sheet under Calm home's glucose, with two tabs,
   **Kohlenhydrate | Insulin**. On Kohlenhydrate you pick the grams (start words, a value bar with ± steps, or Genau on
   keys), and AAPS's answer is the one big number in blue with "IE" and two decimals, the summing reasons with their
   units, the active insulin and the last bolus. On Insulin the start words are today's quick amounts and the bar sets
@@ -388,7 +389,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   makes "Nur KH eintragen" the strong button; the insulin stays two taps away, never locked. Old glucose asks for a
   fingerstick first. Hard walls have words ("Höchstens 48 g auf einmal", "dein Max-Bolus" or "die AAPS-Grenze"). At
   font 1,3 the numbers are never smaller than at 1,0.
-- **Build 1615 (candidate):** the bar is faster, 7 dp of finger travel a step instead of 12 (2,00 → 3,00 IE in one
+- **Build 1615:** the bar is faster, 7 dp of finger travel a step instead of 12 (2,00 → 3,00 IE in one
   thumb move of about 143 dp), still one tick per step, no acceleration and no fling. **"Insulin sheet opens on"**
   picks the tab a tap opens (holding opens the other one; a low or old glucose always opens Kohlenhydrate). **Start
   values** for carbs (0 to 60 g) and insulin (0,50 to 3,00 IE) open the tab at that value with the quiet line
@@ -407,8 +408,9 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **More:** [calm wizard spec §24](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#24-wired-build-1614-candidate),
   [§25 (build 1615)](insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values),
   [the renders](insulin-flow/calm-wizard/renders/INDEX.md#wired-the-calm-sheet-as-the-live-insulin-sheet-build-1615-candidate),
-  [KUSI_CHANGES: Build 1614](KUSI_CHANGES.md#build-1614-candidate), [Build 1615](KUSI_CHANGES.md#build-1615-candidate);
-  dosing review [round 10](reviews/DOSING_REVIEW_R10_calm_wizard.md) (ship), round 11 for 1615 pending
+  [KUSI_CHANGES: Build 1614](KUSI_CHANGES.md#build-1614), [Build 1615](KUSI_CHANGES.md#build-1615);
+  dosing review [round 10](reviews/DOSING_REVIEW_R10_calm_wizard.md) (ship), round 11 for 1615
+  ([DOSING_REVIEW_R11_sheet_prefs.md](reviews/DOSING_REVIEW_R11_sheet_prefs.md), ship after its re-check)
 
 ### Target button with your presets
 
@@ -429,7 +431,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Now:** More opens one sheet. At the top are loop and pump (Modes, Pause loop 1 h, Disconnect pump, Resume), the
   curve range and "What the marks mean". Then come the actions (Calculator, Carbs, Any amount, BG check, Note, Sensor
   change, Scenes, Profile %, Notifications) and Devices. Last come Last 24 h (time in range, TDD and mean, the
-  widgets' numbers), Calm home settings and Open full AAPS. From build 1616 (candidate): a
+  widgets' numbers), Calm home settings and Open full AAPS. From build 1616: a
   [Database copy](#database-copy-for-what-if) row above Open full AAPS. Each action opens the AAPS screen or confirm you know.
   Scenes opens the stock scene screen.
 - **Setting:** Part of Calm home (More, bottom right). Default: on with Calm home.
@@ -791,7 +793,7 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
   ball and picker, the confirm screen with the phone's lines, the phone's prime confirm and the temp target on the
   wizard page, and the stock bolus, treatment and prime inputs. The insulin unit reads "IE", on the stock watch
   screens too (the wizard page's total, "Insulin [IE]" above the inputs, the loop status, the tiles and the IOB
-  complications). New in build 1616 (candidate); before, numbers arrived the way the phone formats them.
+  complications). New in build 1616; before, numbers arrived the way the phone formats them.
   Not converted: the loop status screen, the tiles and the stock complications keep their number format (a point in
   de-CH), the stock watch faces keep the stock German "E", and the phone's TDD and status messages are shown as sent
   (their dates "01.12." must stay dates). The words of the phone's confirm lines stay in the AAPS language, so a
@@ -1068,7 +1070,7 @@ Small changes to stock AAPS screens, and one new screen (Database copy, the only
 
 - **Before:** What-If needed the phone's database, and the only way to get it was a short swap to a debuggable build
   and `adb run-as`, with the pod keys readable while the swap lasted.
-- **Now (build 1616 candidate, not installed):** **Configuration → General → Database copy** ("Datenbank-Kopie"), also from Calm
+- **Now (from build 1616):** **Configuration → General → Database copy** ("Datenbank-Kopie"), also from Calm
   home's More. A red card says first what the copy holds and what not, that it is not encrypted, where it goes and who
   can read it there, and that AAPS keeps the newest 2 copies. **Export database copy** asks once, then for the
   Maintenance protection if one is set. One line shows each step ("Copying the database… 12 s", "Saving to AAPS/exports…
@@ -1146,8 +1148,8 @@ Small changes to stock AAPS screens, and one new screen (Database copy, the only
   texts.
 - **Now:** Every text this mod adds is in English and German; other languages fall back to English. The widgets use
   the phone's language, the faces the watch's (picture: [Watch language](#watch-language-and-the-phones-number-format)).
-  In German every kusi screen writes the insulin unit as AAPS's German does, "IE" and "IE/h" (from the build 1616
-  candidate; it was "U"). The widget's settings screen, its bolus confirmation and explanations and the
+  In German every kusi screen writes the insulin unit as AAPS's German does, "IE" and "IE/h" (from build 1616; it
+  was "U"). The widget's settings screen, its bolus confirmation and explanations and the
   calculator pill's messages follow the phone's language like the widget (build 1616; they followed the AAPS language);
   the stock bolus wizard the pill opens keeps the AAPS language. Exceptions: the "Keep history (kusi)" row and the
   note after importing a 3.x backup are English only.
@@ -1294,8 +1296,8 @@ default design, Family.
   minutes, its age amber from 6, old from 12 (no range colour, no arrow, the age or the warning red), no data from
   30. Loop: amber from 6 minutes, red from 15; unknown is grey. It is the strictest rule the surfaces had, so nothing
   looks current for longer than before. Display only: the locks keep their own limits, held equal by tests.
-- **Setting:** Cannot be switched off. New in build 1616 (candidate).
-- **More:** [KUSI_CHANGES: one age and loop rule](KUSI_CHANGES.md#one-age-and-loop-rule-on-every-surface-build-1616-candidate)
+- **Setting:** Cannot be switched off. New in build 1616.
+- **More:** [KUSI_CHANGES: one age and loop rule](KUSI_CHANGES.md#one-age-and-loop-rule-on-every-surface-build-1616)
 
 ### Lock screen without buttons
 
@@ -1319,11 +1321,10 @@ default design, Family.
 
 ---
 
-## New in build 1616 (candidate)
+## New in build 1616
 
-On top of build 1615; built as a signed pair, not installed yet. Two packages, each built and reviewed on its own
-branch first; it waits for the phone check and the owner's go (phone and watch as a matched pair, the watch code
-changes):
+On top of build 1615; on the phone and the watch since 2 Dec 2026, as a matched pair (the watch code changes). Two
+packages, each built and reviewed on its own branch first:
 
 - [Database copy for What-If](#database-copy-for-what-if): "Export database copy" in Configuration → General and in
   Calm home's More, after a red warning that the copy holds your health data (privacy review: fix first, fixed).
@@ -1334,19 +1335,19 @@ changes):
 - [Watch language and the phone's number format](#watch-language-and-the-phones-number-format): the decimal comma
   on a German watch, also in de-CH, and "IE" on the stock watch screens (dose-text review: fix first, fixed).
 
-## New in build 1615 (candidate)
+## New in build 1615
 
-Built as a signed pair, not installed yet (dosing review round 11: ship after its re-check); it waits for the phone
-check and the owner's go:
+Not installed on its own; it is part of [build 1616](#new-in-build-1616) (dosing review round 11: ship after its
+re-check):
 
 - [Calm insulin sheet](#calm-insulin-sheet-kohlenhydrate-or-insulin-one-number-one-button) ⚠️: a faster value bar
   (7 dp a step), the setting "Insulin sheet opens on", start values for carbs and insulin (off by default, withheld
   with the reason when they would not be safe to offer), the warning card under the tabs, and in a low "Nur KH
   eintragen" first with Insulin one tab away.
 
-## New in build 1614 (candidate)
+## New in build 1614
 
-Built as a signed pair; on the maintainer's phone for testing since 2 Dec (dosing review round 10: ship):
+On the maintainer's phone for testing from 2 Dec 2026, before 1616 (dosing review round 10: ship):
 
 - [Calm insulin sheet: Kohlenhydrate or Insulin, one number, one button](#calm-insulin-sheet-kohlenhydrate-or-insulin-one-number-one-button)
   ⚠️, the first screen of the insulin sheet, with the keypad of build 1613 one setting away.
