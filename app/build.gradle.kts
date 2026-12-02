@@ -242,6 +242,7 @@ dependencies {
     implementation(project(":kusi:safety"))
     implementation(project(":kusi:widgets")) // KUSI: phone widgets
     implementation(project(":kusi:calmhome")) // KUSI: calm home
+    implementation(project(":kusi:dbexport")) // KUSI: db-export
 
     // Pump drivers — only for full + pumpcontrol flavors. Derived from the :pump:* modules included
     // in settings.gradle (single source of truth) minus one exception:

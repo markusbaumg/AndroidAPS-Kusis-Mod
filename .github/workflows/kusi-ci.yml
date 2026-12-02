@@ -62,6 +62,7 @@ jobs:
           # interlocks (kusi/testapp) run in a step of their own below. kusi:confirmcore holds the
           # watch confirm warnings shared with Calm home (moved from :wear with their test);
           # kusi:calmhome holds Calm home and its insulin flow (rules, state machine, Robolectric UI).
+          # kusi:dbexport holds the Database copy (VACUUM INTO on real SQLite with the v36 schema, its screen).
           - shard: kusi-loop
             name: kusi modules, aps, loop core
             tasks: >-
@@ -70,6 +71,7 @@ jobs:
               :kusi:replay:testAndroidHostTest
               :kusi:confirmcore:jvmTest
               :kusi:calmhome:testDebugUnitTest
+              :kusi:dbexport:testDebugUnitTest
               :kusi:whatif:test
               :kusi:whatif:privacyCheck
               :plugins:aps:testAndroidHostTest

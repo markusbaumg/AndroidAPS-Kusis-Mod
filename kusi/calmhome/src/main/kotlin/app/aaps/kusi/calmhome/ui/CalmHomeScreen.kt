@@ -166,7 +166,9 @@ data class CalmCallbacks(
     /** More → Profile %: the stock profile screen */
     val onProfile: (() -> Unit)? = null,
     /** More → gear: this plugin's preferences */
-    val onCalmSettings: (() -> Unit)? = null
+    val onCalmSettings: (() -> Unit)? = null,
+    /** KUSI: db-export. More → Database copy: the Database copy screen (null = no row) */
+    val onDbCopy: (() -> Unit)? = null
 )
 
 /** TalkBack order inside the screen (step 5): the URGENT banner first, then an urgent low, then row 1 and the rest */

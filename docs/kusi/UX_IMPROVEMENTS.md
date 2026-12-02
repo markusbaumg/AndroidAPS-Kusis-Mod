@@ -96,6 +96,7 @@ pictures show.
 | | [Overview toolbar keeps the 3.4 buttons](#overview-toolbar-keeps-the-34-buttons) | once, after 3.4 | – |
 | | [Overview graphs carried over from 3.4](#overview-graphs-carried-over-from-34) | once, after 3.4 | – |
 | | [Early upstream fixes you can see](#early-upstream-fixes-you-can-see) | automatic | – |
+| | [Database copy for What-If](#database-copy-for-what-if) (in flight) | only when you export | yes |
 | **[Accessibility](#accessibility)** | [Colour is never alone](#colour-is-never-alone) | always | yes |
 | | [Large text without cut words](#large-text-without-cut-words) | follows the font size | yes |
 | | [TalkBack on Calm home](#talkback-on-calm-home) | with TalkBack | – |
@@ -121,7 +122,7 @@ the widget or the face is in use.
 What the last builds added: [New in build 1613](#new-in-build-1613), [New in build 1612](#new-in-build-1612) and
 [New in build 1611](#new-in-build-1611). Next: [build 1614 (candidate)](#new-in-build-1614-candidate), on the maintainer's
 phone for testing, and [build 1615 (candidate)](#new-in-build-1615-candidate), built as a signed pair, not installed
-yet.
+yet; on work branches: [in flight](#in-flight).
 
 ---
 
@@ -427,7 +428,8 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Now:** More opens one sheet. At the top are loop and pump (Modes, Pause loop 1 h, Disconnect pump, Resume), the
   curve range and "What the marks mean". Then come the actions (Calculator, Carbs, Any amount, BG check, Note, Sensor
   change, Scenes, Profile %, Notifications) and Devices. Last come Last 24 h (time in range, TDD and mean, the
-  widgets' numbers), Calm home settings and Open full AAPS. Each action opens the AAPS screen or confirm you know.
+  widgets' numbers), Calm home settings and Open full AAPS. In flight: a
+  [Database copy](#database-copy-for-what-if) row above Open full AAPS. Each action opens the AAPS screen or confirm you know.
   Scenes opens the stock scene screen.
 - **Setting:** Part of Calm home (More, bottom right). Default: on with Calm home.
 - **More:** [design plan §6](calm-home/DESIGN_AND_PLAN.md#6-what-is-hidden-and-how-it-is-reached)
@@ -935,7 +937,7 @@ The complications look as in stock. Only those that sit on a face are refreshed,
 
 ## Phone screens and dialogs
 
-Small changes to stock AAPS screens. None of them has a picture yet.
+Small changes to stock AAPS screens, and one new screen (Database copy, the only one with a picture).
 
 ### Calm home and Loop watchdog in the Settings list
 
@@ -1048,6 +1050,27 @@ Small changes to stock AAPS screens. None of them has a picture yet.
   and says so in a note (that note is English only).
 - **Setting:** Automatic.
 - **More:** [KUSI_BACKPORTS: ported fixes](KUSI_BACKPORTS.md#1-ported-one-commit-per-upstream-fix-in-branch-order)
+
+### Database copy for What-If
+
+<img src="img/db-export.webp" width="100%"
+     alt="Renders of the Database copy screen and Calm home's More row, synthetic file names and sizes: a red warning card, This copy holds your health data, with what it holds (no passwords, no Nightscout login, no pod keys), where it is saved, that it is not encrypted and who can open it there, that AAPS never uploads or shares it and that it keeps the newest 2 copies; the full-width button Export database copy; the question Export a database copy? with Cancel and Export; a progress line Saving to AAPS/exports… 64 %; the result in German, Gespeichert: androidaps-2026-12-02_013012.db · 612 MB · 48 s with What-If-ID 3f2a9c81b0d4 and 1 ältere gelöscht, on the light theme; a refusal for low space; the list of copies with Delete copies; and the row Datenbank-Kopie, Für What-If · enthält deine Gesundheitsdaten, in Calm home's Mehr above Volles AAPS öffnen">
+
+- **Before:** What-If needed the phone's database, and the only way to get it was a short swap to a debuggable build
+  and `adb run-as`, with the pod keys readable while the swap lasted.
+- **Now (in flight, not in a build):** **Configuration → General → Database copy** ("Datenbank-Kopie"), also from Calm
+  home's More. A red card says first what the copy holds and what not, that it is not encrypted, where it goes and who
+  can read it there, and that AAPS keeps the newest 2 copies. **Export database copy** asks once, then for the
+  Maintenance protection if one is set. One line shows each step ("Copying the database… 12 s", "Saving to AAPS/exports…
+  64 %"), then the file, its size, the time and the What-If id, or why nothing was exported (a bolus running, AAPS
+  tidying after its start, low space, no AAPS folder). The loop keeps running. While the copy runs and this screen is
+  shown, the screen stays on. The copies are listed with size and date, and **Delete copies** removes them after a
+  question. A part file that a stop of AAPS left during a save is deleted the next time the screen opens.
+- **Why:** What-If on a computer needs the history. A copy from the app needs no build swap and no adb, and it can be
+  deleted on the phone.
+- **Setting:** None. It runs only when you press the button.
+- **More:** [kusi/dbexport/README.md](../../kusi/dbexport/README.md),
+  [privacy review](reviews/PRIVACY_REVIEW_DB_EXPORT.md)
 
 ---
 
@@ -1270,6 +1293,13 @@ default design, Family.
 - **More:** [kusi/testapp/README.md](../../kusi/testapp/README.md)
 
 ---
+
+## In flight
+
+On a work branch, not in a build yet:
+
+- [Database copy for What-If](#database-copy-for-what-if): "Export database copy" in Configuration → General and in
+  Calm home's More (`kusi/4.0.0-db-export`).
 
 ## New in build 1615 (candidate)
 

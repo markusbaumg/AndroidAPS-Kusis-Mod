@@ -32,6 +32,8 @@ dependencies {
     implementation(project(":kusi:widgets"))
     // KUSI: insulin flow. KusiConfirmWarning / KusiConfirmBuilder: the confirm chips use the watch's warnings and thresholds
     implementation(project(":kusi:confirmcore"))
+    // KUSI: db-export. More → Database copy opens the Database copy plugin's screen (its class names the route)
+    implementation(project(":kusi:dbexport"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

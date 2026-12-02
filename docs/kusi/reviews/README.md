@@ -86,6 +86,10 @@ dosing paths changed. The reviewer re-checked the fixes at `3b1eef07b8`
 each part of it, and the other changes are each stricter or display only; `checkDosingEquivalence` passes and the
 dosing paths are unchanged. **Ship**, for the phone check G2 and the owner's go. Build 1615 is built as a signed phone
 and watch pair at versionCode 1615 from `72f2246f2b` (the code of `3b1eef07b8`) and is not installed.
+The Database copy (`:kusi:dbexport`, in flight on `kusi/4.0.0-db-export`) has no dosing review: it reads the database
+over its own read-only connection and writes a file, and no file under the dosing paths changes
+(`checkDosingEquivalence` passes). What the copy holds, who can read it and what keeps it away from the loop are in
+[PRIVACY_REVIEW_DB_EXPORT.md](PRIVACY_REVIEW_DB_EXPORT.md).
 
 Each review names its branch and commit. Install a build only at a quiet moment, with the phone and the watch as a
 matched pair, and check the loop runs and IOB afterwards.

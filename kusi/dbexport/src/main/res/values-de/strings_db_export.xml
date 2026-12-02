@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: db-export -->
+<resources>
+    <string name="kusi_db_export">Datenbank-Kopie</string>
+    <string name="kusi_db_export_description">Speichert eine geprüfte Kopie der AAPS-Datenbank im AAPS-Ordner, für What-If. Die Kopie enthält deine Gesundheitsdaten.</string>
+
+    <string name="kusi_db_export_warning_title">Diese Kopie enthält deine Gesundheitsdaten</string>
+    <string name="kusi_db_export_warning_what">Den ganzen Verlauf, den AAPS auf diesem Handy speichert: Glukose, Insulin, Kohlenhydrate, Notizen, Profile, die Entscheidungen des Loops und die Seriennummern von Pumpe und Sensor. Keine Passwörter, kein Nightscout-Login, keine Pod-Schlüssel.</string>
+    <string name="kusi_db_export_warning_where">Sie wird im AAPS-Ordner unter exports gespeichert und ist nicht verschlüsselt. Ein Computer am USB-Kabel, Apps, die alle Dateien lesen dürfen, und Sync- oder Backup-Apps, die diesen Ordner beobachten, können sie dort öffnen.</string>
+    <string name="kusi_db_export_warning_never">AAPS lädt sie nie hoch und teilt sie nie. Kopiere sie auf deinen Computer und lösche sie dann hier.</string>
+    <string name="kusi_db_export_warning_keep">AAPS behält die %1$d neuesten Kopien und löscht ältere.</string>
+
+    <string name="kusi_db_export_button">Datenbank-Kopie exportieren</string>
+    <string name="kusi_db_export_loop_note">Der Loop läuft weiter. Eine Kopie dauert etwa eine Minute. Exportiere in einem ruhigen Moment, nicht während eines Bolus.</string>
+
+    <string name="kusi_db_export_confirm_title">Datenbank-Kopie exportieren?</string>
+    <string name="kusi_db_export_confirm_text">Die Kopie enthält deine Gesundheitsdaten, und alles am USB-Kabel kann sie im AAPS-Ordner lesen. Lösche sie hier, sobald sie auf deinem Computer ist.</string>
+    <string name="kusi_db_export_confirm_ok">Exportieren</string>
+    <string name="kusi_db_export_cancel">Abbrechen</string>
+
+    <string name="kusi_db_export_step_checking">Prüfe…</string>
+    <string name="kusi_db_export_step_copying">Kopiere die Datenbank… %1$s</string>
+    <string name="kusi_db_export_step_verifying">Prüfe die Kopie… %1$s</string>
+    <string name="kusi_db_export_step_saving">Speichere in AAPS/exports… %1$d %%</string>
+    <string name="kusi_db_export_step_reading_back">Lese die gespeicherte Kopie zurück… %1$d %%</string>
+    <string name="kusi_db_export_step_deleting">Lösche die Kopien…</string>
+    <string name="kusi_db_export_seconds">%1$d s</string>
+
+    <string name="kusi_db_export_done">Gespeichert: %1$s · %2$s · %3$s</string>
+    <string name="kusi_db_export_done_id">What-If-ID %1$s</string>
+    <string name="kusi_db_export_done_removed">%1$d ältere gelöscht</string>
+    <string name="kusi_db_export_deleted">Kopien gelöscht: %1$d.</string>
+
+    <string name="kusi_db_export_fail_no_folder">Kein AAPS-Ordner gewählt, oder AAPS darf dort nicht mehr schreiben. Wähle ihn unter Wartung → AAPS-Ordner. Nichts wurde exportiert.</string>
+    <string name="kusi_db_export_fail_no_database">Keine Datenbank-Datei gefunden. Nichts wurde exportiert.</string>
+    <string name="kusi_db_export_fail_startup">AAPS räumt nach dem Start seine Datenbank auf. Versuche es in ein paar Minuten noch einmal.</string>
+    <string name="kusi_db_export_fail_bolus">Gerade läuft ein Bolus. Versuche es noch einmal, wenn er fertig ist.</string>
+    <string name="kusi_db_export_fail_space">Zu wenig freier Speicher: nötig sind %1$s, frei sind %2$s. Nichts wurde exportiert.</string>
+    <string name="kusi_db_export_fail_schema">Die Datenbank wird gerade aktualisiert (Schema %1$s, dieser Build hat %2$s). Versuche es später noch einmal.</string>
+    <string name="kusi_db_export_fail_not_wal">Die Datenbank ist nicht im WAL-Modus, eine Kopie würde die Schreibvorgänge des Loops aufhalten. Nichts wurde exportiert.</string>
+    <string name="kusi_db_export_fail_copy">Die Kopie ist fehlgeschlagen (%1$s). Nichts wurde behalten.</string>
+    <string name="kusi_db_export_fail_check">Die Kopie hat die Prüfung nicht bestanden (%1$s). Nichts wurde behalten.</string>
+    <string name="kusi_db_export_fail_write">Speichern im AAPS-Ordner ist fehlgeschlagen (%1$s). Nichts wurde behalten.</string>
+
+    <string name="kusi_db_export_copies_title">Kopien in AAPS/exports</string>
+    <string name="kusi_db_export_copies_none">Keine Kopien.</string>
+    <string name="kusi_db_export_copies_reading">Schaue im Ordner nach…</string>
+    <string name="kusi_db_export_copies_no_folder">Kein AAPS-Ordner gewählt.</string>
+    <string name="kusi_db_export_copy_sub">%1$s · %2$s</string>
+    <string name="kusi_db_export_delete">Kopien löschen</string>
+    <string name="kusi_db_export_delete_title">Kopien löschen?</string>
+    <string name="kusi_db_export_delete_text">Löscht die Datenbank-Kopien in AAPS/exports (%1$d). Die Datenbank in AAPS bleibt, wie sie ist.</string>
+    <string name="kusi_db_export_delete_ok">Löschen</string>
+
+    <string name="kusi_db_export_whatif">Auf deinem Computer: whatif import mit der Datei.</string>
+    <string name="kusi_db_export_size_mb">%1$s MB</string>
+</resources>

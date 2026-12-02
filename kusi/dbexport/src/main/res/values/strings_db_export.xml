@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KUSI: db-export. English and German only (README: the texts this mod adds). -->
+<resources>
+    <string name="kusi_db_export">Database copy</string>
+    <string name="kusi_db_export_description">Saves a checked copy of the AAPS database in the AAPS folder, for What-If. The copy holds your health data.</string>
+
+    <string name="kusi_db_export_warning_title">This copy holds your health data</string>
+    <string name="kusi_db_export_warning_what">All the history AAPS keeps on this phone: glucose, insulin, carbs, notes, profiles, the loop\'s decisions, and pump and sensor serial numbers. No passwords, no Nightscout login, no pod keys.</string>
+    <string name="kusi_db_export_warning_where">It is saved in the AAPS folder, in exports, and it is not encrypted. A computer on a USB cable, apps that may read all files, and sync or backup apps that watch this folder can open it there.</string>
+    <string name="kusi_db_export_warning_never">AAPS never uploads or shares it. Copy it to your computer, then delete it here.</string>
+    <string name="kusi_db_export_warning_keep">AAPS keeps the newest %1$d copies and deletes older ones.</string>
+
+    <string name="kusi_db_export_button">Export database copy</string>
+    <string name="kusi_db_export_loop_note">The loop keeps running. A copy takes about a minute. Export at a quiet moment, not during a bolus.</string>
+
+    <string name="kusi_db_export_confirm_title">Export a database copy?</string>
+    <string name="kusi_db_export_confirm_text">The copy holds your health data, and anything on a USB cable can read it in the AAPS folder. Delete it here once it is on your computer.</string>
+    <string name="kusi_db_export_confirm_ok">Export</string>
+    <string name="kusi_db_export_cancel">Cancel</string>
+
+    <string name="kusi_db_export_step_checking">Checking…</string>
+    <string name="kusi_db_export_step_copying">Copying the database… %1$s</string>
+    <string name="kusi_db_export_step_verifying">Checking the copy… %1$s</string>
+    <string name="kusi_db_export_step_saving">Saving to AAPS/exports… %1$d %%</string>
+    <string name="kusi_db_export_step_reading_back">Reading the saved copy back… %1$d %%</string>
+    <string name="kusi_db_export_step_deleting">Deleting copies…</string>
+    <string name="kusi_db_export_seconds">%1$d s</string>
+
+    <string name="kusi_db_export_done">Saved %1$s · %2$s · %3$s</string>
+    <string name="kusi_db_export_done_id">What-If id %1$s</string>
+    <string name="kusi_db_export_done_removed">%1$d older removed</string>
+    <string name="kusi_db_export_deleted">Copies deleted: %1$d.</string>
+
+    <string name="kusi_db_export_fail_no_folder">No AAPS folder chosen, or AAPS may no longer write there. Choose it in Maintenance → AAPS directory. Nothing was exported.</string>
+    <string name="kusi_db_export_fail_no_database">No database file found. Nothing was exported.</string>
+    <string name="kusi_db_export_fail_startup">AAPS is tidying its database after the start. Try again in a few minutes.</string>
+    <string name="kusi_db_export_fail_bolus">A bolus is being given. Try again when it has finished.</string>
+    <string name="kusi_db_export_fail_space">Not enough free space: it needs %1$s, %2$s are free. Nothing was exported.</string>
+    <string name="kusi_db_export_fail_schema">The database is being updated (schema %1$s, this build has %2$s). Try again later.</string>
+    <string name="kusi_db_export_fail_not_wal">The database is not in WAL mode, so a copy would hold up the loop\'s writes. Nothing was exported.</string>
+    <string name="kusi_db_export_fail_copy">The copy failed (%1$s). Nothing was kept.</string>
+    <string name="kusi_db_export_fail_check">The copy failed its check (%1$s). Nothing was kept.</string>
+    <string name="kusi_db_export_fail_write">Saving to the AAPS folder failed (%1$s). Nothing was kept.</string>
+
+    <string name="kusi_db_export_copies_title">Copies in AAPS/exports</string>
+    <string name="kusi_db_export_copies_none">No copies.</string>
+    <string name="kusi_db_export_copies_reading">Looking in the folder…</string>
+    <string name="kusi_db_export_copies_no_folder">No AAPS folder chosen.</string>
+    <string name="kusi_db_export_copy_sub">%1$s · %2$s</string>
+    <string name="kusi_db_export_delete">Delete copies</string>
+    <string name="kusi_db_export_delete_title">Delete the copies?</string>
+    <string name="kusi_db_export_delete_text">Deletes the database copies in AAPS/exports (%1$d). The database in AAPS stays as it is.</string>
+    <string name="kusi_db_export_delete_ok">Delete</string>
+
+    <string name="kusi_db_export_whatif">On your computer: whatif import with the file.</string>
+    <string name="kusi_db_export_size_mb">%1$s MB</string>
+</resources>

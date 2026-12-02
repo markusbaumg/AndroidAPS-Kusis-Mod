@@ -11,6 +11,7 @@ import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.kusi.calmhome.CalmHomePlugin
 import app.aaps.kusi.calmhome.model.InsulinAvailability
 import app.aaps.kusi.calmhome.model.TargetAvailability
+import app.aaps.kusi.dbexport.KusiDbExportPlugin
 import app.aaps.ui.compose.quickLaunch.QuickLaunchAction
 
 /**
@@ -59,6 +60,12 @@ object CalmActions {
      * Finding (d): from the class itself, never a hard-coded name, so a rename cannot break it silently.
      */
     val CALM_SETTINGS = NavigationRequest.PluginPreferences(CalmHomePlugin::class.simpleName.orEmpty())
+
+    /**
+     * KUSI: db-export. More → Database copy: the screen of the Database copy plugin (`:kusi:dbexport`), the route the
+     * stock plugin list's open button uses (`plugin::class.simpleName`), from the class itself as for [CALM_SETTINGS].
+     */
+    val DB_COPY = NavigationRequest.Plugin(KusiDbExportPlugin::class.simpleName.orEmpty())
 
     /** CGM apps Calm home can open (declared in this module's manifest `<queries>`), first installed wins */
     val CGM_PACKAGES = listOf("tk.glucodata", "com.eveningoutpost.dexdrip")
@@ -283,6 +290,12 @@ object CalmActions {
 
         /** More → gear: only where the settings element is available; ElementNavigator guards it with the SETTINGS protection */
         val calmSettings: (() -> Unit)? = if (allowed(ElementType.SETTINGS)) ({ onNavigate(CALM_SETTINGS) }) else null
+
+        /**
+         * KUSI: db-export. More → Database copy: only where the stock Maintenance element is available (the stock
+         * exports live there). The screen asks first and then for Maintenance's protection before it exports anything.
+         */
+        val dbCopy: (() -> Unit)? = if (allowed(ElementType.MAINTENANCE)) ({ onNavigate(DB_COPY) }) else null
 
         /**
          * Target → a preset: exactly the stock quick-launch tile path, `QuickLaunchAction.TempTargetPreset(id)` →

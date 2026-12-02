@@ -33,8 +33,14 @@ JDK 21 builds it; the launcher also runs on 25.
 
 ## From the phone to a report
 
-1. **Export.** AAPS has no menu item that exports its database yet (an "Export database copy" action, a
-   non-dosing `VACUUM INTO` copy, is planned). Until then the export is a copy of `databases/androidaps.db`
+1. **Export.** With the Database copy (`:kusi:dbexport`, in flight on `kusi/4.0.0-db-export`, see
+   [its README](../dbexport/README.md)): on the phone, **Configuration → General → Database copy** (or Calm home →
+   More → Database copy) → **Export database copy**. It saves one checked, WAL-free file,
+   `AAPS/exports/androidaps-<yyyy-MM-dd_HHmmss>.db`, and shows its What-If id. Copy that file to the computer
+   (`chmod 600`, outside every repository), then delete it on the phone (**Delete copies**). `whatif import` takes the
+   single `.db` file as it is and prints the same id.
+
+   Until that build is installed, the export is a copy of `databases/androidaps.db`
    with its `-wal` and `-shm` files, taken once with the owner's go at a quiet moment (no bolus running, last
    loop finished, pump queue empty):
    - build a **debuggable** APK of the exact installed commit with the same signing key and version code;

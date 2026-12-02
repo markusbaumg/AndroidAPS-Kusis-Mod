@@ -273,6 +273,9 @@ object SheetTags {
     const val MORE_FULL_AAPS = "calm_more_full_aaps"
     const val MORE_SETTINGS = "calm_more_settings"
 
+    /** KUSI: db-export. More → Database copy */
+    const val MORE_DB_COPY = "calm_more_db_copy"
+
     // step 4: Glance
     const val GLANCE = "calm_sheet_glance"
     const val GLANCE_NONE = "calm_glance_none"

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
@@ -181,6 +182,15 @@ fun MoreSheet(
         SectionTitle(stringResource(R.string.kusi_calm_more_last24h, f.axis(CurveModel.BAND_LOW_MGDL, state.hero.mmol), f.axis(CurveModel.BAND_HIGH_MGDL, state.hero.mmol)))
         Last24hStrip(more.last24h, state.hero.mmol)
         Spacer(Modifier.height(18.dp))
+
+        // ---- 4b. KUSI: db-export. Database copy for What-If: one quiet row; its screen warns before it exports
+        cb.onDbCopy?.let { open ->
+            SheetRow(
+                Icons.Filled.Storage, c.text2, stringResource(R.string.kusi_calm_more_db_copy), stringResource(R.string.kusi_calm_more_db_copy_sub),
+                SheetTags.MORE_DB_COPY, open
+            )
+            Spacer(Modifier.height(18.dp))
+        }
 
         // ---- 5. Open full AAPS and the gear
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

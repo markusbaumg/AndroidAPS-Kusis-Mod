@@ -162,6 +162,21 @@ class CalmActionsTest {
     }
 
     @Test
+    fun `db-export - Database copy opens the plugin screen by its class, only where Maintenance is allowed`() {
+        val route = CalmActions.DB_COPY as NavigationRequest.Plugin
+        // the stock router finds the plugin by `it::class.simpleName == className`
+        assertThat(route.className).isEqualTo(app.aaps.kusi.dbexport.KusiDbExportPlugin::class.simpleName)
+        assertThat(route.className).isEqualTo("KusiDbExportPlugin")
+        val sent = mutableListOf<NavigationRequest>()
+        CalmActions.Router(onNavigate = { sent += it }, allowed = { true }).dbCopy!!()
+        assertThat(sent).containsExactly(CalmActions.DB_COPY)
+        assertThat(CalmActions.Router(onNavigate = {}, allowed = { false }).dbCopy).isNull()
+        // only MAINTENANCE gates it
+        assertThat(CalmActions.Router(onNavigate = {}, allowed = { it != ElementType.MAINTENANCE }).dbCopy).isNull()
+        assertThat(CalmActions.Router(onNavigate = {}, allowed = { it == ElementType.MAINTENANCE }).dbCopy).isNotNull()
+    }
+
+    @Test
     fun `review finding a - pod, running mode and the gear follow the role like every stock element`() {
         val sent = mutableListOf<NavigationRequest>()
         val none = CalmActions.Router(onNavigate = { sent += it }, allowed = { false })
