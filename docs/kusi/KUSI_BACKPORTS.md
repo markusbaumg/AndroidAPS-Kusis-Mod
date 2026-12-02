@@ -66,7 +66,7 @@ Why 646ed8b55b (section 2) was handled differently, although COB is a loop input
 that the pump or Nightscout really holds, so the loop sees what happened. 646ed8b55b changes which carbs the app
 itself stores after a failed or cancelled bolus, inside the bolus path, and it comes mixed with a refactor of that
 path. Both are loop-input changes. The difference is that a data-loss fix cannot make the loop see a record that
-does not exist.
+does not exist. (Later ported on its own, without the refactor, after the owner's yes: see "P8 notes" at the end.)
 
 ### Known limitation of fafd426a62: a failed start keeps the queue held
 
@@ -107,7 +107,7 @@ If the owner wants it, a kusi follow-up in another track can fail the queue with
 | 19f1586a49 | Insulin migration: an upgraded AAPSClient keeps the DIA of its records | `migration32to33` keeps a DIA that has no peak (marks the peak -1); `MainApp.dataMigrations` moves before the plugin start and the VACUUM, and first fills those peaks from the v3 insulin selection; Nightscout fallback insulin uses the profile JSON's DIA; `InsulinType.iCfg` removed; a client does not seed the insulin list. 19 files. | Changes the DB migration the owner will run and the insulin curve of migrated records, so IOB (plan risk R11). The reported bug is an AAPSClient's (3.x client switches carry DIA but peak 0). For a master the relevant part is the start-up order: `dataMigrations` before the plugins start would narrow the window of plan blocker 1 (old boluses on the placeholder insulin until stamped). The port also edits `DatabaseMigrations.kt` and `MainApp.kt`, so this needs a hand-merge. Review together with R11 before the real migration. |
 | 6a7edf52cf | Treat xDrip's Li3 source as LIBRE_3 | Source strings "Li3" / "xDrip-Li3" resolve to LIBRE_3 instead of UNKNOWN; upstream says that turns SMB on for that source and decides the Libre 1-minute paths. | Changes whether SMB is allowed and which BG path runs for a source. Only matters if the phone's readings arrive tagged "Li3" (xDrip's own Libre 3 collector), not for Juggluco's BgEstimate broadcast; plan item "are Juggluco readings tagged LIBRE_3" is still open. |
 | 224b782638 | APS: a non-finite report names the value, a basal of 0 is not reported | Edits `DetermineBasalAutoISF`, `DetermineBasalSMB`, `DetermineBasalAMA` (how non-finite values are reported, and the basal-0 path) plus tests. | Edits the dosing algorithm files; the port's AutoISF file differs from upstream's. |
-| 646ed8b55b | Bolus wizard: the eCarbs are stored only when the carbs of the same meal are, a failed bolus left them alone | Moves eCarbs into `DetailedBolusInfo`, rewrites parts of `BolusWizard`, `MasterActionExecutorImpl`, `CommandQueueImplementation.bolus`; 427 lines with dead-code removal. | Safety-relevant (eCarbs of a failed bolus stayed as COB, and the loop doses for COB), but it changes the bolus path and when carbs are stored (COB is a loop input), and it is mixed with a refactor. Owner decision; a review should look at it first of this table. |
+| 646ed8b55b | Bolus wizard: the eCarbs are stored only when the carbs of the same meal are, a failed bolus left them alone | Moves eCarbs into `DetailedBolusInfo`, rewrites parts of `BolusWizard`, `MasterActionExecutorImpl`, `CommandQueueImplementation.bolus`; 427 lines with dead-code removal. | **Ported later** (2 Dec 2026, owner's yes of 30 Nov) as its own `DOSING:` commit `5b255fae89` on `kusi/4.0.0-p8-ecarbs-failed-bolus`, without the dead-code part; not merged, review pending. See "P8 notes" at the end. Held back here because: safety-relevant (eCarbs of a failed bolus stayed as COB, and the loop doses for COB), but it changes the bolus path and when carbs are stored (COB is a loop input), and it is mixed with a refactor. Owner decision; a review should look at it first of this table. |
 | 75fdcc27a9 | Overview graph: a live calculation moves the window on before it picks the readings (#5614) | Changes `CalculationWorkflowImpl`, `PostCalculationRunner`, `PrepareGraphDataRunner`. | Touches the calculation workflow, which the port's 1-minute BG path changed (plan risk R15, "no kusi hooks on `PostCalculationRunner`"). Upstream calls it a display bug. |
 | 3d5cc30a4a | Prime/Fill works again while the pump is disconnected, it was refused like a bolus | New `PumpCommandGate.CommandKind.PRIME`, allowed in DISCONNECTED_PUMP and SUPER_BOLUS; used by executor, queue and the watch Fill pre-checks. | In the plan's R10 list, but it loosens a delivery gate and has no effect on this setup: Dash has no `Capability.Refill`, so no Prime/Fill is offered and no PRIMING bolus goes through the queue (pod priming runs inside the activation wizard). It also edits `DataHandlerMobile`. Take it only if a pump with Fill is ever used. |
 
@@ -424,3 +424,28 @@ Appended, the sections above are left as round 1 wrote them. Details in `DOSING_
   build, but that comes from the PumpSync record written when the command is sent, which f653737d87 does not change.
   It changes only the result of the same loop run (no SMB attempt, no misleading "SMB delivery status uncertain"
   alarm). It applies here with offsets only. Not ported; `DOSING_REVIEW_R2.md` section 3.
+
+## P8 notes (track p8-ecarbs-failed-bolus, branch `kusi/4.0.0-p8-ecarbs-failed-bolus`)
+
+Appended, the sections above are left as they were written. Details in
+[DOSING_REVIEW_P8_ecarbs_failed_bolus.md](reviews/DOSING_REVIEW_P8_ecarbs_failed_bolus.md) (review pending) and
+[KUSI_PATCHES.md](KUSI_PATCHES.md) ("track p8-ecarbs-failed-bolus").
+
+- **646ed8b55b (section 2) is ported** as its own `DOSING:` commit `5b255fae89`, from build 1614
+  (`kusi/4.0.0-r19`, `287dc3d5fe`), after the owner's yes of 30 Nov ("each alone with a dosing review"). Not
+  merged; installing it is the owner's call after the review. The whole upstream commit passes `git apply --check`
+  on 1614; the port takes its hunks of `DetailedBolusInfo.kt`, `CommandQueueImplementation.kt` and
+  `MasterActionExecutorImpl.kt` and their tests, under upstream's names. Like dec98d6397 in round 2 it is not a
+  plain cherry-pick: the commit is under the owner's name (upstream author: Milos Kozak), so a rebase does not skip
+  it as a whole; on a rebase onto 4.0.1 take upstream's version of the three files.
+- **Left out, dead code:** `BolusWizard.executeNormal` to `executeRecordOnly` (and its five dependencies), the
+  `MasterActionExecutor.deliverWizardBolus` removal, the wizard dialog's two error side effects, `AppNavGraph`,
+  `CoreObjectsGraph` and `BolusWizardTest`. `BolusWizard.kt` is in the dosing paths; left alone, the dosing
+  equivalence check stays at PASS. Upstream's rewrites of the two `deliverWizardBolus` tests are left out with it.
+- **One kusi deviation, record only:** a record-only FIXED entry keeps storing its eCarbs at once through
+  `deliverECarbs`, as in 1614 (same row, same user-entry lines); upstream moves them into the record. Marked
+  `// KUSI: ecarbs-failed-bolus`. Record only has no pump answer to wait for, so it never had the bug.
+- **Tests:** upstream's new tests (`DetailedBolusInfoCopyTest` +1 and the eCarbs field, `CommandQueueImplementationTest`
+  +3 with its two helpers, `MasterActionExecutorImplTest` +5 with the wider wizard helper), plus the kusi
+  `KusiECarbsWithBolusTest` (11, the real chain from the confirm through the queue to the database). Results and the
+  run without the fix: in the review file.

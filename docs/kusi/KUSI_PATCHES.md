@@ -1716,3 +1716,30 @@ English, and the sheet's amounts use AAPS's own `insulin_unit_shortname`, the un
 (`format_insulin_units`).
 
 Revert: revert the docs commit, then the surfaces merge, then the db-export merge (`git revert -m 1`, newest first).
+
+<!-- from track p8-ecarbs-failed-bolus -->
+
+# KUSI patches: track p8-ecarbs-failed-bolus (upstream 646ed8b55b: the eCarbs of a failed bolus are not stored)
+
+Branch `kusi/4.0.0-p8-ecarbs-failed-bolus` from build 1614 (`kusi/4.0.0-r19`, `287dc3d5fe`), one `DOSING:` commit
+(`5b255fae89`). Owner decision 30 Nov 2026: the held-back upstream fixes he was recommended, "yes, each alone with a
+dosing review". A hand-port of nightscout `dev` `646ed8b55b` (#5491) that keeps upstream's names, so a rebase onto 4.0.1
+takes upstream's version of the three files. Left out: upstream's dead-code part (`BolusWizard.executeNormal` to
+`executeRecordOnly`, the `MasterActionExecutor.deliverWizardBolus` removal, the wizard dialog's two side effects,
+`AppNavGraph`, `CoreObjectsGraph`, `BolusWizardTest`) and the record-only part of the FIXED path (last row). No file
+in `kusi/whatif/dosing-paths.txt` changes (`checkDosingEquivalence` passes). **Loop input** (COB): which carbs rows are
+stored after a bolus that is not delivered. Review:
+[DOSING_REVIEW_P8_ecarbs_failed_bolus.md](reviews/DOSING_REVIEW_P8_ecarbs_failed_bolus.md), **pending**.
+
+| file | symbol | kind | why | guarding test |
+|---|---|---|---|---|
+| `core/interfaces/.../pump/DetailedBolusInfo.kt` | new `data class ECarbs`, field `eCarbs`, `createECarbs()`, `copy()` | upstream code | the eCarbs of the meal travel with the bolus, so the queue can store them with its carbs | `DetailedBolusInfoCopyTest` (copy carries it, `createECarbs`) |
+| `implementation/.../queue/CommandQueueImplementation.kt` | `bolus()`, new private `storeCarbs()` | upstream code | eCarbs count as carbs: taken off the queued command, stored after a successful bolus (a stop by the user included), or at once without insulin. A failed, dropped or replaced bolus stores neither | `CommandQueueImplementationTest` (3 new: dropped, success, carbs only), `KusiECarbsWithBolusTest` |
+| `implementation/.../bolus/MasterActionExecutorImpl.kt` | `confirm()` FIXED and wizard paths; `executeWizardBolus(…, eCarbs)`; `deliver` now calls the new private `executeTreatment(…, eCarbs)`; `executeBolus` (one `EXTENDED_CARBS` user-entry line for eCarbs it carries; its record-only branch stores them); `deliverECarbs` through the new `eCarbsAction`, `eCarbsUelValues`; new `eCarbsWithBolus` | upstream code | with insulin the eCarbs go with the bolus (one queue call); without insulin `deliverECarbs` stores them at once, as before. The user entry log keeps the same line | `MasterActionExecutorImplTest` (5 new), `KusiECarbsWithBolusTest` |
+| same file, `confirm()` FIXED path | `eCarbsWithBolus = if (p.recordOnly) null else …`; the record-only branch keeps `deliver(…)` | hook: 1 line and its comment, marked `// KUSI: ecarbs-failed-bolus` | record only has no pump answer to wait for: its eCarbs stay stored at once by `deliverECarbs`, with the same row and user-entry lines as build 1614. Upstream moves them into the record (action `EXTENDED_CARBS`, note "record") | `KusiECarbsWithBolusTest` `record only …` |
+| `implementation/src/androidHostTest/.../bolus/KusiECarbsWithBolusTest.kt` | new, 11 tests | kusi test | the real chain confirm → queue → database, the pump played by hand: failed, refused, dropped, replaced, stopped part-way, success (row equal to the one `deliverECarbs` stored), 0 U after the constraints, CARBS-mode QuickWizard, FIXED with insulin (fail and success), record only | itself |
+| `implementation/src/androidHostTest/.../bolus/InsulinFlowHookTest.kt` | KDoc of `deliveredByPump` | test comment | a wizard with eCarbs and insulin now sends one command | – |
+
+Revert: revert the `DOSING:` commit. Nothing is stored in a new form (the rows are the same `CA` as before), so no
+data migration either way. Port update: on a rebase onto 4.0.1 take upstream's three files; the record-only line then
+becomes upstream's (record-only eCarbs stored by `executeBolus`'s record-only branch).

@@ -655,6 +655,22 @@ Tests were added where upstream had none. All of them drop out on a rebase onto 
 - **Signature verifier:** a damaged revoked-certificates file no longer causes a restart loop.
 - **Carousels:** a "list is empty" crash on the first frame is fixed.
 
+### The eCarbs of a failed bolus are not stored (in flight) ⚠️
+
+Upstream's fix `646ed8b55b` (#5491) by Milos Kozak, on branch `kusi/4.0.0-p8-ecarbs-failed-bolus`. Not merged; its
+dosing review is pending.
+
+With the cake or pizza carb type (Calm home's insulin sheet, the phone wizard, the watch wizard, a client's wizard)
+or a QuickWizard with eCarbs, a meal is split into carbs now and eCarbs later: pizza, 100 g, is 80 g now and 35 g from
++60 min over 3 h. The carbs were stored only once the bolus had succeeded, the eCarbs at once. When the bolus then
+failed, was refused, was dropped from the pump queue or was replaced by a newer one, the eCarbs stayed as future
+carbs without their insulin: the loop counted them as COB and dosed for them, and entering the meal again counted
+them twice.
+
+Now the eCarbs are stored exactly when the carbs of the same meal are: after the bolus succeeded (a bolus you stop
+part-way included, as for the carbs), or at once when there is no insulin. The stored rows and the user entry log
+are the same as before. Carbs-only and record-only entries are unchanged. The dose itself is not changed.
+
 ---
 
 ## 8. Omnipod DASH
@@ -1145,6 +1161,7 @@ Work branches that are not merged into this branch. The list will change.
 |---|---|---|
 | `kusi/4.0.0-r4-loop-before-graph` | Loop right after IOB/COB; graph-only work only while someone looks | ⚠️ |
 | `kusi/4.0.0-r2-real-replay` | Replay of logged 3.4 loop runs (test only; reads data from outside the repo) | |
+| `kusi/4.0.0-p8-ecarbs-failed-bolus` | The eCarbs of a failed, refused, dropped or replaced bolus are not stored (upstream `646ed8b55b`) | ⚠️ |
 
 ---
 
