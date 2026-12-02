@@ -1,4 +1,4 @@
-"""The wired calm sheet's review set (build 1614), from the app's real Compose code: the `W_` frames.
+"""The wired calm sheet's review set (build 1614, extended in build 1615), from the app's real Compose code: the `W_` frames.
 
     python3 -I wired_set.py RAW DEST
 
@@ -19,19 +19,19 @@ import review_set as R  # noqa: E402
 
 SUB = "calm_wizard_wired"
 SETS = [
-    ("W_776_de_dark_f100", "W · verdrahtet (Build 1614) · 776 dp · Deutsch · dunkel · Schrift 1,0"),
-    ("W_776_de_dark_f130", "W · verdrahtet (Build 1614) · 776 dp · Deutsch · dunkel · Schrift 1,3"),
-    ("W_745_de_dark_f130", "W · verdrahtet (Build 1614) · 745 dp (drei Tasten) · Deutsch · dunkel · Schrift 1,3"),
-    ("W_776_de_light_f100", "W · verdrahtet (Build 1614) · 776 dp · Deutsch · hell · Schrift 1,0"),
-    ("W_776_de_night_f100", "W · verdrahtet (Build 1614) · 776 dp · Deutsch · Nacht · Schrift 1,0"),
-    ("W_412_de_dark_f100", "W · verdrahtet (Build 1614) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,0"),
-    ("W_412_de_dark_f130", "W · verdrahtet (Build 1614) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,3"),
+    ("W_776_de_dark_f100", "W · verdrahtet (Build 1615) · 776 dp · Deutsch · dunkel · Schrift 1,0"),
+    ("W_776_de_dark_f130", "W · verdrahtet (Build 1615) · 776 dp · Deutsch · dunkel · Schrift 1,3"),
+    ("W_745_de_dark_f130", "W · verdrahtet (Build 1615) · 745 dp (drei Tasten) · Deutsch · dunkel · Schrift 1,3"),
+    ("W_776_de_light_f100", "W · verdrahtet (Build 1615) · 776 dp · Deutsch · hell · Schrift 1,0"),
+    ("W_776_de_night_f100", "W · verdrahtet (Build 1615) · 776 dp · Deutsch · Nacht · Schrift 1,0"),
+    ("W_412_de_dark_f100", "W · verdrahtet (Build 1615) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,0"),
+    ("W_412_de_dark_f130", "W · verdrahtet (Build 1615) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,3"),
 ]
 
 BEGIN = "<!-- wired: begin -->"
 END = "<!-- wired: end -->"
 
-HEAD = """## Wired: the calm sheet as the live insulin sheet (build 1614 candidate)
+HEAD = """## Wired: the calm sheet as the live insulin sheet (build 1615 candidate)
 
 `W_` frames: **the calm sheet B wired into the live insulin flow** (spec §24), drawn by `CalmWizardWiredRenderTest`:
 the real Calm home, its Insulin button (tap and hold), the real `InsulinFlow` with its controller and the calm sheet's
@@ -47,6 +47,18 @@ falling fast (quick amounts off) and the switch back to build 1613's keypad. Sin
 red line in a low, and the low's insulin row goes to today's S6 with its red warning. Every frame passed the clip
 audit; choosing never prepared anything. At font 1,3 the numerals follow the fixed `cappedSp` (never smaller than at
 1,0), on the sheet and on S6. Sets: dark, light and night at 776 dp, 745 dp (three buttons) and 412 × 836 dp.
+
+Build 1615 (spec §25): the bar's gearing is 10 dp for the first step and 7 dp for each further one (1614: 12 dp); the
+cue slot (the red and amber cards and the one-line cues such as "Rechner wartet auf den neuen Wert" or "Langsam") sits
+right under the tabs in every state (§25.2 decision 9: frames 03, 08, 17, 20 and 22 changed for it), and at font 1,3
+falling fast on the Insulin tab is one amber helper line instead of a card (decision 10, frame 22). The wired air cap
+of 96 dp (decision 5) does not bind in these seven sets: the sheet already sits right under the glucose, so no frame
+moved for it. Frames 24 to 35 of every set show the new settings
+"Insulin-Blatt öffnet mit" and "Startwert Kohlenhydrate / Insulin": a tap on the first tab Insulin at its start value
+2,00 IE with the quiet line "Startwert aus den Einstellungen", its hand-off to S6 ("feste Menge, ohne Rechner"), the
+hold on Kohlenhydrate at 20 g, the default first tab at 20 g, and every case without a start value (a low and old
+glucose open Kohlenhydrate at 0 g, falling fast, a bolus 12 min ago, 2,40 IE active, a low arriving while the start
+value shows, a max bolus of 2,40 IE), each at 0 with its reason. Choosing or pre-filling never prepared anything.
 
 ```
 ./gradle-locked.sh :kusi:calmhome:testDebugUnitTest --tests 'app.aaps.kusi.calmhome.ui.insulin.CalmWizardWiredRenderTest' -Pkusi.calmhome.renderDir=$RAW

@@ -305,7 +305,7 @@ Contact sheets: [`contact_B2_776_de_dark_f100.webp`](contact_B2_776_de_dark_f100
 - [`C_776_de_dark_f130_04_insulin_at_max_6_00.png`](C_776_de_dark_f130_04_insulin_at_max_6_00.png): C at the max bolus: the tape hatched past the wall, the wall words, all slots amber
 
 <!-- wired: begin -->
-## Wired: the calm sheet as the live insulin sheet (build 1614 candidate)
+## Wired: the calm sheet as the live insulin sheet (build 1615 candidate)
 
 `W_` frames: **the calm sheet B wired into the live insulin flow** (spec §24), drawn by `CalmWizardWiredRenderTest`:
 the real Calm home, its Insulin button (tap and hold), the real `InsulinFlow` with its controller and the calm sheet's
@@ -322,6 +322,18 @@ red line in a low, and the low's insulin row goes to today's S6 with its red war
 audit; choosing never prepared anything. At font 1,3 the numerals follow the fixed `cappedSp` (never smaller than at
 1,0), on the sheet and on S6. Sets: dark, light and night at 776 dp, 745 dp (three buttons) and 412 × 836 dp.
 
+Build 1615 (spec §25): the bar's gearing is 10 dp for the first step and 7 dp for each further one (1614: 12 dp); the
+cue slot (the red and amber cards and the one-line cues such as "Rechner wartet auf den neuen Wert" or "Langsam") sits
+right under the tabs in every state (§25.2 decision 9: frames 03, 08, 17, 20 and 22 changed for it), and at font 1,3
+falling fast on the Insulin tab is one amber helper line instead of a card (decision 10, frame 22). The wired air cap
+of 96 dp (decision 5) does not bind in these seven sets: the sheet already sits right under the glucose, so no frame
+moved for it. Frames 24 to 35 of every set show the new settings
+"Insulin-Blatt öffnet mit" and "Startwert Kohlenhydrate / Insulin": a tap on the first tab Insulin at its start value
+2,00 IE with the quiet line "Startwert aus den Einstellungen", its hand-off to S6 ("feste Menge, ohne Rechner"), the
+hold on Kohlenhydrate at 20 g, the default first tab at 20 g, and every case without a start value (a low and old
+glucose open Kohlenhydrate at 0 g, falling fast, a bolus 12 min ago, 2,40 IE active, a low arriving while the start
+value shows, a max bolus of 2,40 IE), each at 0 with its reason. Choosing or pre-filling never prepared anything.
+
 ```
 ./gradle-locked.sh :kusi:calmhome:testDebugUnitTest --tests 'app.aaps.kusi.calmhome.ui.insulin.CalmWizardWiredRenderTest' -Pkusi.calmhome.renderDir=$RAW
 python3 -I docs/kusi/insulin-flow/calm-wizard/tools/wired_set.py $RAW docs/kusi/insulin-flow/calm-wizard/renders
@@ -329,7 +341,7 @@ python3 -I docs/kusi/insulin-flow/calm-wizard/tools/wired_set.py $RAW docs/kusi/
 
 Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.webp), [`contact_W_776_de_dark_f130.webp`](contact_W_776_de_dark_f130.webp), [`contact_W_745_de_dark_f130.webp`](contact_W_745_de_dark_f130.webp), [`contact_W_776_de_light_f100.webp`](contact_W_776_de_light_f100.webp), [`contact_W_776_de_night_f100.webp`](contact_W_776_de_night_f100.webp), [`contact_W_412_de_dark_f100.webp`](contact_W_412_de_dark_f100.webp), [`contact_W_412_de_dark_f130.webp`](contact_W_412_de_dark_f130.webp).
 
-### W · verdrahtet (Build 1614) · 776 dp · Deutsch · dunkel · Schrift 1,0
+### W · verdrahtet (Build 1615) · 776 dp · Deutsch · dunkel · Schrift 1,0
 
 - [`W_776_de_dark_f100_01_carbs_open_0g.png`](W_776_de_dark_f100_01_carbs_open_0g.png): a tap on Insulin: the calm sheet on Kohlenhydrate at 0 g, "Menge wählen" off; Calm home's hero stays visible above it (W3: the anchors are Calm home's own)
 - [`W_776_de_dark_f100_02_carbs_45g_word.png`](W_776_de_dark_f100_02_carbs_45g_word.png): the start word 45 g: the carbs field is 45 g, the calculator's answer 4,00 IE for exactly these inputs (H9) with the summing reasons; the one button "… IE prüfen"
@@ -354,8 +366,20 @@ Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.w
 - [`W_776_de_dark_f100_21_old_glucose_s1f.png`](W_776_de_dark_f100_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
 - [`W_776_de_dark_f100_22_insulin_falling_quick_off.png`](W_776_de_dark_f100_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
 - [`W_776_de_dark_f100_23_switch_back_keypad.png`](W_776_de_dark_f100_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+- [`W_776_de_dark_f100_24_first_insulin_tap_2_00.png`](W_776_de_dark_f100_24_first_insulin_tap_2_00.png): "Insulin-Blatt öffnet mit: Insulin" and "Startwert Insulin: 2,00 IE": a tap opens Insulin at 2,00 IE, the quiet line "Startwert aus den Einstellungen"; nothing is prepared (choosing never gives)
+- [`W_776_de_dark_f100_25_start_handoff_confirm_2_00.png`](W_776_de_dark_f100_25_start_handoff_confirm_2_00.png): "2,00 IE prüfen" on the untouched start value → the quick amounts' prepare (its rules again at the tap) → today's S6 confirm "feste Menge, ohne Rechner", hold to give
+- [`W_776_de_dark_f100_26_first_insulin_hold_carbs_20g.png`](W_776_de_dark_f100_26_first_insulin_hold_carbs_20g.png): holding Insulin with the first tab Insulin: Kohlenhydrate at 20 g ("Startwert Kohlenhydrate: 20 g") with the calculator's answer for exactly 20 g and the line "Startwert aus den Einstellungen"
+- [`W_776_de_dark_f100_27_start_carbs_20g_default_tap.png`](W_776_de_dark_f100_27_start_carbs_20g_default_tap.png): the default first tab Kohlenhydrate with "Startwert Kohlenhydrate: 20 g": a tap opens 20 g and the calculator's answer for it; a touch of the bar, ± or a word makes it your own value
+- [`W_776_de_dark_f100_28_start_low_opens_carbs.png`](W_776_de_dark_f100_28_start_low_opens_carbs.png): 3,6 ↘ with the first tab Insulin: the sheet opens on Kohlenhydrate at 0 g (no start value in a low), the red card right under the tabs, "Nur KH eintragen" leads (§25.2 decisions 2, 9)
+- [`W_776_de_dark_f100_29_start_low_insulin_tab.png`](W_776_de_dark_f100_29_start_low_insulin_tab.png): in the low the Insulin tab stays a tab: 0,00 IE (a tab switch starts at 0), the red card warns, never a lock
+- [`W_776_de_dark_f100_30_start_falling_insulin_0.png`](W_776_de_dark_f100_30_start_falling_insulin_0.png): 6,8 ⇊ with "Startwert Insulin: 2,00 IE": the Insulin tab at 0,00 IE, the reason in the sheet's own words (at font 1,3 one amber line "Glukose fällt schnell: Schnellmengen aus.", §25.2 decision 10)
+- [`W_776_de_dark_f100_31_start_old_glucose_carbs.png`](W_776_de_dark_f100_31_start_old_glucose_carbs.png): the reading is 14 min old, first tab Insulin: the sheet opens on Kohlenhydrate at 0 g, the amber card under the tabs, "Fingerstich eingeben"
+- [`W_776_de_dark_f100_32_start_recent_bolus_12min.png`](W_776_de_dark_f100_32_start_recent_bolus_12min.png): a bolus 12 min ago: the Insulin tab at 0,00 IE, "Kein Startwert: Bolus vor 12 Min." in the helper line (no extra height)
+- [`W_776_de_dark_f100_33_start_iob_2_40.png`](W_776_de_dark_f100_33_start_iob_2_40.png): 2,40 IE active: the Insulin tab at 0,00 IE, "Kein Startwert: 2,40 IE aktiv" (from 1,00 IE active no start value)
+- [`W_776_de_dark_f100_34_start_withdrawn_new_low.png`](W_776_de_dark_f100_34_start_withdrawn_new_low.png): a new reading 3,6 while the untouched 2,00 IE showed: the start value goes back to 0,00 IE at once and never comes back in this open; the red card says why
+- [`W_776_de_dark_f100_35_start_near_max_2_40.png`](W_776_de_dark_f100_35_start_near_max_2_40.png): max bolus 2,40 IE: 2,00 IE is 80 % of it, so the Insulin tab opens at 0,00 IE, "Kein Startwert: nahe an deinem Max-Bolus" (never the amber near-max zone, never clamped)
 
-### W · verdrahtet (Build 1614) · 776 dp · Deutsch · dunkel · Schrift 1,3
+### W · verdrahtet (Build 1615) · 776 dp · Deutsch · dunkel · Schrift 1,3
 
 - [`W_776_de_dark_f130_01_carbs_open_0g.png`](W_776_de_dark_f130_01_carbs_open_0g.png): a tap on Insulin: the calm sheet on Kohlenhydrate at 0 g, "Menge wählen" off; Calm home's hero stays visible above it (W3: the anchors are Calm home's own)
 - [`W_776_de_dark_f130_02_carbs_45g_word.png`](W_776_de_dark_f130_02_carbs_45g_word.png): the start word 45 g: the carbs field is 45 g, the calculator's answer 4,00 IE for exactly these inputs (H9) with the summing reasons; the one button "… IE prüfen"
@@ -380,8 +404,20 @@ Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.w
 - [`W_776_de_dark_f130_21_old_glucose_s1f.png`](W_776_de_dark_f130_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
 - [`W_776_de_dark_f130_22_insulin_falling_quick_off.png`](W_776_de_dark_f130_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
 - [`W_776_de_dark_f130_23_switch_back_keypad.png`](W_776_de_dark_f130_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+- [`W_776_de_dark_f130_24_first_insulin_tap_2_00.png`](W_776_de_dark_f130_24_first_insulin_tap_2_00.png): "Insulin-Blatt öffnet mit: Insulin" and "Startwert Insulin: 2,00 IE": a tap opens Insulin at 2,00 IE, the quiet line "Startwert aus den Einstellungen"; nothing is prepared (choosing never gives)
+- [`W_776_de_dark_f130_25_start_handoff_confirm_2_00.png`](W_776_de_dark_f130_25_start_handoff_confirm_2_00.png): "2,00 IE prüfen" on the untouched start value → the quick amounts' prepare (its rules again at the tap) → today's S6 confirm "feste Menge, ohne Rechner", hold to give
+- [`W_776_de_dark_f130_26_first_insulin_hold_carbs_20g.png`](W_776_de_dark_f130_26_first_insulin_hold_carbs_20g.png): holding Insulin with the first tab Insulin: Kohlenhydrate at 20 g ("Startwert Kohlenhydrate: 20 g") with the calculator's answer for exactly 20 g and the line "Startwert aus den Einstellungen"
+- [`W_776_de_dark_f130_27_start_carbs_20g_default_tap.png`](W_776_de_dark_f130_27_start_carbs_20g_default_tap.png): the default first tab Kohlenhydrate with "Startwert Kohlenhydrate: 20 g": a tap opens 20 g and the calculator's answer for it; a touch of the bar, ± or a word makes it your own value
+- [`W_776_de_dark_f130_28_start_low_opens_carbs.png`](W_776_de_dark_f130_28_start_low_opens_carbs.png): 3,6 ↘ with the first tab Insulin: the sheet opens on Kohlenhydrate at 0 g (no start value in a low), the red card right under the tabs, "Nur KH eintragen" leads (§25.2 decisions 2, 9)
+- [`W_776_de_dark_f130_29_start_low_insulin_tab.png`](W_776_de_dark_f130_29_start_low_insulin_tab.png): in the low the Insulin tab stays a tab: 0,00 IE (a tab switch starts at 0), the red card warns, never a lock
+- [`W_776_de_dark_f130_30_start_falling_insulin_0.png`](W_776_de_dark_f130_30_start_falling_insulin_0.png): 6,8 ⇊ with "Startwert Insulin: 2,00 IE": the Insulin tab at 0,00 IE, the reason in the sheet's own words (at font 1,3 one amber line "Glukose fällt schnell: Schnellmengen aus.", §25.2 decision 10)
+- [`W_776_de_dark_f130_31_start_old_glucose_carbs.png`](W_776_de_dark_f130_31_start_old_glucose_carbs.png): the reading is 14 min old, first tab Insulin: the sheet opens on Kohlenhydrate at 0 g, the amber card under the tabs, "Fingerstich eingeben"
+- [`W_776_de_dark_f130_32_start_recent_bolus_12min.png`](W_776_de_dark_f130_32_start_recent_bolus_12min.png): a bolus 12 min ago: the Insulin tab at 0,00 IE, "Kein Startwert: Bolus vor 12 Min." in the helper line (no extra height)
+- [`W_776_de_dark_f130_33_start_iob_2_40.png`](W_776_de_dark_f130_33_start_iob_2_40.png): 2,40 IE active: the Insulin tab at 0,00 IE, "Kein Startwert: 2,40 IE aktiv" (from 1,00 IE active no start value)
+- [`W_776_de_dark_f130_34_start_withdrawn_new_low.png`](W_776_de_dark_f130_34_start_withdrawn_new_low.png): a new reading 3,6 while the untouched 2,00 IE showed: the start value goes back to 0,00 IE at once and never comes back in this open; the red card says why
+- [`W_776_de_dark_f130_35_start_near_max_2_40.png`](W_776_de_dark_f130_35_start_near_max_2_40.png): max bolus 2,40 IE: 2,00 IE is 80 % of it, so the Insulin tab opens at 0,00 IE, "Kein Startwert: nahe an deinem Max-Bolus" (never the amber near-max zone, never clamped)
 
-### W · verdrahtet (Build 1614) · 745 dp (drei Tasten) · Deutsch · dunkel · Schrift 1,3
+### W · verdrahtet (Build 1615) · 745 dp (drei Tasten) · Deutsch · dunkel · Schrift 1,3
 
 - [`W_745_de_dark_f130_01_carbs_open_0g.png`](W_745_de_dark_f130_01_carbs_open_0g.png): a tap on Insulin: the calm sheet on Kohlenhydrate at 0 g, "Menge wählen" off; Calm home's hero stays visible above it (W3: the anchors are Calm home's own)
 - [`W_745_de_dark_f130_02_carbs_45g_word.png`](W_745_de_dark_f130_02_carbs_45g_word.png): the start word 45 g: the carbs field is 45 g, the calculator's answer 4,00 IE for exactly these inputs (H9) with the summing reasons; the one button "… IE prüfen"
@@ -406,8 +442,20 @@ Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.w
 - [`W_745_de_dark_f130_21_old_glucose_s1f.png`](W_745_de_dark_f130_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
 - [`W_745_de_dark_f130_22_insulin_falling_quick_off.png`](W_745_de_dark_f130_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
 - [`W_745_de_dark_f130_23_switch_back_keypad.png`](W_745_de_dark_f130_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+- [`W_745_de_dark_f130_24_first_insulin_tap_2_00.png`](W_745_de_dark_f130_24_first_insulin_tap_2_00.png): "Insulin-Blatt öffnet mit: Insulin" and "Startwert Insulin: 2,00 IE": a tap opens Insulin at 2,00 IE, the quiet line "Startwert aus den Einstellungen"; nothing is prepared (choosing never gives)
+- [`W_745_de_dark_f130_25_start_handoff_confirm_2_00.png`](W_745_de_dark_f130_25_start_handoff_confirm_2_00.png): "2,00 IE prüfen" on the untouched start value → the quick amounts' prepare (its rules again at the tap) → today's S6 confirm "feste Menge, ohne Rechner", hold to give
+- [`W_745_de_dark_f130_26_first_insulin_hold_carbs_20g.png`](W_745_de_dark_f130_26_first_insulin_hold_carbs_20g.png): holding Insulin with the first tab Insulin: Kohlenhydrate at 20 g ("Startwert Kohlenhydrate: 20 g") with the calculator's answer for exactly 20 g and the line "Startwert aus den Einstellungen"
+- [`W_745_de_dark_f130_27_start_carbs_20g_default_tap.png`](W_745_de_dark_f130_27_start_carbs_20g_default_tap.png): the default first tab Kohlenhydrate with "Startwert Kohlenhydrate: 20 g": a tap opens 20 g and the calculator's answer for it; a touch of the bar, ± or a word makes it your own value
+- [`W_745_de_dark_f130_28_start_low_opens_carbs.png`](W_745_de_dark_f130_28_start_low_opens_carbs.png): 3,6 ↘ with the first tab Insulin: the sheet opens on Kohlenhydrate at 0 g (no start value in a low), the red card right under the tabs, "Nur KH eintragen" leads (§25.2 decisions 2, 9)
+- [`W_745_de_dark_f130_29_start_low_insulin_tab.png`](W_745_de_dark_f130_29_start_low_insulin_tab.png): in the low the Insulin tab stays a tab: 0,00 IE (a tab switch starts at 0), the red card warns, never a lock
+- [`W_745_de_dark_f130_30_start_falling_insulin_0.png`](W_745_de_dark_f130_30_start_falling_insulin_0.png): 6,8 ⇊ with "Startwert Insulin: 2,00 IE": the Insulin tab at 0,00 IE, the reason in the sheet's own words (at font 1,3 one amber line "Glukose fällt schnell: Schnellmengen aus.", §25.2 decision 10)
+- [`W_745_de_dark_f130_31_start_old_glucose_carbs.png`](W_745_de_dark_f130_31_start_old_glucose_carbs.png): the reading is 14 min old, first tab Insulin: the sheet opens on Kohlenhydrate at 0 g, the amber card under the tabs, "Fingerstich eingeben"
+- [`W_745_de_dark_f130_32_start_recent_bolus_12min.png`](W_745_de_dark_f130_32_start_recent_bolus_12min.png): a bolus 12 min ago: the Insulin tab at 0,00 IE, "Kein Startwert: Bolus vor 12 Min." in the helper line (no extra height)
+- [`W_745_de_dark_f130_33_start_iob_2_40.png`](W_745_de_dark_f130_33_start_iob_2_40.png): 2,40 IE active: the Insulin tab at 0,00 IE, "Kein Startwert: 2,40 IE aktiv" (from 1,00 IE active no start value)
+- [`W_745_de_dark_f130_34_start_withdrawn_new_low.png`](W_745_de_dark_f130_34_start_withdrawn_new_low.png): a new reading 3,6 while the untouched 2,00 IE showed: the start value goes back to 0,00 IE at once and never comes back in this open; the red card says why
+- [`W_745_de_dark_f130_35_start_near_max_2_40.png`](W_745_de_dark_f130_35_start_near_max_2_40.png): max bolus 2,40 IE: 2,00 IE is 80 % of it, so the Insulin tab opens at 0,00 IE, "Kein Startwert: nahe an deinem Max-Bolus" (never the amber near-max zone, never clamped)
 
-### W · verdrahtet (Build 1614) · 776 dp · Deutsch · hell · Schrift 1,0
+### W · verdrahtet (Build 1615) · 776 dp · Deutsch · hell · Schrift 1,0
 
 - [`W_776_de_light_f100_01_carbs_open_0g.png`](W_776_de_light_f100_01_carbs_open_0g.png): a tap on Insulin: the calm sheet on Kohlenhydrate at 0 g, "Menge wählen" off; Calm home's hero stays visible above it (W3: the anchors are Calm home's own)
 - [`W_776_de_light_f100_02_carbs_45g_word.png`](W_776_de_light_f100_02_carbs_45g_word.png): the start word 45 g: the carbs field is 45 g, the calculator's answer 4,00 IE for exactly these inputs (H9) with the summing reasons; the one button "… IE prüfen"
@@ -432,8 +480,20 @@ Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.w
 - [`W_776_de_light_f100_21_old_glucose_s1f.png`](W_776_de_light_f100_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
 - [`W_776_de_light_f100_22_insulin_falling_quick_off.png`](W_776_de_light_f100_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
 - [`W_776_de_light_f100_23_switch_back_keypad.png`](W_776_de_light_f100_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+- [`W_776_de_light_f100_24_first_insulin_tap_2_00.png`](W_776_de_light_f100_24_first_insulin_tap_2_00.png): "Insulin-Blatt öffnet mit: Insulin" and "Startwert Insulin: 2,00 IE": a tap opens Insulin at 2,00 IE, the quiet line "Startwert aus den Einstellungen"; nothing is prepared (choosing never gives)
+- [`W_776_de_light_f100_25_start_handoff_confirm_2_00.png`](W_776_de_light_f100_25_start_handoff_confirm_2_00.png): "2,00 IE prüfen" on the untouched start value → the quick amounts' prepare (its rules again at the tap) → today's S6 confirm "feste Menge, ohne Rechner", hold to give
+- [`W_776_de_light_f100_26_first_insulin_hold_carbs_20g.png`](W_776_de_light_f100_26_first_insulin_hold_carbs_20g.png): holding Insulin with the first tab Insulin: Kohlenhydrate at 20 g ("Startwert Kohlenhydrate: 20 g") with the calculator's answer for exactly 20 g and the line "Startwert aus den Einstellungen"
+- [`W_776_de_light_f100_27_start_carbs_20g_default_tap.png`](W_776_de_light_f100_27_start_carbs_20g_default_tap.png): the default first tab Kohlenhydrate with "Startwert Kohlenhydrate: 20 g": a tap opens 20 g and the calculator's answer for it; a touch of the bar, ± or a word makes it your own value
+- [`W_776_de_light_f100_28_start_low_opens_carbs.png`](W_776_de_light_f100_28_start_low_opens_carbs.png): 3,6 ↘ with the first tab Insulin: the sheet opens on Kohlenhydrate at 0 g (no start value in a low), the red card right under the tabs, "Nur KH eintragen" leads (§25.2 decisions 2, 9)
+- [`W_776_de_light_f100_29_start_low_insulin_tab.png`](W_776_de_light_f100_29_start_low_insulin_tab.png): in the low the Insulin tab stays a tab: 0,00 IE (a tab switch starts at 0), the red card warns, never a lock
+- [`W_776_de_light_f100_30_start_falling_insulin_0.png`](W_776_de_light_f100_30_start_falling_insulin_0.png): 6,8 ⇊ with "Startwert Insulin: 2,00 IE": the Insulin tab at 0,00 IE, the reason in the sheet's own words (at font 1,3 one amber line "Glukose fällt schnell: Schnellmengen aus.", §25.2 decision 10)
+- [`W_776_de_light_f100_31_start_old_glucose_carbs.png`](W_776_de_light_f100_31_start_old_glucose_carbs.png): the reading is 14 min old, first tab Insulin: the sheet opens on Kohlenhydrate at 0 g, the amber card under the tabs, "Fingerstich eingeben"
+- [`W_776_de_light_f100_32_start_recent_bolus_12min.png`](W_776_de_light_f100_32_start_recent_bolus_12min.png): a bolus 12 min ago: the Insulin tab at 0,00 IE, "Kein Startwert: Bolus vor 12 Min." in the helper line (no extra height)
+- [`W_776_de_light_f100_33_start_iob_2_40.png`](W_776_de_light_f100_33_start_iob_2_40.png): 2,40 IE active: the Insulin tab at 0,00 IE, "Kein Startwert: 2,40 IE aktiv" (from 1,00 IE active no start value)
+- [`W_776_de_light_f100_34_start_withdrawn_new_low.png`](W_776_de_light_f100_34_start_withdrawn_new_low.png): a new reading 3,6 while the untouched 2,00 IE showed: the start value goes back to 0,00 IE at once and never comes back in this open; the red card says why
+- [`W_776_de_light_f100_35_start_near_max_2_40.png`](W_776_de_light_f100_35_start_near_max_2_40.png): max bolus 2,40 IE: 2,00 IE is 80 % of it, so the Insulin tab opens at 0,00 IE, "Kein Startwert: nahe an deinem Max-Bolus" (never the amber near-max zone, never clamped)
 
-### W · verdrahtet (Build 1614) · 776 dp · Deutsch · Nacht · Schrift 1,0
+### W · verdrahtet (Build 1615) · 776 dp · Deutsch · Nacht · Schrift 1,0
 
 - [`W_776_de_night_f100_01_carbs_open_0g.png`](W_776_de_night_f100_01_carbs_open_0g.png): a tap on Insulin: the calm sheet on Kohlenhydrate at 0 g, "Menge wählen" off; Calm home's hero stays visible above it (W3: the anchors are Calm home's own)
 - [`W_776_de_night_f100_02_carbs_45g_word.png`](W_776_de_night_f100_02_carbs_45g_word.png): the start word 45 g: the carbs field is 45 g, the calculator's answer 4,00 IE for exactly these inputs (H9) with the summing reasons; the one button "… IE prüfen"
@@ -458,8 +518,20 @@ Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.w
 - [`W_776_de_night_f100_21_old_glucose_s1f.png`](W_776_de_night_f100_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
 - [`W_776_de_night_f100_22_insulin_falling_quick_off.png`](W_776_de_night_f100_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
 - [`W_776_de_night_f100_23_switch_back_keypad.png`](W_776_de_night_f100_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+- [`W_776_de_night_f100_24_first_insulin_tap_2_00.png`](W_776_de_night_f100_24_first_insulin_tap_2_00.png): "Insulin-Blatt öffnet mit: Insulin" and "Startwert Insulin: 2,00 IE": a tap opens Insulin at 2,00 IE, the quiet line "Startwert aus den Einstellungen"; nothing is prepared (choosing never gives)
+- [`W_776_de_night_f100_25_start_handoff_confirm_2_00.png`](W_776_de_night_f100_25_start_handoff_confirm_2_00.png): "2,00 IE prüfen" on the untouched start value → the quick amounts' prepare (its rules again at the tap) → today's S6 confirm "feste Menge, ohne Rechner", hold to give
+- [`W_776_de_night_f100_26_first_insulin_hold_carbs_20g.png`](W_776_de_night_f100_26_first_insulin_hold_carbs_20g.png): holding Insulin with the first tab Insulin: Kohlenhydrate at 20 g ("Startwert Kohlenhydrate: 20 g") with the calculator's answer for exactly 20 g and the line "Startwert aus den Einstellungen"
+- [`W_776_de_night_f100_27_start_carbs_20g_default_tap.png`](W_776_de_night_f100_27_start_carbs_20g_default_tap.png): the default first tab Kohlenhydrate with "Startwert Kohlenhydrate: 20 g": a tap opens 20 g and the calculator's answer for it; a touch of the bar, ± or a word makes it your own value
+- [`W_776_de_night_f100_28_start_low_opens_carbs.png`](W_776_de_night_f100_28_start_low_opens_carbs.png): 3,6 ↘ with the first tab Insulin: the sheet opens on Kohlenhydrate at 0 g (no start value in a low), the red card right under the tabs, "Nur KH eintragen" leads (§25.2 decisions 2, 9)
+- [`W_776_de_night_f100_29_start_low_insulin_tab.png`](W_776_de_night_f100_29_start_low_insulin_tab.png): in the low the Insulin tab stays a tab: 0,00 IE (a tab switch starts at 0), the red card warns, never a lock
+- [`W_776_de_night_f100_30_start_falling_insulin_0.png`](W_776_de_night_f100_30_start_falling_insulin_0.png): 6,8 ⇊ with "Startwert Insulin: 2,00 IE": the Insulin tab at 0,00 IE, the reason in the sheet's own words (at font 1,3 one amber line "Glukose fällt schnell: Schnellmengen aus.", §25.2 decision 10)
+- [`W_776_de_night_f100_31_start_old_glucose_carbs.png`](W_776_de_night_f100_31_start_old_glucose_carbs.png): the reading is 14 min old, first tab Insulin: the sheet opens on Kohlenhydrate at 0 g, the amber card under the tabs, "Fingerstich eingeben"
+- [`W_776_de_night_f100_32_start_recent_bolus_12min.png`](W_776_de_night_f100_32_start_recent_bolus_12min.png): a bolus 12 min ago: the Insulin tab at 0,00 IE, "Kein Startwert: Bolus vor 12 Min." in the helper line (no extra height)
+- [`W_776_de_night_f100_33_start_iob_2_40.png`](W_776_de_night_f100_33_start_iob_2_40.png): 2,40 IE active: the Insulin tab at 0,00 IE, "Kein Startwert: 2,40 IE aktiv" (from 1,00 IE active no start value)
+- [`W_776_de_night_f100_34_start_withdrawn_new_low.png`](W_776_de_night_f100_34_start_withdrawn_new_low.png): a new reading 3,6 while the untouched 2,00 IE showed: the start value goes back to 0,00 IE at once and never comes back in this open; the red card says why
+- [`W_776_de_night_f100_35_start_near_max_2_40.png`](W_776_de_night_f100_35_start_near_max_2_40.png): max bolus 2,40 IE: 2,00 IE is 80 % of it, so the Insulin tab opens at 0,00 IE, "Kein Startwert: nahe an deinem Max-Bolus" (never the amber near-max zone, never clamped)
 
-### W · verdrahtet (Build 1614) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,0
+### W · verdrahtet (Build 1615) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,0
 
 - [`W_412_de_dark_f100_01_carbs_open_0g.png`](W_412_de_dark_f100_01_carbs_open_0g.png): a tap on Insulin: the calm sheet on Kohlenhydrate at 0 g, "Menge wählen" off; Calm home's hero stays visible above it (W3: the anchors are Calm home's own)
 - [`W_412_de_dark_f100_02_carbs_45g_word.png`](W_412_de_dark_f100_02_carbs_45g_word.png): the start word 45 g: the carbs field is 45 g, the calculator's answer 4,00 IE for exactly these inputs (H9) with the summing reasons; the one button "… IE prüfen"
@@ -484,8 +556,20 @@ Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.w
 - [`W_412_de_dark_f100_21_old_glucose_s1f.png`](W_412_de_dark_f100_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
 - [`W_412_de_dark_f100_22_insulin_falling_quick_off.png`](W_412_de_dark_f100_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
 - [`W_412_de_dark_f100_23_switch_back_keypad.png`](W_412_de_dark_f100_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+- [`W_412_de_dark_f100_24_first_insulin_tap_2_00.png`](W_412_de_dark_f100_24_first_insulin_tap_2_00.png): "Insulin-Blatt öffnet mit: Insulin" and "Startwert Insulin: 2,00 IE": a tap opens Insulin at 2,00 IE, the quiet line "Startwert aus den Einstellungen"; nothing is prepared (choosing never gives)
+- [`W_412_de_dark_f100_25_start_handoff_confirm_2_00.png`](W_412_de_dark_f100_25_start_handoff_confirm_2_00.png): "2,00 IE prüfen" on the untouched start value → the quick amounts' prepare (its rules again at the tap) → today's S6 confirm "feste Menge, ohne Rechner", hold to give
+- [`W_412_de_dark_f100_26_first_insulin_hold_carbs_20g.png`](W_412_de_dark_f100_26_first_insulin_hold_carbs_20g.png): holding Insulin with the first tab Insulin: Kohlenhydrate at 20 g ("Startwert Kohlenhydrate: 20 g") with the calculator's answer for exactly 20 g and the line "Startwert aus den Einstellungen"
+- [`W_412_de_dark_f100_27_start_carbs_20g_default_tap.png`](W_412_de_dark_f100_27_start_carbs_20g_default_tap.png): the default first tab Kohlenhydrate with "Startwert Kohlenhydrate: 20 g": a tap opens 20 g and the calculator's answer for it; a touch of the bar, ± or a word makes it your own value
+- [`W_412_de_dark_f100_28_start_low_opens_carbs.png`](W_412_de_dark_f100_28_start_low_opens_carbs.png): 3,6 ↘ with the first tab Insulin: the sheet opens on Kohlenhydrate at 0 g (no start value in a low), the red card right under the tabs, "Nur KH eintragen" leads (§25.2 decisions 2, 9)
+- [`W_412_de_dark_f100_29_start_low_insulin_tab.png`](W_412_de_dark_f100_29_start_low_insulin_tab.png): in the low the Insulin tab stays a tab: 0,00 IE (a tab switch starts at 0), the red card warns, never a lock
+- [`W_412_de_dark_f100_30_start_falling_insulin_0.png`](W_412_de_dark_f100_30_start_falling_insulin_0.png): 6,8 ⇊ with "Startwert Insulin: 2,00 IE": the Insulin tab at 0,00 IE, the reason in the sheet's own words (at font 1,3 one amber line "Glukose fällt schnell: Schnellmengen aus.", §25.2 decision 10)
+- [`W_412_de_dark_f100_31_start_old_glucose_carbs.png`](W_412_de_dark_f100_31_start_old_glucose_carbs.png): the reading is 14 min old, first tab Insulin: the sheet opens on Kohlenhydrate at 0 g, the amber card under the tabs, "Fingerstich eingeben"
+- [`W_412_de_dark_f100_32_start_recent_bolus_12min.png`](W_412_de_dark_f100_32_start_recent_bolus_12min.png): a bolus 12 min ago: the Insulin tab at 0,00 IE, "Kein Startwert: Bolus vor 12 Min." in the helper line (no extra height)
+- [`W_412_de_dark_f100_33_start_iob_2_40.png`](W_412_de_dark_f100_33_start_iob_2_40.png): 2,40 IE active: the Insulin tab at 0,00 IE, "Kein Startwert: 2,40 IE aktiv" (from 1,00 IE active no start value)
+- [`W_412_de_dark_f100_34_start_withdrawn_new_low.png`](W_412_de_dark_f100_34_start_withdrawn_new_low.png): a new reading 3,6 while the untouched 2,00 IE showed: the start value goes back to 0,00 IE at once and never comes back in this open; the red card says why
+- [`W_412_de_dark_f100_35_start_near_max_2_40.png`](W_412_de_dark_f100_35_start_near_max_2_40.png): max bolus 2,40 IE: 2,00 IE is 80 % of it, so the Insulin tab opens at 0,00 IE, "Kein Startwert: nahe an deinem Max-Bolus" (never the amber near-max zone, never clamped)
 
-### W · verdrahtet (Build 1614) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,3
+### W · verdrahtet (Build 1615) · 412 × 836 dp · Deutsch · dunkel · Schrift 1,3
 
 - [`W_412_de_dark_f130_01_carbs_open_0g.png`](W_412_de_dark_f130_01_carbs_open_0g.png): a tap on Insulin: the calm sheet on Kohlenhydrate at 0 g, "Menge wählen" off; Calm home's hero stays visible above it (W3: the anchors are Calm home's own)
 - [`W_412_de_dark_f130_02_carbs_45g_word.png`](W_412_de_dark_f130_02_carbs_45g_word.png): the start word 45 g: the carbs field is 45 g, the calculator's answer 4,00 IE for exactly these inputs (H9) with the summing reasons; the one button "… IE prüfen"
@@ -510,4 +594,16 @@ Contact sheets: [`contact_W_776_de_dark_f100.webp`](contact_W_776_de_dark_f100.w
 - [`W_412_de_dark_f130_21_old_glucose_s1f.png`](W_412_de_dark_f130_21_old_glucose_s1f.png): "Fingerstich eingeben" → build 1613's fingerstick field (S1-F) in the same sheet; Back returns to the calm sheet
 - [`W_412_de_dark_f130_22_insulin_falling_quick_off.png`](W_412_de_dark_f130_22_insulin_falling_quick_off.png): 6,8 ⇊ falling fast: no start words on the Insulin tab, the reason under the bar; an own amount still goes through today's checks
 - [`W_412_de_dark_f130_23_switch_back_keypad.png`](W_412_de_dark_f130_23_switch_back_keypad.png): the setting "Insulin: erster Bildschirm" = "Tastenfeld (Build 1613)": a tap opens build 1613's keypad, unchanged; holding Insulin opens the AAPS calculator again
+- [`W_412_de_dark_f130_24_first_insulin_tap_2_00.png`](W_412_de_dark_f130_24_first_insulin_tap_2_00.png): "Insulin-Blatt öffnet mit: Insulin" and "Startwert Insulin: 2,00 IE": a tap opens Insulin at 2,00 IE, the quiet line "Startwert aus den Einstellungen"; nothing is prepared (choosing never gives)
+- [`W_412_de_dark_f130_25_start_handoff_confirm_2_00.png`](W_412_de_dark_f130_25_start_handoff_confirm_2_00.png): "2,00 IE prüfen" on the untouched start value → the quick amounts' prepare (its rules again at the tap) → today's S6 confirm "feste Menge, ohne Rechner", hold to give
+- [`W_412_de_dark_f130_26_first_insulin_hold_carbs_20g.png`](W_412_de_dark_f130_26_first_insulin_hold_carbs_20g.png): holding Insulin with the first tab Insulin: Kohlenhydrate at 20 g ("Startwert Kohlenhydrate: 20 g") with the calculator's answer for exactly 20 g and the line "Startwert aus den Einstellungen"
+- [`W_412_de_dark_f130_27_start_carbs_20g_default_tap.png`](W_412_de_dark_f130_27_start_carbs_20g_default_tap.png): the default first tab Kohlenhydrate with "Startwert Kohlenhydrate: 20 g": a tap opens 20 g and the calculator's answer for it; a touch of the bar, ± or a word makes it your own value
+- [`W_412_de_dark_f130_28_start_low_opens_carbs.png`](W_412_de_dark_f130_28_start_low_opens_carbs.png): 3,6 ↘ with the first tab Insulin: the sheet opens on Kohlenhydrate at 0 g (no start value in a low), the red card right under the tabs, "Nur KH eintragen" leads (§25.2 decisions 2, 9)
+- [`W_412_de_dark_f130_29_start_low_insulin_tab.png`](W_412_de_dark_f130_29_start_low_insulin_tab.png): in the low the Insulin tab stays a tab: 0,00 IE (a tab switch starts at 0), the red card warns, never a lock
+- [`W_412_de_dark_f130_30_start_falling_insulin_0.png`](W_412_de_dark_f130_30_start_falling_insulin_0.png): 6,8 ⇊ with "Startwert Insulin: 2,00 IE": the Insulin tab at 0,00 IE, the reason in the sheet's own words (at font 1,3 one amber line "Glukose fällt schnell: Schnellmengen aus.", §25.2 decision 10)
+- [`W_412_de_dark_f130_31_start_old_glucose_carbs.png`](W_412_de_dark_f130_31_start_old_glucose_carbs.png): the reading is 14 min old, first tab Insulin: the sheet opens on Kohlenhydrate at 0 g, the amber card under the tabs, "Fingerstich eingeben"
+- [`W_412_de_dark_f130_32_start_recent_bolus_12min.png`](W_412_de_dark_f130_32_start_recent_bolus_12min.png): a bolus 12 min ago: the Insulin tab at 0,00 IE, "Kein Startwert: Bolus vor 12 Min." in the helper line (no extra height)
+- [`W_412_de_dark_f130_33_start_iob_2_40.png`](W_412_de_dark_f130_33_start_iob_2_40.png): 2,40 IE active: the Insulin tab at 0,00 IE, "Kein Startwert: 2,40 IE aktiv" (from 1,00 IE active no start value)
+- [`W_412_de_dark_f130_34_start_withdrawn_new_low.png`](W_412_de_dark_f130_34_start_withdrawn_new_low.png): a new reading 3,6 while the untouched 2,00 IE showed: the start value goes back to 0,00 IE at once and never comes back in this open; the red card says why
+- [`W_412_de_dark_f130_35_start_near_max_2_40.png`](W_412_de_dark_f130_35_start_near_max_2_40.png): max bolus 2,40 IE: 2,00 IE is 80 % of it, so the Insulin tab opens at 0,00 IE, "Kein Startwert: nahe an deinem Max-Bolus" (never the amber near-max zone, never clamped)
 <!-- wired: end -->
