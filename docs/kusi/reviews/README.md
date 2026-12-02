@@ -19,7 +19,7 @@ area and for users, are in [KUSI_CHANGES.md](../KUSI_CHANGES.md); every core fil
 | 8 | [DOSING_REVIEW_R8_ns_carbs.md](DOSING_REVIEW_R8_ns_carbs.md) | The round 6 Nightscout carbs fix on the 4.x tip | Ship, no veto. In build 1611 |
 | 9 | [DOSING_REVIEW_R9_r16_integration.md](DOSING_REVIEW_R9_r16_integration.md) | Integration of build 1611: every dosing path equals its reviewed branch, the same low rule on every screen, no other lock weaker | Ship 1611 as the matched phone and watch pair, no veto |
 | 10 | [DOSING_REVIEW_R10_calm_wizard.md](DOSING_REVIEW_R10_calm_wizard.md) | Build 1614 candidate: calm wizard B wired as Calm home's insulin sheet (hook H9, the sheet's hand-offs, the long press, the switch back to 1613's keypad) | Fix first, no veto: R10-1 (Anpassen live during a prepare) before the phone build; R10-2 to R10-4 display and test fixes. All fixed in "Calm wizard B wiring: review fixes". [Re-check of R10-1](DOSING_REVIEW_R10_calm_wizard.md#re-check-of-r10-1-commit-f7d35bc3c6) at `f7d35bc3c6`: ship, for the phone check G2 and the owner's go. Built as a signed pair at versionCode 1614, not installed |
-| 11 | pre-code review of the plan (the code review is still to come) | Build 1615 candidate: start values on the calm sheet (a pre-filled carbs or insulin amount), the first tab as a setting, the faster bar (7 dp), the §23.26 decisions and R10's optional hardening | Pre-code: **go with changes**, no veto. R11-1 to R11-9 set the rules for withholding a start value, applying and taking it back, the one hand-off (a start value is a fixed amount: the quick path with its checks), no blind taps, the settings, the words, additive facts and the hardening; all in the code ([spec §25.5](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#255-where-each-pre-code-requirement-is-met-r11)). **Dosing review R11 of the code is required before the phone** |
+| 11 | pre-code review of the plan; code: [DOSING_REVIEW_R11_sheet_prefs.md](DOSING_REVIEW_R11_sheet_prefs.md) | Build 1615 candidate: start values on the calm sheet (a pre-filled carbs or insulin amount), the first tab as a setting, the faster bar (7 dp), the §23.26 decisions and R10's optional hardening | Pre-code: **go with changes**, no veto. R11-1 to R11-9 set the rules for withholding a start value, applying and taking it back, the one hand-off (a start value is a fixed amount: the quick path with its checks), no blind taps, the settings, the words, additive facts and the hardening ([spec §25.5](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#255-where-each-pre-code-requirement-is-met-r11)). Code at `9dc854e66a`: **fix first, no veto**. R11-F1 (a bar touch that ends on the start value, or Genau and back, makes it an own amount, and its rules stop taking it back) before the phone build; R11-F2 (a test) and R11-F3 (a wording) with it; R11-F4 is information. A short re-check of the fix is asked for |
 
 Build 1612 (Calm home's Glass design with two glasses) has no review of its own: it is UI only, inside
 `:kusi:calmhome`, and changes no dosing path, insulin flow, low rule, lock, warning or dismiss rule. The dosing
@@ -61,6 +61,16 @@ quick checks at the end of the hold) and takes no tap in the first 1,42 s. No do
 amount still goes through today's prepare, confirm, hold and commit. **Dosing review R11 of the code is required
 before the phone** ([KUSI_CHANGES: Build 1615](../KUSI_CHANGES.md#build-1615-candidate),
 [the calm wizard spec §25](../insulin-flow/calm-wizard/CALM_WIZARD_SPEC.md#25-build-1615-candidate-faster-bar-first-tab-start-values)).
+
+Round 11 of the code, at `9dc854e66a` ([DOSING_REVIEW_R11_sheet_prefs.md](DOSING_REVIEW_R11_sheet_prefs.md)): **fix
+first, no veto**. No dosing code changed (`checkDosingEquivalence` passes, no file under the dosing paths differs from
+`origin/feature/kusi/4.0.0` or build 1614). A start value never gives or records anything by itself; the untouched
+insulin start value takes the quick path with its checks at the tap and at the end of the hold; a low or old glucose
+always opens Kohlenhydrate and never locks Insulin; the faster bar keeps one detent per step, hard walls and no fling;
+R10's hardening is in with a test. Before the phone build, R11-F1 must be fixed: a bar touch that ends on the start
+value, or Genau and back, turns it into an own amount without a chosen value, and from then on its rules (active
+insulin, falling, a recent low, bolus or carbs) no longer take it back. R11-F2 (a controller test) and R11-F3 (a
+wording) should go with it. A short re-check of the fix is asked for, then the phone check G2 and the owner's go.
 
 Each review names its branch and commit. Install a build only at a quiet moment, with the phone and the watch as a
 matched pair, and check the loop runs and IOB afterwards.
