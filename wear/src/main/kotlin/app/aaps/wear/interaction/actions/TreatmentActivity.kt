@@ -185,7 +185,7 @@ private fun TreatmentConfirmScreen(insulin: Double, carbs: Int, onConfirm: () ->
         Spacer(Modifier.height(4.dp))
         if (insulin > 0.0) {
             Text(
-                text = stringResource(R.string.wizard_insulin_format, fmt.format(insulin)),
+                text = stringResource(R.string.wizard_insulin_format, fmt.format(insulin, app.aaps.wear.kusi.kusiDecimalSeparator())), // KUSI WA11: watch separator
                 color = InsulinBlue,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold

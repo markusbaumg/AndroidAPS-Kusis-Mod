@@ -356,11 +356,11 @@ object GlassFaceLogic {
         }
     }
 
-    /** The phone's basal with a space before the unit ("1,35U/h" -> "1,35 U/h"), "--" for placeholders. */
+    /** The phone's basal with a space before the unit ("1,35U/h" -> "1,35 U/h", KUSI IF05 "1,35IE/h" -> "1,35 IE/h"), "--" for placeholders. */
     fun basalText(currentBasal: String): String {
         val s = display(currentBasal)
         if (s == "--") return s
-        val i = s.indexOf("U/h")
+        val i = s.indexOf("IE/h").takeIf { it >= 0 } ?: s.indexOf("U/h")
         return if (i > 0 && s[i - 1] != ' ') s.substring(0, i) + " " + s.substring(i) else s
     }
 

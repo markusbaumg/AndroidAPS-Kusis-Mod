@@ -72,7 +72,7 @@ class CalmFormat(val locale: Locale, val time: (Long) -> String) {
     companion object {
 
         private val DECIMAL_POINT = Regex("(?<=\\d)\\.(?=\\d)")
-        private val NUMBER_UNIT = Regex("(\\d) (?=(h|min|Min\\.|d|U|g|%)(\\W|$))")
+        private val NUMBER_UNIT = Regex("(\\d) (?=(h|min|Min\\.|d|U|IE|g|%)(\\W|$))") // KUSI IF05: "IE" in German
         private val HOURS_MINUTES = Regex("(\\d\u00A0h) (?=\\d)")
 
         val Default = CalmFormat(Locale.getDefault()) { t ->

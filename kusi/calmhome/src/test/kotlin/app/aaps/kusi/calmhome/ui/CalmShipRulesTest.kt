@@ -16,7 +16,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Pure ship-round rules outside the model: numbers (C19), the switch (C29, C30), the palette's contrast (C15,
- * C25) and the wording (C21, C24, T3, "U" in German).
+ * C25) and the wording (C21, C24, T3, "IE" in German since KUSI IF05).
  */
 class CalmShipRulesTest {
 
@@ -152,16 +152,23 @@ class CalmShipRulesTest {
         }
     }
 
+    /**
+     * KUSI IF05 (owner decision, replaces C19's "U" in German): the insulin unit is AAPS's German "IE" / "IE/h", as in
+     * the insulin flow, the widgets and on the watch; never a bare "U" after a number in German.
+     */
     @Test
-    fun `the insulin unit is U in German too, never IE`() {
-        de.values.forEach { assertWithMessage(it).that(it).doesNotContainMatch("\\bIE\\b") }
-        assertThat(de.getValue("kusi_calm_unit_u")).isEqualTo("U")
+    fun `the insulin unit is IE in German, never U`() {
+        // a "U" on its own (after a number, a no-break space or "pro"), not inside a word
+        de.values.forEach { assertWithMessage(it).that(it).doesNotContainMatch("(?<![A-Za-zÄÖÜäöü])U(?![A-Za-zÄÖÜäöü])") }
+        assertThat(de.values.count { Regex("(?<![A-Za-z])IE(?![A-Za-z])").containsMatchIn(it) }).isAtLeast(10)
+        assertThat(de.getValue("kusi_calm_unit_u")).isEqualTo("IE")
+        assertThat(en.getValue("kusi_calm_unit_u")).isEqualTo("U")
     }
 
     @Test
     fun `numbers and units are joined by a no-break space in the unit strings`() {
         listOf(en, de).forEach { m ->
-            m.filterValues { Regex("%\\d\\\$s U\\b").containsMatchIn(it) }.forEach { (k, v) ->
+            m.filterValues { Regex("%\\d\\\$s (U|IE)\\b").containsMatchIn(it) }.forEach { (k, v) ->
                 assertWithMessage("$k = $v").fail()
             }
         }

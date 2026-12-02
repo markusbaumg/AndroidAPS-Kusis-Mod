@@ -14,7 +14,9 @@
     <string name="face_high">HOCH</string>
     <string name="face_hours">%1$d Std</string>
     <string name="face_days">%1$d T</string>
-    <string name="face_bolus_unit">U</string>
+    <!-- KUSI IF05: AAPS's German unit word (insulin_unit_shortname "IE") on every kusi surface -->
+    <string name="face_bolus_unit">IE</string>
+    <string name="face_basal_unit">IE/h</string>
     <!-- 4.x: the stock "old" string is gone; the faces carry their own -->
     <string name="face_old">alt</string>
 </resources>

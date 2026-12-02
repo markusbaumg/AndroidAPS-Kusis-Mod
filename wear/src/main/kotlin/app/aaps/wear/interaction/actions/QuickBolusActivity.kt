@@ -165,7 +165,8 @@ class QuickBolusActivity : Activity() {
     private fun redraw() {
         if (finishing) return
         val now = clock()
-        view.header = QuickBolusView.header(data, now, view.labels, view.locale)
+        // KUSI WA11 + IF05: the header shows BG and IOB as the faces do (comma, "IE" in German); the guard snapshot keeps the raw data
+        view.header = QuickBolusView.header(app.aaps.wear.kusi.KusiWatchNumbers.localize(data, view.locale), now, view.labels, view.locale)
         view.screen = picker.screen(snapshot())
     }
 

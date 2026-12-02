@@ -3,6 +3,7 @@ package app.aaps.kusi.widget
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.kusi.confirmcore.KusiAgeBands
 import app.aaps.kusi.widgets.R
 import java.time.Instant
 import java.time.ZoneId
@@ -26,11 +27,25 @@ object WidgetLogic {
     /** BG below 3.9 mmol/L locks the bolus buttons */
     const val LOW_MGDL = TIR_LOW_MGDL
 
-    /** Data older than this is stale (same minute as the watch faces flip to STALE) */
+    /**
+     * Data older than this is stale (same minute as the watch faces flip to STALE). Also the quick-bolus STALE lock, so
+     * it stays its own constant: KUSI HW11 pins it equal to [KusiAgeBands.GLUCOSE_OLD_MIN] in a test instead of reading
+     * it, and a change of the display table can never move the lock as a side effect.
+     */
     const val STALE_MS = 12 * 60 * 1000L
 
-    /** Without a reading this long the widget shows "Keine Daten seit 01:18" instead of the number */
+    /** Without a reading this long the widget shows "Keine Daten seit 01:18" instead of the number (= [KusiAgeBands.GLUCOSE_NONE_MIN], pinned) */
     const val NO_DATA_MS = 30 * 60 * 1000L
+
+    /**
+     * KUSI HW11: colour of a fresh reading's age on the home widget, from the one table of every surface
+     * ([KusiAgeBands]): grey under 6 min, amber from 6 min, red from 12 min (which the stale and no-data texts use).
+     */
+    fun ageColour(ageMin: Long?): Int = when (KusiAgeBands.glucoseLevel(ageMin)) {
+        KusiAgeBands.Level.NORMAL -> R.color.kusi_widget_glass_txt2
+        KusiAgeBands.Level.WARN   -> R.color.kusi_widget_glass_high
+        KusiAgeBands.Level.ALERT  -> R.color.kusi_widget_glass_low
+    }
 
     /** A reading this far in the future is not trusted */
     const val FUTURE_TOLERANCE_MS = 60 * 1000L

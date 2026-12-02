@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- KUSI IF05: the insulin unit is AAPS's German "IE" (insulin_unit_shortname) on every kusi surface -->
+    <string name="kusi_widget_unit_insulin">IE</string>
+    <string name="kusi_widget_unit_rate">IE/h</string>
+    <string name="kusi_widget_preview_iob">1,20 IE</string>
+    <string name="kusi_widget_preview_tdd">34,2 IE</string>
     <!-- kusi glass widget -->
     <string name="kusi_widget_target">Ziel %1$s</string>
     <string name="kusi_widget_age_now">jetzt</string>
@@ -13,11 +18,11 @@
     <string name="kusi_widget_mean_glucose">Ø Glukose</string>
     <string name="kusi_widget_mean_glucose_description">Durchschnittliche Glukose, 14 Tage: %1$s %2$s</string>
     <string name="kusi_widget_hba1c_description">Geschätztes HbA1c, 14 Tage: %1$s Prozent</string>
-    <string name="kusi_widget_bolus_request">Bolus %1$s U anfragen</string>
+    <string name="kusi_widget_bolus_request">Bolus %1$s IE anfragen</string>
     <string name="kusi_widget_bolus_locked">Bolus gesperrt</string>
     <string name="kusi_widget_bolus_title">Widget-Bolus</string>
-    <string name="kusi_widget_bolus_requested">Angefragt: %1$s U</string>
-    <string name="kusi_widget_bolus_iob_now">IOB jetzt: %1$s U</string>
+    <string name="kusi_widget_bolus_requested">Angefragt: %1$s IE</string>
+    <string name="kusi_widget_bolus_iob_now">IOB jetzt: %1$s IE</string>
     <string name="kusi_widget_bolus_glucose">Glukose: %1$s (%2$s)</string>
     <string name="kusi_widget_bolus_not_given">Nichts abgegeben: %1$s</string>
     <string name="kusi_widget_bolus_block_not_supported">In diesem Build nicht verfügbar</string>
@@ -38,16 +43,16 @@
     <string name="kusi_widget_wizard_not_opened">Bolus-Rechner nicht geöffnet: %1$s</string>
     <string name="kusi_widget_wizard_block_no_profile">Kein Profil</string>
     <string name="kusi_widget_wizard_block_pump_suspended">Pumpe pausiert oder getrennt</string>
-    <string name="kusi_widget_bolus_amount_1">Bolus-Knopf 1 (U)</string>
-    <string name="kusi_widget_bolus_amount_2">Bolus-Knopf 2 (U)</string>
+    <string name="kusi_widget_bolus_amount_1">Bolus-Knopf 1 (IE)</string>
+    <string name="kusi_widget_bolus_amount_2">Bolus-Knopf 2 (IE)</string>
     <string name="kusi_widget_opacity">Glas-Tönung</string>
     <string name="kusi_widget_tt_left">noch %1$s</string>
     <string name="kusi_widget_since">seit %1$s</string>
     <string name="kusi_widget_paused">Pausiert</string>
     <string name="kusi_widget_disconnected">Getrennt</string>
     <string name="kusi_widget_pump_stopped">Pumpe gestoppt</string>
-    <string name="kusi_widget_smb_ago">SMB %1$s U · vor %2$d′</string>
-    <string name="kusi_widget_smb_now">SMB %1$s U · jetzt</string>
+    <string name="kusi_widget_smb_ago">SMB %1$s IE · vor %2$d′</string>
+    <string name="kusi_widget_smb_now">SMB %1$s IE · jetzt</string>
     <string name="kusi_widget_isf_description">Empfindlichkeit %1$s</string>
     <string name="kusi_widget_basal_description">Basal %1$s</string>
     <string name="kusi_widget_bolus_locked_reason">Bolus gesperrt · %1$s</string>

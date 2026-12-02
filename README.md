@@ -60,7 +60,8 @@ nightscout/AndroidAPS 4.0.0
   setting, UKF smoothing, the CGM slope/offset correction, scenes and automations for AutoISF, and the AutoISF chip
   ([the port's README](docs/README_AAPS4_AUTOISF.md), [AutoISF v4 guide](docs/AutoISF-v4-Guide.md)).
 - **One meaning per colour, and never colour alone.** Green is in range, amber is high or "look soon", red is low or
-  "act now", on every surface. Every warning also carries a word, a number or a shape.
+  "act now", on every surface. Every warning also carries a word, a number or a shape. How old glucose and a late
+  loop look follows [one rule](#one-age-rule) on the phone, both widgets and the watch.
 - **Nothing doses on its own.** Every dose ends in a stock AAPS path: the bolus wizard, the stock prepare and commit,
   the stock watch pre-check and confirmation, the existing AAPS dialogs.
 - **The new screens are opt-in.** Calm home and the watch bolus ball are off by default; the stock overview and the
@@ -136,7 +137,8 @@ widgets, which stay.
   chip when basal differs from the profile.
 - **How the last days went:** time in range for 24 h, 7 and 30 days (a bar turns green only from the 90 % goal), the
   14-day mean and an HbA1c estimate; IOB, carbs and insulin over 24 h.
-- **An old reading never looks current:** it turns grey, loses its arrow, and its age turns amber.
+- **An old reading never looks current:** its age turns amber from 6 minutes; from 12 the reading turns grey, loses
+  its arrow, and its age turns red ([one age rule](#one-age-rule)).
 - **Calculator ⚠️:** it opens the stock bolus wizard after app protection. A low does not lock it; it warns.
 
 ### Lock-screen widget
@@ -202,6 +204,17 @@ encrypted. AAPS never uploads or shares it, and it keeps the newest 2 copies. Th
 made: the copy uses its own read-only connection in WAL mode. It is refused during a bolus, while AAPS tidies its
 database after the start, while the database schema is not this build's, and when space is low. On a work branch, not in
 a build yet ([module README](kusi/dbexport/README.md), [privacy review](docs/kusi/reviews/PRIVACY_REVIEW_DB_EXPORT.md)).
+
+<a name="one-age-rule"></a>
+
+### One age rule on every surface
+
+Calm home, the home widget, the lock-screen widget and the three watch faces read one table for how old glucose and
+a late loop look. **Glucose:** up to 5 minutes it looks current; from 6 its age shows in amber ("look soon"); from 12
+it is old: no range colour, no arrow, the age or the warning in red; from 30 it is no data. **Loop:** amber from 6
+minutes, red from 15 (the loop alarm's default); an unknown loop is grey, never "OK". It is the strictest rule the
+surfaces had before, so nothing looks current for longer than it did. Display only: the locks that start at 12
+minutes keep their own limits, which tests hold equal to the table.
 
 ---
 
@@ -273,7 +286,16 @@ a build yet ([module README](kusi/dbexport/README.md), [privacy review](docs/kus
 - Calm home is fitted and checked for one phone (384 dp wide, 745 to 776 dp tall) and at 360 dp width. Other screen
   sizes are untested.
 - The home-widget quick bolus has not been tested on a device; it is compiled in and stays off.
-- The texts this mod adds exist in English and German only. Other languages fall back to English.
+- The texts this mod adds exist in English and German only. Other languages fall back to English. In German every
+  kusi screen writes the insulin unit as AAPS does ("IE", "IE/h") and decimals with a comma, the watch too (also with
+  the watch in de-CH, and when AAPS on the phone is set to English); the home widget's settings and bolus screens and
+  its calculator messages follow the phone's language, as the widget does. AAPS's own screens, such as the bolus
+  wizard the calculator opens, keep the AAPS language. On the watch, the stock loop status screen, the tiles and the
+  stock complications say "IE" too but keep their own number format (a point in de-CH, the phone's format for what
+  the phone sends); the stock watch faces keep the stock German "E"; the phone's TDD and status messages are shown as
+  the phone sends them.
+- In English the phone's kusi screens also write the decimal comma ("1,20 U"), as they always did; the English watch
+  writes a point.
 - The NSClient wake-lock change can delay the 1 s SMB-fallback temp basal to the next wake-up. While CGM readings
   arrive, that is at most about one reading later.
 - This mod does not make the port identical to AutoISF 3.2.1. The remaining differences are measured and listed in

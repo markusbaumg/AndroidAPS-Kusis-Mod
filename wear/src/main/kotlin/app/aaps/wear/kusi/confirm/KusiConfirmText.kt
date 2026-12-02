@@ -5,8 +5,8 @@ import app.aaps.kusi.confirmcore.KusiConfirmBuilder
 import app.aaps.kusi.confirmcore.KusiConfirmDetails
 import app.aaps.kusi.confirmcore.KusiConfirmWarning
 import app.aaps.wear.R
+import app.aaps.wear.kusi.KusiWatchNumbers
 import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -16,12 +16,13 @@ import kotlin.math.roundToInt
 /**
  * KUSI: watch confirm screen. The texts of the confirm screen's extra sections (port of the text part of the 3.4.2.6
  * kusi `ConfirmScreen`). Every estimate carries "≈"; IOB and COB now → after are plain sums and do not. Numbers stay
- * with their unit (non-breaking spaces).
+ * with their unit (non-breaking spaces). KUSI WA11: the numbers use [KusiWatchNumbers.separator] (a comma in German,
+ * de-CH too), the same as the confirm page's own total; IF05: the insulin unit is the string's ("IE" in German).
  */
 class KusiConfirmText(private val context: Context) {
 
     private val locale: Locale = context.resources.configuration.locales[0]
-    private val symbols = DecimalFormatSymbols.getInstance(locale)
+    private val symbols = KusiWatchNumbers.symbols(locale)
 
     /** When the quick wizard enters its carbs: "in 15 min · mit Alarm", or null when now. */
     fun carbsTiming(d: KusiConfirmDetails): String? = d.carbsDelayMin?.takeIf { it > 0 && d.carbs > 0 }?.let { min ->
@@ -69,7 +70,7 @@ class KusiConfirmText(private val context: Context) {
         // included (bolus and/or basal) plus the dose; ours counts both always, so with basal IOB excluded or negative the
         // page would show two different "IOB after" values.
         val iob = if (d.kind == app.aaps.core.interfaces.rx.weardata.KusiConfirmInputs.KIND_WIZARD) null
-        else d.iobNow?.let { now -> d.iobAfter?.let { after -> context.getString(R.string.kusi_confirm_change, iob(now), iob(after)) + " U" } }
+        else d.iobNow?.let { now -> d.iobAfter?.let { after -> context.getString(R.string.kusi_confirm_insulin, context.getString(R.string.kusi_confirm_change, iob(now), iob(after))) } } // KUSI IF05: the unit from the strings ("IE" in German)
         val cob = d.cobNow?.let { now -> d.cobAfter?.let { after -> context.getString(R.string.kusi_confirm_change, grams(now), grams(after)) + " g" } }
         when {
             withCarbs -> {

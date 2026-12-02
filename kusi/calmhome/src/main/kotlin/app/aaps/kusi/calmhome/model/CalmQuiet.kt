@@ -1,5 +1,7 @@
 package app.aaps.kusi.calmhome.model
 
+import app.aaps.kusi.confirmcore.KusiAgeBands
+
 /**
  * What the home screen leaves out while all is well (redesign 29 Nov 2026, BRIEF §1–§3: "The calm mode needs to be
  * calm"). Pure and display only: it never changes what [CalmStateMapper] decides, only where a line is drawn or whether
@@ -17,8 +19,11 @@ package app.aaps.kusi.calmhome.model
  */
 object CalmQuiet {
 
-    /** The reading's age appears under the number from this many minutes (the stale treatment takes over at 12) */
-    const val AGE_SHOWN_FROM_MIN = 6L
+    /**
+     * The reading's age appears under the number from this many minutes, in amber (KUSI HW11: the one table of every
+     * surface, [KusiAgeBands]); the stale treatment takes over at 12
+     */
+    const val AGE_SHOWN_FROM_MIN = KusiAgeBands.GLUCOSE_WARN_MIN
 
     /** Where the loop line is drawn */
     enum class LinePlace { NONE, UNDER_HERO, IN_ROW }
@@ -37,6 +42,13 @@ object CalmQuiet {
      * meta line keeps the one age, §11.7), else null
      */
     fun age(meta: Meta): Long? = meta.ageMinutes?.takeIf { it >= AGE_SHOWN_FROM_MIN || meta.word == StateWord.FROZEN }
+
+    /**
+     * KUSI HW11: a fresh reading's age [minutes] old is drawn in amber (the table's WARN band, 6 to 11 min), as on the
+     * watch faces and both widgets; under 6 min (a FROZEN reading's age, Orbit's and Glass's "1 min") it stays text2. Old
+     * and missing glucose never reach here: they show "last reading 14:12" with the red strike and the red row.
+     */
+    fun ageAmber(minutes: Long?): Boolean = minutes != null && KusiAgeBands.glucoseLevel(minutes) == KusiAgeBands.Level.WARN
 
     /** The lines the loop says in normal operation (adding, holding or lowering basal) */
     fun isBasalLine(line: LoopLine?): Boolean =

@@ -143,7 +143,7 @@ internal fun PlusMinusInputScreen(
         }
     }
 
-    val displayValue = displayText ?: if (currentValue.value == 0.0 && !allowZero) "" else format.format(currentValue.value)
+    val displayValue = displayText ?: if (currentValue.value == 0.0 && !allowZero) "" else format.format(currentValue.value, app.aaps.wear.kusi.kusiDecimalSeparator()) // KUSI WA11: watch separator
     val valueFontSize = if (displayText != null) 32.sp else 40.sp
     val labelFontSize = when {
         label.length <= 16 -> 20.sp
@@ -333,10 +333,11 @@ private fun StepButton(
         contentAlignment = Alignment.Center
     ) {
         if (useTextLabel) {
-            val label = labelOverride ?: remember(step, isIncrement) {
+            val kusiSep = app.aaps.wear.kusi.kusiDecimalSeparator() // KUSI WA11: watch separator
+            val label = labelOverride ?: remember(step, isIncrement, kusiSep) { // KUSI WA11: kusiSep
                 val fmt = NumberFormat.UP_TO_1_DECIMAL
                 val prefix = if (isIncrement) "+" else "-"
-                "$prefix${fmt.format(step).replaceFirst("^0+(?!$)".toRegex(), "")}"
+                "$prefix${fmt.format(step, kusiSep).replaceFirst("^0+(?!$)".toRegex(), "")}" // KUSI WA11: kusiSep
             }
             Text(text = label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         } else {

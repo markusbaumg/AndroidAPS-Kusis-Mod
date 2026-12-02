@@ -28,6 +28,11 @@ import android.util.Log
  * de-DE find values-de-rDE, a phone language without a kusi translation (fr-CH) gives English for every text.
  * Read once per broadcast (a widget provider instance lives for one broadcast), so a new phone language shows with the
  * next render. Guarded by KusiWidgetLanguageRenderTest (the real widgets, rendered as 4.x runs them on the phone).
+ *
+ * KUSI HW10: the screens the widget opens use it too, so they speak the widget's language: the widget settings
+ * (KusiWidgetConfigureActivity) and the widget bolus confirmation and explanations (WidgetBolusActivity) wrap their
+ * base context with it, the calculator pill's refusal and low-warning toasts (WidgetWizard) read their words from it.
+ * The stock bolus wizard the pill opens is AAPS's own screen and stays in the AAPS language (KusiWidgetScreensLanguageTest).
  */
 object KusiWidgetLanguage {
 

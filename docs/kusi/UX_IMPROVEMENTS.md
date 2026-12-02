@@ -112,6 +112,7 @@ pictures show.
 | | [Pause and disconnect through the stock confirm](#pause-and-disconnect-through-the-stock-confirm) ⚠️ | always | yes |
 | | [No sheet over trouble, no double taps](#no-sheet-over-trouble-no-double-taps) | always | – |
 | | [An old value never looks current](#an-old-value-never-looks-current) | always | yes |
+| | [One age and loop rule on every surface](#one-age-and-loop-rule-on-every-surface) (in flight) | always | yes |
 | | [Lock screen without buttons](#lock-screen-without-buttons) | always | yes |
 | **[Test app only](#test-app-only)** | [AAPS 4 Test marks itself](#aaps-4-test-marks-itself) | test build only | – |
 
@@ -605,7 +606,8 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
 - **Before:** The stock widgets colour the number by range and strike an old value through.
 - **Now:** In range is calm: a green number and nothing extra. A low turns the number red, the meters step back,
   the chip says the pump is at 0 U/h and for how long, and the calculator warns with a red rim (it is not locked). An old reading turns grey and smaller, loses its arrow,
-  and its age turns amber. It also greys the ISF and drops the AutoISF factor. The ISF itself goes only once the
+  and its age turns red (amber before the [one age rule](#one-age-and-loop-rule-on-every-surface); a current
+  reading's age is amber from 6 minutes). It also greys the ISF and drops the AutoISF factor. The ISF itself goes only once the
   loop result is older than 15 minutes. States are words: "Paused, 1 h 30 left".
 - **Setting:** Part of the widget. Default: on.
 - **More:** [README: home widget](../../README.md#home-widget-aaps-kusi)
@@ -783,9 +785,17 @@ your thumb. Turn it on in **Settings → Calm home → Show Calm home**. Off, AA
      alt="The same states with phone and watch in English and with phone and watch in German: Glass shows LOW 3.4 and TIEF 3,4, Orbit shows No data and Keine Daten">
 
 - **Before:** A phone and a watch in different languages give mixed screens.
-- **Now:** The faces' words follow the watch's language (English or German). Numbers arrive the way the phone
-  formats them. Confirm screens can still mix: the phone writes its lines in the AAPS language, the watch its own
-  parts in the watch language.
+- **Now:** The faces' words follow the watch's language (English or German). A German watch writes the numbers of
+  the faces and the bolus and confirm screens with the decimal comma, also in de-CH (whose number format has a point)
+  and when AAPS on the phone is set to English: the BG, delta, IOB, basal and reservoir the phone sends, the bolus
+  ball and picker, the confirm screen with the phone's lines, the phone's prime confirm and the temp target on the
+  wizard page, and the stock bolus, treatment and prime inputs. The insulin unit reads "IE", on the stock watch
+  screens too (the wizard page's total, "Insulin [IE]" above the inputs, the loop status, the tiles and the IOB
+  complications). In flight on `kusi/4.0.0-surfaces`; before, numbers arrived the way the phone formats them.
+  Not converted: the loop status screen, the tiles and the stock complications keep their number format (a point in
+  de-CH), the stock watch faces keep the stock German "E", and the phone's TDD and status messages are shown as sent
+  (their dates "01.12." must stay dates). The words of the phone's confirm lines stay in the AAPS language, so a
+  confirm screen can still mix words.
 - **Setting:** Watch and phone language settings.
 - **More:** [README: watch faces](../../README.md#watch-faces-halo-glass-and-orbit)
 
@@ -1136,8 +1146,11 @@ Small changes to stock AAPS screens, and one new screen (Database copy, the only
   texts.
 - **Now:** Every text this mod adds is in English and German; other languages fall back to English. The widgets use
   the phone's language, the faces the watch's (picture: [Watch language](#watch-language-and-the-phones-number-format)).
-  Exceptions: the "Keep history (kusi)" row and the note after importing a 3.x backup are English only, and the widget
-  configuration screen and the bolus explanation follow the AAPS language.
+  In German every kusi screen writes the insulin unit as AAPS's German does, "IE" and "IE/h" (in flight on
+  `kusi/4.0.0-surfaces`; it was "U"). The widget's settings screen, its bolus confirmation and explanations and the
+  calculator pill's messages follow the phone's language like the widget (in flight; they followed the AAPS language);
+  the stock bolus wizard the pill opens keeps the AAPS language. Exceptions: the "Keep history (kusi)" row and the
+  note after importing a 3.x backup are English only.
 - **Setting:** Phone and watch language.
 - **More:** [design record: principles](design-record.md#principles),
   [KUSI_PATCHES: r8-language](KUSI_PATCHES.md#kusi-patches-track-r8-language-28-nov-widget-texts-in-the-phones-language)
@@ -1265,12 +1278,24 @@ default design, Family.
 
 - **Before:** An old low must not look current, and an old in-range value must not look safe.
 - **Now:** Once a reading is old, every surface dims or greys it and drops its arrow. Calm home strikes it and says
-  when it was read. The home widget greys it and turns its age amber. The lock widget labels it OLD with what it was.
-  The faces strike it through. Pictures: [Calm home](#never-hidden-trouble-stays-on-the-screen),
+  when it was read. The home widget greys it and turns its age red. The lock widget labels it OLD with what it was.
+  The faces strike it through. When a reading counts as old is the same everywhere
+  ([one age and loop rule](#one-age-and-loop-rule-on-every-surface)). Pictures: [Calm home](#never-hidden-trouble-stays-on-the-screen),
   [home widget](#states-in-words-a-low-takes-over), [lock widget](#a-word-for-every-state-that-matters),
   [faces](#low-old-and-late-in-words-and-shapes).
 - **Setting:** Cannot be switched off.
 - **More:** [design record: principles](design-record.md#principles)
+
+### One age and loop rule on every surface
+
+- **Before:** Each surface had its own minutes: the home widget kept a reading's age grey up to 11 minutes and amber
+  after it, the lock widget and the watch turned it amber from 6 and red from 12, Calm home showed it grey from 6.
+- **Now:** One table for Calm home, the home widget, the lock widget and the three faces. Glucose: current up to 5
+  minutes, its age amber from 6, old from 12 (no range colour, no arrow, the age or the warning red), no data from
+  30. Loop: amber from 6 minutes, red from 15; unknown is grey. It is the strictest rule the surfaces had, so nothing
+  looks current for longer than before. Display only: the locks keep their own limits, held equal by tests.
+- **Setting:** Cannot be switched off. In flight on `kusi/4.0.0-surfaces`.
+- **More:** [KUSI_CHANGES: one age and loop rule](KUSI_CHANGES.md#one-age-and-loop-rule-on-every-surface-in-flight)
 
 ### Lock screen without buttons
 

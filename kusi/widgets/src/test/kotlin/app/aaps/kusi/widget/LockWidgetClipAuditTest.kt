@@ -384,26 +384,26 @@ class LockWidgetClipAuditTest {
                         val line3: String?, val line3Color: Int?, val line4: String? = null)
 
         val byName = (ruleStates + lw04States).associateBy { it.name }
-        val de = listOf(
-            Case(byName.getValue("loop05"), 192, 99, 1f, Tier.M, "jetzt  ·  IOB 2,95 U", pal.txt2, null, null),
+        val de = listOf( // KUSI IF05: "IE" in German
+            Case(byName.getValue("loop05"), 192, 99, 1f, Tier.M, "jetzt  ·  IOB 2,95 IE", pal.txt2, null, null),
             Case(byName.getValue("loop06"), 192, 99, 1f, Tier.S, "Loop seit 6′", pal.high, null, null),
-            Case(byName.getValue("loop14"), 359, 274, 1f, Tier.L, "jetzt  ·  IOB 2,95 U", pal.txt2, "Loop seit 14′", pal.high, "Im Ziel 24 h  93 %"),
+            Case(byName.getValue("loop14"), 359, 274, 1f, Tier.L, "jetzt  ·  IOB 2,95 IE", pal.txt2, "Loop seit 14′", pal.high, "Im Ziel 24 h  93 %"),
             Case(byName.getValue("loop15"), 192, 99, 1f, Tier.S, "Loop steht seit 15′", pal.low, null, null),
-            Case(byName.getValue("loop23"), 280, 120, 1f, Tier.M, "jetzt  ·  IOB 2,95 U", pal.txt2, "Loop steht seit 23′", pal.low),
-            Case(byName.getValue("stale17-loop17"), 359, 274, 1f, Tier.L, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′", pal.low, "IOB 2,95 U"),
+            Case(byName.getValue("loop23"), 280, 120, 1f, Tier.M, "jetzt  ·  IOB 2,95 IE", pal.txt2, "Loop steht seit 23′", pal.low),
+            Case(byName.getValue("stale17-loop17"), 359, 274, 1f, Tier.L, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′", pal.low, "IOB 2,95 IE"),
             // M, short and wide: loop and IOB share line 3, so the slot stays M
-            Case(byName.getValue("stale17-loop17"), 280, 120, 1f, Tier.M, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′  ·  IOB 2,95 U", pal.low),
+            Case(byName.getValue("stale17-loop17"), 280, 120, 1f, Tier.M, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′  ·  IOB 2,95 IE", pal.low),
             // M, narrow and tall: one line would be too wide, two lines fit (LW03 review F1: was S, without loop and IOB)
-            Case(byName.getValue("stale17-loop17"), 210, 180, 1f, Tier.M, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′", pal.low, "IOB 2,95 U"),
-            Case(byName.getValue("stale17-loop17"), 219, 240, 1f, Tier.M, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′", pal.low, "IOB 2,95 U"),
-            Case(byName.getValue("nodata45-loop20"), 359, 274, 1f, Tier.L, "seit 23:05  ·  Loop steht", pal.txt1, "zuletzt im Ziel 9,9", pal.txt2, "IOB 2,95 U"),
+            Case(byName.getValue("stale17-loop17"), 210, 180, 1f, Tier.M, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′", pal.low, "IOB 2,95 IE"),
+            Case(byName.getValue("stale17-loop17"), 219, 240, 1f, Tier.M, "vor 17′  ·  zuletzt im Ziel", pal.low, "Loop steht seit 17′", pal.low, "IOB 2,95 IE"),
+            Case(byName.getValue("nodata45-loop20"), 359, 274, 1f, Tier.L, "seit 23:05  ·  Loop steht", pal.txt1, "zuletzt im Ziel 9,9", pal.txt2, "IOB 2,95 IE"),
             // no data in M: one line where it fits (280 x 120), two where it is too wide (240 x 150; was S)
-            Case(byName.getValue("nodata45-loop20"), 280, 120, 1f, Tier.M, "seit 23:05  ·  Loop steht", pal.txt1, "zuletzt im Ziel 9,9  ·  IOB 2,95 U", pal.txt2),
-            Case(byName.getValue("nodata45-loop20"), 240, 150, 1f, Tier.M, "seit 23:05  ·  Loop steht", pal.txt1, "zuletzt im Ziel 9,9", pal.txt2, "IOB 2,95 U"),
-            Case(byName.getValue("nodata-yesterday"), 160, 110, 1.15f, Tier.S, "KEINE DATEN", pal.txt1, "seit gestern 23:39", pal.txt1),
-            Case(byName.getValue("nodata-yesterday"), 176, 110, 1.15f, Tier.S, "KEINE DATEN", pal.txt1, "seit gestern 23:39", pal.txt1),
-            Case(byName.getValue("nodata-yesterday"), 192, 120, 1.3f, Tier.S, "KEINE DATEN", pal.txt1, "seit gestern 23:39", pal.txt1),
-            Case(byName.getValue("nodata-2days"), 160, 110, 1.15f, Tier.S, "KEINE DATEN", pal.txt1, "seit 25.11. 23:39", pal.txt1)
+            Case(byName.getValue("nodata45-loop20"), 280, 120, 1f, Tier.M, "seit 23:05  ·  Loop steht", pal.txt1, "zuletzt im Ziel 9,9  ·  IOB 2,95 IE", pal.txt2),
+            Case(byName.getValue("nodata45-loop20"), 240, 150, 1f, Tier.M, "seit 23:05  ·  Loop steht", pal.txt1, "zuletzt im Ziel 9,9", pal.txt2, "IOB 2,95 IE"),
+            Case(byName.getValue("nodata-yesterday"), 160, 110, 1.15f, Tier.S, "KEINE DATEN", pal.low, "seit gestern 23:39", pal.txt1),
+            Case(byName.getValue("nodata-yesterday"), 176, 110, 1.15f, Tier.S, "KEINE DATEN", pal.low, "seit gestern 23:39", pal.txt1),
+            Case(byName.getValue("nodata-yesterday"), 192, 120, 1.3f, Tier.S, "KEINE DATEN", pal.low, "seit gestern 23:39", pal.txt1),
+            Case(byName.getValue("nodata-2days"), 160, 110, 1.15f, Tier.S, "KEINE DATEN", pal.low, "seit 25.11. 23:39", pal.txt1)
         )
         val en = listOf(
             Case(byName.getValue("loop06"), 192, 99, 1f, Tier.S, "Loop 6′ ago", pal.high, null, null),

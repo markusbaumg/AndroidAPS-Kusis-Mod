@@ -5,7 +5,7 @@ import java.util.Locale
 /**
  * The bolus ball's "+0,5" (Halo draws it every frame), built by [FaceState.bolusAmountText] only when the amount or the
  * watch locale changes. Keyed on the locale too: a cache keyed on the amount alone kept "+0,5" after the watch switched
- * to a locale with a dot (de-CH: "+0.5") until the face was recreated.
+ * to a locale with a dot (English: "+0.5"; de-CH has the comma too since KUSI WA11) until the face was recreated.
  */
 class BolusAmountText {
 

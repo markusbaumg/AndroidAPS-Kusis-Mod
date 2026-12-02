@@ -17,6 +17,8 @@
     <string name="face_hours">%1$d h</string>
     <string name="face_days">%1$d d</string>
     <string name="face_bolus_unit">U</string>
+    <!-- KUSI IF05: the unit of a basal rate on the faces (Orbit's BASAL disc label) -->
+    <string name="face_basal_unit">U/h</string>
     <string name="face_bolus_again_short" translatable="false">2×</string>
     <!-- 4.x: the stock "old" string is gone; the faces carry their own -->
     <string name="face_old">old</string>

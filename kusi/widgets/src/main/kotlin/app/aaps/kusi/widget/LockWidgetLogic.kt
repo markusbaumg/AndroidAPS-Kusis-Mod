@@ -2,6 +2,7 @@ package app.aaps.kusi.widget
 
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.kusi.confirmcore.KusiAgeBands
 import app.aaps.kusi.widget.WidgetLogic.BasalState
 import app.aaps.kusi.widget.WidgetLogic.BgRange
 import app.aaps.kusi.widget.WidgetLogic.Freshness
@@ -164,7 +165,7 @@ object LockWidgetLogic {
         val now: String = "jetzt",
         val ago: String = "vor %1\$s",
         val iobLabel: String = "IOB",
-        val insulin: String = "%1\$s U",
+        val insulin: String = "%1\$s IE",
         val lastLow: String = "zuletzt tief",
         val lastHigh: String = "zuletzt hoch",
         val lastIn: String = "zuletzt im Ziel",
@@ -176,9 +177,9 @@ object LockWidgetLogic {
         val tempTarget: String = "Temp-Ziel %1\$s · noch %2\$s",
         val tempTargetNoEnd: String = "Temp-Ziel %1\$s",
         val basalLabel: String = "Basal",
-        val basalZeroLow: String = "0 U/h · Pause seit %1\$s",
-        val basalZero: String = "0 U/h seit %1\$s",
-        val basalRate: String = "%1\$s U/h",
+        val basalZeroLow: String = "0 IE/h · Pause seit %1\$s",
+        val basalZero: String = "0 IE/h seit %1\$s",
+        val basalRate: String = "%1\$s IE/h",
         val carbsLabel: String = "KH",
         val carbs: String = "%1\$s g",
         val tirLabel: String = "Im Ziel 24 h",
@@ -187,20 +188,20 @@ object LockWidgetLogic {
         val badge: String = ""
     )
 
-    /** No-break space: a too wide one-line text may only drop whole items (at [SEP]), never cut "1 h 05" or "1,25 U" */
+    /** No-break space: a too wide one-line text may only drop whole items (at [SEP]), never cut "1 h 05" or "1,25 IE" */
     const val NBSP = '\u00A0'
 
     /** All spaces of [s] made non-breaking */
     fun nb(s: String): String = s.replace(' ', NBSP)
 
     /**
-     * Glues the spaces next to a placeholder ("seit %1$s", "%1$s U", "%1$s %%") and in "0 U/h", so a value never loses
-     * its unit or its "seit"; a space before " · " stays breakable.
+     * Glues the spaces next to a placeholder ("seit %1$s", "%1$s U", "%1$s %%") and in "0 U/h" / "0 IE/h" (KUSI IF05),
+     * so a value never loses its unit or its "seit"; a space before " · " stays breakable.
      */
     fun glue(pattern: String): String = pattern
         .replace(Regex(" (?=%\\d\\\$s)"), NBSP.toString())
         .replace(Regex("(?<=%\\d\\\$s) (?!·)"), NBSP.toString())
-        .replace(Regex("(?<=\\d) (?=U)"), NBSP.toString())
+        .replace(Regex("(?<=\\d) (?=U|IE)"), NBSP.toString())
 
     private fun fmt(pattern: String, vararg args: String): String =
         String.format(java.util.Locale.ROOT, glue(pattern), *args.map { nb(it) }.toTypedArray())
@@ -236,13 +237,14 @@ object LockWidgetLogic {
      * Loop cue (F12): amber from 6′, red ("steht") from 15′. KUSI LW03: the one loop-age rule of every surface, as Calm
      * home (LoopWords.AMBER_MIN / RED_MIN) and the watch faces (FaceState.LOOP_WARN_MIN / LOOP_BAD_MIN). Up to LW03 the lock
      * widget kept 3.4's 15′ / 30′: a loop 6..14′ late showed nothing here, one 15..29′ late only amber while the watch and
-     * Calm home were red. Display only, and only stricter: a late loop shows sooner, never later.
+     * Calm home were red. Display only, and only stricter: a late loop shows sooner, never later. KUSI HW11: from the one
+     * table of every surface ([KusiAgeBands]).
      */
-    const val LOOP_LATE_MIN = 6L
-    const val LOOP_STALLED_MIN = 15L
+    const val LOOP_LATE_MIN = KusiAgeBands.LOOP_WARN_MIN
+    const val LOOP_STALLED_MIN = KusiAgeBands.LOOP_ALERT_MIN
 
-    /** The fresh age turns amber and medium from this many minutes (Orbit: after 5 min) */
-    const val AGE_WARN_MIN = 6L
+    /** The fresh age turns amber and medium from this many minutes (Orbit: after 5 min; KUSI HW11: [KusiAgeBands]) */
+    const val AGE_WARN_MIN = KusiAgeBands.GLUCOSE_WARN_MIN
 
     data class Input(
         val now: Long,
@@ -637,13 +639,19 @@ object LockWidgetLogic {
         return if (kept.size == line.size) line else kept
     }
 
+    /**
+     * The pill word in front of the one line of S, in the colour of its pill. KUSI HW11 (review F4): "KEINE DATEN" /
+     * "NO DATA" is red like its solid red pill in L and M (the ALERT band of [app.aaps.kusi.confirmcore.KusiAgeBands]);
+     * it was the plain text colour, so at LockStar's 192 x 99 dp in German, where the word does not fit as a pill, no
+     * data was the one state without its colour. It still counts as the hero row's one red group ([redGroups]).
+     */
     fun pillIntoMeta(m: Model, p: Palette, t: Texts = Texts()): Model {
         val pill = m.pill ?: return m
         val color = when (pill) {
             Pill.TIEF, Pill.TIEF_URGENT -> p.low
             Pill.HOCH                   -> p.high
             Pill.ALT                    -> p.txt2
-            Pill.NO_DATA                -> p.txt1
+            Pill.NO_DATA                -> p.low
         }
         val word = Run(nb(pillText(pill, t)), color, Weight.MEDIUM)
         return m.copy(pill = null, meta = listOf(word) + (m.meta?.let { listOf(Run(SEP, p.txt3)) + it } ?: emptyList()), pillInMeta = true)

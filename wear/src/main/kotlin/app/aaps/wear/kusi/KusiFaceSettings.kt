@@ -87,7 +87,7 @@ class KusiFaceSettingsActivity : WearPreferenceActivity() {
  * which the faces listen to.
  *
  * Display only, on top of the xml (stored values and keys unchanged):
- * - the amounts read in the watch locale, as on the ball and in the picker ("0,5 U" German, "0.5 U" English / de-CH);
+ * - the amounts read as on the ball and in the picker ("0,5 IE" in German, de-CH too since WA11 / IF05; "0.5 U" English);
  * - the choice dialogs have a German "Abbrechen" (the framework's "Cancel" is English on some watches) and a centred,
  *   wrapping title inside the round screen ([KusiListPreferenceDialog]);
  * - the list starts and ends inside the round screen ([LIST_TOP_DP], [LIST_BOTTOM_DP]).
@@ -139,7 +139,7 @@ class KusiFaceSettingsFragment : PreferenceFragmentCompat() {
             if (preference is DialogPreference) preference.negativeButtonText = getString(R.string.kusi_settings_cancel)
             when (preference.key) {
                 getString(R.string.key_face_bolus_request_amount)    -> (preference as? ListPreference)?.let { p ->
-                    p.entries = amountEntries(p.entryValues, locale, getString(R.string.insulin_unit_short))
+                    p.entries = amountEntries(p.entryValues, locale, getString(R.string.face_bolus_unit)) // KUSI IF05: "IE" in German
                 }
 
                 getString(R.string.key_face_bolus_request_allow_1_5) ->

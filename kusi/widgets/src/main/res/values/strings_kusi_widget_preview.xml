@@ -10,7 +10,7 @@
     <string name="kusi_widget_preview_tir_30d" formatted="false" translatable="false">91 %</string>
     <string name="kusi_widget_preview_mean" translatable="false">7,1</string>
     <string name="kusi_widget_preview_a1c" formatted="false" translatable="false">6,1 %</string>
-    <string name="kusi_widget_preview_iob" translatable="false">1,20 U</string>
+    <string name="kusi_widget_preview_iob">1,20 U</string>
     <string name="kusi_widget_preview_cob" translatable="false">25 g</string>
-    <string name="kusi_widget_preview_tdd" translatable="false">34,2 U</string>
+    <string name="kusi_widget_preview_tdd">34,2 U</string>
 </resources>

@@ -12,8 +12,8 @@
     <string name="kusi_widget_cob">COB</string>
     <string name="kusi_widget_tdd" translatable="false">TDD</string>
     <string name="kusi_widget_unit_carbs" translatable="false">g</string>
-    <!-- design choice: "U" on the widget in every language (core insulin_unit_shortname is "IE" in German) -->
-    <string name="kusi_widget_unit_insulin" translatable="false">U</string>
+    <!-- KUSI IF05: "U" in English; German has AAPS's "IE" (core insulin_unit_shortname) in values-de-rDE, as on every kusi surface -->
+    <string name="kusi_widget_unit_insulin">U</string>
     <string name="kusi_widget_tir_description">Time in range %1$s: %2$s</string>
     <string name="kusi_widget_tir_days">%1$d d</string>
     <string name="kusi_widget_mean_glucose">Ø Glucose</string>
@@ -50,7 +50,7 @@
     <string name="kusi_widget_opacity">Glass tint</string>
     <string name="kusi_widget_isf" translatable="false">ISF</string>
     <string name="kusi_widget_tt_left">%1$s left</string>
-    <string name="kusi_widget_unit_rate" translatable="false">U/h</string>
+    <string name="kusi_widget_unit_rate">U/h</string>
     <string name="kusi_widget_since">for %1$s</string>
     <string name="kusi_widget_paused">Paused</string>
     <string name="kusi_widget_disconnected">Disconnected</string>

@@ -12,10 +12,22 @@
      notification text below names that channel). -->
 <resources>
     <!-- wizard confirm page (AcceptActivity, calculation card) -->
-    <string name="wizard_result_new_iob">IOB danach: %1$s U</string>
+    <string name="wizard_result_new_iob">IOB danach: %1$s IE</string>
+    <!-- KUSI IF05: the dose on the bolus, treatment, prime and wizard confirm pages, AAPS's German unit word -->
+    <string name="wizard_insulin_format">%1$s IE</string>
     <string name="wizard_result_carbs">KH (%1$d g)</string>
     <string name="wizard_result_subtotal">Zwischensumme</string>
     <string name="constraint_applied">Beschränkung angewendet!</string>
+
+    <!-- KUSI IF05: AAPS's German unit word on the stock watch screens too: the wizard page's adjusted total and the
+         stock IOB complications, BG graph and tile (insulin_unit_short), the bolus, treatment and prime input label,
+         the loop status screen and the QuickWizard tile. Without them a German watch showed "0,50 U" on the wizard
+         page and "Insulin [U]" before a confirm in "IE". -->
+    <string name="insulin_unit_short">IE</string>
+    <string name="action_insulin_units">Insulin [IE]</string>
+    <string name="loop_status_smb">%1$.2f IE</string>
+    <string name="loop_status_tbr_rate">%1$.2f IE/h (%2$d%%)</string>
+    <string name="quick_wizard_tile_insulin">%1$.2f IE</string>
 
     <!-- wizard input (WizardActivity) and its settings -->
     <string name="wizard_carbs_type_bread">Brot</string>

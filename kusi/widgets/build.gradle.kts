@@ -28,6 +28,8 @@ dependencies {
     implementation(project(":core:keys"))
     implementation(project(":core:objects"))
     implementation(project(":core:ui"))
+    // KUSI HW11: KusiAgeBands, the one glucose-age / loop-age table shared with Calm home and the watch faces
+    implementation(project(":kusi:confirmcore"))
     // WidgetUpdaterImpl: KusiWidgetUpdater wraps the stock updater
     implementation(project(":ui"))
     // BiometricCheck for the protection prompt of the bolus confirmation

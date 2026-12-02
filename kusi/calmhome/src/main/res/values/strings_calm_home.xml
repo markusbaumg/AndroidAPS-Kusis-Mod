@@ -78,7 +78,7 @@
     <string name="kusi_calm_line_adding">Loop is adding insulin</string>
     <string name="kusi_calm_line_temp_basal">Temp basal %1$s\u00A0U\u2060/\u2060h</string>
     <string name="kusi_calm_line_smb">SMB %1$s\u00A0U %2$d\u00A0min ago</string>
-    <string name="kusi_calm_line_zero_since">since %1$s</string>
+    <string name="kusi_calm_line_zero_since">since\u00A0%1$s</string>
     <string name="kusi_calm_line_zero_long">for more than 4\u00A0h</string>
     <string name="kusi_calm_line_pump_tbr_until">Pump: temp basal %1$s\u00A0U\u2060/\u2060h until %2$s</string>
     <string name="kusi_calm_line_pump_tbr">Pump: temp basal %1$s\u00A0U\u2060/\u2060h</string>

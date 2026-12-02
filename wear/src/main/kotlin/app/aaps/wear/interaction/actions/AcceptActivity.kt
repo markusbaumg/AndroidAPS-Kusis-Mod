@@ -96,7 +96,8 @@ class AcceptActivity : AppCompatActivity() {
         ContactingMasterActivity.dismiss()
 
         val extras = intent.extras
-        val message = extras?.getString(DataLayerListenerServiceWear.KEY_MESSAGE, "") ?: ""
+        val message = (extras?.getString(DataLayerListenerServiceWear.KEY_MESSAGE, "") ?: "")
+            .let { app.aaps.wear.kusi.KusiWatchNumbers.confirmMessage(it, extras?.getString(DataLayerListenerServiceWear.KEY_ACTION_DATA, "") ?: "", resources.configuration.locales[0]) } // KUSI WA11 + IF05: the phone's prime/fill confirm with the watch's separator, "IE" in German (that message only)
         actionKey = extras?.getString(DataLayerListenerServiceWear.KEY_ACTION_DATA, "") ?: ""
         // CLIENT relay: the commit is a master round-trip → don't flash local success on ✓; show the spinner + wait.
         deferConfirm = extras?.getBoolean(DataLayerListenerServiceWear.KEY_DEFER_CONFIRM, false) ?: false
@@ -107,6 +108,7 @@ class AcceptActivity : AppCompatActivity() {
         val lines: List<Pair<String, String>> =
             if (lineRoles != null && lineTexts != null && lineRoles.size == lineTexts.size)
                 lineRoles.indices.map { lineRoles[it] to lineTexts[it] }
+                    .let { app.aaps.wear.kusi.KusiWatchNumbers.lines(it, resources.configuration.locales[0]) } // KUSI WA11 + IF05: the phone's numbers with the watch's separator, "IE" in German
             else emptyList()
 
         val isError = extras?.getBoolean(DataLayerListenerServiceWear.KEY_IS_ERROR, false) ?: false
@@ -353,7 +355,7 @@ private fun WizardConfirmPage(enabled: Boolean, totalInsulin: Double?, carbs: In
         if (totalInsulin != null) {
             Spacer(Modifier.height(4.dp))
             Text(
-                text = stringResource(R.string.wizard_insulin_format, fmt.format(totalInsulin)),
+                text = stringResource(R.string.wizard_insulin_format, fmt.format(totalInsulin, app.aaps.wear.kusi.kusiDecimalSeparator())), // KUSI WA11: watch separator
                 color = InsulinBlue,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
@@ -399,7 +401,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
         if (detail.insulinFromBG != 0.0) {
             val ttLabel = detail.tempTargetLabel
             val label = if (!ttLabel.isNullOrEmpty())
-                stringResource(R.string.wizard_result_bg_tt, ttLabel)
+                stringResource(R.string.wizard_result_bg_tt, app.aaps.wear.kusi.kusiDecimals(ttLabel)) // KUSI WA11: watch separator
             else
                 stringResource(R.string.wizard_result_bg)
             add(CalcRow(label, detail.insulinFromBG))
@@ -407,7 +409,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
         if (detail.insulinFromTrend != 0.0)
             add(CalcRow(stringResource(R.string.wizard_result_trend), detail.insulinFromTrend))
         if (detail.insulinFromCOB != 0.0)
-            add(CalcRow(stringResource(R.string.wizard_result_cob, detail.cob), detail.insulinFromCOB))
+            add(CalcRow(app.aaps.wear.kusi.kusiDecimals(stringResource(R.string.wizard_result_cob, detail.cob)), detail.insulinFromCOB)) // KUSI WA11: watch separator
         if (detail.carbs > 0)
             add(CalcRow(stringResource(R.string.wizard_result_carbs, detail.carbs), detail.insulinFromCarbs))
     }
@@ -487,7 +489,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = fmt2.format(adjustedTotal),
+                                text = fmt2.format(adjustedTotal, app.aaps.wear.kusi.kusiDecimalSeparator()), // KUSI WA11: watch separator
                                 color = InsulinBlue,
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.Bold,
@@ -516,7 +518,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                 if (correctionSteps != 0 && detail.carbs == 0) {
                     val corrSign = if (correctionU > 0) "+" else ""
                     Text(
-                        text = stringResource(R.string.wizard_insulin_format, "$corrSign${fmt2.format(correctionU)}"),
+                        text = stringResource(R.string.wizard_insulin_format, "$corrSign${fmt2.format(correctionU, app.aaps.wear.kusi.kusiDecimalSeparator())}"), // KUSI WA11: watch separator
                         color = InsulinBlue,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
@@ -551,7 +553,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                             Spacer(Modifier.width(3.dp))
                             Text(text = "(", color = WearSecondaryText, fontSize = carbsFontSize)
                             Text(
-                                text = stringResource(R.string.wizard_insulin_format, "$corrSign${fmt2.format(correctionU)}"),
+                                text = stringResource(R.string.wizard_insulin_format, "$corrSign${fmt2.format(correctionU, app.aaps.wear.kusi.kusiDecimalSeparator())}"), // KUSI WA11: watch separator
                                 color = InsulinBlue,
                                 fontSize = carbsFontSize,
                                 fontWeight = FontWeight.Bold,
@@ -617,7 +619,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                     }
                     if (newIob != null) {
                         Text(
-                            text = stringResource(R.string.wizard_result_new_iob, fmt2.format(newIob)),
+                            text = stringResource(R.string.wizard_result_new_iob, fmt2.format(newIob, app.aaps.wear.kusi.kusiDecimalSeparator())), // KUSI WA11: watch separator
                             color = WearSecondaryText,
                             fontSize = 11.sp,
                             modifier = app.aaps.wear.kusi.kusiRoundRowInset(), // KUSI: watch confirm screen (rows inside the round screen)
@@ -630,7 +632,7 @@ private fun WizardDetailPage(detail: EventData.WizardDetail, correctionSteps: In
                     Column {
                         if (detail.ic > 0 && detail.sens > 0) {
                             Text(
-                                text = stringResource(R.string.wizard_settings_format, fmt1.format(detail.ic), fmt1.format(detail.sens)),
+                                text = stringResource(R.string.wizard_settings_format, fmt1.format(detail.ic, app.aaps.wear.kusi.kusiDecimalSeparator()), fmt1.format(detail.sens, app.aaps.wear.kusi.kusiDecimalSeparator())), // KUSI WA11: watch separator
                                 color = WearSecondaryText,
                                 fontSize = 11.sp,
                                 modifier = Modifier.padding(vertical = 2.dp).then(app.aaps.wear.kusi.kusiRoundRowInset()), // KUSI: watch confirm screen (rows inside the round screen)
@@ -692,7 +694,7 @@ private fun WizardDetailRow(label: String, value: Double, fmt: NumberFormat) {
         Spacer(Modifier.width(6.dp))
         Text(text = label, color = WearSecondaryText, fontSize = 11.sp, modifier = Modifier.weight(1f))
         Text(
-            text = stringResource(R.string.wizard_insulin_format, "$sign${fmt.format(value)}"),
+            text = stringResource(R.string.wizard_insulin_format, "$sign${fmt.format(value, app.aaps.wear.kusi.kusiDecimalSeparator())}"), // KUSI WA11: watch separator
             color = valueColor,
             fontSize = 11.sp,
         )

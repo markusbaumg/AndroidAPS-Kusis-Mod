@@ -159,7 +159,8 @@ class WidgetWizard(
         val bg = lastBgData.lastBg() ?: return null
         val arrow = WidgetLogic.trendArrow(trendCalculator.getTrendArrow(iobCobCalculator.ads), bg.trendArrow)
         val kind = WidgetLowWarning.kind(bg.recalculated, bg.timestamp, dateUtil.now(), arrow) ?: return null
-        return WidgetLowWarning.toast(context, kind, WidgetLogic.glucose(bg.recalculated, profileFunction.getUnits() == GlucoseUnit.MMOL))
+        // KUSI HW10: the widget's words, in the phone's language as the widget's pill
+        return WidgetLowWarning.toast(KusiWidgetLanguage.context(context), kind, WidgetLogic.glucose(bg.recalculated, profileFunction.getUnits() == GlucoseUnit.MMOL))
     }
 
     /**
@@ -167,8 +168,9 @@ class WidgetWizard(
      * KUSI HW07), null = it may
      */
     suspend fun refusal(): String? {
-        calculatorBlock()?.let { return context.getString(R.string.kusi_widget_wizard_not_opened, context.getString(WidgetBolusActivity.blockText(it))) }
-        block()?.let { return context.getString(R.string.kusi_widget_wizard_not_opened, context.getString(blockText(it))) }
+        val texts = KusiWidgetLanguage.context(context) // KUSI HW10: the widget's words, in the phone's language as the widget's pill
+        calculatorBlock()?.let { return texts.getString(R.string.kusi_widget_wizard_not_opened, texts.getString(WidgetBolusActivity.blockText(it))) }
+        block()?.let { return texts.getString(R.string.kusi_widget_wizard_not_opened, texts.getString(blockText(it))) }
         return null
     }
 

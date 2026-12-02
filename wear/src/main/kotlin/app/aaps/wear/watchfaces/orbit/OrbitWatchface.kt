@@ -75,6 +75,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import app.aaps.wear.kusi.KusiWatchNumbers
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.max
@@ -360,7 +361,9 @@ class OrbitWatchface : KusiWatchFace() {
             sentinelHigh = getString(R.string.face_high),
             weekFormat = getString(R.string.orbit_week).replace("%1\$d", "%d"),
             reservoirFormat = getString(R.string.orbit_reservoir).replace("%1\$s", "%s"),
-            phoneBatteryFormat = getString(R.string.orbit_phone_battery).replace("%1\$s", "%s")
+            phoneBatteryFormat = getString(R.string.orbit_phone_battery).replace("%1\$s", "%s"),
+            insulinUnit = getString(R.string.face_bolus_unit), // KUSI IF05
+            basalUnit = getString(R.string.face_basal_unit) // KUSI IF05
         )
         aodAgoFormat = getString(R.string.face_aod_age_ago).replace("%1\$s", "%s")
         buildShapes()
@@ -368,7 +371,7 @@ class OrbitWatchface : KusiWatchFace() {
     }
 
     private fun onData(d: ComplicationData) {
-        data = d
+        data = KusiWatchNumbers.localize(d, Locale.getDefault()) // KUSI WA11 + IF05: the phone's numbers with the watch's separator, "IE" in German
         loopMemory.onReceived(LoopRunTime.of(d.statusData))
         invalidate()
     }
@@ -636,7 +639,7 @@ class OrbitWatchface : KusiWatchFace() {
         if (skeleton) {
             balls[OrbitFaceLogic.IDX_LOOP] = Ball("--", "LOOP", Ring.DIM, dashed = true)
             balls[OrbitFaceLogic.IDX_IOB] = OrbitFaceLogic.placeholderBall("IOB")
-            balls[OrbitFaceLogic.IDX_BASAL] = OrbitFaceLogic.placeholderBall(OrbitFaceLogic.BASAL_LABEL)
+            balls[OrbitFaceLogic.IDX_BASAL] = OrbitFaceLogic.placeholderBall(labels.basalUnit) // KUSI IF05
             balls[OrbitFaceLogic.IDX_COB] = OrbitFaceLogic.placeholderBall(labels.cob)
             balls[OrbitFaceLogic.IDX_TT] = null
         } else {
@@ -645,7 +648,7 @@ class OrbitWatchface : KusiWatchFace() {
                     OrbitFaceLogic.loopBall(loopTime, st.externalStatus, st.iobSum, now, labels, mode, realRun)
                 else null
             balls[OrbitFaceLogic.IDX_IOB] = if (showIob) OrbitFaceLogic.iobBall(st.iobSum) else null
-            balls[OrbitFaceLogic.IDX_BASAL] = if (showBasal) OrbitFaceLogic.basalBall(st.currentBasal, OrbitFaceLogic.tbrRunning(starts, ends, now)) else null
+            balls[OrbitFaceLogic.IDX_BASAL] = if (showBasal) OrbitFaceLogic.basalBall(st.currentBasal, OrbitFaceLogic.tbrRunning(starts, ends, now), labels.basalUnit) else null // KUSI IF05
             balls[OrbitFaceLogic.IDX_COB] = if (showCob) OrbitFaceLogic.cobBall(st.cob, labels) else null
             // Orbit discs round 2: an active TT is its own violet disc at 3 o'clock again (each disc one status)
             balls[OrbitFaceLogic.IDX_TT] = if (showTt) OrbitFaceLogic.ttBall(st.tempTarget, st.tempTargetLevel) else null
@@ -1743,7 +1746,7 @@ class OrbitWatchface : KusiWatchFace() {
                 val k = r * 0.55f // inside the disc
                 canvas.drawLine(bolusX - k, bolusY + k, bolusX + k, bolusY - k, stroke)
                 drawBolusAmount(canvas, amountY, TXT3)
-                drawText(canvas, "U", bolusX, subY, BOLUS_SUB_SIZE, tf600, TXT3, true)
+                drawText(canvas, labels.insulinUnit, bolusX, subY, BOLUS_SUB_SIZE, tf600, TXT3, true) // KUSI IF05
             }
 
             else                 -> {
@@ -1751,7 +1754,7 @@ class OrbitWatchface : KusiWatchFace() {
                 setStroke(BOLUS_RING_W, withAlpha(Color.WHITE, IDLE_RING_ALPHA), true)
                 canvas.drawCircle(bolusX, bolusY, r - BOLUS_RING_W / 2f, stroke)
                 drawBolusAmount(canvas, amountY, Color.WHITE)
-                drawText(canvas, "U", bolusX, subY, BOLUS_SUB_SIZE, tf600, BOLUS_TEXT, true)
+                drawText(canvas, labels.insulinUnit, bolusX, subY, BOLUS_SUB_SIZE, tf600, BOLUS_TEXT, true) // KUSI IF05
             }
         }
         if (flashUntil != 0L && System.currentTimeMillis() < flashUntil) {

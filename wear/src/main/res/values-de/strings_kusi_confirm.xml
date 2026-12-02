@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- KUSI: watch confirm screen, German; values-de so that de-CH and de-AT use it too. -->
+<!-- KUSI: watch confirm screen, German; values-de so that de-CH and de-AT use it too. KUSI IF05: "IE" as AAPS's German. -->
 <resources>
-    <string name="kusi_confirm_insulin">%1$s&#160;U</string>
+    <string name="kusi_confirm_insulin">%1$s&#160;IE</string>
     <string name="kusi_confirm_grams">%1$s&#160;g</string>
     <string name="kusi_confirm_section_effect">Wirkung</string>
     <string name="kusi_confirm_section_timing">Zeit</string>
@@ -40,7 +40,7 @@
     <string name="kusi_confirm_w_no_bg_detail">Kein aktueller Wert</string>
     <string name="kusi_confirm_w_recent_bolus">NACH BOLUS</string>
     <string name="kusi_confirm_w_near_max">NAHE MAX</string>
-    <string name="kusi_confirm_w_near_max_detail">Max-Bolus&#160;%1$s&#160;U</string>
+    <string name="kusi_confirm_w_near_max_detail">Max-Bolus&#160;%1$s&#160;IE</string>
     <string name="kusi_confirm_w_constraint">BEGRENZT</string>
     <string name="kusi_confirm_w_constraint_detail">Angefragt %1$s</string>
     <string name="kusi_confirm_w_other">HINWEIS</string>

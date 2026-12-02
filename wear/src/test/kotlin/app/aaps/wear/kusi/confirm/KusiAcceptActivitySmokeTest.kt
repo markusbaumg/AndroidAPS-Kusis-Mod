@@ -112,8 +112,8 @@ class KusiAcceptActivitySmokeTest {
         val lines = shown.indexOf("KH: 20 g")
         val chip = shown.indexOfFirst { it.startsWith(string(R.string.kusi_confirm_w_low)) }
         val effect = shown.indexOf(effectHeader)
-        assertThat(shown.indexOf("Bolus: 4,50 U")).isAtLeast(0)
-        assertThat(listOf(shown.indexOf("Bolus: 4,50 U"), lines, chip, effect)).isInStrictOrder()
+        assertThat(shown.indexOf("Bolus: 4,50 IE")).isAtLeast(0) // KUSI IF05: the phone's "U" reads "IE" on a German watch
+        assertThat(listOf(shown.indexOf("Bolus: 4,50 IE"), lines, chip, effect)).isInStrictOrder()
     }
 
     @Test
@@ -121,7 +121,7 @@ class KusiAcceptActivitySmokeTest {
         val activity = open(intent(EventData.ActionBolusConfirmed(43L), listOf("BOLUS" to "Bolus: 4,50 U"), worried))
         assertThat(activity.isFinishing).isFalse()
         val shown = texts(activity)
-        assertThat(shown).contains("Bolus: 4,50 U")
+        assertThat(shown).contains("Bolus: 4,50 IE") // KUSI IF05
         assertThat(shown.filter { it.startsWith(string(R.string.kusi_confirm_w_low)) }).isEmpty()
         assertThat(shown).containsNoneOf(effectHeader, string(R.string.kusi_confirm_section_timing).uppercase())
     }
@@ -129,7 +129,7 @@ class KusiAcceptActivitySmokeTest {
     @Test
     fun `without values the screen is stock`() {
         val shown = texts(open(intent(EventData.ActionBolusConfirmed(42L), listOf("BOLUS" to "Bolus: 4,50 U"), null)))
-        assertThat(shown).contains("Bolus: 4,50 U")
+        assertThat(shown).contains("Bolus: 4,50 IE") // KUSI IF05
         assertThat(shown).doesNotContain(effectHeader)
     }
 

@@ -28,7 +28,7 @@ class LockWidgetLogicTest {
 
     private fun mmol(v: Double) = v * Constants.MMOLL_TO_MGDL
 
-    /** State 1: in range 6,4 →, now, IOB 1,20 U, TIR 94 %, loop ran 2′ ago */
+    /** State 1: in range 6,4 →, now, IOB 1,20 IE, TIR 94 %, loop ran 2′ ago */
     private val inRange = Input(
         now = now, bgMgdl = mmol(6.4), bgTimestamp = now - 20_000L, arrow = TrendArrow.FLAT, mmol = true,
         iob = 1.2, cob = 0.0, aps = true, lastLoopRun = now - 2 * min, tir24h = 94, since = "17:16"
@@ -73,7 +73,7 @@ class LockWidgetLogicTest {
         assertThat(m.bg).isEqualTo("6,4")
         assertThat(m.bgColor).isEqualTo(p.inRange)
         assertThat(m.arrow).isEqualTo(Arrow.FLAT)
-        assertThat(m.meta.str()).isEqualTo("jetzt  ·  IOB 1,20 U")
+        assertThat(m.meta.str()).isEqualTo("jetzt  ·  IOB 1,20 IE")
         assertThat(m.meta!![0].color).isEqualTo(p.txt2)
         assertThat(m.meta!![0].weight).isEqualTo(Weight.REGULAR)
         assertThat(m.line3).isNull()
@@ -87,8 +87,8 @@ class LockWidgetLogicTest {
         assertThat(m.bg).isEqualTo("13,2")
         assertThat(m.bgColor).isEqualTo(p.high)
         assertThat(m.arrow).isEqualTo(Arrow.UP45)
-        assertThat(m.meta.str()).isEqualTo("vor 2′  ·  IOB 3,46 U")
-        assertThat(m.line3.str()).isEqualTo("Basal 2,10 U/h")
+        assertThat(m.meta.str()).isEqualTo("vor 2′  ·  IOB 3,46 IE")
+        assertThat(m.line3.str()).isEqualTo("Basal 2,10 IE/h")
         assertThat(m.line3!![1].color).isEqualTo(p.txt1)
         assertThat(m.line4.str()).isEqualTo("Im Ziel 24 h  88 %")
         assertThat(LockWidgetLogic.pillTextColor(Pill.HOCH, p)).isEqualTo(p.high)
@@ -102,8 +102,8 @@ class LockWidgetLogicTest {
         assertThat(m.pill).isEqualTo(Pill.TIEF)
         assertThat(m.bgColor).isEqualTo(p.low)
         assertThat(m.arrow).isEqualTo(Arrow.DOWN45)
-        assertThat(m.meta.str()).isEqualTo("jetzt  ·  IOB 0,40 U")
-        assertThat(m.line3.str()).isEqualTo("Basal 0 U/h · Pause seit 25′")
+        assertThat(m.meta.str()).isEqualTo("jetzt  ·  IOB 0,40 IE")
+        assertThat(m.line3.str()).isEqualTo("Basal 0 IE/h · Pause seit 25′")
         assertThat(m.line3!!.map { it.color }).containsExactly(p.txt2, p.txt2)
         assertThat(m.line4).isNull() // no TIR during a low
         assertThat(LockWidgetLogic.pillTextColor(Pill.TIEF, p)).isEqualTo(p.white)
@@ -114,9 +114,9 @@ class LockWidgetLogicTest {
     @Test
     fun `zero basal outside a low is amber`() {
         val m = build(inRange.copy(basal = BasalState.Zero(25)))
-        assertThat(m.line3.str()).isEqualTo("Basal 0 U/h seit 25′")
+        assertThat(m.line3.str()).isEqualTo("Basal 0 IE/h seit 25′")
         assertThat(m.line3!![1].color).isEqualTo(p.high)
-        assertThat(build(high.copy(basal = BasalState.Zero(240, capped = true))).line3.str()).isEqualTo("Basal 0 U/h seit > 4 h")
+        assertThat(build(high.copy(basal = BasalState.Zero(240, capped = true))).line3.str()).isEqualTo("Basal 0 IE/h seit > 4 h")
     }
 
     @Test
@@ -147,7 +147,7 @@ class LockWidgetLogicTest {
         assertThat(m.meta.str()).isEqualTo("vor 23′  ·  zuletzt hoch")
         assertThat(m.meta!![0].color).isEqualTo(p.low)
         assertThat(m.meta!![0].weight).isEqualTo(Weight.MEDIUM)
-        assertThat(m.line3.str()).isEqualTo("IOB 2,85 U")
+        assertThat(m.line3.str()).isEqualTo("IOB 2,85 IE")
         assertThat(m.line3!![0].color).isEqualTo(p.txt2) // not blue: not part of a live reading
         assertThat(m.line4).isNull()
         // from 12′, also a last low: no fresh range colour, no TIEF pill
@@ -185,10 +185,10 @@ class LockWidgetLogicTest {
         assertThat(m.meta!![0].color).isEqualTo(p.txt1)
         assertThat(m.line3.str()).isEqualTo("zuletzt tief 3,6")
         assertThat(m.line3!![1].color).isEqualTo(p.low)
-        assertThat(m.line4.str()).isEqualTo("IOB 0,85 U")
+        assertThat(m.line4.str()).isEqualTo("IOB 0,85 IE")
         // M: IOB appended to line 3
         val mm = build(noData, Tier.M)
-        assertThat(mm.line3.str()).isEqualTo("zuletzt tief 3,6  ·  IOB 0,85 U")
+        assertThat(mm.line3.str()).isEqualTo("zuletzt tief 3,6  ·  IOB 0,85 IE")
         assertThat(mm.line4).isNull()
         // loop fine: no loop word; last high in TXT1
         val hi = build(noData.copy(bgMgdl = mmol(11.8), lastLoopRun = now - min))
@@ -205,7 +205,7 @@ class LockWidgetLogicTest {
         val m = build(inRange.copy(bgMgdl = null, bgTimestamp = null, since = null, iob = 0.0))
         assertThat(m.pill).isEqualTo(Pill.NO_DATA)
         assertThat(m.meta).isNull()
-        assertThat(m.line3.str()).isEqualTo("IOB 0,00 U")
+        assertThat(m.line3.str()).isEqualTo("IOB 0,00 IE")
         assertThat(m.line4).isNull()
         val s = build(inRange.copy(bgMgdl = null, bgTimestamp = null, since = null), Tier.S)
         assertThat(s.pill).isEqualTo(Pill.NO_DATA)
@@ -246,7 +246,7 @@ class LockWidgetLogicTest {
         val tt = build(all.copy(lastLoopRun = now - min)).line3!!
         assertThat(tt.str()).isEqualTo("Temp-Ziel 7,0 · noch 35′")
         assertThat(tt[0].color).isEqualTo(p.tt)
-        assertThat(build(all.copy(lastLoopRun = now - min, ttMgdl = null)).line3.str()).isEqualTo("Basal 2,10 U/h")
+        assertThat(build(all.copy(lastLoopRun = now - min, ttMgdl = null)).line3.str()).isEqualTo("Basal 2,10 IE/h")
         assertThat(build(all.copy(lastLoopRun = now - min, ttMgdl = null, basal = BasalState.None)).line3.str()).isEqualTo("KH 24 g")
         assertThat(build(all.copy(lastLoopRun = now - min, ttMgdl = null, basal = BasalState.None, cob = 4.9)).line3).isNull()
         assertThat(build(all.copy(lastLoopRun = now - min, ttMinutesLeft = null)).line3.str()).isEqualTo("Temp-Ziel 7,0")
@@ -255,44 +255,44 @@ class LockWidgetLogicTest {
     @Test
     fun `stale shows the loop only when off or stalled`() {
         // late (6..14′): not named, the reading is older still
-        assertThat(build(stale.copy(lastLoopRun = now - 14 * min)).line3.str()).isEqualTo("IOB 2,85 U")
+        assertThat(build(stale.copy(lastLoopRun = now - 14 * min)).line3.str()).isEqualTo("IOB 2,85 IE")
         // stalled from 15′ (LW03; up to then from 30′: 20′ showed only the IOB)
         val stalled15 = build(stale.copy(lastLoopRun = now - 15 * min))
         assertThat(stalled15.line3.str()).isEqualTo("Loop steht seit 15′")
         assertThat(stalled15.line3!![0].color).isEqualTo(p.low)
-        assertThat(stalled15.line4.str()).isEqualTo("IOB 2,85 U")
+        assertThat(stalled15.line4.str()).isEqualTo("IOB 2,85 IE")
         val stalled = build(stale.copy(lastLoopRun = now - 35 * min))
         assertThat(stalled.line3.str()).isEqualTo("Loop steht seit 35′")
-        assertThat(stalled.line4.str()).isEqualTo("IOB 2,85 U")
+        assertThat(stalled.line4.str()).isEqualTo("IOB 2,85 IE")
         // M: two lines as in L; fit joins them where they are too tall (short, wide slot), keeps them where one line is
         // too wide (narrow, tall slot): M either way, with the loop and the IOB (LW03 review F1)
         val m = build(stale.copy(lastLoopRun = now - 15 * min), Tier.M)
         assertThat(m.line3.str()).isEqualTo("Loop steht seit 15′")
-        assertThat(m.line4.str()).isEqualTo("IOB 2,85 U")
+        assertThat(m.line4.str()).isEqualTo("IOB 2,85 IE")
         assertThat(build(stale.copy(loopOff = true), Tier.M).line3.str()).isEqualTo("Loop aus")
-        assertThat(build(stale.copy(lastLoopRun = now - 14 * min), Tier.M).line3.str()).isEqualTo("IOB 2,85 U")
+        assertThat(build(stale.copy(lastLoopRun = now - 14 * min), Tier.M).line3.str()).isEqualTo("IOB 2,85 IE")
         assertThat(build(stale.copy(lastLoopRun = now - 14 * min), Tier.M).line4).isNull()
         val (tier, fitted) = LockWidgetLogic.fit(stale.copy(lastLoopRun = now - 23 * min), 280f, 120f, 1f, p)
         assertThat(tier).isEqualTo(Tier.M)
-        assertThat(fitted.line3.str()).isEqualTo("Loop steht seit 23′  ·  IOB 2,85 U")
+        assertThat(fitted.line3.str()).isEqualTo("Loop steht seit 23′  ·  IOB 2,85 IE")
         assertThat(fitted.line4).isNull()
         for ((w, h) in listOf(210f to 180f, 240f to 150f, 219f to 240f)) {
             val (narrowTier, narrow) = LockWidgetLogic.fit(stale.copy(lastLoopRun = now - 23 * min), w, h, 1f, p)
             assertWithMessage("$w x $h").that(narrowTier).isEqualTo(Tier.M)
             assertWithMessage("$w x $h").that(narrow.line3.str()).isEqualTo("Loop steht seit 23′")
-            assertWithMessage("$w x $h").that(narrow.line4.str()).isEqualTo("IOB 2,85 U")
+            assertWithMessage("$w x $h").that(narrow.line4.str()).isEqualTo("IOB 2,85 IE")
         }
         // S has room for its one line only: the reading's age
         assertThat(build(stale.copy(lastLoopRun = now - 35 * min), Tier.S).meta.str()).isEqualTo("vor 23′  ·  zuletzt hoch")
         val off = build(stale.copy(loopOff = true))
         assertThat(off.line3.str()).isEqualTo("Loop aus")
-        assertThat(off.line4.str()).isEqualTo("IOB 2,85 U")
+        assertThat(off.line4.str()).isEqualTo("IOB 2,85 IE")
     }
 
     @Test
     fun `S tier one line texts`() {
         val s1 = build(inRange, Tier.S)
-        assertThat(s1.meta.str()).isEqualTo("jetzt  ·  IOB 1,20 U")
+        assertThat(s1.meta.str()).isEqualTo("jetzt  ·  IOB 1,20 IE")
         assertThat(s1.line3).isNull()
         assertThat(s1.line4).isNull()
         assertThat(build(inRange.copy(lastLoopRun = now - 10 * min), Tier.S).meta.str()).isEqualTo("Loop seit 10′")
@@ -504,11 +504,11 @@ class LockWidgetLogicTest {
 
     @Test
     fun `no-break spaces keep values with their unit`() {
-        assertThat(words(build(high).meta)).containsExactly("vor 2′", "·  IOB 3,46 U").inOrder()
+        assertThat(words(build(high).meta)).containsExactly("vor 2′", "·  IOB 3,46 IE").inOrder()
         assertThat(words(build(inRange.copy(lastLoopRun = now - 65 * min)).line3)).containsExactly("Loop", "steht", "seit 1 h 05").inOrder()
         assertThat(words(build(noData, Tier.S).meta)).containsExactly("seit 17:16", "·  zuletzt tief 3,6").inOrder()
-        assertThat(words(build(inRange.copy(basal = BasalState.Zero(25))).line3)).containsExactly("Basal 0 U/h", "seit 25′").inOrder()
-        assertThat(words(build(low).line3)).containsExactly("Basal 0 U/h", "·", "Pause", "seit 25′").inOrder()
+        assertThat(words(build(inRange.copy(basal = BasalState.Zero(25))).line3)).containsExactly("Basal 0 IE/h", "seit 25′").inOrder()
+        assertThat(words(build(low).line3)).containsExactly("Basal 0 IE/h", "·", "Pause", "seit 25′").inOrder()
         assertThat(words(build(inRange).line4)).containsExactly("Im Ziel 24 h  94 %")
         assertThat(words(build(all3()).line3)).containsExactly("Temp-Ziel 7,0", "·", "noch 1 h 10").inOrder()
         assertThat(LockWidgetLogic.glue("%1\$s ago")).isEqualTo("%1\$s\u00A0ago")
@@ -555,7 +555,8 @@ class LockWidgetLogicTest {
         val en = LockWidgetLogic.Texts(
             pillStale = "OLD", pillNoData = "NO DATA", now = "now", ago = "%1\$s ago", lastLow = "last low", lastHigh = "last high",
             lastIn = "last in range", since = "since %1\$s", loopStalledShort = "Loop stalled", loopLate = "Loop %1\$s ago",
-            loopStalled = "Loop stalled for %1\$s", loopOff = "Loop off"
+            loopStalled = "Loop stalled for %1\$s", loopOff = "Loop off",
+            insulin = "%1\$s U", basalRate = "%1\$s U/h", basalZero = "0 U/h for %1\$s", basalZeroLow = "0 U/h · paused for %1\$s"
         )
         val old = stale.copy(bgMgdl = mmol(9.9), bgTimestamp = now - 17 * min, iob = 2.95)
         val states = listOf(
@@ -610,10 +611,26 @@ class LockWidgetLogicTest {
         assertThat(m.pill).isNull()
         assertThat(m.pillInMeta).isTrue()
         assertThat(m.bg).isEqualTo("2,8")
-        assertThat(m.meta.str()).isEqualTo("TIEF  ·  jetzt  ·  IOB 0,40 U")
+        assertThat(m.meta.str()).isEqualTo("TIEF  ·  jetzt  ·  IOB 0,40 IE")
         assertThat(m.meta!![0].color).isEqualTo(p.low)
         assertThat(LockWidgetLogic.heroRowWidthDp(m, Tier.S, 1.3f)).isAtMost(160f)
         assertThat(LockWidgetLogic.redGroups(m, p)).isAtMost(2)
+    }
+
+    @Test
+    fun `no data at the LockStar slot - the moved pill word is red like its pill (HW11, review F4)`() {
+        val (tier, m) = LockWidgetLogic.fit(noData, 192f, 99f, 1f, p)
+        assertThat(tier).isEqualTo(Tier.S)
+        assertThat(m.pillInMeta).isTrue()
+        assertThat(m.meta!![0].text.sp()).isEqualTo("KEINE DATEN")
+        assertThat(m.meta!![0].color).isEqualTo(p.low)
+        // the word counts as the hero row's group; with a last low value shown the budget of 2 still holds
+        assertThat(LockWidgetLogic.redGroups(m, p)).isAtLeast(1)
+        assertThat(LockWidgetLogic.redGroups(m, p)).isAtMost(2)
+        // every moved pill word keeps its pill's colour
+        val noDataModel = build(noData, Tier.S)
+        assertThat(LockWidgetLogic.pillIntoMeta(noDataModel, p).meta!![0].color).isEqualTo(p.low)
+        assertThat(LockWidgetLogic.pillIntoMeta(build(low, Tier.S), p).meta!![0].color).isEqualTo(p.low)
     }
 
     @Test
